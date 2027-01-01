@@ -98,7 +98,7 @@ While it is open, the tab row shows **History** after the tabs to mark where you
 
 <span class="vb-version" title="Added in 1.3">1.3+</span> Two buttons at the top choose what it lists: **Moves** (the list described here, and the one it opens on) or [**All activity**](#history-all-activity). Each starts with no filters. The choice is kept in the address (`&history=all`).
 
-When a move left a column with sub-columns open, or entered a column past its first sub-column, the row adds a note after the destination, for example "· left 2 sub-columns early, entered at Review". The entered sub-column shows by its current name, or by number ("entered at sub-column 2") when the column or sub-column is gone. The card's **Comments and history** tab shows the same note.
+When a move left a column with sub-columns open, or entered a column past its first sub-column, the row adds a note after the destination, for example "· left 2 sub-columns early, entered at sub-column 2". The card's **Comments and history** tab shows the same note.
 
 When a movement export backend is installed (enterprise), the filter row has **Export CSV**. It downloads every movement matching the current filters, not only the page on screen, and follows the board's export role and rate limit. By default the file leaves out the rows of permanently deleted cards, although the table still shows them; an export backend has to opt in to include them. If the export is refused, the reason shows under the button. Without a backend there is no button.
 

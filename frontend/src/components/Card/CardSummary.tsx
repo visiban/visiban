@@ -555,6 +555,10 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   const placeRef = useRef("");
   const outdatedRefusal = (sent: string, err: unknown) =>
     sent !== placeRef.current && (limitRefusal(err) !== null || entryRefusal(err) !== null);
+  // Whether the form, as it is when a refusal arrives, will show it (#3701): never one it is about to drop.
+  // The board passes the 409 body; `outdatedRefusal` reads it off a response.
+  const formReports = (form: HTMLDivElement | null, sent: string) => (body: unknown) =>
+    !!form?.isConnected && !outdatedRefusal(sent, { response: { status: 409, data: body } });
   useLayoutEffect(() => {
     placeRef.current = `${targetColumn}:${targetGates}:${targetSwimlane}`;
     refocusAfterClear.current = moveError !== null && !!moveFormRef.current?.contains(document.activeElement);
@@ -576,7 +580,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     const sent = placeRef.current;
     const form = moveFormRef.current;
     try {
-      const result = await sendFromMoveForm(() => !!form?.isConnected, () => reason === undefined
+      const result = await sendFromMoveForm(formReports(form, sent), () => reason === undefined
         ? onForceMoveCard(card.id, targetColumn, targetSwimlane, 9999, ...gateArg)
         : onForceMoveCard(card.id, targetColumn, targetSwimlane, 9999, gateArg[0], reason));
       if (result.ok === false) {
@@ -622,7 +626,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     const form = moveFormRef.current;
     try {
       // 9999 appends to the end of the target cell, as the card sheet's Move does.
-      const result = await sendFromMoveForm(() => !!form?.isConnected, () => sentGateReason
+      const result = await sendFromMoveForm(formReports(form, sent), () => sentGateReason
         ? onMoveCard(card.id, targetColumn, targetSwimlane, 9999, targetGates, sentGateReason)
         : onMoveCard(card.id, targetColumn, targetSwimlane, 9999, ...gateArg));
       if (result && result.ok === false) {

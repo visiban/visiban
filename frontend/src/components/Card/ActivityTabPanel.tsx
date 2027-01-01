@@ -4,7 +4,7 @@ import { movementKind, movementWording, type MovementKind } from "../../utils/mo
 import { getCardTimeline } from "../../api/cards";
 import type { TimelineCounts, TimelineEventGroup, TimelinePage } from "../../api/cards";
 import { ALL_TOGGLES, HISTORY_TOGGLES, type HistoryToggle } from "./historyToggles";
-import type { CardTimelineEntry, CardActivity, CardGateTransition, CardMovement, BoardUser, Column } from "../../types";
+import type { CardTimelineEntry, CardActivity, CardGateTransition, CardMovement, BoardUser } from "../../types";
 import { userDisplayName } from "../../types";
 import { formatRelativeTime, formatDateTimeUser } from "../../utils/date";
 import type { UserDatePrefs } from "../../utils/date";
@@ -15,8 +15,6 @@ import { HISTORY_PAGE_LIMIT } from "./cardDetailTabMemory";
 
 interface ActivityTabPanelProps {
   boardId: number;
-  /** The board's columns, for the sub-column names on move rows (#3674). */
-  columns?: Column[];
   cardId: number;
   userDateFormat?: string;
   user?: UserDatePrefs | null;
@@ -186,7 +184,7 @@ function formatDuration(ms: number): string {
 }
 
 export default function ActivityTabPanel({
-  boardId, columns, cardId, userDateFormat = "MM/DD/YYYY", user,
+  boardId, cardId, userDateFormat = "MM/DD/YYYY", user,
   initialPage = null, refreshSignal = 0, onFirstPage, focusFirstEntry = false, onFirstEntryFocused, excludeGroups,
   shownTypes, onShownTypesChange, commentCount, onOpenBoardHistory,
 }: ActivityTabPanelProps) {
@@ -521,7 +519,7 @@ export default function ActivityTabPanel({
             if (timelineEntry.kind === "move") {
               const m = timelineEntry.data as unknown as CardMovement;
               const { kind, text: description } = movementWording(m);
-              const gateNote = movementGateNote(m, columns);
+              const gateNote = movementGateNote(m);
 
               // Time-spent calculation: find the next move after this one (oldest-first)
               const moveIndex = moveEntries.findIndex((me) => {

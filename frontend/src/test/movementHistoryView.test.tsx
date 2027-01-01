@@ -77,10 +77,10 @@ function makeMovement(overrides: Partial<CardMovement> = {}): CardMovement {
   }
 }
 
-function renderView() {
+function renderView(board = fakeBoard) {
   return render(
     <MemoryRouter initialEntries={['/boards/1?view=history']}>
-      <MovementHistoryView board={fakeBoard} />
+      <MovementHistoryView board={board} />
     </MemoryRouter>
   )
 }
@@ -131,6 +131,12 @@ describe('MovementHistoryView — with data', () => {
     renderView()
     const note = await screen.findByTestId('history-gate-note')
     expect(note).toHaveTextContent('left 2 sub-columns early, entered at sub-column 2')
+  })
+
+  it("keeps the number when the column's sub-columns are known: today's names are not history (#3674)", async () => {
+    mockGetMovements.mockResolvedValue({ results: [makeMovement({ to_gates_passed: 1 })], count: 1 })
+    renderView({ ...fakeBoard, columns: fakeBoard.columns.map((c) => c.id === 11 ? { ...c, sub_columns: [{ name: 'Doing' }, { name: 'Review' }] } : c) } as BoardFull)
+    expect(await screen.findByTestId('history-gate-note')).toHaveTextContent('entered at sub-column 2')
   })
 
   it('shows count line with total count', async () => {

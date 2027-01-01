@@ -19,7 +19,7 @@ describe('show chips (#2272)', () => {
     expect(parseShowChip('nope')).toBe('all')
   })
 
-  it('classifies by the card-face precedence: overdue, then due soon, then stale', () => {
+  it('lists every chip that keeps a card: its date chip, and Stale on its own (#3672)', () => {
     expect(cardShowChips(c({ due_date: '2026-06-01', is_stale: true }), false, NOW)).toEqual(['overdue', 'stale'])
     expect(cardShowChips(c({ due_date: '2026-06-16', is_stale: true }), false, NOW)).toEqual(['stale', 'due_soon'])
     expect(cardShowChips(c({ is_stale: true }), false, NOW)).toEqual(['stale'])

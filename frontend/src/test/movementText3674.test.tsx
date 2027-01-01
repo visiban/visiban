@@ -7,7 +7,7 @@ import { getCardTimeline } from "../api/cards";
 import { describeMovement } from "../utils/cardPeek";
 import { activityLabel, lastActivitySummary } from "../utils/cardTimelineLabels";
 import { movementKind, movementWording } from "../utils/movementText";
-import type { CardMovement, CardTimelineEntry, Column } from "../types";
+import type { CardMovement, CardTimelineEntry } from "../types";
 
 vi.mock("../api/cards", () => ({ getCardTimeline: vi.fn() }));
 
@@ -34,12 +34,12 @@ const cases: [string, CardMovement, string][] = [
   ["a swimlane move", laneMove, "Moved to APAC"],
 ];
 
-async function renderRow(movement: CardMovement, columns: Column[] = []) {
+async function renderRow(movement: CardMovement) {
   vi.mocked(getCardTimeline).mockResolvedValue({
     count: 1, next_offset: null,
     results: [{ kind: "move", id: movement.id, ts: movement.moved_at, actor: null, event_type: "move", data: movement }],
   } as never);
-  render(<ActivityTabPanel boardId={1} cardId={1} columns={columns} />);
+  render(<ActivityTabPanel boardId={1} cardId={1} />);
   return screen.findByRole("listitem");
 }
 
@@ -65,12 +65,6 @@ describe("Activity tab movement rows (#3674)", () => {
 
   it("words a creation whose column was since deleted", async () => {
     expect((await renderRow({ ...creation, to_column: null })).textContent).toContain("Created in Done");
-  });
-
-  it("names the sub-column a move entered", async () => {
-    const columns = [{ id: 2, sub_columns: [{ name: "Doing" }, { name: "Review" }] }] as unknown as Column[];
-    await renderRow(mv({ to_gates_passed: 1 }), columns);
-    expect(screen.getByTestId("history-gate-note").textContent).toContain("entered at Review");
   });
 });
 

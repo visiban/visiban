@@ -6,14 +6,15 @@
  */
 import type { MoveBlockedError } from "../hooks/useBoard";
 
-type StillShown = () => boolean;
+type StillShown = (error: MoveBlockedError) => boolean;
 
 let sending: StillShown | null = null;
 const reported = new WeakSet<object>();
 
 /**
- * Send a move from a Move form. `stillShown` says, when a refusal arrives, whether the form is still there to report
- * it: one closed meanwhile reports nothing, so the toast announces. `call` must start the move synchronously.
+ * Send a move from a Move form. `stillShown` says, when a refusal arrives, whether the form will show that refusal:
+ * one closed meanwhile, or one that drops it as out of date, reports nothing, so the toast announces. `call` must
+ * start the move synchronously.
  */
 export function sendFromMoveForm<T>(stillShown: StillShown, call: () => T): T {
   sending = stillShown;
@@ -29,7 +30,7 @@ export function takeMoveOrigin(): (error: MoveBlockedError) => MoveBlockedError 
   const stillShown = sending;
   sending = null;
   return (error) => {
-    if (stillShown?.()) reported.add(error);
+    if (stillShown?.(error)) reported.add(error);
     return error;
   };
 }

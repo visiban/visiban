@@ -637,8 +637,8 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
                                 <span className="text-fg-muted"> · {m.to_swimlane_name}</span>
                               )}
                               {/* #1102: the gate position recorded on the move (warn and record only). */}
-                              {movementGateNote(m, board.columns) && (
-                                <span data-testid="history-gate-note" className="text-xs text-fg-tertiary ml-1">· {movementGateNote(m, board.columns)}</span>
+                              {movementGateNote(m) && (
+                                <span data-testid="history-gate-note" className="text-xs text-fg-tertiary ml-1">· {movementGateNote(m)}</span>
                               )}
                               {/* #2655: the Warn record, a move into a warn column with unmet entry requirements. */}
                               {movementEntryNote(m) && (

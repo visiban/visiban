@@ -8,6 +8,8 @@ import CardSummary from '../components/Card/CardSummary'
 import type { BoardFull, Card } from '../types'
 import { findFilledAlert, filledAlert, filledAlerts } from "./findAlert";
 import { pickOption, optionTexts } from './pickOption'
+import { reportedByMoveForm, takeMoveOrigin } from '../utils/refusalOrigin'
+import type { MoveBlockedError } from '../hooks/useBoard'
 
 const updateCard = vi.fn()
 vi.mock('../api/cards', () => ({
@@ -640,7 +642,8 @@ describe('CardSummary', () => {
 
     it.each(['move', 'forced move'])('drops a refused %s that answers after a teammate moved the card (#3480)', async (which) => {
       let answer!: (r: { ok: false; error: unknown }) => void
-      const pending = vi.fn(() => new Promise((resolve) => { answer = resolve }))
+      let mark!: ReturnType<typeof takeMoveOrigin>
+      const pending = vi.fn(() => { mark = takeMoveOrigin(); return new Promise((resolve) => { answer = resolve }) })
       const refused = { ok: false as const, error: softRefusal() }
       const props = {
         card, board: adminBoard, canEdit: true, onClose: vi.fn(), onOpenCard: vi.fn(),
@@ -652,6 +655,11 @@ describe('CardSummary', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
       if (which === 'forced move') await userEvent.click(await screen.findByRole('button', { name: /^Move anyway/ }))
       rerender(<CardSummary {...props} card={{ ...card, version: 4, swimlane: 6 } as Card} />)
+      // #3701: as the board does on a response. A dropped limit refusal is not the form's to report; any other
+      // failure still shows inline, so it is.
+      const limit: MoveBlockedError = { code: 'wip_limit_exceeded', column_name: 'Prospect', wip_limit: 2, current_count: 2 }
+      expect(reportedByMoveForm(mark(limit))).toBe(false)
+      expect(reportedByMoveForm(mark({ code: 'move_failed', detail: 'Nope.' }))).toBe(true)
       await act(async () => { answer(refused) })
       expect((filledAlerts()[0] ?? null)).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /^Move anyway/ })).not.toBeInTheDocument()

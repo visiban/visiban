@@ -309,20 +309,12 @@ export function subColumnNeighbors(card: Pick<Card, "column" | "gates_passed">, 
  * Recorded, never enforced. Null for none. The row carries only counts, not
  * the sub-column names (those may since have been renamed).
  */
-export function movementGateNote(
-  m: { from_gates_open?: number | null; to_gates_passed?: number | null; to_column?: number | null },
-  columns: ReadonlyArray<{ id?: number; sub_columns?: ReadonlyArray<{ name: string }> }> = [],
-): string | null {
+export function movementGateNote(m: { from_gates_open?: number | null; to_gates_passed?: number | null }): string | null {
   const parts: string[] = [];
   const open = m.from_gates_open ?? 0;
   if (open > 0) parts.push(`left ${open} ${open === 1 ? "sub-column" : "sub-columns"} early`);
   const passed = m.to_gates_passed ?? 0;
-  if (passed > 0) {
-    // The row stores a position, not a name (#3674): the name is read from the
-    // column as it is now, and the number stands in when that is not known.
-    const name = columns.find((c) => c.id !== undefined && c.id === m.to_column)?.sub_columns?.[passed]?.name;
-    parts.push(`entered at ${name || `sub-column ${passed + 1}`}`);
-  }
+  if (passed > 0) parts.push(`entered at sub-column ${passed + 1}`);
   return parts.length > 0 ? parts.join(", ") : null;
 }
 

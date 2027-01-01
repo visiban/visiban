@@ -76,9 +76,9 @@ export function pinnedNote(definitions: CustomFieldDefinition[]): string {
 }
 
 /** One history line: "Qualified to Discovery", "Created in Prospect", "Archived". */
-export function describeMovement(m: CardMovement, columns: Column[] = []): string {
+export function describeMovement(m: CardMovement): string {
   const { kind, text } = movementWording(m, " to ");
   if (kind !== "move") return text;
-  const notes = [movementGateNote(m, columns), movementEntryNote(m)].filter(Boolean);
+  const notes = [movementGateNote(m), movementEntryNote(m)].filter(Boolean);
   return notes.length ? `${text}, ${notes.join(", ")}` : text;
 }
