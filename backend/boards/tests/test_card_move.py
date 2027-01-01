@@ -82,7 +82,7 @@ class CardMoveTests(TestCase):
     # leaves; the server clamps to [0, highest sibling + 1] and shifts every
     # other card at or above it by one. The phone's Move earlier sends the
     # previous card's position, Move later the next card's position + 1, and
-    # useBoard.reorderWithinCellOptimistically renumbers the same way (its
+    # optimisticMove.reorderWithinCellOptimistically renumbers the same way (its
     # vitest uses these numbers).
     def _cell_abcd(self, extra=()):
         cards = {"A": self.card}
