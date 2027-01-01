@@ -23,6 +23,16 @@ def is_provider_logout_path(path: str) -> bool:
     return len(parts) == 4 and parts[:2] == ["accounts", "oidc"] and parts[3] == "logout"
 
 
+def is_provider_token_login_path(path: str) -> bool:
+    """Return True for allauth's /accounts/<provider>/login/token/ (Google has one)."""
+    parts = path.strip("/").split("/")
+    return len(parts) == 4 and parts[0] == "accounts" and parts[2:] == ["login", "token"]
+
+
+def _is_limited_path(path: str) -> bool:
+    return is_provider_login_path(path) or is_provider_logout_path(path) or is_provider_token_login_path(path)
+
+
 class ProviderStartLimitMiddleware:
     """Apply the provider sign-in limit to allauth's own start URLs.
 
@@ -32,7 +42,7 @@ class ProviderStartLimitMiddleware:
     setting (``provider_sign_in``), and no limit while the cache can't be
     reached. A connect started at this URL counts too. A GET shows allauth's
     Continue page and spends nothing. ``POST /accounts/oidc/<provider_id>/logout/``
-    counts as well.
+    and ``POST /accounts/google/login/token/`` count as well.
 
     A ``process_view`` hook, so a request ``CsrfViewMiddleware`` refused spends
     nothing. Listed before ``OAuthInviteTokenMiddleware``, so a start that is
@@ -46,8 +56,7 @@ class ProviderStartLimitMiddleware:
         return self.get_response(request)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
-        path = request.path_info
-        if request.method != "POST" or not (is_provider_login_path(path) or is_provider_logout_path(path)):
+        if request.method != "POST" or not _is_limited_path(request.path_info):
             return None
         # Imported here: both load models.
         from allauth.core.internal.ratelimit import respond_429

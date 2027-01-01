@@ -11,7 +11,9 @@ from django.core.cache import cache
 from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import get_resolver
 
-from accounts.middleware import ProviderStartLimitMiddleware, is_provider_login_path
+from accounts.middleware import (
+    ProviderStartLimitMiddleware, is_provider_login_path, is_provider_token_login_path,
+)
 from accounts.models import SiteSetting, User
 from accounts.views import ProviderSignInThrottle
 
@@ -94,8 +96,17 @@ class ProviderStartLimitTests(TestCase):
             for _ in range(3):
                 self.assertEqual(self.client.get(GITHUB).status_code, 200)
                 self.assertNotEqual(self.client.post("/accounts/login/", {}).status_code, 429)
-                self.assertNotEqual(self.client.post("/accounts/google/login/token/", {}).status_code, 429)
             self.assertStarted(self.post())
+
+    def test_a_google_token_sign_in_shares_the_allowance(self):
+        url = "/accounts/google/login/token/"
+        with rate("2/min"):
+            for _ in range(3):
+                self.assertEqual(self.client.get(url).status_code, 401)
+            self.assertNotEqual(self.post(url).status_code, 429)
+            self.assertStarted(self.post())
+            self.assertEqual(self.post(url).status_code, 429)
+            self.assertEqual(self.post().status_code, 429)
 
     def test_a_request_without_the_csrf_token_spends_nothing(self):
         strict = Client(enforce_csrf_checks=True)
@@ -168,6 +179,12 @@ class ProviderLoginPathTests(SimpleTestCase):
         for url in ("/accounts/login/", "/accounts/google/login/callback/", "/accounts/google/login/token/", "/api/v1/auth/login/"):
             with self.subTest(url):
                 self.assertFalse(is_provider_login_path(url))
+
+    def test_the_token_sign_in_path(self):
+        self.assertTrue(is_provider_token_login_path("/accounts/google/login/token/"))
+        for url in ("/accounts/google/login/", "/accounts/oidc/sso/login/", "/accounts/login/", "/other/google/login/token/"):
+            with self.subTest(url):
+                self.assertFalse(is_provider_token_login_path(url))
 
     def test_the_middleware_order(self):
         order = settings.MIDDLEWARE
