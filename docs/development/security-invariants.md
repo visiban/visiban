@@ -814,8 +814,8 @@ Coverage: `accounts/tests/test_access_flag_grants_1830.py`,
 *Since 1.2.2 (#1942, #3034).* A direct board or group role may not be written lower
 than an `admin` role the same user has there through a group above. Writing `admin`,
 re-saving a stored role unchanged, and removing the row are allowed. Rows stored
-before the rule, or left below by a later change of the group role or tree, stay as
-they are.
+before the rule, or left below by a later change of the group role or tree (moving a
+board or a group under the group included), stay as they are and still apply.
 
 **Why.** An admin of a group administers everything below it. A direct row outranks
 the inherited role, so it may raise a role or narrow a lower one, but not this one.

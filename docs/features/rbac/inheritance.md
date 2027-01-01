@@ -35,7 +35,7 @@ An explicit `BoardMembership` always takes precedence over inherited group membe
 - **On a board:** someone who is an admin of the board through its group cannot be given a direct role below `admin` on it. To narrow what they see, change their role in the group.
 - **In a subgroup:** someone who is an admin of a group above it cannot be given a direct role below `admin` in the subgroup, by a role change or by joining with an invite link.
 
-A lower role stored before 1.2.2 stays as it is and still applies. The same goes for one that a later change leaves below the admin role, for example when a member with a lower role on a board is made an admin of its group. To clear it, raise it to `admin` or remove that direct membership.
+A lower role stored before 1.2.2 stays as it is and still applies. The same goes for one that a later change leaves below the admin role, for example when a member with a lower role on a board is made an admin of its group, or when a board or a group is moved under the group. To clear it, raise it to `admin` or remove that direct membership.
 
 ## Collaborator and viewer
 
