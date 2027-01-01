@@ -3405,7 +3405,7 @@ selftest_define_fixtures() {
     "nginx_upstream|4 nginx upstream|templates/frontend-configmap.yaml|s|http://{{ include \"visiban.fullname\" . }}-backend|http://backend|g"
     # 4 (#2881): an `upstream` block's server lines name a compose-only host.
     "forwarded_proto|4b one location sends nginx's own scheme|templates/frontend-configmap.yaml|/location \/accounts\//,/X-Forwarded-Proto/s/\$visiban_forwarded_proto/\$scheme/"
-    "forwarded_proto|4b one location does not clear Daphne-Root-Path|templates/frontend-configmap.yaml|/location \/ws\//,/}/{/Daphne-Root-Path/d;}"
+    "forwarded_proto|4b one location does not clear Daphne-Root-Path|templates/frontend-configmap.yaml|/location \/ws\//,/Daphne-Root-Path/{/Daphne-Root-Path/d;}"
     "forwarded_proto|4b upstream https dropped from the map|templates/frontend-configmap.yaml|/\"~\*^https/d"
     # 4h: each part of the route-shaped request log goes missing on its own.
     "request_log|4h request log map renamed|templates/frontend-configmap.yaml|/map \$request_uri/s/visiban_log_path/other_log_path/"
