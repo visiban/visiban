@@ -330,7 +330,7 @@ backend:
     # storageClassName: "gp3"
 ```
 
-**Watch out:** If you run more than one backend replica on **different nodes**, the PVC must support `ReadWriteMany` (RWX), or use a pod affinity rule to keep the backend pods on the same node. The frontend pods can run on any node.
+**Watch out:** If you run more than one backend replica on **different nodes**, the PVC must support `ReadWriteMany` (RWX), or use a pod affinity rule to keep the backend pods on the same node. Or turn on `backend.objectStorage` and turn the media PVC off. The frontend pods can run on any node.
 
 To use an `emptyDir` instead (data lost on pod restart):
 

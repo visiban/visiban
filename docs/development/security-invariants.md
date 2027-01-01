@@ -41,7 +41,7 @@ Where a rule has a shared implementation, it lives in `visiban/authorization.py`
 **What it doesn't enumerate.**
 
 - Rule 3: the revocation table is a review checklist.
-- Rule 5, Rule 9, Rule 10, Rule 13, Rule 14, Rule 15, Rule 16, Rule 17, Rule 18, Rule 25, Rule 26, Rule 27 and Rule 31: review checklists, pinned by the tests named under each.
+- Rule 5, Rule 9, Rule 10, Rule 13, Rule 14, Rule 15, Rule 16, Rule 17, Rule 18, Rule 25, Rule 26, Rule 27, Rule 31 and Rule 34: review checklists, pinned by the tests named under each.
 - Locking: the concurrent tests for each consume-once path cover it.
 - Rules 11 and 12 are enumerated by their own tests instead: `groups/tests/test_group_member_guards.py` `GroupMembershipEntryPointTests` (Rule 11) and `boards/tests/test_analytics_panel_min_role_1826.py` `AnalyticsExtensionsEntryPointTests` (Rule 12). Both rules also keep their shared function outside `visiban/authorization.py` (`groups/services.py` `lock_membership_for_removal_or_demotion` and `boards/permissions.py` `analytics_extensions_for_role`), an accepted deviation from step 5 of [How to add a rule](#how-to-add-a-rule).
 - Rule 16 also keeps its shared function outside `visiban/authorization.py` (`accounts/models.py` `record_access_flag_changes`, beside the log model it writes), a deviation from the same step.
@@ -63,7 +63,7 @@ The rules sit on five pages. Find a rule here by number or name, then read its w
 - [Access revocation rules](security-invariants-revocation.md): what a deactivated, removed or demoted principal loses, and what revokes each grant (Rules 2, 3).
 - [Role and membership rules](security-invariants-roles.md): group placement and ownership, board access answers, role values and planned child release (Rules 6, 7, 9, 11, 16, 18, 19, 25).
 - [Read and transport rules](security-invariants-reads.md): per-recipient fields, second transports, extension panels, analytics admission, preview, admin-only thresholds, request methods and request logs (Rules 8, 10, 12, 20, 26, 28, 29, 32).
-- [Write, limit and outbound rules](security-invariants-writes.md): imports, card limits, storage budget, rich text, attachment downloads, outbound requests, TLS trust and mail settings (Rules 5, 14, 15, 17, 21, 22, 27, 31).
+- [Write, limit and outbound rules](security-invariants-writes.md): imports, card limits, storage budget, rich text, attachment downloads and file storage, outbound requests, TLS trust and mail settings (Rules 5, 14, 15, 17, 21, 22, 27, 31, 34).
 
 <a id="rule-1-account-state-gates-apply-to-every-transport"></a>
 [Rule 1: Account-state gates apply to every transport](security-invariants-accounts.md#rule-1-account-state-gates-apply-to-every-transport)
@@ -163,6 +163,9 @@ The rules sit on five pages. Find a rule here by number or name, then read its w
 
 <a id="rule-33-every-sign-in-route-asks-for-the-accounts-own-email-to-be-confirmed"></a>
 [Rule 33: Every sign-in route asks for the account's own email to be confirmed](security-invariants-accounts.md#rule-33-every-sign-in-route-asks-for-the-accounts-own-email-to-be-confirmed)
+
+<a id="rule-34-clients-only-ever-receive-media-urls-for-stored-files"></a>
+[Rule 34: Clients only ever receive `/media/` URLs for stored files](security-invariants-writes.md#rule-34-clients-only-ever-receive-media-urls-for-stored-files)
 
 ## How to add a rule
 

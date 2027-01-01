@@ -105,3 +105,9 @@ certifi>=2026.10.19
 opentelemetry-api>=1.45.2
 whitenoise==6.12.0
 drf-spectacular==0.29.0
+# Object storage for attachments (#1466, ADR 0035): the S3 client behind
+# visiban/media_storage.py. Apache-2.0, as are botocore and s3transfer; it also brings
+# jmespath (MIT) and python-dateutil (BSD-3-Clause). Imported only when
+# MEDIA_STORAGE=s3 or the copy command runs. django-storages was evaluated and rejected:
+# it builds a client per thread and presigns URLs by default (see the ADR).
+boto3==1.45.11

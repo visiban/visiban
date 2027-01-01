@@ -45,6 +45,11 @@ Only the first three are required. The rest default to safe local values, but pr
 | `MAX_UPLOAD_SIZE_BYTES` | No | Maximum card attachment size in bytes (default: `10485760`, 10 MB) |
 | `ATTACHMENT_MAX_PER_CARD`, `ATTACHMENT_MAX_BYTES_PER_CARD`, `ATTACHMENT_THROTTLE_UPLOAD_RATE` | No | Per-card attachment quotas and the per-user upload rate (defaults: `100` files, `1073741824` bytes, `120/hour`) |
 | `ATTACHMENT_MAX_BYTES_PER_BOARD`, `ATTACHMENT_MAX_BYTES_PER_INSTANCE` | No | Most attachment bytes one board, and the whole site, may store (default `0`, no limit; since 1.3) |
+| `MEDIA_STORAGE` | No | Where card attachments are stored: `local` (default), the media directory, or `s3`, an S3-compatible bucket <span class="vb-version" title="Added in 1.3">1.3+</span> |
+| `MEDIA_S3_BUCKET` | With `MEDIA_STORAGE=s3` | Bucket name <span class="vb-version" title="Added in 1.3">1.3+</span> |
+| `MEDIA_S3_REGION` | Without `MEDIA_S3_ENDPOINT_URL` | Region of the bucket (default with an endpoint: `us-east-1`) <span class="vb-version" title="Added in 1.3">1.3+</span> |
+| `MEDIA_S3_ENDPOINT_URL` | No | `http://` or `https://` address of an S3-compatible service. Empty (default) uses AWS <span class="vb-version" title="Added in 1.3">1.3+</span> |
+| `MEDIA_S3_ACCESS_KEY_ID`, `MEDIA_S3_SECRET_ACCESS_KEY` | No | Keys for the bucket. Set both or neither <span class="vb-version" title="Added in 1.3">1.3+</span> |
 | `COMMENT_MAX_PER_CARD`, `CHECKLIST_MAX_ITEMS_PER_CARD` | No | Per-card caps on comments and checklist items (defaults: `1000`, `500`) |
 | `CARD_LINK_THROTTLE_WRITE_RATE` | No | Per-user rate of card parent/child link writes (default: `300/hour`). See [Card link write limit](limits.md#card-link-write-limit). |
 | `BOARD_EVENT_RETENTION_DAYS` | No | How long a board [change feed](../api/events.md) event stays readable, in days (default: `30`) |
@@ -105,7 +110,7 @@ Only the first three are required. The rest default to safe local values, but pr
 - **`OIDC_CLIENT_SECRET`:** the old alias `OIDC_SECRET` was removed in 1.1; only `OIDC_CLIENT_SECRET` is read.
 - **`OIDC_SERVER_URL`:** must be the issuer root: allauth appends `.well-known/openid-configuration` to discover endpoints.
 - **`OUTBOUND_TLS_EXTRA_CA_FILE`:**
-    - The extra roots (a TLS-inspecting proxy's, for example) apply to webhooks, OIDC and social sign-in, Git Lens and SMTP.
+    - The extra roots (a TLS-inspecting proxy's, for example) apply to webhooks, OIDC and social sign-in, Git Lens, SMTP and attachments in a bucket.
     - Empty (default) changes nothing. A missing or invalid file stops startup.
     - Helm: `backend.outboundTls.extraCA`. See [Running behind a TLS-inspecting proxy](tls-inspecting-proxy.md).
 - **`METRICS_ENABLED`, `METRICS_TOKEN`, `METRICS_PORT`:**
@@ -127,6 +132,29 @@ Only the first three are required. The rest default to safe local values, but pr
     - A native board import accepts the larger of this and `IMPORT_MAX_SIZE_BYTES`; see [Import limits](limits-import.md#import-limits).
 - **`ATTACHMENT_MAX_PER_CARD` and the rest of its row:** `0` turns a quota off. See [Attachment limits](limits-attachments.md#attachment-limits).
 - **`ATTACHMENT_MAX_BYTES_PER_BOARD`, `ATTACHMENT_MAX_BYTES_PER_INSTANCE`:** Helm: `backend.settings.attachmentMaxBytesPerBoard`, `attachmentMaxBytesPerInstance`. See [Storage budgets](limits-attachments.md#storage-budgets).
+- **`MEDIA_STORAGE`:**
+    - Only exactly `local` or `s3` is accepted; any other value stops startup. Empty means `local`.
+    - With `s3`, files still download through `/media/` with the same access check, and Visiban never gives out a bucket address. `USE_X_ACCEL_REDIRECT` is ignored.
+    - Not yet verified on a live service.
+    - Use one bucket per install. Two installs on one bucket, a restored copy included, delete each other's files.
+    - Visiban does not back up the bucket.
+    - Before going back to `local`, or to 1.2.0 (which has no `MEDIA_STORAGE` and reads the disk), copy `attachments/` from the bucket into `MEDIA_ROOT`, with the same paths, owned by UID 1001. Otherwise files uploaded to the bucket return `404`.
+    - If the bucket can't be reached, Visiban still starts, and uploads and downloads answer [`503`](../api/index.md#file-storage-unavailable-503).
+- **`MEDIA_S3_BUCKET` and the other `MEDIA_S3_*` variables:**
+    - They are checked at startup whenever a bucket is set, even with `MEDIA_STORAGE=local`, so you can copy files before you switch. Without a bucket, and with `local`, they are ignored.
+    - A bad value stops startup. The message names the variable and never repeats the value.
+    - Use `https://` for `MEDIA_S3_ENDPOINT_URL` unless the network is private: with `http://`, files cross it unencrypted.
+    - Each download is read into memory whole, so memory use grows with `MAX_UPLOAD_SIZE_BYTES` and with downloads at the same time.
+    - `MEDIA_S3_ENDPOINT_URL` can't hold a user name, password, query or fragment.
+    - With no keys, the AWS default credential chain is used (a role for the service account or the machine, for example).
+    - The keys need `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on `attachments/*`, and `s3:ListBucket` on the bucket. Without `ListBucket`, a missing file looks like an outage.
+    - According to AWS documentation, a customer-managed KMS key (SSE-KMS) also needs `kms:GenerateDataKey` to write and `kms:Decrypt` to read.
+    - Extra root CAs from `OUTBOUND_TLS_EXTRA_CA_FILE` apply.
+- **Copying existing files to the bucket:** run `manage.py copy_media_to_object_storage`. It first writes, reads and deletes one small test file, so it also checks your settings.
+    - It then reports what it would copy. Add `--yes` to copy. It can be run again, skips files already in the bucket with the same contents, and never deletes a local file.
+    - To check the move, run it once more without `--yes`. It should report `0 would be copied` and `0 missing from both places`. It compares contents by ETag, so on a bucket whose ETag is not the file's MD5 (with SSE-KMS encryption, for example) it lists every file that is still on local disk.
+    - Order: set the `MEDIA_S3_*` variables and copy, set `MEDIA_STORAGE=s3` and restart, then copy once more for files uploaded in between. Last, run [`purge_orphaned_attachments`](media-security.md#removing-orphaned-attachment-files) to remove objects for files deleted during the move.
+    - Last step: once the copy is verified and the files are backed up, remove the old `attachments/` from the media volume, or delete the kept PVC. The originals stay there after a move, and in `s3` mode deletes and the purge only touch the bucket, so a file deleted after the switch still exists on disk. This cannot be undone.
 - **`COMMENT_MAX_PER_CARD`, `CHECKLIST_MAX_ITEMS_PER_CARD`:** `0` turns a cap off. See [Comment and checklist limits](limits.md#comment-and-checklist-limits).
 - **`BOARD_EVENT_RETENTION_DAYS`:**
     - Nothing expires on its own: schedule `manage.py prune_board_events` (see [Scheduled Jobs](scheduled-jobs.md)) or the `board_events` table grows without bound.

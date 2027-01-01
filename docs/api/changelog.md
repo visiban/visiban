@@ -54,6 +54,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Velocity and cycle time:** summary and analytics fields keep their names but [count differently](../administration/upgrade/1.3-behavior.md).
 - **Stale cards:** age counts from column entry, so `is_stale` and stale counts can rise. A board's `staleness_threshold_days` of `0` is refused.
 - **WIP limits:** a column limit of `0` now means no limit and is stored as `null`.
+- **Attachments in a bucket:** when the operator turned this on and the bucket is unavailable, uploads, downloads and export or import with files answer `503` `storage_unavailable`. See [File storage unavailable](index.md#file-storage-unavailable-503).
 - **Cache-only sessions:** a cache outage answers `503` `session_unavailable` instead of `401`.
 - **Readiness:** when only Valkey is down, the probe answers `200` `{"status": "degraded"}` instead of `503`.
 - **WebSockets:** a refused handshake now delivers its close code, and a failed access re-check closes with `4503` instead of `1011`. See [WebSockets](websocket-connecting.md).

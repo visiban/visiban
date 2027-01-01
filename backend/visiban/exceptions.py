@@ -63,6 +63,20 @@ class CodedValidationError(APIException):
         super().__init__(detail={"code": code, "detail": detail}, code=code)
 
 
+class StorageUnavailable(APIException):
+    """503 for an attachment store that cannot be used (#1466).
+
+    The body is fixed: what went wrong is logged by ``visiban.media_storage`` as
+    a class and a code, and the bucket's own message never reaches a client.
+    """
+
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_code = "storage_unavailable"
+
+    def __init__(self, detail: str):
+        super().__init__(detail={"code": self.default_code, "detail": detail}, code=self.default_code)
+
+
 def api_exception_handler(exc, context):
     """DRF ``EXCEPTION_HANDLER``: Django's upload-limit errors become a JSON 400 (#2073).
 
@@ -79,9 +93,13 @@ def api_exception_handler(exc, context):
     Handling the exception here means Django's own ``response_for_exception``
     never sees it and so never logs it; the ``django.security.<Name>`` record is
     re-emitted (same logger, level and message) so alerting on it keeps working.
+
+    ``MediaStorageUnavailable`` (#1466) becomes a 503 here for the same reason:
+    upload, download, export with files and import with files all reach it.
     """
     # Local import: visiban.parsers imports nothing from here, but keep the
     # settings-time import graph (this module is loaded via REST_FRAMEWORK) light.
+    from visiban.media_storage import UNAVAILABLE_MESSAGE, MediaStorageUnavailable
     from visiban.parsers import UPLOAD_LIMIT_ERRORS
 
     if isinstance(exc, UPLOAD_LIMIT_ERRORS):
@@ -95,4 +113,6 @@ def api_exception_handler(exc, context):
         )
         # The message names the exceeded setting only, never request data.
         exc = ParseError(f"Request parse error - {exc}")
+    elif isinstance(exc, MediaStorageUnavailable):
+        exc = StorageUnavailable(UNAVAILABLE_MESSAGE)
     return drf_exception_handler(exc, context)

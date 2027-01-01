@@ -1,6 +1,6 @@
 # Keep attachments private, on disk or in a bucket
 
-Visiban validates every attachment before it's written to storage and serves downloads through an authenticated view, not a public file mount. Attachments are stored on a local or shared filesystem. Object storage is not built in, tested or supported.
+Visiban validates every attachment before it's written to storage and serves downloads through an authenticated view, not a public file mount. Attachments are stored on a local or shared filesystem, or, since 1.3, in an [S3-compatible bucket](#external-object-storage-s3-compatible) (not yet verified on a live service).
 
 **Why it matters:** attachments hold sensitive user content.
 
@@ -51,13 +51,15 @@ This applies to files stored by earlier releases too. The frontend also sets the
 
 ### Authenticated serving, not a bare static-file mount
 
-`/media/` is **not** a raw Nginx file mount, which would serve any attachment to anyone who guessed its URL. Every download is proxied through Django's `ServeMediaView`, which checks board membership before serving the file. It then hands off delivery one of two ways, controlled by `USE_X_ACCEL_REDIRECT`:
+`/media/` is **not** a raw Nginx file mount, which would serve any attachment to anyone who guessed its URL. Every download is proxied through Django's `ServeMediaView`, which checks board membership before serving the file. It then delivers the file in one of three ways. `MEDIA_STORAGE` and `USE_X_ACCEL_REDIRECT` control which:
 
-- **On** (production default): Django returns an `X-Accel-Redirect` header
+- **Bucket** (`MEDIA_STORAGE=s3`): Django reads the file from the bucket and
+  sends it. `USE_X_ACCEL_REDIRECT` is ignored.
+- **On** (local storage, production default): Django returns an `X-Accel-Redirect` header
   and Nginx streams the file itself from the internal-only
   `/protected-media/` location — no Python I/O in the transfer path, and that
   location rejects any request that doesn't come from Django's redirect.
-- **Off** (development default, and the Helm chart): Django streams the file
+- **Off** (local storage, development default and the Helm chart): Django streams the file
   body directly via `FileResponse`. Helm sets this because the frontend Nginx
   pod doesn't mount the media PVC; only the backend does. A `ReadWriteOnce`
   volume attaches to one node, so backend replicas on different nodes need a
@@ -67,13 +69,11 @@ A request that matches no real, permitted attachment gets `404` (never `403`), s
 
 ---
 
-## External object storage (S3, GCS, Azure Blob)
+## External object storage (S3-compatible)
 
-Visiban stores attachments on the local filesystem (`MEDIA_ROOT`) by default. There is no `django-storages` (or equivalent) dependency in the shipped image, and `STORAGES` in `backend/visiban/settings.py` is hardcoded to `FileSystemStorage`.
+Visiban stores attachments on the local filesystem (`MEDIA_ROOT`) by default. Since 1.3 you can keep them in an S3-compatible bucket with `MEDIA_STORAGE=s3` (see [Configuration](configuration-env-vars.md)). It is **not yet verified on a live service**, and no provider is listed as supported.
 
-**Yes, but:** object storage is not built in, tested or supported. See [Scaling → Attachment storage](../architecture/scaling.md#attachment-storage).
-
-The rest of this section is general bucket hardening, for reference only.
+Files still download through `/media/` with the same access check, and Visiban never gives out a bucket address or a presigned link. Protect the bucket too. Use one bucket per install: two installs on one bucket, a restored copy included, delete each other's files.
 
 ### Block public access
 
@@ -83,7 +83,6 @@ The rest of this section is general bucket hardening, for reference only.
 
 - **AWS S3:** Enable "Block all public access" on the bucket.
 - **Google Cloud Storage:** Do not grant `allUsers` or `allAuthenticatedUsers` any role on the bucket.
-- **Azure Blob:** Set the container's public access level to `Private`.
 
 ### Set a restrictive bucket policy
 
@@ -115,7 +114,7 @@ Do not add a permissive CORS policy to the bucket. If your infrastructure requir
 
 ### Enable server-side encryption
 
-Enable server-side encryption on the bucket with managed keys (SSE-S3 / Google-managed / Azure-managed) or customer-managed keys (SSE-KMS / CMEK), per your compliance requirements. Visiban requires no specific key type.
+Enable server-side encryption on the bucket with managed keys (SSE-S3 / Google-managed) or customer-managed keys (SSE-KMS / CMEK), per your compliance requirements. Visiban requires no specific key type. According to AWS documentation, a customer-managed KMS key also needs `kms:GenerateDataKey` to write and `kms:Decrypt` to read.
 
 ---
 
@@ -148,6 +147,8 @@ docker compose -f docker-compose.prod.yml exec backend python manage.py purge_or
 - Removal runs one file at a time after the delete commits, inside the request that deleted. On local storage that is quick. Deleting a board with thousands of attachments on slow network storage can take long enough to hit a proxy timeout even though the delete itself committed; any file not removed is picked up by the next run of this command.
 - Bulk database operations that fire no signals, such as `TRUNCATE` (which `seed_demo_data --reset-database` uses) or raw SQL deletes, leave their files behind; this command removes them.
 - With the default `FileSystemStorage` on a volume that is not shared between replicas, it sees only the files on the node it runs on. Run it on each node.
+
+**After a move to a bucket:** the original files stay on the media volume. With `MEDIA_STORAGE=s3`, deletes and this command only touch the bucket, so a file deleted after the switch still exists on disk. As the last step of the move, once the copy is verified and the files are backed up, remove the old `attachments/` from the volume, or delete the kept PVC. This cannot be undone.
 
 ---
 

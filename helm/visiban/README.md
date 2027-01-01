@@ -251,12 +251,64 @@ due-date or staleness notification is ever sent. See `scheduledJobs` in
 
 `backup.enabled=true` renders a CronJob that runs the repository's
 `scripts/backup.sh` (shipped as `files/backup.sh`) every day: a plain-SQL
-`pg_dump` plus a media archive, written to the `<fullname>-backup` PVC
+`pg_dump` plus a media archive (database only with [object storage](#object-storage)), written to the `<fullname>-backup` PVC
 (`<fullname>` is the release name if it contains `visiban`, otherwise
 `<release>-visiban`), with retention. **Off by default.** The media PVC and the backup PVC are annotated
 `helm.sh/resource-policy: keep`, so `helm uninstall` deletes neither. See
 `backup` in `values.yaml`, and
 <https://visiban.gitlab.io/visiban/administration/backup-and-restore/>.
+
+## Object storage
+
+New in 1.3. `backend.objectStorage` keeps card attachments in an S3-compatible bucket
+instead of on the media PVC. It is off by default. Downloads still go through Visiban, so
+clients never get a bucket URL. It is **not yet verified on a live service**, and no provider
+is listed as supported.
+
+- **Do not share a bucket.** Never point two installs, or a restored copy of one, at the same
+  bucket. A delete or a purge in one would remove the other's files.
+- **Visiban does not back up the bucket.** Turn on versioning and keep old versions at least
+  as long as your database backups. With object storage on, the backup CronJob saves the
+  database only.
+- **Access.** The identity needs `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on
+  `attachments/*`, and `s3:ListBucket` on the bucket. According to AWS documentation, a
+  customer-managed KMS key (SSE-KMS) also needs `kms:GenerateDataKey` to write and
+  `kms:Decrypt` to read. Block public access.
+- **Keys.** Put them in your own Secret and name it in `existingSecret`, or leave it empty
+  and set `backend.serviceAccountName` for workload identity (IRSA, EKS Pod Identity). The
+  chart takes no inline keys. Only the backend app container gets them.
+
+| Key | Default | Description |
+|---|---|---|
+| `backend.objectStorage.enabled` | `false` | Use the bucket (`MEDIA_STORAGE=s3`) |
+| `backend.objectStorage.bucket` | `""` | Bucket name |
+| `backend.objectStorage.region` | `""` | Required without `endpointUrl` |
+| `backend.objectStorage.endpointUrl` | `""` | Endpoint of a store that is not AWS |
+| `backend.objectStorage.existingSecret` | `""` | Secret with the access key; empty = AWS default credential chain |
+| `backend.objectStorage.accessKeyIdKey` | `access-key-id` | Key in that Secret |
+| `backend.objectStorage.secretAccessKeyKey` | `secret-access-key` | Key in that Secret |
+| `backend.serviceAccountName` | `""` | Existing ServiceAccount for the backend pod |
+
+To move an existing install:
+
+1. Set `bucket`, `region` or `endpointUrl`, and the credentials. Leave `enabled: false`. Upgrade.
+2. Copy the files. Without `--yes` this is a dry run, which still writes, reads and deletes
+   one small check object:
+
+   ```bash
+   kubectl exec -n visiban deploy/visiban-backend -c backend -- \
+     python manage.py copy_media_to_object_storage --yes
+   ```
+
+3. Set `enabled: true`, upgrade, and run the copy again to pick up files uploaded in between.
+4. Later, set `backend.mediaPersistence.enabled=false`. With `keepOnUninstall: true` (the
+   default) the claim is kept. With `false`, this upgrade **deletes** it.
+5. Once the copy is verified and the files are backed up, delete the kept claim. The originals
+   stay on it, and deletes and the purge now only touch the bucket, so a file deleted after the
+   switch still exists there. This cannot be undone.
+
+More than one backend replica needs object storage on and the media PVC off, or a
+`ReadWriteMany` claim.
 
 ## NetworkPolicies
 

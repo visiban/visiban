@@ -45,6 +45,7 @@ from visiban.cache_outage import CACHE_OUTAGE_ERRORS, log_cache_outage
 from visiban.client_disconnect import disconnect_signal
 from visiban.colors import normalize_hex_color
 from visiban.import_limits import native_import_max_bytes
+from visiban.media_storage import MediaStorageUnavailable
 from visiban.parsers import LimitedMultiPartParser
 
 
@@ -415,6 +416,10 @@ def _attachment_export_entry(att, with_files, files):
                     while chunk := fh.read(65536):
                         digest.update(chunk)
                 sha = digest.hexdigest()
+        except MediaStorageUnavailable:
+            # The bucket is down, not this file gone (#1466): a 503 before the
+            # first byte, never an archive that quietly leaves files out.
+            raise
         except OSError:
             logger.warning("Export with files: attachment %s has no readable stored file; not carried", att.pk)
         else:

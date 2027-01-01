@@ -158,7 +158,7 @@ This page used to hold every architecture decision in one running log. Since #13
 
 ## Object storage for attachments
 
-[ADR 0035](../adr/0035-object-storage-media-backend.md) (Proposed)
+[ADR 0035](../adr/0035-object-storage-media-backend.md)
 
 ## Container base images
 

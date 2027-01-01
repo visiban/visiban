@@ -217,6 +217,8 @@ A previous 1.x release runs on the newer schema, so reversing migrations is opti
 
 **If you need those deletes,** restore the backup you took before the upgrade. It loses everything written since.
 
+**If you use `MEDIA_STORAGE=s3`,** 1.2.0 has no `MEDIA_STORAGE` setting and reads attachments from disk only. Before you switch back, copy `attachments/` from the bucket into `MEDIA_ROOT`, with the same paths, owned by UID 1001. Otherwise files uploaded to the bucket return `404`.
+
 ### Reversible vs. irreversible migrations
 
 Not all migrations can be safely reversed.

@@ -140,6 +140,7 @@ A refusal returns `{"detail": "...", "code": "<code>"}`. `400` unless noted.
 | `board_storage_quota_exceeded`, `instance_storage_quota_exceeded` | The files would exceed the board or instance [storage budget](../administration/limits-attachments.md#storage-budgets). A file attached to several cards counts once for each card, although one copy is stored, so the charge can be larger than the archive's files. |
 | `import_daily_limit` | The importer's rolling 24-hour `IMPORT_USER_DAILY_BYTES` allowance is used up |
 | `import_busy` | `429 Too Many Requests` with `Retry-After: 60`: the instance already runs its maximum of concurrent archive imports. |
+| `storage_unavailable` | `503 Service Unavailable`: the server keeps files in a bucket and [file storage is unavailable](index.md#file-storage-unavailable-503). |
 
 **Yes, but:**
 

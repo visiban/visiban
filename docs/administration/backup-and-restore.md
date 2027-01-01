@@ -13,10 +13,22 @@ Schedule `scripts/backup.sh` (Docker Compose) or the chart's backup CronJob (Kub
 |---|---|---|
 | Database: boards, cards, movement history, users, settings | PostgreSQL (`pgdata` volume, or the chart's PostgreSQL PVC, or your managed database) | Yes: `database.sql.gz` |
 | Media: card attachments, avatars | `MEDIA_ROOT`, `/app/media` in the backend container (`mediafiles` volume, or the `<fullname>-media` PVC, where [`<fullname>`](upgrade.md#restoring-from-backup) is the chart's name prefix) | Yes: `media.tar.gz` |
+| Attachments with object storage (`MEDIA_STORAGE=s3`) <span class="vb-version" title="Added in 1.3">1.3+</span> | Your S3-compatible bucket | **No.** See [Object storage](#object-storage) |
 | Secrets: `DJANGO_SECRET_KEY`, `VISIBAN_SECRET_ENCRYPTION_KEY`, `DB_PASSWORD`, `REDIS_PASSWORD`, OAuth client secrets | `.env` (Compose) or your Kubernetes Secrets / `values.secret.yaml` | **No.** Copy them yourself, separately |
 | Valkey | tmpfs, in memory | Not needed: it holds only the real-time layer and a cache |
 
 **Watch out: the secrets matter.** Stored SMTP passwords and webhook secrets are encrypted with `VISIBAN_SECRET_ENCRYPTION_KEY`, or with a key derived from `DJANGO_SECRET_KEY` when that is unset. Restore a database with a different key and those values can't be decrypted; you must re-enter them. Keep the `.env` or Secret copy apart from the backups, in a password manager or secret store: it is what lets someone read them.
+
+## Object storage
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+With `MEDIA_STORAGE=s3`, a backup set holds the database only. It has no `media.tar.gz`, and its `MANIFEST` says `media_included=no`. Host mode reads `MEDIA_STORAGE` from the Compose `.env`, or from the shell when `.env` does not set it. On Helm, the backup CronJob mounts no media volume.
+
+- **Visiban does not back up the bucket.** Turn on bucket versioning, and keep old versions at least as long as you keep database backups. A restored database refers to files that may have been deleted since.
+- **Never point two installs, or a restored copy, at one bucket.** A delete or an orphan purge in one removes the other's files. Give a copy its own bucket and copy the objects into it first.
+- **Restore** a database-only set with `--skip-media`. On Helm, add `"--skip-media"` to the restore pod's `command`, and if the media PVC is off, remove its `media` volume and mount from the pod. See [Restore on Kubernetes](#restore-on-kubernetes).
+- **A set taken before the switch** contains `media.tar.gz`. `scripts/restore.sh` unpacks it to the media volume, where an `s3` install does not see it. After restoring such a set, run `python manage.py copy_media_to_object_storage --yes` in the backend. On Helm, the restore pod and the backend both need the media volume mounted for this.
 
 ## What a backup is
 
@@ -138,7 +150,7 @@ Each run is a Job that runs the chart's copy of `scripts/backup.sh` in a `postgr
 
     `pg_dump` refuses a newer server, and a dump written by a newer `pg_dump` is not guaranteed to load into an older server: the restore runs with `ON_ERROR_STOP=1`, so one statement the older server rejects rolls the whole restore back.
 - With `networkPolicy.enabled`, the backup pod (`app.kubernetes.io/component: backup`) is already allowed to reach the bundled PostgreSQL.
-- Set `backup.includeMedia: false` when `backend.mediaPersistence.enabled` is false; there is no media volume to read.
+- Set `backup.includeMedia: false` when `backend.mediaPersistence.enabled` is false; there is no media volume to read. With [object storage](#object-storage) enabled the run is already database only.
 - The backups live on a PVC in the same cluster. Copy them off-cluster, for example with a CronJob of your own that mounts the backup PVC and runs `rclone`.
 
 ### Restore on Kubernetes
