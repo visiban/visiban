@@ -518,6 +518,7 @@ access described in Rule 2.
 - The notice is `accounts/no_password_notices.py` `notify_primary_of_address_change`, deferred with `on_commit`. It is skipped when the confirmation moved `User.email`, since the previous-address notice below reaches that mailbox.
 - It applies in every `EMAIL_VERIFICATION` mode (`accounts/tests/test_no_password_account_notices.py`).
 - The reset gate (`accounts/forms.py` `_ResetLinkGateMixin`) is the same in every `EMAIL_VERIFICATION` mode: reset mail goes only to `User.email`, confirmed or not, or to an address confirmed on the account, compared without regard to letter case. `EMAIL_VERIFICATION=none` installs therefore keep password reset (`accounts/tests/test_email_change_reauth.py`, `accounts/tests/test_password_reset_addresses.py`).
+- A reset mail that can't be sent is logged by exception class only, and the request answers as it does for an address no account uses (`_reset_mail_failure_logged`).
 
 **Account email change:** the `/accounts/email/` page.
 

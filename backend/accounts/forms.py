@@ -1,3 +1,6 @@
+import contextlib
+import logging
+
 from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -12,6 +15,22 @@ from . import credentials
 from .social_connect import PROVIDER_LABELS
 from .no_password_notices import mark_reset_notice_handled
 from .tokens import AddressBoundTokenGenerator
+
+logger = logging.getLogger(__name__)
+
+
+@contextlib.contextmanager
+def _reset_mail_failure_logged():
+    """Log a failed reset mail instead of failing the request.
+
+    Only an account that gets mail can hit a send error, so letting it through
+    would make that answer differ from the one for an unknown address. Only the
+    class is logged: an error's text can carry the address.
+    """
+    try:
+        yield
+    except Exception as exc:  # noqa: BLE001 - every send failure answers alike
+        logger.warning("password_reset.mail_failed exc=%s", type(exc).__name__)
 
 
 def _frontend_url_generator(request, user, temp_key: str) -> str:
@@ -313,11 +332,12 @@ class _ResetLinkGateMixin:
                     for sa in user.socialaccount_set.all()
                 ]
                 provider_label = provider_names[0] if provider_names else "your social account"
-                adapter.send_mail(
-                    "account/email/password_reset_no_password",
-                    recipient,
-                    {"user": user, "provider": provider_label},
-                )
+                with _reset_mail_failure_logged():
+                    adapter.send_mail(
+                        "account/email/password_reset_no_password",
+                        recipient,
+                        {"user": user, "provider": provider_label},
+                    )
         return link_users
 
 
@@ -341,7 +361,8 @@ class VisibanPasswordResetForm(_ResetLinkGateMixin, AllAuthPasswordResetForm):
                 self.cleaned_data["email"] = recipient
                 # Overrides the default_token_generator dj-rest-auth passes in (#1337).
                 kwargs["token_generator"] = AddressBoundTokenGenerator(recipient)
-                super().save(request, **kwargs)
+                with _reset_mail_failure_logged():
+                    super().save(request, **kwargs)
         finally:
             self.users = original_users
             self.cleaned_data["email"] = email
@@ -366,7 +387,9 @@ class VisibanResetPasswordForm(_ResetLinkGateMixin, ResetPasswordForm):
         original_users = self.users
         if not original_users:
             # Nobody to mail: allauth's "no account with this address" notice.
-            return super().save(request, **kwargs)
+            with _reset_mail_failure_logged():
+                super().save(request, **kwargs)
+            return email
         # If every matching account got the alternate email, nothing is left
         # to send, and allauth's unknown-account mail must not go out.
         try:
@@ -374,7 +397,8 @@ class VisibanResetPasswordForm(_ResetLinkGateMixin, ResetPasswordForm):
                 self.users = [user]
                 self.cleaned_data["email"] = recipient
                 kwargs["token_generator"] = AddressBoundTokenGenerator(recipient)  # #1337
-                super().save(request, **kwargs)
+                with _reset_mail_failure_logged():
+                    super().save(request, **kwargs)
         finally:
             self.users = original_users
             self.cleaned_data["email"] = email

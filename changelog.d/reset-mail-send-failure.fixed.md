@@ -1,0 +1,1 @@
+- Asking for a password reset now answers the same way when outbound mail isn't set up or the mail server refuses the message. The failure is written to the server log.
