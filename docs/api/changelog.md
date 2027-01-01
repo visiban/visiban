@@ -65,6 +65,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Reactivated accounts:** a session from before the deactivation stays signed out (`401`). The user signs in again.
 - **Subgroups:** moving a board out of one needs admin of a group that stays above the board, or of the top-level group when none does, as moving the subgroup does. Deleting one needs admin of the top-level group while it holds boards, else of any group above it. Otherwise `403`. See [Delete a group](group-crud.md#delete-apiv1groupsid) and [move-group](board-settings.md#post-apiv1boardsidmove-group).
 - **Public share links:** creating or rotating one (`POST /api/v1/boards/{id}/share/`) needs a signed-in browser session. A token gets `403` `session_required`; it can still turn a link off with `DELETE`. See [Board sharing](board-members.md#board-sharing).
+- **Invites:** creating or emailing a board, group or site invite with a scoped access token needs `read` as well as `write` (and `admin` for a site invite). Revoking one is unchanged. See [Scopes](auth-tokens.md#scopes).
 - **Browsers on another origin:** can read `Content-Disposition` and `Retry-After`.
 - **Change feed:** answers `410 cursor_expired`, not an empty page, when events you could have read were pruned.
 - **Invite-link list:** `GET /api/v1/admin/invite-links/` returns only the 50 most recent past links, plus every pending one.

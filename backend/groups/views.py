@@ -15,7 +15,7 @@ from rest_framework import serializers as drf_serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated, AllowAny
 
-from accounts.permissions import TokenHasScope
+from accounts.permissions import INVITE_CREATE_SCOPES, TokenHasScope
 from visiban.authorization import invite_creator_is_valid, principal_is_active
 from visiban.pagination import OffsetCountPagination
 from visiban.permissions import MustNotHavePendingPasswordChange, MustNotHavePendingUsernameChange
@@ -812,6 +812,8 @@ class GroupViewSet(viewsets.ModelViewSet):
         MustNotHavePendingUsernameChange,
         TokenHasScope,
     ]
+    # Lets an action below ask a scoped token for more (``TokenHasScope``).
+    required_scopes = ()
     serializer_class = GroupSerializer
 
     def get_serializer_class(self):
@@ -2776,7 +2778,10 @@ class GroupViewSet(viewsets.ModelViewSet):
     )
     # pagination_class=None (#1359 sweep): GET returns the full link list as a
     # bare array, never paginated — same envelope drift as saved-filters.
-    @action(detail=True, methods=["get", "post"], url_path="invite-links", pagination_class=None)
+    @action(
+        detail=True, methods=["get", "post"], url_path="invite-links", pagination_class=None,
+        required_scopes=INVITE_CREATE_SCOPES,
+    )
     def invite_links(self, request, pk=None):
         group = self.get_object()
         _require_group_admin(request.user, group)
@@ -2882,7 +2887,10 @@ class GroupViewSet(viewsets.ModelViewSet):
             502: InviteEmailErrorSerializer,
         },
     )
-    @action(detail=True, methods=["post"], url_path="invite-links/send")
+    @action(
+        detail=True, methods=["post"], url_path="invite-links/send",
+        required_scopes=INVITE_CREATE_SCOPES,
+    )
     def invite_link_send(self, request, pk=None):
         """Mint a single-use link and email it to one address (#731).
 

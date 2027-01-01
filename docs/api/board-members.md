@@ -174,6 +174,8 @@ The second invite was sent by an account that has since been deleted, so it list
 ### `POST /api/v1/boards/{id}/invite-links/`
 Create a **shareable invite link** (`delivery: "link"`). Requires board admin, with the list's permission matrix: `403` for a caller who can see the board but is not a board admin, `404` for a missing board or no access, `401` unauthenticated.
 
+*Changed in 1.3.* A *scoped* access token needs `read` as well as `write`; without it the answer is `403`. Revoking still needs only `write`. See [Scopes](auth-tokens.md#scopes).
+
 **Request** `{ "role": "viewer", "expiry_days": 7, "single_use": false, "name": "Contractors" }`
 
 | Field | Required | Description |
@@ -264,6 +266,8 @@ A multi-use link increments `use_count` once per person who redeems it and never
 
 ### `POST /api/v1/boards/{id}/invite-links/send/`
 Email one invite. Requires board admin. Same contract as the [group send endpoint](groups.md): the response is identical whether the address belongs to a member, another user, or nobody, and the email is always sent.
+
+*Changed in 1.3.* A *scoped* access token needs `read` as well as `write`; without it the answer is `403`. Revoking still needs only `write`. See [Scopes](auth-tokens.md#scopes).
 
 **Request** `{ "email": "sam@example.com", "role": "collaborator", "expiry_days": 30 }`
 

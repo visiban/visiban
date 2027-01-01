@@ -362,8 +362,14 @@ bounds how long a leaked link is useful.
 
 **Changing an existing link:** the group routes are `GET`/`POST` `invite-links/` and `DELETE` `invite-links/{link_id}/`, and the board routes are the same; `PATCH` and `PUT` answer `405`. Neither model is registered in the Django admin.
 
+**Creating an invite with a scoped access token:**
+
+- Creating or emailing a board, group or site invite needs `read` on top of the `write` (site: and `admin`) the route already asks for.
+- The six `POST` routes declare `required_scopes = INVITE_CREATE_SCOPES` (`accounts/permissions.py`), enforced by `TokenHasScope`. A new route that creates an invite must declare it too.
+- Revoking an invite needs no `read`. Sessions, the login API token and tokens without scopes are unchanged (`accounts/tests/test_invite_create_scopes.py`).
+
 Site invite links (`accounts/admin_views.py` `InviteLinkCreateSerializer`) are
-not covered: they grant no board or group role, only registration, and only a
+not covered by the role and expiry rules: they grant no board or group role, only registration, and only a
 site admin creates them.
 
 Coverage:

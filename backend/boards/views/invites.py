@@ -27,7 +27,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.permissions import TokenHasScope
+from accounts.permissions import INVITE_CREATE_SCOPES, TokenHasScope
 from groups.views import JoinGroupRateThrottle
 from visiban.authorization import invite_creator_is_valid
 from visiban.invite_email import InviteEmailBadRequestSerializer, InviteEmailErrorSerializer
@@ -87,6 +87,9 @@ def _require_board_admin(pk, user):
 class BoardInviteLinksMixin:
     """Invite endpoints for ``BoardViewSet`` (#1444)."""
 
+    # Lets an action below ask a scoped token for more (``TokenHasScope``).
+    required_scopes = ()
+
     @extend_schema(
         summary="List a board's invites",
         description=(
@@ -113,7 +116,10 @@ class BoardInviteLinksMixin:
         },
     )
     # pagination_class=None: a bare array, like the group invite list (#1359).
-    @action(detail=True, methods=["get", "post"], url_path="invite-links", pagination_class=None)
+    @action(
+        detail=True, methods=["get", "post"], url_path="invite-links", pagination_class=None,
+        required_scopes=INVITE_CREATE_SCOPES,
+    )
     def invite_links(self, request, pk=None):
         board = _require_board_admin(pk, request.user)
         if request.method == "POST":
@@ -209,7 +215,10 @@ class BoardInviteLinksMixin:
             502: InviteEmailErrorSerializer,
         },
     )
-    @action(detail=True, methods=["post"], url_path="invite-links/send")
+    @action(
+        detail=True, methods=["post"], url_path="invite-links/send",
+        required_scopes=INVITE_CREATE_SCOPES,
+    )
     def invite_link_send(self, request, pk=None):
         """Mint a single-use invite and email it to one address.
 
