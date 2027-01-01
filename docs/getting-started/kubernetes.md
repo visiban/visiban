@@ -406,7 +406,8 @@ runs without persistence by default. The values it reads:
     `networkPolicy.enabled` both off (the chart defaults), every pod in the
     cluster can. Turn on at least one of the two, and both on a shared cluster.
     Since 1.2.1 the notes printed by `helm install` and `helm upgrade` warn
-    until you do.
+    until you do. Since 1.2.2 they also end with a security warning until
+    `networkPolicy.enabled` is on.
 
 By default the bundled Valkey has no password, so that upgrading an existing
 install changes nothing. Access to it is restricted only

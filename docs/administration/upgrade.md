@@ -371,8 +371,11 @@ These notes also apply when you upgrade straight from 1.2.0 or earlier to 1.2.2.
 !!! warning "Helm: turn on network policies and a Valkey password"
     The chart defaults do not change, so nothing happens on its own. With them, every pod in the cluster can reach the release. Set `networkPolicy.enabled=true` (it needs a CNI that enforces NetworkPolicy; first check that nothing but your ingress controller connects to the release) and give the bundled Valkey a password with `valkey.auth.enabled=true` and `valkey.auth.existingSecret`. The notes of `helm upgrade` end with a security warning while network policies are off. Compose installs need no change.
 
+!!! warning "Attachment downloads are not cached"
+    Since 1.2.2 every `/media/` response carries `Cache-Control: private, no-store`. If a proxy or CDN in front of Visiban caches `/media/`, turn that off and clear its stored copies.
+
 !!! note "CSV import limits labels and total rows"
-    Since 1.2.2 a CSV import is refused when the file names more than 1,000 distinct labels or would write more than 50,000 rows in total, as a JSON import already is. A board's own export is affected only if it averages about 90 or more labels and custom field values per card at the 500-card limit.
+    Since 1.2.2 a CSV import is refused when the file names more than 1,000 distinct labels or would write more than 50,000 rows in total, as a JSON import already is. A board's own export is affected only if its cards use more than 1,000 different labels, or it averages about 90 or more labels and custom field values per card at the 500-card limit.
 
 !!! warning "The API answers in JSON only"
     Since 1.2.2 the browsable HTML view of API endpoints is gone. A request whose `Accept` header allows only `text/html` gets `406 Not Acceptable`, and `?format=api` gets `404 Not Found` (board export still returns CSV for it). A browser that opens an API URL sees JSON. A script that sends `Accept: text/html` should send `application/json` or `*/*`.
