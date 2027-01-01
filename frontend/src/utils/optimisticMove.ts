@@ -1,4 +1,5 @@
 import type { Card, Column } from "../types";
+import { isStaleCard } from "./cardVersion";
 
 /**
  * What a card looked like before the moves this tab is still waiting on, kept
@@ -23,8 +24,8 @@ type Place = Pick<Card, "column" | "swimlane" | "position" | "column_entered_at"
 interface Unconfirmed {
   /** Set on a card drawn where a move put it: the latest such move, and the place the server last confirmed. */
   pending?: { move: number; confirmed: Place };
-  /** Ids of the cards whose reorder moved this one down a slot, one entry per slot. */
-  shiftedBy: readonly number[];
+  /** The unanswered reorders of other cards that moved this one down a slot, one entry per slot. */
+  shiftedBy: readonly { cardId: number; move: number }[];
 }
 
 type MarkedCard = Card & { [UNCONFIRMED]?: Unconfirmed };
@@ -125,14 +126,14 @@ export function markMove(cards: Card[], drawn: Card[], cardId: number, move: num
     if (c.id === cardId) return withMark(c, { pending: { move, confirmed: confirmedPlace(before) }, shiftedBy: [] });
     if (c.position === before.position) return c;
     const mark = markOf(before);
-    return withMark(c, { ...mark, shiftedBy: [...(mark?.shiftedBy ?? []), cardId] });
+    return withMark(c, { ...mark, shiftedBy: [...(mark?.shiftedBy ?? []), { cardId, move }] });
   });
 }
 
 /** `card` without the slots a reorder of `cardId` moved it down. */
 function unshifted(card: Card, cardId: number): Card {
   const mark = markOf(card);
-  const rest = mark?.shiftedBy.filter((id) => id !== cardId);
+  const rest = mark?.shiftedBy.filter((s) => s.cardId !== cardId);
   if (!mark || !rest || rest.length === mark.shiftedBy.length) return card;
   return withMark({ ...card, position: card.position - (mark.shiftedBy.length - rest.length) }, { ...mark, shiftedBy: rest });
 }
@@ -172,13 +173,43 @@ export function failMove(cards: Card[], cardId: number, move: number): Card[] {
   return markMove(out, reorderWithinCellOptimistically(out, cardId, moved.position), cardId, later.move);
 }
 
-/** Accept the slots `cardId`'s reorders gave its siblings, once all its moves have settled and the last succeeded. */
-export function settleShifts(cards: Card[], cardId: number): Card[] {
-  if (!cards.some((c) => markOf(c)?.shiftedBy.includes(cardId))) return cards;
-  return cards.map((c) => {
+/**
+ * Apply the server's `answer` to move number `move`, which went through.
+ * `replace` puts the answer on the board unless a newer copy is there (#1969).
+ *
+ * The siblings take the slots the server gave them. When the answer is news,
+ * that is this move applied to the confirmed order, without what any other
+ * unanswered move of the card drew. Otherwise the move's own frame came first
+ * and set every slot the server changed: what other moves drew on top of it is
+ * undone, and slots only this move drew stand.
+ */
+export function landMove(cards: Card[], answer: Card, move: number, replace: (cards: Card[]) => Card[]): Card[] {
+  const stored = cards.find((c) => c.id === answer.id);
+  if (!stored) return cards;
+  const from = confirmedPlace(stored);
+  if (isStaleCard(stored, answer)) {
+    const landed = replace(cards.map((c) => unshifted(c, answer.id)));
+    if (!sameCell(from, answer)) return landed;
+    // The answer's own position stands, even where this tab would clamp it.
+    return reorderWithinCellOptimistically(landed, answer.id, answer.position).map((c, i) => (c.id === answer.id ? landed[i] : c));
+  }
+  const shifts = cards.flatMap((c) => markOf(c)?.shiftedBy.filter((s) => s.cardId === answer.id) ?? []);
+  const settled = shifts.length === 0 ? cards : cards.map((c) => {
     const mark = markOf(c);
-    if (!mark?.shiftedBy.includes(cardId)) return c;
-    return withMark(c, { ...mark, shiftedBy: mark.shiftedBy.filter((id) => id !== cardId) });
+    if (!mark || shifts.some((s) => s.move !== move)) return unshifted(c, answer.id);
+    return withMark(c, { ...mark, shiftedBy: mark.shiftedBy.filter((s) => s.cardId !== answer.id) });
+  });
+  const landed = replace(settled);
+  const pending = markOf(stored)?.pending;
+  if (!pending || !isStaleCard(answer, stored)) return landed;
+  // Only a sub-column edit made the stored copy newer (a full copy has no mark),
+  // so the answer's place is confirmed, with the sub-column the edit gave it.
+  const confirmed = { ...placeOf(answer), gates_passed: from.gates_passed };
+  return landed.map((c) => {
+    if (c.id !== answer.id) return c;
+    return pending.move === move
+      ? withMark({ ...c, ...confirmed }, undefined)
+      : withMark(c, { shiftedBy: [], ...markOf(c), pending: { ...pending, confirmed } });
   });
 }
 
@@ -193,9 +224,10 @@ export function atServerPosition(card: Card, position: number): Card {
   if (!mark.pending) return withMark({ ...card, position }, undefined);
   const confirmed = { ...mark.pending.confirmed, position };
   const pending = { ...mark.pending, confirmed };
-  return sameCell(card, confirmed)
-    ? withMark({ ...card, position }, { pending, shiftedBy: [] })
-    : withMark(card, { ...mark, pending });
+  const known = mark.pending.confirmed.position === position;
+  if (!sameCell(card, confirmed)) return known ? card : withMark(card, { ...mark, pending });
+  if (known && card.position === position && mark.shiftedBy.length === 0) return card;
+  return withMark({ ...card, position }, { pending, shiftedBy: [] });
 }
 
 /**

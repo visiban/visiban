@@ -15,7 +15,7 @@ import { appendPosition } from "../utils/cardsByCell";
 import { isStaleCard } from "../utils/cardVersion";
 import {
   atRemappedGate, atServerPosition, confirmedPlace, failMove, keepStoredPlace, markMove, placeCardOptimistically,
-  reorderWithinCellOptimistically, settleShifts,
+  reorderWithinCellOptimistically, landMove,
 } from "../utils/optimisticMove";
 import { swimlaneForRole } from "../utils/swimlaneMerge";
 import { mergeHealthSource } from "../utils/healthStatus";
@@ -661,24 +661,6 @@ function upsertById<T extends { id: number }>(items: T[], item: T): T[] {
     : [...items, item];
 }
 
-/** The moves this tab has sent and not heard back about (#3715): a number for each, and how many per card. */
-interface MovesInFlight { last: number; perCard: Map<number, number> }
-
-/** Number a move of `cardId` that is about to be sent. */
-function beginMove(moves: MovesInFlight, cardId: number): number {
-  moves.perCard.set(cardId, (moves.perCard.get(cardId) ?? 0) + 1);
-  moves.last += 1;
-  return moves.last;
-}
-
-/** Count a settled move of `cardId`; true when no other move of it is in flight. */
-function endMove(moves: MovesInFlight, cardId: number): boolean {
-  const left = (moves.perCard.get(cardId) ?? 1) - 1;
-  if (left > 0) moves.perCard.set(cardId, left);
-  else moves.perCard.delete(cardId);
-  return left <= 0;
-}
-
 export function useBoard() {
   const { id } = useParams<{ id: string }>();
   const boardId = Number(id);
@@ -731,7 +713,9 @@ export function useBoard() {
   const pendingMoveRef = useRef(pendingMove);
   pendingMoveRef.current = pendingMove;
 
-  const movesRef = useRef<MovesInFlight>({ last: 0, perCard: new Map() });
+  // The number of the latest card move this tab sent, so a failure can tell
+  // whether a later move of the card is the one on screen (#3715).
+  const lastMoveRef = useRef(0);
 
   // Request-sequence guard (#1463): overlapping fetches (visibility + reconnect
   // resync, or a manual reload) can resolve out of order, so only the most
@@ -1016,7 +1000,7 @@ export function useBoard() {
     const append = position >= appendPosition(otherCardsInCell(boardRef.current.cards, { cardId, columnId, swimlaneId }));
     const movedAt = new Date().toISOString();
     const sameCell = before !== undefined && before.column === columnId && before.swimlane === swimlaneId;
-    const move = beginMove(movesRef.current, cardId);
+    const move = ++lastMoveRef.current;
     setBoard((b) => {
       if (!b) return b;
       const drawn = sameCell
@@ -1045,14 +1029,15 @@ export function useBoard() {
       // A socket frame for a later change (a remote edit, or another move) can
       // arrive before this response; keep that newer copy (#1969).
       const touches = fetchTouchesRef.current;
-      const lastOne = endMove(movesRef.current, cardId);
       setBoard((b) => {
         if (!b) return b;
-        const replaced = replaceCardUnlessStale(b.cards, card);
-        // Recorded only when applied: a copy #1969 dropped as stale must not
-        // protect the card from the snapshot (#2038).
-        if (replaced !== b.cards) touches?.written.add(card.id);
-        const cards = lastOne ? settleShifts(replaced, cardId) : replaced;
+        const cards = landMove(b.cards, card, move, (current) => {
+          const replaced = replaceCardUnlessStale(current, card);
+          // Recorded only when applied: a copy #1969 dropped as stale must not
+          // protect the card from the snapshot (#2038).
+          if (replaced !== current) touches?.written.add(card.id);
+          return replaced;
+        });
         return cards === b.cards ? b : { ...b, cards };
       });
       // A stale "Move failed" / limit toast must not outlive a later success (#1761).
@@ -1062,7 +1047,6 @@ export function useBoard() {
       return { ok: true };
     } catch (err: unknown) {
       // Roll back the optimistic update, leaving frames that landed meanwhile.
-      endMove(movesRef.current, cardId);
       setBoard((b) => {
         if (!b) return b;
         const cards = failMove(b.cards, cardId, move);
@@ -1152,7 +1136,7 @@ export function useBoard() {
 
     const before = boardRef.current.cards.find((c) => c.id === cardId);
     const movedAt = new Date().toISOString();
-    const moveNumber = beginMove(movesRef.current, cardId);
+    const moveNumber = ++lastMoveRef.current;
     setBoard((b) => {
       if (!b) return b;
       const drawn = b.cards.map((c) =>
@@ -1172,14 +1156,15 @@ export function useBoard() {
       // A socket frame for a later change (a remote edit, or another move) can
       // arrive before this response; keep that newer copy (#1969).
       const touches = fetchTouchesRef.current;
-      const lastOne = endMove(movesRef.current, cardId);
       setBoard((b) => {
         if (!b) return b;
-        const replaced = replaceCardUnlessStale(b.cards, card);
-        // Recorded only when applied: a copy #1969 dropped as stale must not
-        // protect the card from the snapshot (#2038).
-        if (replaced !== b.cards) touches?.written.add(card.id);
-        const cards = lastOne ? settleShifts(replaced, cardId) : replaced;
+        const cards = landMove(b.cards, card, moveNumber, (current) => {
+          const replaced = replaceCardUnlessStale(current, card);
+          // Recorded only when applied: a copy #1969 dropped as stale must not
+          // protect the card from the snapshot (#2038).
+          if (replaced !== current) touches?.written.add(card.id);
+          return replaced;
+        });
         return cards === b.cards ? b : { ...b, cards };
       });
       // Only the refusal this move answered: a newer one stays.
@@ -1187,7 +1172,6 @@ export function useBoard() {
       announceEntryWarning(cardId, columnId, entryUnmet);
       return { ok: true };
     } catch (err: unknown) {
-      endMove(movesRef.current, cardId);
       setBoard((b) => {
         if (!b) return b;
         const cards = failMove(b.cards, cardId, moveNumber);

@@ -199,8 +199,8 @@ empty state. Rules:
   is not when the card entered its column. Card staleness uses `column_entered_at` too (#2913, § Card
   aging ramp); the visit rules are the *Flow metric definitions* ADR's, computed on the
   server. A client-side move has to keep the field true until the response lands, which is
-  why `useBoard` writes it in two places and no others: `placeCardOptimistically` sets it
-  for the move, and `rollbackMovedCard` restores it if the move fails. A column leaving
+  why `utils/optimisticMove.ts` writes it in two places and no others: `placeCardOptimistically`
+  sets it for the move, and `failMove` restores the last confirmed value if the move fails. A column leaving
   done needs a re-read, since its cards have no time yet; `BoardView` routes that through
   the drag-deferred resync (#1463), never a bare `silentReload()`.
 - **A cell tint or z-order change needs a browser check in both themes before merge.**

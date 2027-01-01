@@ -2751,6 +2751,11 @@ describe('useBoard — stale card versions (#1969)', () => {
         const move = start(result, (r) => r.moveCard(100, 11, 20, 1))
         act(() => { result.current.updateCard(other(2), [{ id: 100, position: 5, version: 1 }], 7) })
         expect(at(result)).toMatchObject({ column: 11, position: 1 })
+        // The same slot again changes nothing.
+        const board = result.current.board!.cards
+        act(() => { result.current.updateCard(other(1), [{ id: 100, position: 5, version: 1 }]) })
+        act(() => { result.current.updateCard(other(2), [{ id: 100, position: 5, version: 1 }], 8) })
+        expect(at(result)).toBe(board.find((c) => c.id === 100))
         await move.fail()
         expect(at(result)).toMatchObject({ column: 10, position: 5 })
       })
@@ -2841,6 +2846,50 @@ describe('useBoard — stale card versions (#1969)', () => {
           expect(order(result)).toEqual([[100, 0], [1, 1], [3, 3]])
         })
 
+        // No card.moved frame in these: a socket that is down or late.
+        it('the first succeeds and the second fails: the slots the first was given stand', async () => {
+          for (const next of [later, (r: ReturnType<typeof useBoard>) => r.moveCard(100, 11, 20, 0)]) {
+            const { result, unmount } = await renderCards(cell())
+            const first = start(result, earlier)
+            const second = start(result, next)
+            await first.succeed(stored(2, { position: 0 }))
+            await second.fail()
+            expect(order(result)).toEqual([[100, 0], [1, 1], [3, 3]])
+            unmount()
+          }
+        })
+
+        it('the second fails before the first succeeds: the first is drawn again with its slots', async () => {
+          const { result } = await renderCards(cell())
+          const first = start(result, earlier)
+          const second = start(result, later)
+          await second.fail()
+          expect(order(result)).toEqual(settled)
+          await first.succeed(stored(2, { position: 0 }))
+          expect(order(result)).toEqual([[100, 0], [1, 1], [3, 3]])
+        })
+
+        it('the second succeeds before the first fails: only the second\'s slots remain', async () => {
+          const { result } = await renderCards(cell())
+          const first = start(result, earlier)
+          const second = start(result, later)
+          await second.succeed(stored(2, { position: 1 }))
+          await first.fail()
+          expect(order(result)).toEqual([[1, 0], [100, 1], [3, 3]])
+        })
+
+        it('an answer after its own frame, or one at the same version, changes no slot', async () => {
+          const { result } = await renderCards(cell())
+          const framed = start(result, earlier)
+          act(() => { result.current.updateCard(stored(2, { position: 0 }), [{ id: 1, position: 1, version: 1 }, { id: 3, position: 3, version: 1 }], 9) })
+          const before = result.current.board!.cards
+          await framed.succeed(stored(2, { position: 0 }))
+          expect(order(result)).toEqual([[100, 0], [1, 1], [3, 3]])
+          expect(at(result, 3)).toBe(before.find((c) => c.id === 3))
+          await start(result, (r) => r.moveCard(100, 10, 20, 1)).succeed(stored(2, { position: 1 }))
+          expect(order(result)).toEqual([[100, 1], [1, 2], [3, 4]])
+        })
+
         it('a refused reorder keeps the slots another card\'s pending reorder gave', async () => {
           const { result } = await renderCards([lane(1, 0), lane(100, 1), lane(3, 2), lane(4, 3)])
           const mine = start(result, earlier)
@@ -2905,6 +2954,20 @@ describe('useBoard — stale card versions (#1969)', () => {
           await pending.fail()
           expect(at(result)).toMatchObject({ column: 11, position: 1, gates_passed: 1, version: 3 })
         })
+
+        // The edit reached this tab before the move's answer did, so the answer is the older copy.
+        for (const pendingLater of [false, true]) {
+          it(`an answer older than the edit still confirms its place${pendingLater ? ' under a later move' : ''}`, async () => {
+            const { result } = await renderCards([stored(1, home)])
+            const first = start(result, (r) => r.moveCard(100, 10, 21, 1))
+            act(() => { result.current.updateColumn(edited([{ id: 100, gates_passed: 1, version: 3 }])) })
+            const early = pendingLater ? start(result, (r) => r.moveCard(100, 12, 20, 3)) : null
+            await first.succeed(stored(2, { column: 10, swimlane: 21, position: 1, gates_passed: 2 }))
+            expect(at(result).column).toBe(pendingLater ? 12 : 10)
+            await (early ?? start(result, (r) => r.moveCard(100, 12, 20, 3))).fail()
+            expect(at(result)).toMatchObject({ column: 10, swimlane: 21, position: 1, gates_passed: 1, version: 3 })
+          })
+        }
 
         it('a full newer copy after the edit is still kept', async () => {
           const { result } = await renderCards([stored(1, home)])
