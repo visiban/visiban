@@ -88,7 +88,7 @@ class ReauthenticatePageTests(TestCase):
         self.assertNotContains(page, "/accounts/reauthenticate/code/")
         # The username hint for password managers: labeled, hidden, and never submitted.
         html = page.content.decode()
-        [hint] = re.findall(r'<input\b[^>]*autocomplete="username"[^>]*>', html)
+        [hint] = [tag for tag in re.findall(r"<input\b[^>]*>", html) if 'autocomplete="username"' in tag]
         self.assertRegex(hint, r"\sreadonly\s+hidden>")
         self.assertNotRegex(hint, r"\sname=")
         hint_id = re.search(r'\sid="([^"]+)"', hint).group(1)
