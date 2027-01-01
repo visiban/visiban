@@ -62,6 +62,8 @@ class ImportErrorCode:
     ARCHIVE_FILE_REFUSED = "archive_file_refused"
     #: The instance already runs its maximum of concurrent archive imports (429).
     IMPORT_BUSY = "import_busy"
+    #: The server could not hold an archive's files: disk full or no free file handle (503).
+    IMPORT_STORAGE_UNAVAILABLE = "import_storage_unavailable"
     #: The importer's rolling 24-hour ``IMPORT_USER_DAILY_BYTES`` allowance is used up.
     IMPORT_DAILY_LIMIT = "import_daily_limit"
     #: The archive's files would take the board past ``ATTACHMENT_MAX_BYTES_PER_BOARD``
@@ -84,6 +86,7 @@ class ImportErrorCode:
         ARCHIVE_TOO_LARGE, ARCHIVE_TOO_MANY_ENTRIES, ARCHIVE_FILE_TOO_LARGE, ARCHIVE_UNCOMPRESSED_TOO_LARGE,
         ARCHIVE_COMPRESSION_RATIO, ARCHIVE_BOARD_JSON_TOO_LARGE, ARCHIVE_UNSAFE_ENTRY, ARCHIVE_CHECKSUM_MISMATCH,
         ARCHIVE_INVALID, ARCHIVE_FILE_REFUSED, IMPORT_BUSY, IMPORT_DAILY_LIMIT,
+        IMPORT_STORAGE_UNAVAILABLE,
         BOARD_STORAGE_QUOTA_EXCEEDED, INSTANCE_STORAGE_QUOTA_EXCEEDED,
         GROUP_BUNDLE, NOT_A_BUNDLE, UNSUPPORTED_BUNDLE_VERSION,
     )

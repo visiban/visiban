@@ -6532,7 +6532,7 @@ class BoardImportExportMixin:
                 return response
         except _archive.ArchiveRefusal as refusal:
             response = Response({"detail": refusal.detail, "code": refusal.code}, status=refusal.status)
-            if refusal.status == status.HTTP_429_TOO_MANY_REQUESTS:
+            if refusal.status in (status.HTTP_429_TOO_MANY_REQUESTS, status.HTTP_503_SERVICE_UNAVAILABLE):
                 response["Retry-After"] = "60"
             return response
         finally:

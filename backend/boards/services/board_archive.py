@@ -32,8 +32,10 @@ rulings on #2887. The rules, and why each exists:
 
 from __future__ import annotations
 
+import contextlib
 import datetime
 import hashlib
+import io
 import json
 import logging
 import os
@@ -88,12 +90,9 @@ MANIFEST_JSON = "manifest.json"
 _FILE_MEMBER_RE = re.compile(r"^files/([0-9a-f]{64})$")
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _CHUNK = 64 * 1024
-# Spooled in memory up to this size, then in an anonymous temp file.
-_SPOOL_MEMORY_BYTES = 8 * MiB
-# What all of one import's verified files may hold in memory together. Every
-# file stays spooled until the import stores it, so without a total a 256 MiB
-# archive of files just under the per-file threshold would sit in RAM whole
-# (per import slot). Past it, each new file goes straight to a temp file.
+# What one import's verified files may hold in memory together. They share one
+# spool, so an import keeps at most one file open however many members it has;
+# past this size the spool is an anonymous temp file.
 _SPOOL_MEMORY_TOTAL_BYTES = 32 * MiB
 # A PostgreSQL advisory-lock namespace of its own (two-int form): the slots
 # 0..MAX_CONCURRENT_ARCHIVE_IMPORTS-1 under it are the import slots.
@@ -191,12 +190,58 @@ def _is_symlink(info: zipfile.ZipInfo) -> bool:
     return stat.S_ISLNK(info.external_attr >> 16)
 
 
+class _Slice(io.RawIOBase):
+    """Read-only view of ``size`` bytes at ``offset`` in a file other views share."""
+
+    def __init__(self, shared, offset: int, size: int):
+        super().__init__()
+        self._shared = shared
+        self._offset = offset
+        self._size = size
+        self._pos = 0
+
+    def readable(self) -> bool:
+        return True
+
+    def seekable(self) -> bool:
+        return True
+
+    def tell(self) -> int:
+        return self._pos
+
+    def seek(self, pos: int, whence: int = os.SEEK_SET) -> int:
+        base = {os.SEEK_SET: 0, os.SEEK_CUR: self._pos, os.SEEK_END: self._size}[whence]
+        if base + pos < 0:
+            raise ValueError("negative seek position")
+        self._pos = base + pos
+        return self._pos
+
+    def readinto(self, buffer) -> int:
+        length = min(len(buffer), max(self._size - self._pos, 0))
+        # Another view may have moved the shared file since the last read.
+        self._shared.seek(self._offset + self._pos)
+        data = self._shared.read(length)
+        buffer[: len(data)] = data
+        self._pos += len(data)
+        return len(data)
+
+
+def _storage_refusal(exc: OSError) -> "ArchiveRefusal":
+    """The server could not hold the files (disk full, no free file handle)."""
+    logger.warning("Archive import could not use temporary storage: %s errno=%s", type(exc).__name__, exc.errno)
+    return ArchiveRefusal(
+        ImportErrorCode.IMPORT_STORAGE_UNAVAILABLE,
+        "The server could not hold the archive's files. Try again later.",
+        status=503,
+    )
+
+
 class ImportArchive:
     """One uploaded archive, validated in full before the importer writes anything.
 
     ``validate()`` reads every member it will use. Afterwards ``board_json``
-    holds the board document and ``files`` maps each SHA-256 to a private
-    spooled copy of its verified bytes. ``written`` collects storage names as
+    holds the board document and ``files`` maps each SHA-256 to the size and
+    offset of its verified bytes in one private spooled file. ``written`` collects storage names as
     they are written; ``remove_written()`` deletes them when the import does not
     commit. ``close()`` releases the temporary copies.
     """
@@ -204,19 +249,26 @@ class ImportArchive:
     def __init__(self, upload):
         self.upload = upload
         self.board_json: bytes | None = None
-        self.files: dict[str, tuple[int, tempfile.SpooledTemporaryFile]] = {}
+        self.files: dict[str, tuple[int, int]] = {}
+        self._spool: tempfile.SpooledTemporaryFile | None = None
         self.stored: dict[str, str] = {}
         # SHA-256s added by ``add``: held for this import, not carried by the file.
         self.derived: set[str] = set()
         self.written: list[str] = []
         self._zip = None
         self._total = 0
-        # Bytes of verified files still held in memory (``_SPOOL_MEMORY_TOTAL_BYTES``).
-        self._in_memory = 0
 
     # -- validation -------------------------------------------------------
 
     def validate(self) -> None:
+        try:
+            self._validate()
+        except OSError as exc:
+            # Unreadable members are refused where they are read; what is left
+            # is the server's own temporary storage.
+            raise _storage_refusal(exc) from None
+
+    def _validate(self) -> None:
         limit = archive_max_bytes()
         if self.upload.size > limit:
             raise ArchiveRefusal(
@@ -356,29 +408,24 @@ class ImportArchive:
         if info.file_size > cap or listed_size > cap:
             raise ArchiveRefusal(code, f"A file in the archive is larger than the {format_bytes(cap)} file limit.")
         digest = hashlib.sha256()
-        # The spool may stay in memory only up to what the import's total
-        # in-memory budget has left; it rolls to disk past that.
-        room = min(_SPOOL_MEMORY_BYTES, _SPOOL_MEMORY_TOTAL_BYTES - self._in_memory)
-        spool = tempfile.SpooledTemporaryFile(max_size=max(room, 1))
-        if room <= 0:
-            # max_size=0 would mean "never roll over": go to disk now.
-            spool.rollover()
-        # Registered before the read so close() releases it on any refusal.
-        self.files[sha] = (0, spool)
+        offset = self._end_of_spool()
         size = 0
         for chunk in self._iter_member(info, cap, code, "A file"):
             digest.update(chunk)
-            spool.write(chunk)
+            self._spool.write(chunk)
             size += len(chunk)
         if digest.hexdigest() != sha or size != listed_size:
             raise ArchiveRefusal(
                 ImportErrorCode.ARCHIVE_CHECKSUM_MISMATCH,
                 "A file in the archive does not match its checksum or size in the manifest.",
             )
-        spool.seek(0)
-        if not spool._rolled:  # the stdlib's only record of where it lives
-            self._in_memory += size
-        self.files[sha] = (size, spool)
+        self.files[sha] = (size, offset)
+
+    def _end_of_spool(self) -> int:
+        """Where the next file goes in the shared spool, which is made on first use."""
+        if self._spool is None:
+            self._spool = tempfile.SpooledTemporaryFile(max_size=_SPOOL_MEMORY_TOTAL_BYTES)
+        return self._spool.seek(0, os.SEEK_END)
 
     # -- access to verified files -----------------------------------------
 
@@ -393,22 +440,22 @@ class ImportArchive:
         """
         sha = hashlib.sha256(data).hexdigest()
         if sha not in self.files:
+            try:
+                offset = self._end_of_spool()
+                self._spool.write(data)
+            except OSError as exc:
+                raise _storage_refusal(exc) from None
             self.derived.add(sha)
-            room = min(_SPOOL_MEMORY_BYTES, _SPOOL_MEMORY_TOTAL_BYTES - self._in_memory)
-            spool = tempfile.SpooledTemporaryFile(max_size=max(room, 1))
-            if room <= 0:
-                spool.rollover()
-            self.files[sha] = (len(data), spool)
-            spool.write(data)
-            if not spool._rolled:
-                self._in_memory += len(data)
+            self.files[sha] = (len(data), offset)
         return sha
+
+    def _view(self, sha: str) -> _Slice:
+        size, offset = self.files[sha]
+        return _Slice(self._spool, offset, size)
 
     def open_file(self, sha: str, content_type: str):
         """A rewound file object of verified bytes, for ``_validate_upload_mime``."""
-        spool = self.files[sha][1]
-        spool.seek(0)
-        wrapped = File(spool, name=sha)
+        wrapped = File(self._view(sha), name=sha)
         wrapped.content_type = content_type
         return wrapped
 
@@ -424,8 +471,7 @@ class ImportArchive:
         now = timezone.now()
         name = f"attachments/{now:%Y}/{now:%m}/import-{secrets.token_hex(16)}"
         self.written.append(name)
-        spool = self.files[sha][1]
-        spool.seek(0)
+        spool = self._view(sha)
         if settings.MEDIA_STORAGE == "s3":
             # save() would pick its own key, and a put that stores the object and
             # then fails would leave one that ``written`` does not name (#1466).
@@ -457,9 +503,12 @@ class ImportArchive:
         self.stored.clear()
 
     def close(self) -> None:
-        for _size, spool in self.files.values():
-            spool.close()
         self.files.clear()
+        if self._spool is not None:
+            # Closing flushes buffered bytes, which fails again on a full disk.
+            with contextlib.suppress(OSError):
+                self._spool.close()
+            self._spool = None
         if self._zip is not None:
             self._zip.close()
             self._zip = None
