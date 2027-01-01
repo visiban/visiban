@@ -379,13 +379,20 @@ class ImportJsonValidationTests(ImportBase):
                 self.assert_400(self.post(_minimal(cards=[_card("A"), bad])), detail)
 
     def test_weight_and_position_must_be_non_negative_ints(self):
-        for field in ("weight", "position"):
-            for bad in (-1, True, "3", 1.5):
+        # A negative weight is not refused: it is stored as 0 with a warning (#3673).
+        for field, bad_values in (("weight", (True, "3", 1.5)), ("position", (-1, True, "3", 1.5))):
+            for bad in bad_values:
                 with self.subTest(field=field, bad=bad):
                     self.assert_400(
                         self.post(_minimal(cards=[_card("A"), _card(**{field: bad})])),
                         f"Card at index 1: {field} must be a non-negative integer",
                     )
+
+    def test_negative_weight_is_stored_as_zero_with_a_warning(self):
+        resp = self.post(_minimal(cards=[_card(weight=-1)]))
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(Card.objects.get().weight, 0)
+        self.assertIn("Negative card weights imported as 0: 1.", resp.json()["import_summary"]["warnings"])
 
     def test_zero_weight_and_position_are_accepted(self):
         resp = self.post(_minimal(cards=[_card(weight=0, position=0)]))
@@ -2124,6 +2131,7 @@ class ExportJsonShapeTests(ExportBase):
                     "from_gates_passed": None,
                     "from_gates_open": None,
                     "to_gates_passed": None,
+                    "to_sub_column": None,
                     "entry_unmet": None,
                 },
                 {
@@ -2139,6 +2147,7 @@ class ExportJsonShapeTests(ExportBase):
                     "from_gates_passed": None,
                     "from_gates_open": None,
                     "to_gates_passed": None,
+                    "to_sub_column": None,
                     "entry_unmet": None,
                 },
             ],
@@ -2158,6 +2167,7 @@ class ExportJsonShapeTests(ExportBase):
                 "from_gates_passed",
                 "from_gates_open",
                 "to_gates_passed",
+                "to_sub_column",
                 "entry_unmet",
             ],
         )
@@ -2539,7 +2549,7 @@ class ExportCsvShapeTests(ExportBase):
         return list(csv.reader(io.StringIO(self.export("csv", **kw).getvalue().decode())))
 
     def test_header_row_without_cards(self):
-        self.assertEqual(self.rows(), [self.HEADER + ["Sub-column", "References"]])
+        self.assertEqual(self.rows(), [self.HEADER + ["Sub-column", "References", "Archived"]])
 
     def test_data_row_is_exact(self):
         assignee = User.objects.create_user(username="asg", password="x")
@@ -2576,7 +2586,7 @@ class ExportCsvShapeTests(ExportBase):
         CardMovement.objects.filter(pk=m2.pk).update(moved_at=t2)
         card.refresh_from_db()
         rows = self.rows()
-        self.assertEqual(rows[0], self.HEADER + ["Sub-column", "References"])
+        self.assertEqual(rows[0], self.HEADER + ["Sub-column", "References", "Archived"])
         self.assertEqual(
             rows[1],
             [
@@ -2597,6 +2607,7 @@ class ExportCsvShapeTests(ExportBase):
                 f"{t1.isoformat()}||Todo|; {t2.isoformat()}|Todo|Done|owner",
                 "",
                 "",
+                "false",
             ],
         )
 
@@ -2684,15 +2695,16 @@ class ExportCsvShapeTests(ExportBase):
                 "Swimlane Custom: Secret",
                 "Sub-column",
                 "References",
+                "Archived",
             ],
         )
-        self.assertEqual(rows[1][15:], ["UI; API", "'=1+1", "Avery", "shh", "", ""])
+        self.assertEqual(rows[1][15:], ["UI; API", "'=1+1", "Avery", "shh", "", "", "false"])
         viewer = self.member(Role.VIEWER)
         vrows = self.rows(user=viewer)
         self.assertEqual(
-            vrows[0][15:], ["Custom: Areas", "Custom: Note", "Swimlane Custom: Owner", "Sub-column", "References"]
+            vrows[0][15:], ["Custom: Areas", "Custom: Note", "Swimlane Custom: Owner", "Sub-column", "References", "Archived"]
         )
-        self.assertEqual(vrows[1][15:], ["UI; API", "'=1+1", "Avery", "", ""])
+        self.assertEqual(vrows[1][15:], ["UI; API", "'=1+1", "Avery", "", "", "false"])
 
     def test_missing_custom_value_is_an_empty_cell(self):
         CustomFieldDefinition.objects.create(
@@ -2702,7 +2714,7 @@ class ExportCsvShapeTests(ExportBase):
             board=self.board, name="Owner", field_type="text"
         )
         self.make_card("T")
-        self.assertEqual(self.rows()[1][15:], ["", "", "", ""])
+        self.assertEqual(self.rows()[1][15:], ["", "", "", "", "false"])
 
 
 class ExportHelperUnitTests(TestCase):

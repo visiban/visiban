@@ -139,6 +139,7 @@ import MoveRefusalNote from "./MoveRefusalNote";
 import { forecastFullLabel, moveRefusalsFor } from "../../utils/dropForecast";
 import { ChevronDownIcon } from "../Layout/shellIcons";
 import { singleKeyShortcutBlocked } from "../../utils/singleKeyShortcuts";
+import { countedWeight } from "../../utils/weight";
 
 /** How a save that fails after the sheet closed names its field (#3508). A custom field uses its own name. */
 const PATCH_FIELD_LABELS: Readonly<Record<string, string | undefined>> = {
@@ -2711,8 +2712,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // Counted as the column header and placementVerdict count it: this card included. Shown only while the
   // column's own limits are enforced; a lane-only weight limit is not this column's limit.
   const weightPromptUsage = weightPromptStage?.weight_limit != null && columnLimitModes(board).weight !== null
-    ? `${board.cards.filter((c) => c.column === weightPromptStage.id && c.id !== localCard.id && !c.archived_at).reduce((n, c) => n + c.weight, 0)
-      + (localCard.column === weightPromptStage.id && !localCard.archived_at ? localCard.weight : 0)} of ${weightPromptStage.weight_limit}`
+    ? `${board.cards.filter((c) => c.column === weightPromptStage.id && c.id !== localCard.id && !c.archived_at).reduce((n, c) => n + countedWeight(c.weight), 0)
+      + (localCard.column === weightPromptStage.id && !localCard.archived_at ? countedWeight(localCard.weight) : 0)} of ${weightPromptStage.weight_limit}`
     : null;
   const anchored = placement.mode === "anchored";
   const fullscreen = placement.mode === "fullscreen";
@@ -4094,7 +4095,9 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                 <div className="flex items-center gap-2">
                   <button type="button"
                     onClick={() => {
-                      const w = Math.max(1, localCard.weight - 1);
+                      // Nothing below 1 to step to: Math.max(1, …) would raise a stored 0 or negative (#3673).
+                      if (localCard.weight <= 1) return;
+                      const w = localCard.weight - 1;
                       setLocalCard((c) => ({ ...c, weight: w }));
                       clearWeightRefusal();
                       if (weightSaveTimer.current) clearTimeout(weightSaveTimer.current);
@@ -4102,13 +4105,14 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                     }}
                     aria-label="Decrease weight"
                     disabled={!canEditContent}
-                    className="disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-fg-tertiary max-sm:min-h-11 max-sm:min-w-11 w-7 h-7 rounded-full border border-line-strong text-fg-tertiary hover:bg-surface-hover hover:text-fg-secondary transition text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                    aria-disabled={(canEditContent && localCard.weight <= 1) || undefined}
+                    className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent aria-disabled:hover:text-fg-tertiary disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-fg-tertiary max-sm:min-h-11 max-sm:min-w-11 w-7 h-7 rounded-full border border-line-strong text-fg-tertiary hover:bg-surface-hover hover:text-fg-secondary transition text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                   >−</button>
                   <span className="text-sm font-semibold text-fg w-6 text-center">{localCard.weight}</span>
                   <button type="button"
                     ref={increaseWeightRef}
                     onClick={() => {
-                      const w = localCard.weight + 1;
+                      const w = countedWeight(localCard.weight) + 1;
                       setLocalCard((c) => ({ ...c, weight: w }));
                       clearWeightRefusal();
                       if (weightSaveTimer.current) clearTimeout(weightSaveTimer.current);

@@ -1,7 +1,7 @@
 import client from "./client";
 import { patchSettings } from "./saveOrder";
 import { safeJoinToken, safeShareToken } from "./joinToken";
-import type { BoardTimelineEntry, ClearExampleCardsResult, ChoiceUsageList, BoardAttentionCounts, BoardFeedRow, BoardSettingChange, AffectedEntryRequirement, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardPreviewDescriptor, BoardPreviewLogEntry, BoardMembership, BoardRelations, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, NumberStyle, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, BoardFlows, SwimlaneDefaultTeamAccess, DimensionMatrix, WeightLimitsAction, WeightLimitsResult, WeightLimitsState } from "../types";
+import type { BoardTimelineEntry, ClearExampleCardsResult, ChoiceUsageList, BoardAttentionCounts, BoardFeedRow, BoardSettingChange, AffectedEntryRequirement, EntryRequirementWarning, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardPreviewDescriptor, BoardPreviewLogEntry, BoardMembership, BoardRelations, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, NumberStyle, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, BoardFlows, SwimlaneDefaultTeamAccess, DimensionMatrix, WeightLimitsAction, WeightLimitsResult, WeightLimitsState } from "../types";
 import type { AxiosProgressEvent } from "axios";
 import type { LaneOrderSummary, LaneViewSeen, LaneViewState, LaneViewWrite } from "../types";
 
@@ -511,7 +511,7 @@ export const updateCustomFieldDefinition = (
     choice_renames?: Record<string, string>;
   }
 ) =>
-  client.patch<CustomFieldDefinition>(`/api/v1/boards/${boardId}/custom-fields/${fieldId}/`, data).then((r) => r.data);
+  client.patch<CustomFieldDefinition & { entry_requirement_warnings?: EntryRequirementWarning[] }>(`/api/v1/boards/${boardId}/custom-fields/${fieldId}/`, data).then((r) => r.data);
 
 /** Live and archived card counts per choice of a dropdown field; board admins only (#3489). */
 export const getChoiceUsage = (boardId: number, fieldId: number) =>

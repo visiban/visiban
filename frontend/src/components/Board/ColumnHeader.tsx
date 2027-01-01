@@ -23,6 +23,7 @@ import { columnTintStyle } from "../../utils/colorContrast";
 import { useCoarsePointer } from "../../hooks/useCoarsePointer";
 import { columnStatSentence, columnTooltipLines } from "../../utils/columnTooltip";
 import Tooltip from "../Common/Tooltip";
+import { sumWeight } from "../../utils/weight";
 import CommitmentGlyph from "./CommitmentGlyph";
 import CommitmentPopover from "./CommitmentPopover";
 import StalenessPill from "./StalenessPill";
@@ -172,7 +173,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.3 : undefined };
 
   const cardCount = cards.length;
-  const totalWeight = cards.reduce((sum, c) => sum + c.weight, 0);
+  const totalWeight = sumWeight(cards);
   // A limit of 0 is no limit (#3245), the one rule in `activeWipLimit`.
   const hasLimit = activeWipLimit(column.wip_limit) !== null;
   const overWip = hasLimit && cardCount > column.wip_limit!;

@@ -110,8 +110,8 @@ class CsvHeaderWidthTests(_Base):
         raw = b"".join(export.streaming_content) if export.streaming else export.content
         header = next(csv.reader(io.StringIO(raw.decode("utf-8-sig"))))
         self.assertLessEqual(len(header), WIDTH)
-        # The upgrade docs say a board's own export has at most 77 columns (76 before the 1.3 References column, #2897).
-        self.assertLessEqual(len(header), 77)
+        # The upgrade docs say a board's own export has at most 78 columns (76 before the 1.3 References and Archived columns).
+        self.assertLessEqual(len(header), 78)
         before = Board.objects.count()
         cache.clear()
         resp = self.client.post(

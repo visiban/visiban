@@ -2577,6 +2577,43 @@ describe('useBoard — stale card versions (#1969)', () => {
       expect(result.current.board!.cards.find((c) => c.id === 100)).toMatchObject({ column: 10, position: 0, attachment_count: 4 })
     })
 
+    // #3714: the optimistic move also writes the sub-column (`gates_passed`), so
+    // a failed one must put that back too, or the card is drawn in the wrong one.
+    const subColumnFailures: [string, (r: ReturnType<typeof useBoard>) => Promise<unknown>, number][] = [
+      ['moveCard to another column', (r) => r.moveCard(100, 11, 20, 3), 0],
+      ['forceMoveCardTo', (r) => r.forceMoveCardTo(100, 11, 20, 9999), 0],
+      ['a move between sub-columns of the same column', (r) => r.moveCard(100, 10, 20, 0, 1), 1],
+    ]
+
+    for (const [label, move, optimistic] of subColumnFailures) {
+      it(`${label}: a refusal puts the card back in the sub-column it left`, async () => {
+        mockGetBoardFull.mockResolvedValue(makeBoard({ cards: [stored(1, { gates_passed: 2 })] }))
+        const { result } = renderHook(() => useBoard())
+        await waitFor(() => expect(result.current.board).not.toBeNull())
+        let rejectMove!: (e: unknown) => void
+        mockMoveCard.mockReturnValueOnce(new Promise((_r, rej) => { rejectMove = rej }))
+        let pending!: Promise<unknown>
+        act(() => { pending = move(result.current) })
+        expect(result.current.board!.cards[0].gates_passed).toBe(optimistic)
+        await act(async () => {
+          rejectMove({ response: { status: 409, data: { code: 'wip_limit_exceeded', column_name: 'Doing', current_count: 3, wip_limit: 3 } } })
+          await pending
+        })
+        expect(result.current.board!.cards[0]).toMatchObject({ column: 10, gates_passed: 2, version: 1 })
+      })
+    }
+
+    it('keeps the sub-column of a newer version that arrived during the request', async () => {
+      const { result } = await renderTwo()
+      let rejectMove!: (e: unknown) => void
+      mockMoveCard.mockReturnValueOnce(new Promise((_r, rej) => { rejectMove = rej }))
+      let pending!: Promise<unknown>
+      act(() => { pending = result.current.moveCard(100, 11, 20, 3) })
+      act(() => { result.current.updateCard(stored(2, { title: 'Mover', column: 10, gates_passed: 1 })) })
+      await act(async () => { rejectMove(new Error('Network Error')); await pending })
+      expect(result.current.board!.cards.find((c) => c.id === 100)).toMatchObject({ column: 10, gates_passed: 1, version: 2 })
+    })
+
     it('a failed move of a card the board does not hold leaves the board as it is', async () => {
       const { result } = await renderTwo()
       const before = result.current.board

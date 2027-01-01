@@ -78,8 +78,11 @@ export default function BoardExportModal({ boardId, onClose }: Props) {
       title="Export Board"
       maxWidth="max-w-sm"
       labelId="export-board-title"
+      noPadding
+      // A landscape phone is shorter than the dialog: cap the panel, scroll the body, pin the button (#3460).
+      panelClassName="max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]"
     >
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 px-6 pt-0.5 pb-4 relative min-h-0 overflow-y-auto" data-testid="export-body">
         <fieldset>
           <legend className="sr-only">Export format</legend>
           <div className="flex flex-col gap-2">
@@ -132,18 +135,17 @@ export default function BoardExportModal({ boardId, onClose }: Props) {
           </div>
         )}
 
-        {/* One flex item, so the empty status region adds no gap. */}
-        <div>
-          <BoardExportLinksNote estimate={estimate} className="mb-3" />
-          <button
-            onClick={handleExport}
-            className="w-full bg-button-primary hover:bg-button-primary-hover text-on-primary text-sm font-medium py-2 px-4 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-          >
-            Export {withFiles ? "ZIP" : exportFormat.toUpperCase()}
-          </button>
-        </div>
+        <BoardExportLinksNote estimate={estimate} className="" />
+      </div>
+      <div className="px-6 pt-1 pb-4">
+        <button
+          onClick={handleExport}
+          className="w-full bg-button-primary hover:bg-button-primary-hover text-on-primary text-sm font-medium py-2 px-4 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+        >
+          Export {withFiles ? "ZIP" : exportFormat.toUpperCase()}
+        </button>
 
-        <p className="text-xs h-4">
+        <p className="text-xs h-4 mt-4">
           {/* Always-mounted failure slot (#2232). */}
           <span role="alert" className="text-danger">{status?.type === "error" && status.text}</span>
           {status?.type === "success" && <span className="text-success">{status.text}</span>}

@@ -77,6 +77,7 @@ The example shows only two fields of `card`; the response carries the whole card
     "moved_at": "2026-03-15T09:41:22Z",
     "movement_type": "move",
     "notes": "",
+    "to_sub_column_name": null,
     "card_deleted": false
   }
 }
@@ -88,6 +89,7 @@ The example shows only two fields of `card`; the response carries the whole card
 | `movement_type` | string | Always `"move"` for explicit card moves via this endpoint |
 | `imported_from_username` | string / null | *Since 1.2.* Always `null` here |
 | `notes` | string | Optional notes recorded at move time (empty string by default). *Since 1.3*, `"Moved back"` on a move let in past a limit because it [took back](#taking-back-a-move) the one before it |
+| `to_sub_column_name` | string / null | *Added in 1.3*. The [name of the sub-column](card-stages.md#new-read-fields) the card entered, as of the move; `null` when the destination column has none |
 | `card_deleted` | boolean | *Added in 1.3*. `true` when the card was hard-deleted |
 
 Limits and exceptions:

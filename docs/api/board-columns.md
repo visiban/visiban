@@ -284,6 +284,11 @@ Returns the column. The column object gains two read-only fields:
 `entry_enforcement` and `entry_requirements` (`[{uid, field_uid, field_set_uid,
 operator, operand, position}]`; `operand` is a decimal string or `null`).
 
+The response also has `entry_requirement_warnings`: the saved requirements no card can
+meet, such as a `min_count` above the field's number of choices (`[]` when there are
+none). They are flagged, never refused. Items have the shape in
+[Entry requirements a change touches](board-custom-fields.md#entry-requirements-a-change-touches-since-13).
+
 A
 column `PATCH` cannot write them. The public share endpoint omits both.
 
@@ -305,8 +310,12 @@ operator, field_uid, field_name, field_set_name}]}`: the requirements whose
 lane scope would widen to every lane. A `PATCH` reports them for a membership
 change and for a `scope` change from `swimlanes` to `all`; a scope change also
 lists the set's own `set_complete` requirements (`field_uid` and `field_name`
-`null`, `field_set_name` set), because the set survives it. A delete does not
-list them, since they are deleted with the set.
+`null`, `field_set_name` set), because the set survives it. A delete
+lists them in a separate `removed_requirements`, since they are deleted with the set.
+
+**Card fields, dry run.** The same parameter on a card field's `DELETE`, `PATCH` or `PUT`
+lists the requirements that name the field; see
+[Entry requirements a change touches](board-custom-fields.md#entry-requirements-a-change-touches-since-13).
 
 <a id="post-apiv1boardsidcolumnscol_identry-requirements-preview-since-13-2649"></a>
 

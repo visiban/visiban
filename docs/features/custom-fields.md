@@ -65,7 +65,7 @@ Up to **2 fields per board** can be pinned, so their values show on the card fac
 
 ### Deleting a field
 
-Click **✕** on a field's row, or **Delete field** at the bottom left of its editor, and type the field's exact name to confirm. Any [computed value](computed-values.md) that reads the field is deleted with it.
+Click **✕** on a field's row, or **Delete field** at the bottom left of its editor, and type the field's exact name to confirm. Any [computed value](computed-values.md) that reads the field is deleted with it. If a column requires the field, the dialog names that column: its [entry requirement](entry-requirements.md#changing-or-deleting-a-field-a-column-requires) is deleted too.
 
 !!! danger "This cannot be undone"
     Deleting a field permanently deletes **every card's stored value for it**. To stop showing a field on the card face, unpin it instead.
@@ -173,6 +173,8 @@ With the keyboard, ↑ and ↓ move and Enter (or Space, with an empty search) t
 #### Renaming or removing a choice
 
 Renaming or removing a choice **never changes values already on cards or swimlanes**, except that [checks](dimension-fields.md#rename-a-choice) and the board's [class of service](board-column-limits.md#class-of-service-limits) field offer to update their cards when you rename a choice (1.3+). The old text still shows (without a [color](#choice-colors)) and exports, but the filter list offers only current choices. A multi-select lists such values under **No longer a choice**, checked; uncheck to drop them for good.
+
+If a column's entry requirements use the field, removing a choice [asks before it saves](entry-requirements.md#changing-or-deleting-a-field-a-column-requires).
 
 ### Choice colors
 

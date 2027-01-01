@@ -928,7 +928,7 @@ class EveryPayloadFieldIsClassifiedTests(TestCase):
         "to_swimlane", "to_swimlane_name", "to_swimlane_uid",
         "moved_by", "moved_at", "movement_type", "imported_from_username",
         # #1102: gate-progress counters/ids on a movement — structure only.
-        "from_gates_passed", "from_gates_open", "to_gates_passed",
+        "from_gates_passed", "from_gates_open", "to_gates_passed", "to_sub_column_name",
         # #2655: the Warn record names requirements and fields (board
         # configuration, like the column names above), never a card's value.
         "entry_unmet",

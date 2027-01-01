@@ -221,6 +221,7 @@ BASE_PAYLOAD = {
                 "from_column": "To do", "to_column": "Doing", "from_swimlane": "Other", "to_swimlane": "Lane",
                 "moved_by": _ME, "moved_at": "2026-11-02T09:00:00+00:00", "notes": "Started",
                 "movement_type": "move", "from_gates_passed": 0, "from_gates_open": 1, "to_gates_passed": 1,
+                "to_sub_column": "Was Review",
                 "entry_unmet": ["Estimate"],
             }, {
                 "from_column": "To do", "to_column": "To do", "from_swimlane": "Other", "to_swimlane": "Other",

@@ -621,6 +621,19 @@ export interface AffectedEntryRequirement {
   field_set_name?: string | null;
 }
 
+/** Why no card can meet an entry requirement (#3675): the field's type, too few choices, or no choice that counts as done. */
+export type EntryRequirementProblem = "field_type" | "too_few_choices" | "no_done_choice";
+
+/** One entry requirement a field change touches, or that no card can meet (#3675). In a field's
+ *  `?dry_run=true` `affected_requirements` and in `entry_requirement_warnings` on a saved field or column. */
+export interface EntryRequirementWarning extends AffectedEntryRequirement {
+  operand: string | null;
+  /** The column's mode; null when its requirements are off. */
+  entry_enforcement: EntryEnforcement | null;
+  /** Null when a card can still meet it. */
+  problem: EntryRequirementProblem | null;
+}
+
 /** One sub-column of a gated stage (#1102). */
 export interface SubColumn {
   id: number;
@@ -2064,6 +2077,12 @@ export interface CardMovement {
   from_gates_open?: number | null;
   to_gates_passed?: number | null;
   /**
+   * #3709 — the name, as of the move, of the sub-column at `to_gates_passed`.
+   * `null` outside a gated stage and on rows recorded before it, which show the
+   * position: never look their name up in the column's current sub-columns.
+   */
+  to_sub_column_name?: string | null;
+  /**
    * #2655 — the Warn record: the entry requirements (#1923) the card did not
    * meet when it entered a `warn` column on this move, create or restore.
    * Ids, operators and names only, never a card's value. `null` on every
@@ -2896,6 +2915,9 @@ export interface GroupMembership {
   // to change or remove a site admin's membership unless the caller is a site
   // admin, so the Members panel locks such a row for everyone else.
   is_site_admin?: boolean;
+  // Present on direct rows for the group owner only (#3671). A deactivated
+  // account cannot receive ownership.
+  is_active?: boolean;
 }
 
 export type RegistrationMode = "open" | "invite_only" | "closed";

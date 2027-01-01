@@ -147,7 +147,7 @@ Request a password reset email. **No authentication required.**
 ```
 
 - The response is always `200 OK` regardless of whether the email matches a registered account — this prevents user enumeration.
-- Mail is sent only when the email is the account's own email address (confirmed or not) or another address that has been confirmed on the account. Letter case doesn't matter. An address that was added to an account, or that an email change is waiting on, gets no reset mail until it is confirmed. *Changed in 1.3.*
+- *(1.3+)* The address is matched ignoring letter case, including one stored with capitals. Mail is sent only when it is the account's own email address (confirmed or not) or another address that has been confirmed on the account, and it goes to the address as it is stored, not as typed. An address that was added to an account, or that an email change is waiting on, gets no reset mail until it is confirmed.
 - If the email belongs to an account with a usable password, a reset link is emailed. The link points to the frontend route `/reset-password/{uid}/{token}`.
 - If the email belongs to an **OAuth-only** account (no password set) and the address is verified on that account, the same reset link is emailed; confirming it sets the account's first password. *Changed in 1.2.*
 - For an OAuth-only account, the link is valid only while **the address it was sent to** is still verified on the account. *Changed in 1.2.*

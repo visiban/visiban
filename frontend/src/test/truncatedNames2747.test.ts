@@ -439,7 +439,7 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   ['components/Page/parts.tsx', 'text-sm text-fg break-words">{message}', 'text-sm text-fg">{message}'],
   ['pages/Dashboard.tsx', 'text-fg-tertiary text-sm mb-1 break-words', 'truncate">{board?.name}'],
   ['pages/GroupDetail.tsx', 'text-fg-tertiary text-sm mb-1 break-words', 'truncate">{boardToDelete?.name}'],
-  ['pages/GroupDetail.tsx', 'text-sm text-fg break-words">\n              Transfer ownership', 'text-sm text-fg">\n              Transfer ownership'],
+  ['pages/GroupDetail.tsx', 'text-sm text-fg break-words">\n                  Transfer ownership', 'text-sm text-fg">\n                  Transfer ownership'],
   ['components/Board/DimensionMatrixPeek.tsx', 'grid-cols-[auto_minmax(0,1fr)]', 'grid-cols-[auto_1fr]'],
   ['components/Board/SwimlaneValues.tsx', 'panel || phone ? "break-words min-w-0 max-w-full"', 'panel ? "break-words min-w-0"'],
   // The share panel is a column that does not stretch its children: without the maximum a 24-character label left it.

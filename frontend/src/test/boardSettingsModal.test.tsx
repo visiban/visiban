@@ -1626,7 +1626,7 @@ describe('BoardSettingsModal — Export section', () => {
     render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} />)
 
     await user.click(screen.getByRole('tab', { name: 'Export' }))
-    expect(screen.getByRole('radio', { name: /JSON/i })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /^JSON/i })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /CSV/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Export JSON' })).toBeInTheDocument()
   })
@@ -1668,7 +1668,7 @@ describe('BoardSettingsModal — Export section', () => {
     render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={onClose} />)
 
     await user.click(screen.getByRole('tab', { name: 'Export' }))
-    expect(screen.getByRole('radio', { name: /JSON/i })).toBeChecked()
+    expect(screen.getByRole('radio', { name: /^JSON/i })).toBeChecked()
     await user.click(screen.getByRole('button', { name: 'Export JSON' }))
 
     expect(mockExportBoardJson).toHaveBeenCalledWith(1)
@@ -1862,7 +1862,7 @@ describe('BoardSettingsModal — initialTab prop', () => {
     render(
       <BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} initialTab="data" />
     )
-    expect(screen.getByRole('radio', { name: /JSON/i })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /^JSON/i })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /CSV/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Export JSON' })).toBeInTheDocument()
   })

@@ -33,6 +33,12 @@ describe('isOwnMoveBack', () => {
     expect(isOwnMoveBack(card(), 3, LANE)).toBe(false)
   })
 
+  it('reads a stored negative weight as 0, as the server does (#3673)', () => {
+    recordOwnMove(7, { card: card({ weight: -4 }), movement: movement() })
+    expect(isOwnMoveBack(card({ weight: 0 }), FULL, LANE)).toBe(true)
+    expect(isOwnMoveBack(card({ weight: 1 }), FULL, LANE)).toBe(false)
+  })
+
   it('is not one once the card has changed place, sub-column, weight or class', () => {
     leave()
     expect(isOwnMoveBack(card({ column: 3 }), FULL, LANE)).toBe(false)

@@ -150,7 +150,13 @@ for (const width of [320, 1280]) {
     })
 
     test('transfer and delete a group', async ({ page }) => {
-      await openGroup(page, '/groups/1?tab=settings')
+      // The confirm form, which names the group, is drawn only when someone can receive ownership (#3671).
+      const joined_at = '2026-01-01T00:00:00Z'
+      const other = { ...BOARD_USER, id: 99, username: 'other', display_name: 'Other Admin' }
+      await openGroup(page, '/groups/1?tab=settings', {}, [
+        { id: 1, user: BOARD_USER, role: 'admin', joined_at },
+        { id: 2, user: other, role: 'admin', joined_at },
+      ])
       if (width < 600) {
         await page.getByRole('combobox').first().click()
         await page.getByRole('option', { name: /Danger zone/ }).click()

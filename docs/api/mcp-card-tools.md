@@ -243,9 +243,10 @@ Moves a card to a new column and/or swimlane and/or position. Requires `admin` o
 
 **Returns:** `{"card": <card>, "movement": <movement-or-null>}`, plus `gate_transitions` (*added in 1.3*) when the move crosses a sub-column gate.
 
-`movement` is `null` for a pure position reorder within the same cell (no column/swimlane change). Otherwise it carries `{id, from_column, to_column, from_swimlane, to_swimlane, from_column_uid, to_column_uid, from_swimlane_uid, to_swimlane_uid, moved_at, moved_by, imported_from_username, entry_unmet}`. It carries no `notes`.
+`movement` is `null` for a pure position reorder within the same cell (no column/swimlane change). Otherwise it carries `{id, from_column, to_column, from_swimlane, to_swimlane, from_column_uid, to_column_uid, from_swimlane_uid, to_swimlane_uid, to_sub_column, moved_at, moved_by, imported_from_username, entry_unmet}`. It carries no `notes`.
 
 - The four `*_uid` keys (*added in 1.3*) are the column and swimlane UIDs captured when the movement was written, `null` where the matching name is `null` (no "from" cell on a creation row) or where an old row predates UID capture.
+- `to_sub_column` (*added in 1.3*) is the name, as of the move, of the sub-column the card entered, `null` when the column has none or the movement was recorded without it.
 - `entry_unmet` (*added in 1.3*) lists the [entry requirements](card-moves.md#entry-requirements-since-13-1923) a Warn column let the card in without, `null` otherwise.
 - `imported_from_username` is `null` except on a row created by a board import with history (since 1.2), where it holds the username the import file named and `moved_by` is the user who imported it.
 

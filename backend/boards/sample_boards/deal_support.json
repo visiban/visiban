@@ -339,6 +339,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -354,6 +355,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -369,6 +371,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -384,6 +387,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -481,6 +485,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -496,6 +501,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -511,6 +517,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -630,6 +637,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -707,6 +715,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -722,6 +731,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -840,6 +850,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -855,6 +866,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -870,6 +882,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -1044,6 +1057,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -1161,6 +1175,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1176,6 +1191,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1191,6 +1207,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1206,6 +1223,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -1303,6 +1321,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1318,6 +1337,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -1424,6 +1444,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1439,6 +1460,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1454,6 +1476,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1469,6 +1492,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -1574,6 +1598,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1589,6 +1614,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1604,6 +1630,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -1767,6 +1794,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -1875,6 +1903,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1890,6 +1919,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -1976,6 +2006,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -2040,6 +2071,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2055,6 +2087,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2070,6 +2103,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2085,6 +2119,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -2160,6 +2195,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2175,6 +2211,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2190,6 +2227,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -2310,6 +2348,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2325,6 +2364,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -2433,6 +2473,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2448,6 +2489,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2463,6 +2505,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -2627,6 +2670,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -2744,6 +2788,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2759,6 +2804,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2774,6 +2820,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2789,6 +2836,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -2875,6 +2923,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2890,6 +2939,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -2979,6 +3029,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2994,6 +3045,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3009,6 +3061,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3106,6 +3159,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3190,6 +3244,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3205,6 +3260,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3220,6 +3276,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3235,6 +3292,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3334,6 +3392,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3349,6 +3408,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3446,6 +3506,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3461,6 +3522,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3476,6 +3538,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3562,6 +3625,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3637,6 +3701,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3652,6 +3717,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3667,6 +3733,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3682,6 +3749,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3776,6 +3844,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3791,6 +3860,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3806,6 +3876,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3947,6 +4018,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -4018,6 +4090,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4033,6 +4106,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4048,6 +4122,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4063,6 +4138,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4078,6 +4154,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -4176,6 +4253,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -4262,6 +4340,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4277,6 +4356,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4292,6 +4372,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -4407,6 +4488,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4422,6 +4504,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4437,6 +4520,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4452,6 +4536,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4467,6 +4552,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -4533,6 +4619,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4548,6 +4635,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4563,6 +4651,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -4667,6 +4756,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4682,6 +4772,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4697,6 +4788,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4712,6 +4804,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4727,6 +4820,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -4787,6 +4881,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4802,6 +4897,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4817,6 +4913,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4832,6 +4929,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4847,6 +4945,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -4907,6 +5006,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4922,6 +5022,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4937,6 +5038,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4952,6 +5054,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4967,6 +5070,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -5027,6 +5131,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5042,6 +5147,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5057,6 +5163,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5072,6 +5179,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5087,6 +5195,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -5181,6 +5290,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5196,6 +5306,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5211,6 +5322,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5226,6 +5338,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5241,6 +5354,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -5335,6 +5449,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5350,6 +5465,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5365,6 +5481,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5380,6 +5497,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5395,6 +5513,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -5489,6 +5608,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5504,6 +5624,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5519,6 +5640,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5534,6 +5656,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5549,6 +5672,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -5643,6 +5767,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5658,6 +5783,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5673,6 +5799,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5688,6 +5815,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5703,6 +5831,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -5763,6 +5892,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5778,6 +5908,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5793,6 +5924,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5808,6 +5940,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5823,6 +5956,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -5917,6 +6051,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5932,6 +6067,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5947,6 +6083,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5962,6 +6099,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5977,6 +6115,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -6071,6 +6210,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6086,6 +6226,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6101,6 +6242,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6116,6 +6258,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6131,6 +6274,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -6225,6 +6369,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6240,6 +6385,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6255,6 +6401,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6270,6 +6417,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6285,6 +6433,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -6379,6 +6528,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6394,6 +6544,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6409,6 +6560,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6424,6 +6576,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6439,6 +6592,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -6533,6 +6687,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6548,6 +6703,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6563,6 +6719,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6578,6 +6735,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6593,6 +6751,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -6653,6 +6812,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6668,6 +6828,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6683,6 +6844,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6698,6 +6860,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6713,6 +6876,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -6807,6 +6971,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6822,6 +6987,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6837,6 +7003,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6852,6 +7019,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6867,6 +7035,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -6961,6 +7130,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6976,6 +7146,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6991,6 +7162,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7006,6 +7178,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7021,6 +7194,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -7115,6 +7289,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7130,6 +7305,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7145,6 +7321,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7160,6 +7337,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7175,6 +7353,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -7235,6 +7414,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7250,6 +7430,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7265,6 +7446,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7280,6 +7462,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7295,6 +7478,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -7355,6 +7539,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7370,6 +7555,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7385,6 +7571,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7400,6 +7587,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7415,6 +7603,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -7475,6 +7664,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7490,6 +7680,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7505,6 +7696,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7520,6 +7712,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7535,6 +7728,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -7595,6 +7789,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7610,6 +7805,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7625,6 +7821,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7640,6 +7837,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7655,6 +7853,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -7715,6 +7914,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7730,6 +7930,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7745,6 +7946,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7760,6 +7962,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7775,6 +7978,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -7835,6 +8039,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7850,6 +8055,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7865,6 +8071,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7880,6 +8087,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7895,6 +8103,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -7955,6 +8164,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7970,6 +8180,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7985,6 +8196,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8000,6 +8212,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8015,6 +8228,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -8075,6 +8289,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8090,6 +8305,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8105,6 +8321,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8120,6 +8337,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8135,6 +8353,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -8195,6 +8414,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8210,6 +8430,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8225,6 +8446,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8240,6 +8462,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8255,6 +8478,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -8315,6 +8539,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8330,6 +8555,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8345,6 +8571,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8360,6 +8587,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8375,6 +8603,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -8435,6 +8664,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8450,6 +8680,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8465,6 +8696,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8480,6 +8712,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8495,6 +8728,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -8555,6 +8789,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8570,6 +8805,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8585,6 +8821,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8600,6 +8837,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8615,6 +8853,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -8675,6 +8914,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8690,6 +8930,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8705,6 +8946,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8720,6 +8962,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8735,6 +8978,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -8795,6 +9039,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8810,6 +9055,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8825,6 +9071,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8840,6 +9087,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8855,6 +9103,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -8915,6 +9164,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8930,6 +9180,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8945,6 +9196,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8960,6 +9212,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8975,6 +9228,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -9035,6 +9289,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9050,6 +9305,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9065,6 +9321,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9080,6 +9337,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9095,6 +9353,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -9155,6 +9414,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9170,6 +9430,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9185,6 +9446,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9200,6 +9462,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9215,6 +9478,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -9275,6 +9539,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9290,6 +9555,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9305,6 +9571,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9320,6 +9587,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9335,6 +9603,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -9395,6 +9664,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9410,6 +9680,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9425,6 +9696,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9440,6 +9712,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9455,6 +9728,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -9515,6 +9789,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9530,6 +9805,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9545,6 +9821,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9560,6 +9837,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9575,6 +9853,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -9635,6 +9914,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9650,6 +9930,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9665,6 +9946,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9680,6 +9962,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9695,6 +9978,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -9789,6 +10073,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9804,6 +10089,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9819,6 +10105,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9834,6 +10121,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9849,6 +10137,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -9943,6 +10232,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9958,6 +10248,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9973,6 +10264,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9988,6 +10280,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10003,6 +10296,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -10097,6 +10391,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10112,6 +10407,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10127,6 +10423,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10142,6 +10439,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10157,6 +10455,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -10251,6 +10550,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10266,6 +10566,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10281,6 +10582,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10296,6 +10598,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10311,6 +10614,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -10405,6 +10709,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10420,6 +10725,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10435,6 +10741,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10450,6 +10757,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10465,6 +10773,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -10525,6 +10834,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10540,6 +10850,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10555,6 +10866,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10570,6 +10882,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10585,6 +10898,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -10679,6 +10993,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10694,6 +11009,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10709,6 +11025,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10724,6 +11041,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10739,6 +11057,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -10799,6 +11118,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10814,6 +11134,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10829,6 +11150,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10844,6 +11166,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10859,6 +11182,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -10953,6 +11277,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10968,6 +11293,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10983,6 +11309,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10998,6 +11325,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11013,6 +11341,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -11107,6 +11436,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11122,6 +11452,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11137,6 +11468,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11152,6 +11484,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11167,6 +11500,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -11227,6 +11561,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11242,6 +11577,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11257,6 +11593,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11272,6 +11609,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11287,6 +11625,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -11381,6 +11720,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11396,6 +11736,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11411,6 +11752,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11426,6 +11768,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11441,6 +11784,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -11501,6 +11845,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11516,6 +11861,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11531,6 +11877,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11546,6 +11893,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11561,6 +11909,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -11655,6 +12004,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11670,6 +12020,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11685,6 +12036,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11700,6 +12052,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11715,6 +12068,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -11775,6 +12129,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11790,6 +12145,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11805,6 +12161,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11820,6 +12177,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11835,6 +12193,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -11895,6 +12254,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11910,6 +12270,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11925,6 +12286,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11940,6 +12302,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11955,6 +12318,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -12049,6 +12413,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12064,6 +12429,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12079,6 +12445,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12094,6 +12461,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12109,6 +12477,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -12203,6 +12572,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12218,6 +12588,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12233,6 +12604,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12248,6 +12620,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12263,6 +12636,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -12357,6 +12731,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12372,6 +12747,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12387,6 +12763,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12402,6 +12779,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12417,6 +12795,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -12511,6 +12890,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12526,6 +12906,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12541,6 +12922,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12556,6 +12938,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12571,6 +12954,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -12665,6 +13049,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12680,6 +13065,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12695,6 +13081,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12710,6 +13097,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12725,6 +13113,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -12819,6 +13208,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12834,6 +13224,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12849,6 +13240,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12864,6 +13256,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12879,6 +13272,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -12939,6 +13333,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12954,6 +13349,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12969,6 +13365,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12984,6 +13381,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12999,6 +13397,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -13059,6 +13458,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13074,6 +13474,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13089,6 +13490,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13104,6 +13506,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13119,6 +13522,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -13213,6 +13617,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13228,6 +13633,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13243,6 +13649,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13258,6 +13665,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13273,6 +13681,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -13367,6 +13776,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13382,6 +13792,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13397,6 +13808,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13412,6 +13824,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13427,6 +13840,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -13521,6 +13935,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13536,6 +13951,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13551,6 +13967,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13566,6 +13983,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13581,6 +13999,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -13675,6 +14094,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13690,6 +14110,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13705,6 +14126,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13720,6 +14142,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13735,6 +14158,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -13795,6 +14219,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13810,6 +14235,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13825,6 +14251,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13840,6 +14267,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13855,6 +14283,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -13915,6 +14344,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13930,6 +14360,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13945,6 +14376,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13960,6 +14392,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13975,6 +14408,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -14035,6 +14469,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14050,6 +14485,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14065,6 +14501,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14080,6 +14517,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14095,6 +14533,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -14155,6 +14594,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14170,6 +14610,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14185,6 +14626,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14200,6 +14642,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14215,6 +14658,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -14309,6 +14753,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14324,6 +14769,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14339,6 +14785,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14354,6 +14801,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14369,6 +14817,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -14463,6 +14912,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14478,6 +14928,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14493,6 +14944,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14508,6 +14960,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14523,6 +14976,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -14617,6 +15071,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14632,6 +15087,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14647,6 +15103,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14662,6 +15119,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14677,6 +15135,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -14737,6 +15196,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14752,6 +15212,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14767,6 +15228,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14782,6 +15244,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14797,6 +15260,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -14857,6 +15321,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14872,6 +15337,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14887,6 +15353,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14902,6 +15369,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14917,6 +15385,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -14977,6 +15446,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14992,6 +15462,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15007,6 +15478,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15022,6 +15494,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15037,6 +15510,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -15131,6 +15605,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15146,6 +15621,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15161,6 +15637,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15176,6 +15653,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15191,6 +15669,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -15285,6 +15764,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15300,6 +15780,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15315,6 +15796,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15330,6 +15812,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15345,6 +15828,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -15439,6 +15923,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15454,6 +15939,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15469,6 +15955,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15484,6 +15971,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15499,6 +15987,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -15559,6 +16048,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15574,6 +16064,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15589,6 +16080,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15604,6 +16096,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15619,6 +16112,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -15713,6 +16207,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15728,6 +16223,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15743,6 +16239,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15758,6 +16255,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15773,6 +16271,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -15867,6 +16366,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15882,6 +16382,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15897,6 +16398,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15912,6 +16414,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15927,6 +16430,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -15987,6 +16491,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16002,6 +16507,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16017,6 +16523,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16032,6 +16539,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16047,6 +16555,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -16107,6 +16616,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16122,6 +16632,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16137,6 +16648,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16152,6 +16664,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16167,6 +16680,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -16261,6 +16775,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16276,6 +16791,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16291,6 +16807,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16306,6 +16823,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16321,6 +16839,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -16381,6 +16900,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16396,6 +16916,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16411,6 +16932,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16426,6 +16948,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16441,6 +16964,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -16535,6 +17059,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16550,6 +17075,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16565,6 +17091,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16580,6 +17107,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16595,6 +17123,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -16689,6 +17218,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16704,6 +17234,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16719,6 +17250,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16734,6 +17266,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16749,6 +17282,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -16809,6 +17343,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16824,6 +17359,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16839,6 +17375,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16854,6 +17391,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16869,6 +17407,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -16929,6 +17468,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16944,6 +17484,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16959,6 +17500,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16974,6 +17516,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16989,6 +17532,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -17049,6 +17593,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17064,6 +17609,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17079,6 +17625,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17094,6 +17641,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17109,6 +17657,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -17169,6 +17718,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17184,6 +17734,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17199,6 +17750,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17214,6 +17766,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17229,6 +17782,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -17323,6 +17877,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17338,6 +17893,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17353,6 +17909,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17368,6 +17925,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17383,6 +17941,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -17443,6 +18002,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17458,6 +18018,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17473,6 +18034,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17488,6 +18050,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17503,6 +18066,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -17563,6 +18127,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17578,6 +18143,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17593,6 +18159,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17608,6 +18175,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17623,6 +18191,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -17717,6 +18286,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17732,6 +18302,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17747,6 +18318,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17762,6 +18334,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17777,6 +18350,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -17871,6 +18445,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17886,6 +18461,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17901,6 +18477,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17916,6 +18493,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -17931,6 +18509,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],

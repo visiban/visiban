@@ -45,6 +45,7 @@ import CommitmentBody from "./CommitmentBody";
 import ModalWrapper from "../shared/ModalWrapper";
 import { BlockedIcon, WarningIcon } from "../Common/StatusIcons";
 import { activeWipLimit } from "../../utils/wipLimit";
+import { sumWeight } from "../../utils/weight";
 
 interface Props {
   /** #3201: the visit's first-meet tip and the column it belongs under. */
@@ -438,7 +439,7 @@ export default function PhoneBoard({
   const subCounts = subs.map((sub, i) => ({ sub, n: columnCards.filter((c) => cardSubColumnIndex(c, column) === i).length }));
   const limit = activeWipLimit(column.wip_limit);
   const over = limit !== null && count > limit;
-  const totalWeight = columnCards.reduce((sum, c) => sum + c.weight, 0);
+  const totalWeight = sumWeight(columnCards);
   const overWeight = column.weight_limit !== null && totalWeight > column.weight_limit;
   // #2952: "Clock starts here" only on the commitment column, and only while a point is set.
   const clockHere = commitmentColumnId !== null && column.id === commitmentColumnId && commitmentInProgress !== null;

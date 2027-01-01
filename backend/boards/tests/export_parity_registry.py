@@ -210,6 +210,7 @@ EXPORTED = {
         "moved_by": "moved_by", "moved_at": "moved_at", "notes": "notes", "movement_type": "movement_type",
         "imported_from_username": "imported_from_username", "from_gates_passed": "from_gates_passed",
         "from_gates_open": "from_gates_open", "to_gates_passed": "to_gates_passed",
+        "to_sub_column_name": "to_sub_column",
         "entry_unmet": "entry_unmet",
     },
     "CardActivity": {

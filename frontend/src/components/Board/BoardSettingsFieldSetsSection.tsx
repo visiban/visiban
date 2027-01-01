@@ -17,6 +17,7 @@ import {
 } from "../../api/boards";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { Button, EmptyState, InlineConfirm, buttonClasses } from "../Page";
+import { deleteSetImpact } from "../../utils/fieldRequirementImpact";
 import { useDragSensors } from "../../hooks/useDragSensors";
 import { useSortableFieldDrag } from "../../hooks/useSortableFieldDrag";
 import {
@@ -408,7 +409,7 @@ export default function BoardSettingsFieldSetsSection({ board, isAdmin, onFieldS
                     <InlineConfirm message={[`Save ${draft.name.trim() || openSet.name}?`, ...widened].join(" ")} actionLabel="Save set" tone="warning" busy={busy}
                       onCancel={() => setConfirmSave(false)} onConfirm={() => { setConfirmSave(false); void save(); }} />
                   ) : confirmDelete && openSet ? (
-                    <InlineConfirm message={deleteSetPrompt(openSet, widened)} actionLabel="Delete set" busy={busy}
+                    <InlineConfirm message={deleteSetPrompt(openSet, [deleteSetImpact(board.columns, openSet) ?? "", ...widened].filter(Boolean))} actionLabel="Delete set" busy={busy}
                       onCancel={cancelDelete} onConfirm={() => void remove()} />
                   ) : (
                     <div className="flex items-center gap-2 flex-wrap">

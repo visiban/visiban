@@ -41,6 +41,7 @@ from ..services.stages import record_lane_updates
 from ..services.swimlane_team import team_prefetch
 from .. import broadcast as _broadcast
 from ..services import computed_values
+from ..services import entry_requirements as entry_services
 from ..models import (
     ComputedValueDefinition,
     Board, BoardMembership, Card, Column, ColumnEntryRequirement, CustomFieldDefinition,
@@ -51,6 +52,7 @@ from ..permissions import SITE_ADMIN
 from ..serializers import entry_requirements_prefetch as _entry_requirements_prefetch
 from ..serializers import (
     ChoiceUsageListSerializer,
+    CustomFieldDefinitionSavedSerializer,
     CustomFieldDefinitionSerializer,
     annotate_has_values,
     assert_definition_caps,
@@ -59,10 +61,19 @@ from ..serializers import (
 )
 from ._helpers import (
     get_board_for_user,
+    is_dry_run,
     lock_board_and_row_or_404,
     lock_board_row_or_404,
     render_card_payloads,
     serialize_boards_for_broadcast,
+)
+
+
+_UPDATE_DESCRIPTION = (
+    "Board admins only. The response adds `entry_requirement_warnings`: the saved entry "
+    "requirements on this field that no card can meet with its current type and choices. "
+    "They never refuse the save. Add `?dry_run=true` to save nothing and get "
+    "`affected_requirements` instead: the requirements the edit would touch."
 )
 
 
@@ -178,6 +189,17 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                 actor_id=self.request.user.id,
             )
 
+    @extend_schema(
+        request=CustomFieldDefinitionSerializer, responses=CustomFieldDefinitionSavedSerializer,
+        description=_UPDATE_DESCRIPTION,
+    )
+    def partial_update(self, request, *args, **kwargs):
+        return super().partial_update(request, *args, **kwargs)
+
+    @extend_schema(
+        request=CustomFieldDefinitionSerializer, responses=CustomFieldDefinitionSavedSerializer,
+        description=_UPDATE_DESCRIPTION,
+    )
     def update(self, request, *args, **kwargs):
         """PUT/PATCH: the admin check runs before the body is validated (#2009).
 
@@ -186,9 +208,27 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
         one gets. The role is cached per request, so ``perform_update``'s own
         check costs nothing; an access-less caller still gets the ``404`` from
         ``_board_and_role``.
+
+        ``?dry_run=true`` validates as a save would, writes nothing and returns
+        the entry requirements the edit would touch (#3675). The save itself is
+        never refused for them: callers that save today must keep succeeding,
+        so its response lists the ones no card can meet any more instead.
         """
         self._require_admin()
-        return super().update(request, *args, **kwargs)
+        if is_dry_run(request):
+            instance = self.get_object()
+            serializer = self.get_serializer(
+                instance, data=request.data, partial=kwargs.get("partial", False),
+            )
+            serializer.is_valid(raise_exception=True)
+            return Response({"affected_requirements": entry_services.requirements_affected_by_change(
+                instance, serializer.validated_data, renames=serializer.choice_renames,
+            )})
+        response = super().update(request, *args, **kwargs)
+        response.data = {
+            **response.data, "entry_requirement_warnings": self._entry_requirement_warnings,
+        }
+        return response
 
     def perform_update(self, serializer):
         board = self._require_admin()
@@ -282,6 +322,9 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                 exceptions = SwimlaneTrackException.objects.filter(field_definition=definition)
                 orphan_lane_ids = list(exceptions.values_list("swimlane_id", flat=True))
                 exceptions.delete()
+            # Read under the locks, for the response only (#3675): the event
+            # keeps its shape, and a client works it out from its own board.
+            self._entry_requirement_warnings = entry_services.impossible_requirements(field=definition)
             payload = CustomFieldDefinitionSerializer(definition).data
             board_id = definition.board_id
             # record_board_event, not a bare on_commit broadcast: it persists a
@@ -352,6 +395,20 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
         ):
             if name not in sent and not (flag_changes and source == "choice_resolutions"):
                 data.pop(source, None)
+
+    @extend_schema(description=(
+        "Board admins only. Deletes the field, every card's value for it and every "
+        "entry requirement that names it. Add `?dry_run=true` to delete nothing and "
+        "get a `200` with `affected_requirements`, the requirements the delete would remove."
+    ))
+    def destroy(self, request, *args, **kwargs):
+        """DELETE, or with ``?dry_run=true`` only the requirements it would remove (#3675)."""
+        self._require_admin()
+        if is_dry_run(request):
+            return Response({
+                "affected_requirements": entry_services.requirements_removed_with_field(self.get_object()),
+            })
+        return super().destroy(request, *args, **kwargs)
 
     def perform_destroy(self, instance):
         board = self._require_admin()

@@ -523,6 +523,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -538,6 +539,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -553,6 +555,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": [
             {
               "requirement_uid": null,
@@ -578,6 +581,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -670,6 +674,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -685,6 +690,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -700,6 +706,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -715,6 +722,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -730,6 +738,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -859,6 +868,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -874,6 +884,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -1055,6 +1066,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1070,6 +1082,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1085,6 +1098,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": [
             {
               "requirement_uid": null,
@@ -1196,6 +1210,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -1318,6 +1333,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1333,6 +1349,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1348,6 +1365,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": [
             {
               "requirement_uid": null,
@@ -1373,6 +1391,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -1549,6 +1568,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1564,6 +1584,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -1713,6 +1734,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1728,6 +1750,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1743,6 +1766,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -1899,6 +1923,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -1981,6 +2006,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1996,6 +2022,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -2011,6 +2038,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2026,6 +2054,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2041,6 +2070,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2056,6 +2086,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -2160,6 +2191,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2175,6 +2207,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -2310,6 +2343,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -2392,6 +2426,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2407,6 +2442,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -2422,6 +2458,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2437,6 +2474,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2452,6 +2490,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2467,6 +2506,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -2609,6 +2649,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2624,6 +2665,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -2781,6 +2823,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -2863,6 +2906,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2878,6 +2922,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -2893,6 +2938,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2908,6 +2954,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2923,6 +2970,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2938,6 +2986,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3044,6 +3093,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3059,6 +3109,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3182,6 +3233,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3275,6 +3327,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3290,6 +3343,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -3305,6 +3359,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3320,6 +3375,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3335,6 +3391,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3350,6 +3407,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3477,6 +3535,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3559,6 +3618,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3574,6 +3634,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -3589,6 +3650,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3604,6 +3666,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3619,6 +3682,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3634,6 +3698,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3721,6 +3786,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3736,6 +3802,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -3751,6 +3818,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3766,6 +3834,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3781,6 +3850,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3796,6 +3866,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3883,6 +3954,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3898,6 +3970,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -3913,6 +3986,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3928,6 +4002,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3943,6 +4018,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3958,6 +4034,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -4079,6 +4156,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4094,6 +4172,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -4109,6 +4188,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4124,6 +4204,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4139,6 +4220,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4154,6 +4236,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -4275,6 +4358,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4290,6 +4374,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -4305,6 +4390,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4320,6 +4406,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4335,6 +4422,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4350,6 +4438,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -4437,6 +4526,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4452,6 +4542,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -4467,6 +4558,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4482,6 +4574,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4497,6 +4590,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4512,6 +4606,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -4599,6 +4694,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4614,6 +4710,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -4629,6 +4726,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4644,6 +4742,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4659,6 +4758,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4674,6 +4774,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -4795,6 +4896,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4810,6 +4912,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -4825,6 +4928,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4840,6 +4944,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4855,6 +4960,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4870,6 +4976,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -4991,6 +5098,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5006,6 +5114,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -5021,6 +5130,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5036,6 +5146,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5051,6 +5162,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5066,6 +5178,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -5153,6 +5266,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5168,6 +5282,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -5183,6 +5298,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5198,6 +5314,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5213,6 +5330,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5228,6 +5346,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -5349,6 +5468,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5364,6 +5484,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -5379,6 +5500,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5394,6 +5516,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5409,6 +5532,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5424,6 +5548,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -5545,6 +5670,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5560,6 +5686,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -5575,6 +5702,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5590,6 +5718,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5605,6 +5734,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5620,6 +5750,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -5707,6 +5838,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5722,6 +5854,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -5737,6 +5870,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5752,6 +5886,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5767,6 +5902,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5782,6 +5918,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -5903,6 +6040,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5918,6 +6056,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -5933,6 +6072,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5948,6 +6088,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5963,6 +6104,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5978,6 +6120,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -6065,6 +6208,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6080,6 +6224,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -6095,6 +6240,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6110,6 +6256,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6125,6 +6272,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6140,6 +6288,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -6227,6 +6376,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6242,6 +6392,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -6257,6 +6408,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6272,6 +6424,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6287,6 +6440,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6302,6 +6456,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -6389,6 +6544,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6404,6 +6560,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -6419,6 +6576,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6434,6 +6592,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6449,6 +6608,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6464,6 +6624,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -6551,6 +6712,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6566,6 +6728,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -6581,6 +6744,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6596,6 +6760,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6611,6 +6776,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6626,6 +6792,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -6713,6 +6880,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6728,6 +6896,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -6743,6 +6912,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6758,6 +6928,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6773,6 +6944,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6788,6 +6960,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -6875,6 +7048,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6890,6 +7064,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -6905,6 +7080,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6920,6 +7096,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6935,6 +7112,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6950,6 +7128,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -7037,6 +7216,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7052,6 +7232,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -7067,6 +7248,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7082,6 +7264,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7097,6 +7280,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7112,6 +7296,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -7199,6 +7384,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7214,6 +7400,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -7229,6 +7416,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7244,6 +7432,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7259,6 +7448,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7274,6 +7464,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -7361,6 +7552,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7376,6 +7568,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -7391,6 +7584,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7406,6 +7600,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7421,6 +7616,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7436,6 +7632,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -7523,6 +7720,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7538,6 +7736,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -7553,6 +7752,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7568,6 +7768,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7583,6 +7784,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7598,6 +7800,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -7685,6 +7888,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7700,6 +7904,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -7715,6 +7920,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7730,6 +7936,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7745,6 +7952,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7760,6 +7968,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -7847,6 +8056,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7862,6 +8072,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -7877,6 +8088,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7892,6 +8104,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7907,6 +8120,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7922,6 +8136,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -8009,6 +8224,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8024,6 +8240,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -8039,6 +8256,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8054,6 +8272,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8069,6 +8288,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8084,6 +8304,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -8171,6 +8392,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8186,6 +8408,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -8201,6 +8424,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8216,6 +8440,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8231,6 +8456,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8246,6 +8472,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -8333,6 +8560,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8348,6 +8576,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -8363,6 +8592,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8378,6 +8608,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8393,6 +8624,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8408,6 +8640,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -8495,6 +8728,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8510,6 +8744,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -8525,6 +8760,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8540,6 +8776,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8555,6 +8792,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8570,6 +8808,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -8657,6 +8896,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8672,6 +8912,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -8687,6 +8928,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8702,6 +8944,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8717,6 +8960,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8732,6 +8976,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -8819,6 +9064,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8834,6 +9080,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -8849,6 +9096,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8864,6 +9112,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8879,6 +9128,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8894,6 +9144,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -8981,6 +9232,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8996,6 +9248,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -9011,6 +9264,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9026,6 +9280,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9041,6 +9296,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9056,6 +9312,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -9143,6 +9400,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9158,6 +9416,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -9173,6 +9432,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9188,6 +9448,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9203,6 +9464,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9218,6 +9480,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -9305,6 +9568,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9320,6 +9584,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -9335,6 +9600,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9350,6 +9616,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9365,6 +9632,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9380,6 +9648,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -9467,6 +9736,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9482,6 +9752,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -9497,6 +9768,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9512,6 +9784,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9527,6 +9800,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9542,6 +9816,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -9629,6 +9904,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9644,6 +9920,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -9659,6 +9936,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9674,6 +9952,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9689,6 +9968,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9704,6 +9984,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -9825,6 +10106,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9840,6 +10122,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -9855,6 +10138,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9870,6 +10154,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9885,6 +10170,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9900,6 +10186,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -9987,6 +10274,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10002,6 +10290,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -10017,6 +10306,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10032,6 +10322,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10047,6 +10338,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10062,6 +10354,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -10183,6 +10476,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10198,6 +10492,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -10213,6 +10508,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10228,6 +10524,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10243,6 +10540,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10258,6 +10556,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -10379,6 +10678,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10394,6 +10694,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -10409,6 +10710,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10424,6 +10726,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10439,6 +10742,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10454,6 +10758,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -10541,6 +10846,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10556,6 +10862,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -10571,6 +10878,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10586,6 +10894,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10601,6 +10910,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10616,6 +10926,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -10703,6 +11014,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10718,6 +11030,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -10733,6 +11046,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10748,6 +11062,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10763,6 +11078,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10778,6 +11094,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -10865,6 +11182,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10880,6 +11198,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -10895,6 +11214,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10910,6 +11230,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10925,6 +11246,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10940,6 +11262,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -11027,6 +11350,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11042,6 +11366,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -11057,6 +11382,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11072,6 +11398,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11087,6 +11414,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11102,6 +11430,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -11189,6 +11518,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11204,6 +11534,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -11219,6 +11550,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11234,6 +11566,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11249,6 +11582,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11264,6 +11598,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -11351,6 +11686,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11366,6 +11702,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -11381,6 +11718,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11396,6 +11734,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11411,6 +11750,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11426,6 +11766,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -11547,6 +11888,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11562,6 +11904,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -11577,6 +11920,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11592,6 +11936,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11607,6 +11952,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11622,6 +11968,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -11743,6 +12090,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11758,6 +12106,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -11773,6 +12122,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11788,6 +12138,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11803,6 +12154,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11818,6 +12170,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -11939,6 +12292,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11954,6 +12308,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -11969,6 +12324,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11984,6 +12340,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11999,6 +12356,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12014,6 +12372,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -12101,6 +12460,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12116,6 +12476,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -12131,6 +12492,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12146,6 +12508,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12161,6 +12524,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12176,6 +12540,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -12263,6 +12628,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12278,6 +12644,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -12293,6 +12660,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12308,6 +12676,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12323,6 +12692,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12338,6 +12708,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -12459,6 +12830,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12474,6 +12846,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -12489,6 +12862,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12504,6 +12878,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12519,6 +12894,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12534,6 +12910,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -12621,6 +12998,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12636,6 +13014,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -12651,6 +13030,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12666,6 +13046,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12681,6 +13062,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12696,6 +13078,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -12817,6 +13200,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12832,6 +13216,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -12847,6 +13232,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12862,6 +13248,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12877,6 +13264,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12892,6 +13280,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -13013,6 +13402,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13028,6 +13418,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -13043,6 +13434,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13058,6 +13450,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13073,6 +13466,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13088,6 +13482,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -13209,6 +13604,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13224,6 +13620,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -13239,6 +13636,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13254,6 +13652,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13269,6 +13668,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13284,6 +13684,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -13405,6 +13806,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13420,6 +13822,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -13435,6 +13838,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13450,6 +13854,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13465,6 +13870,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13480,6 +13886,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -13601,6 +14008,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13616,6 +14024,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -13631,6 +14040,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13646,6 +14056,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13661,6 +14072,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13676,6 +14088,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -13763,6 +14176,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13778,6 +14192,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -13793,6 +14208,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13808,6 +14224,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13823,6 +14240,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13838,6 +14256,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -13925,6 +14344,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13940,6 +14360,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -13955,6 +14376,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13970,6 +14392,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13985,6 +14408,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14000,6 +14424,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -14087,6 +14512,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14102,6 +14528,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -14117,6 +14544,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14132,6 +14560,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14147,6 +14576,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14162,6 +14592,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -14283,6 +14714,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14298,6 +14730,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -14313,6 +14746,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14328,6 +14762,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14343,6 +14778,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14358,6 +14794,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -14479,6 +14916,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14494,6 +14932,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -14509,6 +14948,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14524,6 +14964,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14539,6 +14980,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14554,6 +14996,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -14675,6 +15118,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14690,6 +15134,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -14705,6 +15150,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14720,6 +15166,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14735,6 +15182,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14750,6 +15198,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -14871,6 +15320,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14886,6 +15336,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -14901,6 +15352,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14916,6 +15368,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14931,6 +15384,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14946,6 +15400,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -15033,6 +15488,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15048,6 +15504,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -15063,6 +15520,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15078,6 +15536,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15093,6 +15552,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15108,6 +15568,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -15229,6 +15690,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15244,6 +15706,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -15259,6 +15722,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15274,6 +15738,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15289,6 +15754,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15304,6 +15770,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -15391,6 +15858,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15406,6 +15874,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -15421,6 +15890,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15436,6 +15906,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15451,6 +15922,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15466,6 +15938,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -15587,6 +16060,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15602,6 +16076,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -15617,6 +16092,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15632,6 +16108,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15647,6 +16124,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15662,6 +16140,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -15749,6 +16228,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15764,6 +16244,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -15779,6 +16260,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15794,6 +16276,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15809,6 +16292,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15824,6 +16308,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -15945,6 +16430,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15960,6 +16446,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -15975,6 +16462,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15990,6 +16478,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16005,6 +16494,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16020,6 +16510,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -16141,6 +16632,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16156,6 +16648,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -16171,6 +16664,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16186,6 +16680,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16201,6 +16696,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16216,6 +16712,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -16337,6 +16834,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16352,6 +16850,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -16367,6 +16866,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16382,6 +16882,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16397,6 +16898,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16412,6 +16914,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -16533,6 +17036,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16548,6 +17052,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -16563,6 +17068,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16578,6 +17084,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16593,6 +17100,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16608,6 +17116,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -16729,6 +17238,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16744,6 +17254,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -16759,6 +17270,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16774,6 +17286,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16789,6 +17302,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16804,6 +17318,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],

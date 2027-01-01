@@ -115,7 +115,7 @@ Since 1.2, a create returns `404 Not Found` (nothing is written) when its target
 | `assignee_id` | No | User id of someone you may assign (see [Who you can assign](#who-you-can-assign)), or `null`. |
 | `label_ids` | No | Label ids of this board. |
 | `due_date` | No | `YYYY-MM-DD`. |
-| `weight` | No | Integer, default `1`. |
+| `weight` | No | Integer, `0` or more, default `1`. A negative value returns `400`. |
 | `position` | No | Integer position in the cell. |
 | `custom_field_values`, `external_ref` | No | See below. |
 | `next_action` | No | At most 200 characters. |
@@ -192,7 +192,7 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
 | `labels` | array | yes | no | Array of label objects — `[{ id, uid, name, color }]` |
 | `label_ids` | integer[] | write-only | no | Write-only list of label PKs; omitted from responses |
 | `due_date` | string / null | no | yes | ISO 8601 date (e.g. `"2026-04-01"`) or `null` |
-| `weight` | integer | no | no | Story-point weight; default `1` |
+| `weight` | integer | no | no | Story-point weight, `0` or more; default `1`. A negative weight saved before 1.3 is kept and counts as `0` in weight totals |
 | `position` | integer | no | no | Sort order within the column/swimlane cell (0-based) |
 | `created_by` | object / null | yes | yes | User who created the card — same shape as `assignee`; `null` for cards created before the field was added |
 | `created_at` | string | yes | no | ISO 8601 creation timestamp |
@@ -371,6 +371,8 @@ Any other field a `PUT` leaves out keeps its current value; it is not reset. Pre
 >
 > **Weight limit:** raising `weight` in a column with a `weight_limit`, on a board with `enforce_weight_limits` on, returns `409` with `weight_limit_exceeded` (same body as a [move](card-moves.md#wip-weight-limit-enforcement)) when the column's total would exceed the limit. A board admin (or the card's assignee, [when enabled](card-stages.md#force-overrides-assignee-basis-reasons-and-audit-since-13)) may override with the optional `?force=true` query parameter.
 >
+> **Minimum *(1.3+)*:** `weight` is `0` or more, and a negative value returns `400` (`{"weight": ["Weight must be 0 or more."]}`). A card already holding a negative weight can still be edited, including by sending that same value back.
+
 > Lowering `weight`, leaving it unchanged, or editing any other field is never blocked, even in a column already over its WIP or weight limit, except a class change, above. The WIP limit is not checked, since the column's card count does not change. *Changed in 1.2.*
 
 #### Custom field values (since 1.2)

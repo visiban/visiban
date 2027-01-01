@@ -112,6 +112,22 @@ def _has_verified_email(user, email: str) -> bool:
     return EmailAddress.objects.filter(user=user, email__iexact=email, verified=True).exists()
 
 
+def _stored_address(user, email: str) -> str | None:
+    """The stored spelling of *email* that a reset mail for ``user`` may go to.
+
+    Only the account's own email (confirmed or not) or an address confirmed on
+    it; ``None`` otherwise. The mail goes to the stored string and never to the
+    typed one: two strings that compare equal after case folding need not be
+    the same mailbox.
+    """
+    from allauth.account.models import EmailAddress
+
+    if same_address(user.email, email):
+        return user.email
+    rows = EmailAddress.objects.filter(user=user, email__iexact=email, verified=True).order_by("pk")
+    return next((row.email for row in rows if same_address(row.email, email)), None)
+
+
 def password_reset_still_allowed(user) -> bool:
     """Whether a reset link may set ``user``'s password *now* (#1314).
 
@@ -240,18 +256,6 @@ class VisibanSetPasswordForm(SetPasswordForm):
             credentials.finalize_password_change(self.user, first_password=first_password)
 
 
-def _accounts_with_own_address(email):
-    """Active accounts whose own email is *email*, whatever letter case either is written in.
-
-    allauth looks the address up in lowercase, so it misses an account email
-    stored with capitals that has no address row yet: one an administrator or
-    ``createsuperuser`` made (#3706). ``iexact`` uses ``user_email_upper_idx``;
-    ``same_address`` then drops what only the database calls equal.
-    """
-    matches = get_user_model().objects.filter(is_active=True, email__iexact=email)
-    return [user for user in matches if same_address(user.email, email)]
-
-
 class _ResetLinkGateMixin:
     """Who may receive a real reset link — one rule for every reset-request form.
 
@@ -278,25 +282,31 @@ class _ResetLinkGateMixin:
     (#1337): an address unverified in between yields a link that never works.
     """
 
-    def clean_email(self):
-        email = super().clean_email()
+    def _add_account_email_matches(self, email):
+        """Add active accounts whose own email is ``email`` in any letter case (#3706).
+
+        allauth lowercases the typed address and compares it exactly with the
+        user table, so it misses an address stored with capitals on an account
+        that has no ``EmailAddress`` row yet: one an administrator or
+        ``createsuperuser`` made. ``iexact`` uses ``user_email_upper_idx``;
+        ``same_address`` then drops what only the database calls equal.
+        """
         found = {user.pk for user in self.users}
-        self.users = [
-            *self.users,
-            *(user for user in _accounts_with_own_address(email) if user.pk not in found),
+        matches = get_user_model().objects.filter(is_active=True, email__iexact=email).order_by("pk")
+        self.users = list(self.users) + [
+            user for user in matches if user.pk not in found and same_address(user.email, email)
         ]
-        return email
 
     def _gate_reset_users(self, request, email):
         """Send the alternate email where due; return the users who get a link."""
         adapter = get_adapter(request)
         link_users = []
         for user in self.users:
-            verified = _has_verified_email(user, email)
-            if not verified and not same_address(user.email, email):
+            recipient = _stored_address(user, email)
+            if recipient is None:
                 continue
-            if verified or user.has_usable_password():
-                link_users.append(user)
+            if user.has_usable_password() or _has_verified_email(user, email):
+                link_users.append((user, recipient))
             else:
                 provider_names = [
                     PROVIDER_LABELS.get(sa.provider, sa.provider)
@@ -305,7 +315,7 @@ class _ResetLinkGateMixin:
                 provider_label = provider_names[0] if provider_names else "your social account"
                 adapter.send_mail(
                     "account/email/password_reset_no_password",
-                    email,
+                    recipient,
                     {"user": user, "provider": provider_label},
                 )
         return link_users
@@ -321,16 +331,21 @@ class VisibanPasswordResetForm(_ResetLinkGateMixin, AllAuthPasswordResetForm):
     def save(self, request, **kwargs):
         kwargs.setdefault("url_generator", _frontend_url_generator)
         email = self.cleaned_data["email"]
-        # Overrides the default_token_generator dj-rest-auth passes in (#1337).
-        kwargs["token_generator"] = AddressBoundTokenGenerator(email)
-        # Replace self.users so that super().save() only mails a link to the
-        # accounts the gate allows.
+        self._add_account_email_matches(email)
+        # Replace self.users and the address so that super().save() mails one
+        # link at a time, to the accounts the gate allows.
         original_users = self.users
-        self.users = self._gate_reset_users(request, email)
         try:
-            return super().save(request, **kwargs)
+            for user, recipient in self._gate_reset_users(request, email):
+                self.users = [user]
+                self.cleaned_data["email"] = recipient
+                # Overrides the default_token_generator dj-rest-auth passes in (#1337).
+                kwargs["token_generator"] = AddressBoundTokenGenerator(recipient)
+                super().save(request, **kwargs)
         finally:
             self.users = original_users
+            self.cleaned_data["email"] = email
+        return email
 
 
 class VisibanResetPasswordForm(_ResetLinkGateMixin, ResetPasswordForm):
@@ -341,17 +356,26 @@ class VisibanResetPasswordForm(_ResetLinkGateMixin, ResetPasswordForm):
     """
 
     def save(self, request, **kwargs):
+        from allauth.account.models import EmailAddress
+
         email = self.cleaned_data["email"]
+        # Same preference as allauth's lookup: when an address is confirmed,
+        # only its confirmed owner is looked at.
+        if not EmailAddress.objects.filter(email=email.lower(), verified=True).exists():
+            self._add_account_email_matches(email)
         original_users = self.users
-        link_users = self._gate_reset_users(request, email)
-        if original_users and not link_users:
-            # Every matching account got the alternate email, or only lists the
-            # address unconfirmed. Don't fall through to allauth's "no account
-            # with this address" mail.
-            return email
-        self.users = link_users
-        kwargs["token_generator"] = AddressBoundTokenGenerator(email)  # #1337
-        try:
+        if not original_users:
+            # Nobody to mail: allauth's "no account with this address" notice.
             return super().save(request, **kwargs)
+        # If every matching account got the alternate email, nothing is left
+        # to send, and allauth's unknown-account mail must not go out.
+        try:
+            for user, recipient in self._gate_reset_users(request, email):
+                self.users = [user]
+                self.cleaned_data["email"] = recipient
+                kwargs["token_generator"] = AddressBoundTokenGenerator(recipient)  # #1337
+                super().save(request, **kwargs)
         finally:
             self.users = original_users
+            self.cleaned_data["email"] = email
+        return email
