@@ -58,7 +58,7 @@ from .models import (
     snapshot_site_setting,
 )
 from .invite_utils import effective_site_invite_status, live_site_invite_count, revoke_site_invite_links
-from .permissions import IsSiteAdmin, IsSiteAdminReadOrSuperuserWrite, TokenHasScope
+from .permissions import INVITE_CREATE_SCOPES, IsSiteAdmin, IsSiteAdminReadOrSuperuserWrite, TokenHasScope
 from .validators import (
     UsernameFormatValidator,
     email_collides_with_identifier,
@@ -1332,6 +1332,7 @@ class AdminInviteLinkListCreateView(APIView):
     POST /api/admin/invite-links/  — create a new invite link
     """
     permission_classes = _ADMIN_PERMISSIONS
+    required_scopes = INVITE_CREATE_SCOPES
 
     @extend_schema(responses=InviteLinkSerializer(many=True))
     def get(self, request):
@@ -1397,6 +1398,7 @@ class AdminInviteLinkSendView(APIView):
     travels in the email and is never returned.
     """
     permission_classes = _ADMIN_PERMISSIONS
+    required_scopes = INVITE_CREATE_SCOPES
 
     @extend_schema(
         request=InviteLinkEmailSerializer,

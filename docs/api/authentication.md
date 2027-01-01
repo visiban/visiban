@@ -336,7 +336,7 @@ Every Personal Access Token created from 1.2 onward carries an explicit list of 
 | Scope | Required for |
 |---|---|
 | `read` | Any `GET`, `HEAD` or `OPTIONS` request to the REST API. A `HEAD` request is answered as the `GET` of the same URL, without a body (1.2.1+) |
-| `write` | Any `POST`, `PUT`, `PATCH` or `DELETE` request to the REST API. `POST /api/v1/auth/ws-ticket/` also needs `read` (1.2.1+) |
+| `write` | Any `POST`, `PUT`, `PATCH` or `DELETE` request to the REST API. `POST /api/v1/auth/ws-ticket/` also needs `read` (1.2.1+), and so does creating or emailing a board, group or site invite (1.2.2+) |
 | `admin` | Any request to `/api/v1/admin/*`, **in addition to** the verb scope above |
 | `mcp:read` | Any request to the MCP transport at `/mcp` (see [MCP server](mcp.md)) |
 | `mcp:write` | Required, **in addition to** `mcp:read`, to call an MCP write tool (`create_card`, `move_card`, `update_card`, `archive_card`) |
@@ -371,7 +371,7 @@ For a request authenticated with a PAT:
 
 A scope failure is **`403 Forbidden`**, never `401 Unauthorized`. The credential is valid; only its authority is insufficient, and no amount of re-authenticating will change that. Clients should not retry a `403` with fresh credentials.
 
-The `detail` message names the scope that was missing, except where an endpoint adds its own requirement: a [`ws-ticket`](#post-apiv1authws-ticket) request without `read` gets a general message. It never echoes the scopes the token actually holds.
+The `detail` message names the scope that was missing, except where an endpoint adds its own requirement: a [`ws-ticket`](#post-apiv1authws-ticket) or invite request without `read` gets a general message. It never echoes the scopes the token actually holds.
 
 ### Tokens cannot mint tokens
 

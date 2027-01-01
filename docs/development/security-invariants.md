@@ -637,6 +637,12 @@ ones, directly and under `migrate`), `groups/tests/test_groups.py`
 `boards/tests/test_seed_demo_data.py`
 (`test_demo_group_has_label_and_invite_link`).
 
+**Creating an invite with a scoped access token:**
+
+- Creating or emailing a board, group or site invite needs `read` on top of the `write` (site: and `admin`) the route already asks for.
+- The six `POST` routes declare `required_scopes = INVITE_CREATE_SCOPES` (`accounts/permissions.py`), enforced by `TokenHasScope`. A new route that creates an invite must declare it too.
+- Revoking an invite needs no `read`. Sessions, the login API token and tokens without scopes are unchanged (`accounts/tests/test_invite_create_scopes.py`).
+
 ## Rule 14: Changing the outbound-mail configuration is superuser-only
 
 **Rule.** Only an active superuser changes the instance's email settings. A site

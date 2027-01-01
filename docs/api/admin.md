@@ -620,6 +620,8 @@ List all invite links on the instance.
 
 Create a new invite link.
 
+*Changed in 1.2.2.* A *scoped* access token needs `read` as well as `write` and `admin`; without it the answer is `403`. Revoking still needs only `write` and `admin`. See [Scopes](authentication.md#scopes).
+
 **Permission:** `IsSiteAdmin`.
 
 **Request body** — all fields are optional.
@@ -665,6 +667,8 @@ The response includes a one-time `raw_token` field. Note that the [group](groups
 ### `POST /api/v1/admin/invite-links/send/`
 
 > **Added in 1.2**
+
+*Changed in 1.2.2.* A *scoped* access token needs `read` as well as `write` and `admin`; without it the answer is `403`. Revoking still needs only `write` and `admin`. See [Scopes](authentication.md#scopes).
 
 Email a single-use registration invite to one address.
 

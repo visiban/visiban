@@ -312,6 +312,8 @@ List all invite links for this group. Requires group admin.
 ### `POST /api/v1/groups/{id}/invite-links/`
 Create a new invite link. Requires group admin.
 
+*Changed in 1.2.2.* A *scoped* access token needs `read` as well as `write`; without it the answer is `403`. Revoking still needs only `write`. See [Scopes](authentication.md#scopes).
+
 **Request**
 ```json
 { "name": "Team link", "role": "member", "expiry_days": 7, "single_use": false }
@@ -397,6 +399,8 @@ A create that arrives while the group is being deleted waits for the delete to f
 > **Added in 1.2**
 
 Email a single-use invite link to one address. Requires group admin.
+
+*Changed in 1.2.2.* A *scoped* access token needs `read` as well as `write`; without it the answer is `403`. Revoking still needs only `write`. See [Scopes](authentication.md#scopes).
 
 **Request**
 ```json

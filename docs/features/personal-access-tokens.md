@@ -63,7 +63,13 @@ This is the most important thing to know about them, and it is deliberate:
 !!! warning "No scope implies any other"
     `admin` does **not** grant `read` or `write`. `write` does **not** grant `read`. Neither `read` nor `write` grants `mcp:read`, and `mcp:read` does not grant `mcp:write`.
 
-    A token must carry **every** scope its request needs. A token that reads the admin API needs both `admin` **and** `read`. A token that writes a card needs `write`. A client that opens a WebSocket needs both `read` and `write` *(1.2.1+)*. An agent that reads boards over MCP needs `mcp:read` — being able to read them over REST isn't enough.
+    A token must carry **every** scope its request needs.
+
+    - A token that reads the admin API needs both `admin` **and** `read`.
+    - A token that writes a card needs `write`.
+    - A client that opens a WebSocket needs both `read` and `write` *(1.2.1+)*.
+    - A script that creates or emails invites needs both `read` and `write` *(1.2.2+)*, and `admin` for site invites. Revoking an invite doesn't need `read`.
+    - An agent that reads boards over MCP needs `mcp:read`; being able to read them over REST isn't enough.
 
 **Why it's non-hierarchical:** a hierarchy would quietly turn a narrow credential back into a broad one. If `admin` implied `write`, a token issued only to read the settings page could modify every board on the instance. Listing each grant explicitly keeps the token's authority exactly what you see on the token list, with nothing inherited.
 
