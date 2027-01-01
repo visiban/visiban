@@ -84,7 +84,9 @@ import { carryReadOnlyParts, keepUnsaved, undoRefusedPatch, useLiveCardFields } 
 import { buttonClasses } from "../Page/buttonClasses";
 import RichTextEditor from "./RichTextEditor";
 import { descriptionDraftBlocks, descriptionDraftUnsaved, registerComposerDraftGuard } from "./descriptionDraftGuard";
-import { beginCommentPost, commentDraftKey, finishCommentPost, onCommentPosted, readCommentDraft, writeCommentDraft } from "./commentDraft";
+import { beginCommentPost, commentDraftKey, editDraftKey, finishCommentPost, onCommentPosted, readCommentDraft, readEditDraft, writeCommentDraft, writeEditDraft } from "./commentDraft";
+import KeptCommentText from "./KeptCommentText";
+import { plainToMarkdown } from "../../utils/richComment";
 import Avatar from "../Common/Avatar";
 import ModalWrapper from "../shared/ModalWrapper";
 import CustomFieldEditRow from "./CustomFieldEditRow";
@@ -350,6 +352,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   // #3136: the comment being edited inline (your own only).
   const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
   const [commentDeleteError, setCommentDeleteError] = useState<string | null>(null);
+  // Re-reads storage after a kept edit is discarded outside the edit form (#3700).
+  const [, setKeptDiscards] = useState(0);
   // #3135: an unsent comment is kept for this tab, per account and card, and comes back on reopen.
   const commentKey = commentDraftKey(currentUser?.id, card.id);
   const [commentBody, setCommentBody] = useState(() => readCommentDraft(commentKey));
@@ -2305,6 +2309,10 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
 
   const handleEditComment = async (commentId: number, body: string) => {
     const updated = await editComment(board.id, card.id, commentId, body, "markdown");
+    // Also with the sheet closed (#3700). Text typed on while it saved stays, as an edit of what was just stored.
+    const key = editDraftKey(currentUser?.id, card.id, commentId);
+    const kept = readEditDraft(key);
+    if (kept) writeEditDraft(key, kept.draft === body ? null : { ...kept, base: updated.body });
     setComments((prev) => prev.map((x) => (x.id === commentId ? updated : x)));
     setEditingCommentId(null);
   };
@@ -2317,6 +2325,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     setCommentDeleteError(null);
     try {
       await deleteComment(board.id, card.id, commentId);
+      writeEditDraft(editDraftKey(currentUser?.id, card.id, commentId), null);
       setComments((prev) => prev.filter((x) => x.id !== commentId));
       setConfirmDeleteCommentId(null);
     } catch (err) {
@@ -2831,7 +2840,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
   };
   // The new-comment draft's own uploads (#3268), minus any whose Undo already deleted them.
   const composerImageIds = () => composerUploads.current.filter((id) => !removedInlineIds.has(id));
-  const composerHeld = () => composerImageIds().length > 0 && commentBody.trim() !== "";
+  // Never held without a composer to ask in (#3700): a viewer's close would wait on a question nobody sees.
+  const composerHeld = () => canComment && composerImageIds().length > 0 && commentBody.trim() !== "";
   composerDraftHeldRef.current = composerHeld;
   composerDraftBlocksRef.current = (proceed) => {
     if (!composerHeld()) return false;
@@ -2863,6 +2873,19 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     writeCommentDraft(commentKey, "");
     ask?.proceed();
   };
+  // #3700: unsent text left behind by a role drop.
+  const keptComposer = !canComment && commentBody.trim() !== "" ? (
+    <KeptCommentText
+      text={commentBody}
+      kind="comment"
+      onDiscard={() => {
+        composerUploads.current = [];
+        setComposerDiscard(null);
+        setCommentBody("");
+        writeCommentDraft(commentKey, "");
+      }}
+    />
+  ) : null;
   const keepComposerDraft = () => {
     composerDiscard?.keep();
     setComposerDiscard(null);
@@ -4537,6 +4560,10 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                     // An imported comment (#1702) is the importer's; the source's
                     // author name is metadata text, never a user (frontend/CLAUDE.md).
                     const imported = importedNote(c.imported_from_username);
+                    // #3700: an edit of theirs left unsaved (the card closed, the session ended, the role dropped).
+                    const draftKey = canEditComment(c) ? editDraftKey(currentUser?.id, card.id, c.id) : undefined;
+                    const kept = readEditDraft(draftKey);
+                    const unsaved = kept && kept.draft.trim() !== (c.body_format === "plain" ? plainToMarkdown(c.body) : c.body).trim() ? kept : null;
                     return (
                       <div key={c.id} data-comment-id={c.id} tabIndex={-1} className="flex gap-2.5 group rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-emphasis">
                         <Avatar user={c.author} size="sm" className="mt-0.5" />
@@ -4608,7 +4635,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                               )
                             )}
                             {/* After Delete, whose ml-auto pushes both to the right (#3136). */}
-                            {canEditComment(c) && editingCommentId !== c.id && confirmDeleteCommentId !== c.id && (
+                            {canComment && canEditComment(c) && editingCommentId !== c.id && confirmDeleteCommentId !== c.id && (
                               <button
                                 type="button"
                                 onClick={() => setEditingCommentId(c.id)}
@@ -4619,8 +4646,10 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                               </button>
                             )}
                           </div>
-                          {editingCommentId === c.id ? (
+                          {canComment && editingCommentId === c.id ? (
                             <CommentEditForm
+                              draftKey={draftKey}
+                              comment={c}
                               initialBody={c.body}
                               initialFormat={c.body_format}
                               members={board.members}
@@ -4637,6 +4666,19 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                           // Plain bodies render exactly as before; markdown ones resolve inline
                           // images against this card's attachments only (#2896).
                           <CommentBody comment={c} attachments={attachments} hidden={linkRemoval.hidden} />
+                          )}
+                          {unsaved && !canComment && unsaved.draft.trim() !== "" && (
+                            <div className="mt-2">
+                              <KeptCommentText text={unsaved.draft} kind="edit" onDiscard={() => { writeEditDraft(draftKey, null); setEditingCommentId(null); setKeptDiscards((n) => n + 1); }} />
+                            </div>
+                          )}
+                          {unsaved && canComment && editingCommentId !== c.id && (
+                            <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-warning-on-tint" data-testid="comment-unsaved-edit">
+                              <span>Unsaved edit</span>
+                              <button type="button" onClick={() => setEditingCommentId(c.id)} className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 rounded underline text-info focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+                                Resume editing
+                              </button>
+                            </p>
                           )}
                         </div>
                       </div>
@@ -4663,6 +4705,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   commentCount={commentCount}
                   onOpenBoardHistory={onOpenBoardHistory}
                 />
+                {keptComposer && <div className="border-t border-line pt-2">{keptComposer}</div>}
                 {canComment && (
                   // Pinned to the bottom of the Comments and history tab (#967 design § 1.4),
                   // so a note can be written without scrolling the thread. The onboarding tour spotlights it (#3183).
@@ -4706,6 +4749,9 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
             The comment composer pinned at the foot of the Card tab at every size (#3198), over the same
             draft as Comments and history. R focuses it. While the on-screen keyboard is up the chip row and
             the echo line hide; the phone bar stays under it and the key facts stay in the scrolling body. */}
+        {tab === "details" && keptComposer && (
+          <div className="shrink-0 border-t border-line bg-surface px-5 py-2 max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]">{keptComposer}</div>
+        )}
         {tab === "details" && canComment && (
           <div
             ref={tabComposerRef}
