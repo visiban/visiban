@@ -805,6 +805,16 @@ check_transport_limits() {
   else
     pass "ingress proxy-body-size ${ingress_mb}m clears the ${app_mb} MB app cap"
   fi
+
+  # Where nginx stores bodies in transit is bounded.
+  local cache_limit
+  cache_limit="$(doc Deployment 'frontend$' \
+    | yq '.spec.template.spec.volumes[] | select(.name == "cache") | .emptyDir.sizeLimit // ""' | head -1)"
+  if [ "$cache_limit" = "4Gi" ]; then
+    pass "the frontend cache emptyDir has sizeLimit 4Gi"
+  else
+    fail "the frontend cache emptyDir has sizeLimit '${cache_limit}', want the 4Gi default"
+  fi
 }
 
 # ---------------------------------------------------------------------------
@@ -2348,6 +2358,7 @@ self_test() {
     "frontend add_header inside a location|templates/frontend-configmap.yaml|s/proxy_cache off;/add_header X-Location-Header 1;/"
     "frontend connect-src port entry dropped|templates/frontend-configmap.yaml|s/printf \" wss:\/\/%s wss:\/\/%s:\*\" [$]h [$]h/printf \" wss:\/\/%s\" \$h/"
     "6 transport limit below app cap|templates/frontend-configmap.yaml|s/client_max_body_size {{ include \"visiban.transportBodyLimitMB\" . }}M;/client_max_body_size 1M;/"
+    "6 frontend cache volume unbounded|templates/frontend-deployment.yaml|/sizeLimit:/d"
     "8 renamed manage.py command|templates/backend-deployment.yaml|s/\"manage.py\", \"ensure_site_admin\"/\"manage.py\", \"ensure_admin_site\"/"
     # 8b: a scheduled-job CronJob (#1157) names a command that does not exist —
     # every run fails, and nothing else connects the chart's string to the file.

@@ -81,8 +81,15 @@ spec:
         - name: nginx-config
           configMap:
             name: {{ include "visiban.fullname" . }}-nginx
+        # Uploads and large responses pass through here. Read with dig, so that an
+        # upgrade with --reuse-values from a chart without the key gets the default.
         - name: cache
+          {{- with dig "cacheSizeLimit" "4Gi" .Values.frontend }}
+          emptyDir:
+            sizeLimit: {{ . | quote }}
+          {{- else }}
           emptyDir: {}
+          {{- end }}
         - name: run
           emptyDir: {}
         - name: tmp

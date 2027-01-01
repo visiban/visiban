@@ -73,6 +73,7 @@ Operators and integrators may treat the `/api/v1/` surface as stable for the lif
 - Requests with no valid credentials (no session, or a missing, invalid, or expired token) return `401 Unauthorized` with a `WWW-Authenticate: Token` header. A credential that is valid but not allowed to perform the action returns `403 Forbidden`. Re-authenticating fixes a `401`; it never fixes a `403`
 - Permission errors return `403 Forbidden`; missing resources return `404 Not Found`
 - *(1.2+)* Board-scoped routes answer `404 Not Found` to a caller with no access to the board, the same as for a board that does not exist. `403 Forbidden` means the caller can see the board but their role is too low for the action
+- *(Changed in 1.2.2)* The bundled proxies check credentials before they accept a large body. A request under `/api/` with a body of 1 MB or more, or a chunked one, gets the proxy's own `401` unless it carries a valid session or token. Outside `/api/`, a body over 1 MB gets a `413`
 
 ### Error responses
 

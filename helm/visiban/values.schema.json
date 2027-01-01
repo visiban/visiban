@@ -203,6 +203,11 @@
           "description": "Passed through with toYaml. Open, as backend.resources.",
           "type": "object"
         },
+        "cacheSizeLimit": {
+          "description": "sizeLimit of the emptyDir nginx writes uploads and responses in transit to. Empty: no limit.",
+          "type": "string",
+          "pattern": "^([0-9]+(Mi|Gi|M|G))?$"
+        },
         "securityContext": {
           "description": "Pod- and container-level securityContext for the frontend (nginx) Deployment (#1224). Passed through with toYaml -- the chart is not the authority on the PodSecurityContext/SecurityContext schema.",
           "type": "object",

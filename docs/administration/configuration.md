@@ -77,6 +77,7 @@ Create a server-side `.env` file alongside `docker-compose.prod.yml`:
 | `DB_PASSWORD` | PostgreSQL password — required, no default; the compose file will error on startup if missing |
 | `REDIS_PASSWORD` | Valkey authentication password — required in production; the Valkey service starts with `--requirepass` and `REDIS_URL`/`REDIS_CACHE_URL` are built from this value. Generate with: `openssl rand -hex 32` (base64 output can contain `/`, which breaks the URL) |
 | `REDIS_URL_PASSWORD` | Not set under Compose: Compose puts the password into `REDIS_URL`/`REDIS_CACHE_URL` itself (from `REDIS_PASSWORD`). Set by the Helm chart from a Secret when `valkey.auth.enabled` is true, or when `externalRedis.existingSecret` is set. The backend percent-encodes it into both URLs, so any character is safe. A username in the URL (`redis://user@host:6379/0`, a Redis ACL user) is kept. The backend refuses to start if a URL already carries a password as well, because the two would be competing sources. |
+| `NGINX_TEMP_SIZE` | Memory `nginx` may use for uploads and responses in transit in `docker-compose.prod.yml`: a percentage of the host's RAM or a size such as `2g` (default `25%`). See [Large request bodies](#large-request-bodies). *(new in 1.2.2)* |
 | `DJANGO_SECRET_KEY` | Production Django signing key — must be unique and kept secret |
 | `DOMAIN` | Your domain name for Nginx and Certbot, e.g. `app.visiban.com` |
 | `CERTBOT_EMAIL` | Email address for Let's Encrypt expiry notifications |
@@ -192,6 +193,38 @@ created:
   least `IMPORT_MAX_SIZE_BYTES` + 10 MB.
 - The application server (daphne) and the web client set no request timeout
   of their own.
+
+---
+
+## Large request bodies
+
+*(1.2.2+)* nginx stores a request body before it passes it on, so the bundled configs limit what a caller who isn't signed in can send.
+
+| Request | Largest body |
+|---|---|
+| Under `/api/`, not signed in | Just under 1 MB, with a declared length |
+| Under `/api/`, signed in with a session or a token | `35M` (Helm: derived, see [Import limits](#import-limits)) |
+| `/accounts/`, `/mcp`, `/media/`, `/ws/`, and `/static/` on Compose | `1M` |
+
+**How it works:** for a body of 1 MB or more, or a chunked one, nginx first asks `GET /api/v1/auth/me/` with the caller's cookie or token. Smaller requests cost no extra call.
+
+- **Backend unavailable:** if the backend can't answer that question, for example during a restart, the large request gets a `500`. Send it again.
+- **Extensions:** an endpoint under `/api/` with its own kind of credentials can't receive a large or chunked body through the bundled nginx. Give its path its own `location`.
+
+**Temporary space:** bodies and large responses in transit share one directory.
+
+- **Compose:** it is in memory, limited by `NGINX_TEMP_SIZE` (default `25%` of the host's RAM). Keep it above 35 MB for each upload you expect at the same time. A large export waiting for a slow download uses it too, so leave room for the largest export you expect. When it is full, uploads fail with a `500` and large downloads can be cut short until space is free.
+- **Helm:** it is on the node's disk, limited by `frontend.cacheSizeLimit` (default `4Gi`). It holds large downloads too, so size it for the largest export. Kubernetes replaces a frontend pod that goes over it.
+
+**Your own proxy or ingress controller** stores bodies too, before the bundled nginx sees them. To pass them straight on, turn its request buffering off: `proxy_request_buffering off` in nginx, or this annotation for ingress-nginx:
+
+```yaml
+ingress:
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+```
+
+**No per-address limit is set.** Behind another proxy, every visitor reaches the bundled nginx from the same address, so such a limit would apply to the whole site. Set one on the outermost proxy, which sees the real addresses.
 
 ---
 

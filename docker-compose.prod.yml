@@ -190,7 +190,9 @@ services:
     security_opt:
       - no-new-privileges:true
     tmpfs:
-      - /var/cache/nginx
+      # Uploads and large responses pass through here, in memory. A quarter of
+      # the host's RAM instead of Docker's half; each upload can take 35 MB.
+      - /var/cache/nginx:size=${NGINX_TEMP_SIZE:-25%}
       - /var/run
       - /tmp
       # The rendered config is written here at startup; the rest of the root

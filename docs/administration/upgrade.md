@@ -13,7 +13,7 @@ Upgrade a self-hosted Visiban instance between releases with zero downtime, usin
 | 1.0.x | 1.0.x (patch) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). |
 | 1.0.x | 1.1.x (minor) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). Check the [release-specific notes](#release-specific-upgrade-notes) for any migration-window exceptions. |
 | 1.2.0 | 1.2.1 (patch) | Yes, with a new request log format | Compose installs must also re-render and recreate nginx. A data migration cleans up out-of-date email addresses. Granting all-content access needs a superuser, and moving a board out of its group needs group admin. Read [Upgrading to 1.2.1](#upgrading-to-121) first. |
-| 1.2.1 | 1.2.2 (patch) | Yes — zero-downtime | Compose installs must also re-render and recreate nginx. Moving or deleting a subgroup, moving boards out of one, and lowering the role of a group admin follow stricter rules. Each user may upload 120 attachments an hour; scripts that upload more get `429`. Scripts that create invites need a token with `read` and `write`. The API answers in JSON only. Read [Upgrading to 1.2.2](#upgrading-to-122) first. A password reset through an unconfirmed account email keeps only that address. |
+| 1.2.1 | 1.2.2 (patch) | Yes — zero-downtime | Compose installs must also re-render and recreate nginx. Moving or deleting a subgroup, moving boards out of one, and lowering the role of a group admin follow stricter rules. Each user may upload 120 attachments an hour; scripts that upload more get `429`. Scripts that create invites need a token with `read` and `write`. The API answers in JSON only. A password reset through an unconfirmed account email keeps only that address. Read [Upgrading to 1.2.2](#upgrading-to-122) first. |
 | 1.1.x | 1.2.x (minor) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). See [Upgrading to 1.2.x](#upgrading-to-12x) — most changes are additive and need no operator action, but read the `!!!` callouts (Compose `ALLOWED_HOSTS`/`DOMAIN`, Helm `NUM_PROXIES` is now 2 behind the chart's Ingress (can change `/admin/` access if only the ingress range was allowlisted), Helm `ALLOWED_HOSTS` no longer includes `localhost`, Helm catch-all/loopback `allowedHosts` entries fail the render (**this one can stop `helm upgrade`**; opt out with `backend.settings.allowUnsafeHosts=true`), Helm values-schema validation, PAT scopes and the MCP server). |
 
 Skipping minor versions (e.g. 1.0 → 1.2 directly) is supported — run all intermediate migrations in sequence. The standard upgrade command (`manage.py migrate`) handles this automatically. The standard path is: pull the new image, run database migrations, restart. The sections below cover what makes each step safe and what to watch out for in more complex deployments.
@@ -376,6 +376,14 @@ These notes also apply when you upgrade straight from 1.2.0 or earlier to 1.2.2.
 
 !!! warning "The API answers in JSON only"
     Since 1.2.2 the browsable HTML view of API endpoints is gone. A request whose `Accept` header allows only `text/html` gets `406 Not Acceptable`, and `?format=api` gets `404 Not Found` (board export still returns CSV for it). A browser that opens an API URL sees JSON. A script that sends `Accept: text/html` should send `application/json` or `*/*`.
+
+!!! note "The bundled nginx checks credentials before it accepts a large body"
+    Since 1.2.2 the bundled nginx (Compose and Helm) asks the backend whether the caller is signed in before it accepts a body of 1 MB or more, or a chunked one, under `/api/`. Without a valid session or token the answer is `401`. Paths outside `/api/` accept at most 1 MB. Signed-in uploads and imports keep their size limits.
+
+    - **Compose.** Re-run `./init-prod.sh` to render the new nginx config, then recreate `nginx`, as in the note above. Its temporary directory is now limited to a quarter of the host's RAM; Docker's default is half. Set `NGINX_TEMP_SIZE` in `.env` if you need more.
+    - **Helm.** Nothing to do. The frontend pod's temporary volume now has a limit, `frontend.cacheSizeLimit` (default `4Gi`).
+    - **Slow uploads.** nginx closes an upload that sends nothing for 30 seconds (60 before).
+    - **Your own proxy in front** still stores bodies under its own limits. See [Large request bodies](configuration.md#large-request-bodies).
 
 !!! note "Admins above a subgroup decide whether it, or its boards, leave"
     Since 1.2.2 the admins of the groups above a subgroup decide about it (#3605). Nothing changes in the data.
