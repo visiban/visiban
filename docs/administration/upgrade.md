@@ -401,6 +401,9 @@ These notes also apply when you upgrade straight from 1.2.0 or earlier to 1.2.2.
 
     Revoking an invite still needs only `write` (and `admin` for a site invite). Signed-in sessions, the login API token and tokens created before 1.2 are not affected.
 
+!!! note "A personal access token can't sign out"
+    Since 1.2.2 [`POST /api/v1/auth/logout/`](../api/authentication.md#3-log-out-invalidate-the-token) answers `403 Forbidden` to a request made with a personal access token, and deletes nothing. A browser session and the login API token sign out as before. A script that ends by signing out can drop the call; to stop using a token, revoke it.
+
 !!! note "Password reset mail goes only to the account email or a confirmed address"
     Since 1.2.2 **Forgot password?** sends mail only when the address entered is the account's own email address, confirmed or not, or another address confirmed on the account. An address that was added to an account, or that an email change is waiting on, gets nothing until it is confirmed. Letter case doesn't matter.
 

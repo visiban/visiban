@@ -3,7 +3,6 @@ from django.contrib import admin
 from django.urls import path, include, re_path
 from django.views.generic import TemplateView
 from dj_rest_auth.registration.views import ResendEmailVerificationView as DjRestAuthResendEmailVerificationView
-from dj_rest_auth.views import LogoutView as DjRestAuthLogoutView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -14,6 +13,7 @@ from accounts.views import (
     AdminPasswordChangeRedirectView,
     EmailConfirmRedirectView,
     InviteRegisterView,
+    LogoutView,
     PasswordResetKeyRedirectView,
     PasswordResetMalformedKeyRedirectView,
     PasswordResetRedirectView,
@@ -205,8 +205,8 @@ urlpatterns = [
     # registered only at the trailing-slash form would leave the no-slash form
     # resolving to the stock view. Instead each route is registered once,
     # anchored, matching both slash forms (``/?$``), and pointing at the
-    # project's view. Names are kept on the routes that still serve a stock
-    # view (logout, resend-email, the confirm-email placeholders) so reverse()
+    # project's view. Names are kept on logout, and on the routes that still
+    # serve a stock view (resend-email, the confirm-email placeholders), so reverse()
     # keeps working; the project overrides stay unnamed, as before, because
     # the demo-mode fence (visiban/demo.py) matches them by dotted view path.
     # accounts/tests/test_auth_routes.py pins every route under api/v1/auth/.
@@ -219,9 +219,9 @@ urlpatterns = [
     # for bulk email sends.
     re_path(r"^api/v1/auth/password/reset/?$", ThrottledPasswordResetView.as_view()),
     re_path(r"^api/v1/auth/password/reset/confirm/?$", ThrottledPasswordResetConfirmView.as_view()),
-    # dj-rest-auth's stock LogoutView: AllowAny by design, it ends only the
-    # caller's own session or token.
-    re_path(r"^api/v1/auth/logout/?$", DjRestAuthLogoutView.as_view(), name="rest_logout"),
+    # Logout: AllowAny by design, it ends only the caller's own session or login
+    # token. The project's subclass refuses a personal access token.
+    re_path(r"^api/v1/auth/logout/?$", LogoutView.as_view(), name="rest_logout"),
     # dj-rest-auth ships these two with permission_classes = [IsAuthenticated],
     # which drops the global chain — including TokenHasScope (#1110). They are
     # reachable with a personal access token, so re-declare the chain here

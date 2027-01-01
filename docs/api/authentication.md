@@ -144,6 +144,10 @@ curl -s -X POST http://localhost:8000/api/v1/auth/logout/ \
 
 This deletes the token server-side. Any further requests with it will receive `401 Unauthorized`.
 
+With a session or the login token, logout acts on that account; without a credential it does nothing and still returns `200`.
+
+*Changed in 1.2.2.* A [personal access token](#personal-access-tokens), whatever its scopes, is refused with `403 Forbidden` and nothing is deleted. To stop using an access token, [revoke it](#delete-apiv1authtokensid).
+
 ---
 
 ## Personal Access Tokens
