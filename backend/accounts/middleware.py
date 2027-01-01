@@ -39,7 +39,7 @@ class ProviderStartLimitMiddleware:
         return self.get_response(request)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
-        if request.method != "POST" or not is_provider_login_path(request.path):
+        if request.method != "POST" or not is_provider_login_path(request.path_info):
             return None
         # Imported here: both load models.
         from allauth.core.internal.ratelimit import respond_429
@@ -78,7 +78,7 @@ class OAuthInviteTokenMiddleware:
         return self.get_response(request)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
-        if request.method == "POST" and is_provider_login_path(request.path):
+        if request.method == "POST" and is_provider_login_path(request.path_info):
             set_pending_invite(request, request.GET.get("invite_token"))
         return None
 

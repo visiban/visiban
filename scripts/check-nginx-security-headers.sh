@@ -35,6 +35,8 @@
 #     D. `location = /admin` serves the SPA (`try_files /index.html`, no
 #        proxy_pass). Without it nginx redirects the app's Site admin page to
 #        the Django admin at /admin/ (#3668). --runtime requests it too.
+#     E. Every location with a proxy_pass sends an empty Daphne-Root-Path, so
+#        the backend routes on the request's own path.
 #     C. The two templates' server-level header sets are identical, apart from
 #        HSTS (HTTPS-only by design) and the ws:// vs wss:// scheme in the CSP
 #        connect-src.
@@ -177,12 +179,24 @@ serves_bare_admin() {
     END { exit !(spa && !other) }' "$1"
 }
 
+# Prints the line of each location in $1 that proxies without clearing
+# Daphne-Root-Path. Fails when no location proxies at all.
+locations_passing_root_path() {
+  awk '
+    { sub(/#.*/, "") }
+    /^[ \t]*location[ \t]/ { inloc = NR; proxied = 0; cleared = 0 }
+    inloc && /proxy_pass[ \t]/ { proxied = 1; total++ }
+    inloc && /proxy_set_header[ \t]+Daphne-Root-Path[ \t]+"";/ { cleared = 1 }
+    inloc && /\}[ \t]*$/ { if (proxied && !cleared) print inloc; inloc = 0 }
+    END { exit !total }' "$1"
+}
+
 # ---------------------------------------------------------------------------
 # Static check of one TLS and one plain-HTTP template. Prints every violation;
 # returns 1 if there was any.
 # ---------------------------------------------------------------------------
 check_static() {
-  local tls="$1" http="$2" bad=0 f recs srv val names loc name
+  local tls="$1" http="$2" bad=0 f recs srv val names loc name open
   local -a sets=()
   for f in "$tls" "$http"; do
     recs="$(parse_conf "$f")"
@@ -215,6 +229,13 @@ check_static() {
     # D. The app's /admin page is not left to the /admin/ redirect.
     serves_bare_admin "$f" \
       || { echo "FAIL $f: 'location = /admin' must serve the SPA with 'try_files /index.html =404;' (#3668)"; bad=1; }
+
+    # E. Every proxied location clears Daphne-Root-Path.
+    open="$(locations_passing_root_path "$f")" || { echo "FAIL $f: no location proxies to the backend"; bad=1; }
+    for loc in $open; do
+      echo "FAIL $f:$loc: this location proxies without 'proxy_set_header Daphne-Root-Path \"\";'"
+      bad=1
+    done
 
     # B. A location with any add_header re-declares every server-level
     # security header (nginx drops the inherited ones otherwise).
@@ -272,7 +293,7 @@ check_image_tag() {
 # --self-test
 # ---------------------------------------------------------------------------
 self_test() {
-  local tmp pass=0 fail=0
+  local tmp pass=0 fail=0 loc src
   tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' RETURN
 
   # expect <pass|fail> <description> <tls-file> <http-file>
@@ -324,6 +345,15 @@ self_test() {
 
   mutate "$TLS_TEMPLATE" "$tmp/tls-adminproxy.conf" '{ print } /^[ \t]*location = \/admin \{/ { print "        proxy_pass http://backend:8000;" }'
   expect fail "'location = /admin' proxying to the backend in the TLS template" "$tmp/tls-adminproxy.conf" "$tmp/http.conf"
+
+  for loc in '\/api\/' '\/ws\/' '\/mcp' '\/static\/'; do
+    for src in tls http; do
+      mutate "$tmp/$src.conf" "$tmp/$src-prefix.conf" \
+        "/^[ \t]*location $loc \{/ { on = 1 } !(on && /Daphne-Root-Path/) { print } on && /\}/ { on = 0 }"
+    done
+    expect fail "Daphne-Root-Path not cleared in the TLS template's $loc" "$tmp/tls-prefix.conf" "$tmp/http.conf"
+    expect fail "Daphne-Root-Path not cleared in the plain-HTTP template's $loc" "$tmp/tls.conf" "$tmp/http-prefix.conf"
+  done
 
   # A location that re-declares the whole set is allowed (plain-HTTP template:
   # no HSTS to re-declare).
