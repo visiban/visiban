@@ -1662,7 +1662,7 @@ check_valkey_unprotected_notes() {
     elif grep -qF 'The bundled Valkey' <<< "$notes"; then
       fail "$label: NOTES.txt warns about the bundled Valkey although it is protected or unused"; bad=1
     fi
-    # The closing warning follows networkPolicy.enabled alone (#3727).
+    # The closing warning follows networkPolicy.enabled alone.
     local open_want=1 open_got=0
     case "$flags" in *networkPolicy.enabled=true*) open_want=0 ;; *networkPolicy.enabled=false*) ;; *) continue ;; esac
     if grep -qF 'SECURITY WARNING' <<< "$notes"; then open_got=1; fi
