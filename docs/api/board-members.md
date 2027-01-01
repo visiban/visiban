@@ -400,9 +400,8 @@ Omitting it or sending `null` creates a link that never expires; this API defaul
 The token and its expiry are cleared when any of these happens:
 
 - the account is deactivated or deleted;
-- it is demoted below board admin (including by being added to the board directly with a lower role, which takes precedence over a group role);
+- it is demoted below board admin;
 - it is removed from the board or from the group that made it an admin;
-- it loses that group role because it joined a nearer group with a lower role;
 - the board's group is changed (`PATCH`/`PUT` with `group`, or move-group);
 - a group is moved or deleted;
 - the account loses all-content access.

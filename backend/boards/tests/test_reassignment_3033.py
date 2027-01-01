@@ -520,6 +520,27 @@ class DigestCommandTests(TestCase):
         self.assertEqual(mail.outbox, [])
         self.assertIn(self.admin.pk, self._bell())
 
+    def test_each_admin_counts_the_cards_their_own_queue_lists(self):
+        # An all-content assignee with a viewer row reads as view only to a
+        # board admin and as assignable to a site admin.
+        site = _user(
+            "dsite", email="dsite@example.com", email_notif_card_assigned=True,
+            is_site_admin=True,
+        )
+        BoardMembership.objects.create(board=self.board, user=site, role=R.ADMIN)
+        assignee = _user("dallcontent", can_access_all_content=True)
+        BoardMembership.objects.create(board=self.board, user=assignee, role=R.VIEWER)
+        _card(self.board, "Held by a viewer", assignee=assignee)
+
+        call_command("notify_needs_reassignment")
+
+        bell = self._bell()
+        self.assertEqual(bell[self.admin.pk].verb, "26 cards need reassignment")
+        self.assertEqual(bell[site.pk].verb, "25 cards need reassignment")
+        bodies = {m.to[0]: m.body for m in mail.outbox}
+        self.assertIn("Ops (26)", bodies["dadmin@example.com"])
+        self.assertIn("Ops (25)", bodies["dsite@example.com"])
+
     def test_digest_flattens_titles_and_carries_notification_headers(self):
         Card.objects.filter(pk=self.cards[0].pk).update(title="Evil\nBcc: x@example.com")
         call_command("notify_needs_reassignment")

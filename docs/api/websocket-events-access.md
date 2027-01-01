@@ -38,7 +38,7 @@ Every board in that group and its subgroups lists the user, with the highest rol
 - Until a client re-reads `GET /api/v1/boards/{id}/full/`, its roster lacks a user who joined, or shows their old role.
 - A user whose own role changed this way keeps the old `current_user_role` until that re-read, although the server enforces the new role at once and the socket applies it within the [access re-check](websocket-delivery.md#access-re-check-and-eviction) window.
 - The Visiban web app re-reads on reconnect, on tab focus and on **Refresh board** (see [Missed frames](websocket-delivery.md#missed-frames)).
-- A demotion, or a join that lowers a role below admin, can still send board-channel `board.updated` and `share_link.updated` for the public share links that lapse with the admin role; those frames report the link, not the roster.
+- A demotion below admin can still send board-channel `board.updated` and `share_link.updated` for the public share links that lapse with the admin role; those frames report the link, not the roster.
 
 This is by decision (see [Decision record](../adr/0025-group-membership-board-frames.md#group-membership-board-frames)):
 
@@ -60,9 +60,9 @@ Limits and exceptions:
 
 - **A board moved to another group:** The move is `POST /api/v1/boards/{id}/move-group/`, or `PATCH /api/v1/boards/{id}/` with `group`. A user who belongs to both trees shows the role from the old one.
 - **A group re-parented:** The call is `PATCH /api/v1/groups/{id}/` with `parent`. The share-link frames described below are still sent. A user whose highest role now comes from a new ancestor shows the old role.
-- **A group deleted:** The call is `DELETE /api/v1/groups/{id}/`. `group` is `null` in the frame (the board survives as a personal board). Direct board members, the owner and users with all-content access keep their role, because a board membership outranks a group role.
+- **A group deleted:** The call is `DELETE /api/v1/groups/{id}/`. `group` is `null` in the frame (the board survives as a personal board). Direct board members, the owner and users with all-content access keep their role, because a board membership outranks a group role. The exception is someone who was an admin through the deleted group and also holds a lower board membership: they drop to that membership's role.
 
-A user whose own role changed this way keeps the old `current_user_role` until that re-read, although the server enforces the new role on their next request. As with a group join, a move can also send `board.updated` and `share_link.updated` for public share links that lapse with an admin role; those frames report the link, not the roster.
+A user whose own role changed this way keeps the old `current_user_role` until that re-read, although the server enforces the new role on their next request. As with a demotion, a move can also send `board.updated` and `share_link.updated` for public share links that lapse with an admin role; those frames report the link, not the roster.
 
 The Visiban web app merges `board.updated` without re-reading the roster, so it converges on the same re-reads as above: reconnect, tab focus and **Refresh board**. A client that needs a current roster sooner can re-read `/full/` when a `board.updated` frame changes `group`.
 

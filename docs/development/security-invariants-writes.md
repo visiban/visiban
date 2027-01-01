@@ -73,8 +73,8 @@ Two imports also write **board memberships**, both opt-in.
 
 - With the Trello import's `add_matched_members`, every matched member, from that same pool and no other, becomes a member of the new board with the fixed role `member` (`execute_plan`). No other role can come from the file, and an unmatched or out-of-pool name gets no row.
 - With the JSON import's `import_members` (#1441, `_import_members`), each `members` entry matched in that same pool gets the file's role capped at `member` (`_IMPORT_MEMBER_ROLE_CAP`, the invite ceiling), so a file can never grant `admin`, a moderator flag or a group or site role.
-- In that JSON case there is no row for the importer, an all-content user, or someone whose group role on the new board is already that role or higher (the rule `invites._would_create_membership` applies).
-- Unmatched, deactivated and out-of-pool names count alike in `import_summary.members.unmatched`, the non-oracle count. `skipped` reflects all-content access only when a site admin imports. `added_members` lists who got a row.
+- In that JSON case there is no row for the importer, for an all-content user when the importer is a site admin or has all-content access, or for someone whose group role on the new board is already that role or higher (the rule `invites._would_create_membership` applies).
+- Unmatched, deactivated and out-of-pool names count alike in `import_summary.members.unmatched`, the non-oracle count. `skipped` reflects all-content access only for such an importer. `added_members` lists who got a row.
 
 This is not a new authority: the importer is the new board's admin and could add the same people through the members endpoint. Like that endpoint, the import tells each person it added with a `board_invite` notification (#2122), unless that person turned `notif_board_invite` off (the members endpoint behaves the same).
 

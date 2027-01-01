@@ -689,7 +689,7 @@ access described in Rule 2.
 
 - Deactivation (`accounts/admin_views.py` `AdminUserDeactivateView._revoke_invite_links`, so the deactivate endpoint, `AdminUserDetailView.patch` and `VisibanUserAdmin.save_model` through `apply_access_loss_revocations`).
 - Loss of `is_site_admin` or `can_access_all_content` (`apply_access_loss_revocations`, also reached from the superuser-status signal; `set_site_admin --revoke`).
-- A board role change, removal or direct add, since a direct membership outranks a group-derived role: `BoardViewSet.members` POST for an update or a create, `remove_member`; `boards/admin.py` `BoardMembershipAdmin.save_model` on change and add, `delete_model`, `delete_queryset`.
+- A board role change or removal, and a direct add as a check only, since adding a row never takes an admin below admin: `BoardViewSet.members` POST for an update or a create, `remove_member`; `boards/admin.py` `BoardMembershipAdmin.save_model` on change and add, `delete_model`, `delete_queryset`.
 - A board owner or group change (`BoardAdmin.save_model`, `BoardViewSet.move_group`, `BoardViewSet.perform_update` when `group` changes).
 - A group role change or removal (`groups/views.py` `GroupViewSet.update_member` PATCH and DELETE).
 - Joining a group, as a check only, since a new membership never lowers a role: `JoinGroupView.post` and `groups/invite_registration.py` `_grant_membership` when a membership is created. Board invites never lower a role (`boards/invites.py` `_would_create_membership`).

@@ -82,7 +82,8 @@ class RoleBelowInheritedAdminTests(_Tree):
         self.assertEqual(response.status_code, 400, response.content)
 
     def test_lowering_below_a_non_admin_inherited_role_is_allowed(self):
-        # Nearest-wins lowering stays possible below member, collaborator or viewer.
+        # A row under an inherited member, collaborator or viewer role can be
+        # lowered (the highest role still applies); only an inherited admin refuses.
         GroupMembership.objects.create(group=self.root, user=self.bob, role=Role.MEMBER)
         GroupMembership.objects.create(group=self.team, user=self.bob, role=Role.MEMBER)
         response = self._patch(self.team, self.bob, Role.VIEWER)
