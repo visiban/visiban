@@ -1,7 +1,6 @@
 """The shipped proxies check credentials before they store a large request body.
 
-nginx stores a whole body before it contacts the backend, so a limit in Django
-comes too late for it. Each proxied location therefore either refuses a large
+Each proxied location either refuses a large
 body outright or asks ``/api/v1/auth/me/`` first. These tests read the config
 text; ``scripts/nginx-body-limits-check.sh`` proves the behavior on a running
 nginx.

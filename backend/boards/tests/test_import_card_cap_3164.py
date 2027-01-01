@@ -231,8 +231,7 @@ class CsvRowAndLabelCapTests(_ImportBase):
         )
 
     def test_label_links_spread_over_many_rows_are_refused(self):
-        # 500 rows that each list the same labels: few distinct names and few
-        # cards, but the label links alone pass the row cap.
+        # Label links count toward the row cap, across all rows.
         cell = ",".join(f"l{i}" for i in range(100))
         body = "".join(f"t{i},C,S,\"{cell}\"\n" for i in range(500))
         self.assert_limit(
