@@ -4,6 +4,7 @@
 primary actions on ``/accounts/email/`` and for connecting a sign-in provider.
 """
 
+import re
 import time
 from types import SimpleNamespace
 
@@ -85,6 +86,16 @@ class ReauthenticatePageTests(TestCase):
         page = client.get("/accounts/reauthenticate/")
         self.assertContains(page, 'name="password"')
         self.assertNotContains(page, "/accounts/reauthenticate/code/")
+        # The username hint for password managers: labeled, hidden, and never submitted.
+        html = page.content.decode()
+        [hint] = re.findall(r'<input\b[^>]*autocomplete="username"[^>]*>', html)
+        self.assertRegex(hint, r"\sreadonly\s+hidden>")
+        self.assertNotRegex(hint, r"\sname=")
+        hint_id = re.search(r'\sid="([^"]+)"', hint).group(1)
+        self.assertEqual(html.count(f'id="{hint_id}"'), 1)
+        self.assertIn(f'<label for="{hint_id}" hidden>', html)
+        # The page styles give every label a display, which must not un-hide this one.
+        self.assertIn("label[hidden] { display:none !important; }", html)
 
     def test_the_emailed_code_pages_are_off(self):
         client = Client()

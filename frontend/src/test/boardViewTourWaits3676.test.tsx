@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
-import { render, screen, fireEvent, act } from '@testing-library/react'
+import { render, screen, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BoardView from '../components/Board/BoardView'
 import type { BoardFull, Card, User } from '../types'
@@ -321,7 +321,11 @@ describe('BoardView: the first-visit tour waits for an open card (#3676)', () =>
     mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [makeCard(1, 10, 20)] }) })
     const done = { ...fakeUser }
     const { rerender } = renderBoard(done)
-    fireEvent.click(screen.getByRole('button', { name: 'open Card 1' }), { shiftKey: true })
+    // One instance, so the click sees the held Shift key.
+    const user = userEvent.setup()
+    await user.keyboard('{Shift>}')
+    await user.click(screen.getByRole('button', { name: 'open Card 1' }))
+    await user.keyboard('{/Shift}')
     rerender(<BoardView currentUser={firstVisit} onUserUpdated={vi.fn()} />)
     expect(screen.getByTestId('card-summary')).toBeInTheDocument()
     expect(tour()).not.toBeInTheDocument()
@@ -332,7 +336,7 @@ describe('BoardView: the first-visit tour waits for an open card (#3676)', () =>
   it('a running tour is not reset when a card opens', async () => {
     renderBoard()
     await screen.findByTestId('onboarding-tour')
-    fireEvent.click(screen.getByRole('button', { name: 'open Card 1' }))
+    await click('open Card 1')
     expect(await screen.findByTestId('card-detail')).toBeInTheDocument()
     expect(tour()).toBeInTheDocument()
     expect(built.count).toBe(1)
