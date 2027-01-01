@@ -110,6 +110,7 @@ check("signed in, 36 MB upload", status(send(UPLOAD, 36 * MB, token="good")), 41
 check("signed in, 265 MB import", status(send(IMPORT, 265 * MB, token="good")), 200)
 check("signed in, 267 MB import", status(send(IMPORT, 267 * MB, token="good")), 413)
 check("token without read scope, 34 MB upload", status(send(UPLOAD, 34 * MB, token="scoped")), 200)
+check("token without read scope, 265 MB import", status(send(IMPORT, 265 * MB, token="scoped")), 200)
 
 # What the proxy stores for requests that never finish.
 open_sockets = [send(IMPORT, 20 * MB, sent=19 * MB) for _ in range(2)]
