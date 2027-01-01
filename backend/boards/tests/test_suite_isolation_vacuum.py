@@ -5,6 +5,8 @@ rolls back stay on disk until something vacuums them; ``backend/conftest.py``
 does so after each ``slow`` class. The Postgres tests make their own table and
 roll rows back in it, as a ``TestCase`` class does.
 """
+import time
+import warnings
 from types import SimpleNamespace
 from unittest import mock, skipUnless
 
@@ -71,6 +73,12 @@ class TeardownHookTests(SimpleTestCase):
             with self.assertRaises(StopIteration):
                 next(hook)
         return vacuum.call_count
+
+    def test_pytest_runs_it_as_a_wrapper(self):
+        # The tests below drive the generator by hand, so only this proves
+        # pytest resumes it after the class teardown; without the decorator
+        # the hook would run as a plain hook and VACUUM would never happen.
+        self.assertTrue(conftest.pytest_runtest_teardown.pytest_impl["wrapper"])
 
     def test_vacuums_at_a_slow_class_boundary(self):
         self.assertEqual(self._run(_item(_node()), _item(_node()), "some_other_name"), 1)
@@ -161,8 +169,25 @@ class VacuumDeadTablesTests(TransactionTestCase):
 
     def test_does_nothing_inside_a_transaction(self):
         self._roll_back_rows(DEAD_TUPLE_THRESHOLD * 5)
-        with transaction.atomic():
-            self.assertEqual(vacuum_dead_tables(), [])
+        # Make the dead rows visible to statistics before the transaction
+        # starts (the flush only happens once the session is idle), so that
+        # only the in-transaction guards stand between this call and a VACUUM.
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_stat_force_next_flush()")
+            for _ in range(50):
+                cursor.execute(
+                    "SELECT n_dead_tup FROM pg_stat_user_tables WHERE relname = %s",
+                    [PROBE],
+                )
+                if cursor.fetchone()[0] > DEAD_TUPLE_THRESHOLD:
+                    break
+                time.sleep(0.1)
+        # PostgreSQL's refusal is caught and turned into a warning, so turn
+        # warnings into errors: an attempted VACUUM here must fail the test.
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            with transaction.atomic():
+                self.assertEqual(vacuum_dead_tables(), [])
 
     def test_closes_a_connection_it_had_to_open(self):
         connection.close()
