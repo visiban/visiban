@@ -32,11 +32,19 @@ const bodyOf = (html: string) => new DOMParser().parseFromString(`<body>${html}<
 const MARKS: Record<string, string> = { strong: "strong", b: "strong", em: "em", i: "em", s: "s", del: "s", code: "code", a: "a", span: "span" };
 const INLINE = /^(IMG|BR)$/;
 
+// A canonical order only, so two outlines compare as strings. By code unit, not localeCompare, which
+// varies by locale and ties some distinct strings.
+function byCodeUnit(a: string, b: string): number {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}
+
 function attributes(el: Element): string {
   return [...el.attributes]
     // `#ff0000` and `rgb(255, 0, 0)` are the same color: compare the browser's own spelling.
     .map((a) => `${a.name}=${a.name === "style" ? (el as HTMLElement).style.cssText : a.value}`)
-    .sort()
+    .sort(byCodeUnit)
     .join("|");
 }
 
@@ -50,7 +58,7 @@ function outline(html: string): string {
     run = "";
   };
   const text = (value: string, marks: string[], pre: boolean) => {
-    const key = [...new Set(marks)].sort().join(",");
+    const key = [...new Set(marks)].sort(byCodeUnit).join(",");
     if (pre) {
       flush();
       out.push(`pre ${key}:${value.replace(/\n$/, "")}`);
@@ -114,7 +122,7 @@ function sideFacts(md: Md, text: string): string {
     facts.push(...(raw.match(/\[\^[^\]\s]+\]|^\[!\w+\]/g) ?? []));
   });
   for (const [label, ref] of Object.entries(env.references ?? {})) facts.push(`ref ${label} ${ref.href} ${ref.title ?? ""}`);
-  return facts.sort().join("\n");
+  return facts.sort(byCodeUnit).join("\n");
 }
 
 /** The Markdown the editor would write after opening `markdown` and changing nothing. */

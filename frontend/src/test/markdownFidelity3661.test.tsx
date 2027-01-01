@@ -50,6 +50,7 @@ describe("what the rich editor can keep", () => {
     "a text color": '<span style="color:#ff0000">r **b**</span> z',
     "an attached image": "![s](attachment:42)",
     "HTML for a mark it has": "<b>x</b> <i>y</i>",
+    "an HTML link, its title before its address": '<a title="T" href="https://x.example">a</a>',
     "nothing": "  \n",
   };
   const LOST: Record<string, string> = {
