@@ -532,7 +532,7 @@ class _PersonNames:
         rows = CardActivity.objects.filter(
             board=self._board, value_type=CustomFieldDefinition.FieldType.PERSON,
         )
-        for pair in rows.values_list("from_value", "to_value").distinct():
+        for pair in rows.order_by().values_list("from_value", "to_value").distinct():
             yield from pair
 
     def _load(self, values):
@@ -1795,7 +1795,25 @@ def _imported_activity_values(act_data, event_type, user_map):
 
 
 def _imported_person_names(data, options, card_field_defs, swimlane_field_defs):
-    """Every username the file's person values and person history name (#1392)."""
+    """The distinct usernames the file's person values and history name (#1392).
+
+    They feed the same ``IN`` query as card usernames, so they are bounded the
+    same way: a name too long to be a username is dropped, and so is everything
+    past ``_IMPORT_MAX_USERNAMES``. Neither can match, so each imports unset and
+    is counted as skipped.
+    """
+    max_length = _field_max_length(get_user_model(), "username")
+    seen = set()
+    for name in _file_person_names(data, options, card_field_defs, swimlane_field_defs):
+        if len(name) > max_length or name.lower() in seen:
+            continue
+        if len(seen) >= _IMPORT_MAX_USERNAMES:
+            return
+        seen.add(name.lower())
+        yield name
+
+
+def _file_person_names(data, options, card_field_defs, swimlane_field_defs):
     person = CustomFieldDefinition.FieldType.PERSON
     cards = data.get("cards", []) if options["cards"] else []
     for owners, definitions in ((cards, card_field_defs), (data["swimlanes"], swimlane_field_defs)):

@@ -13,7 +13,7 @@ from boards.models import (
     SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue,
 )
 from boards.tests.test_person_field_1392 import PersonFieldBase
-from boards.views.import_export import _PersonNames
+from boards.views.import_export import _PersonNames, _imported_person_names
 
 IMPORT_URL = "/api/v1/boards/import/"
 ET = CardActivity.EventType
@@ -150,6 +150,15 @@ class PersonNamesTests(PersonFieldFileBase):
         names = _PersonNames(self.board)
         with self.assertNumQueries(0):
             self.assertEqual([names(""), names("x@mail.test"), names("-1")], ["", "Former member", "Former member"])
+
+
+    def test_imported_person_names_are_bounded_like_card_usernames(self):
+        definitions = [{"name": "AE", "field_type": "person"}]
+        cards = [{"custom_field_values": {"AE": name}} for name in ("ann", "ANN", "x" * 500, "bob", "cat")]
+        data = {"cards": cards, "swimlanes": []}
+        with patch("boards.views.import_export._IMPORT_MAX_USERNAMES", 2):
+            names = list(_imported_person_names(data, {"cards": True, "history": False}, definitions, []))
+        self.assertEqual(names, ["ann", "bob"])
 
 
 class PersonFieldImportTests(PersonFieldFileBase):

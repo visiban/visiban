@@ -370,6 +370,8 @@ export function filterCards(
   // it, only the "is empty" / "is none of" / "has none of" operators (#1847,
   // utils/customFieldFilter.ts). Exception (#1848): a checkbox field treats a
   // missing row as "false", since unchecking deletes the row.
+  // #1392 — only a person field is given the directory, so a dropdown choice named "me" stays a choice.
+  const personFieldIds = new Set((customFieldDefs ?? []).filter((d) => d.field_type === "person").map((d) => d.id));
   for (const [idStr, cf] of Object.entries(filters.customFields)) {
     if (!isCustomFieldFilterActive(cf)) continue;
     const fieldId = Number(idStr);
@@ -386,7 +388,7 @@ export function filterCards(
         const exactMatch = cardValue !== undefined && cf.values.includes(cardValue);
         return matchesDimensionFilter(card, fieldId, cf, exactMatch, dimensionContext);
       }
-      return matchesCustomFieldFilter(cf, cardValue, todayStr, customFieldDefs?.find((d) => d.id === Number(idStr))?.field_type === "person" ? people : undefined);
+      return matchesCustomFieldFilter(cf, cardValue, todayStr, personFieldIds.has(fieldId) ? people : undefined);
     });
   }
 

@@ -962,6 +962,11 @@ function FieldLabel({ name, children }: { name: string; children: ReactNode }) {
  */
 function CustomFieldFilterControl({ definition, cards, value, onChange, justAdded = false, userDateFormat = "MM/DD/YYYY", onEdit, editing = false }: CustomFieldFilterControlProps) {
   const people = usePeople();
+  // The strip re-renders on every search keystroke, so the board's stored values are read once.
+  const storedPeople = useMemo(
+    () => (definition.field_type === "person" ? cards.flatMap((c) => c.custom_field_values.filter((v) => v.field_definition === definition.id).map((v) => v.value)) : []),
+    [cards, definition],
+  );
   // #2357, #1847 — the toolbar edits the legacy default operator only. With
   // another operator active (set in the Filter panel or a loaded saved filter)
   // it shows the filter read-only, from the same formatter as the chip: a
@@ -982,11 +987,10 @@ function CustomFieldFilterControl({ definition, cards, value, onChange, justAdde
   // #1392 — a person field's "is any of" (an entry without operands is an unused one).
   if (definition.field_type === "person" && value.kind === "choice") {
     const picked = value.operands ?? [];
-    const stored = cards.flatMap((c) => c.custom_field_values.filter((v) => v.field_definition === definition.id).map((v) => v.value));
     return (
       <CheckboxDropdown
         label={definition.name}
-        options={personFilterOptions(people, stored, picked)}
+        options={personFilterOptions(people, storedPeople, picked)}
         selected={picked}
         onChange={(tokens) => onChange(personFilterValue("in", tokens))}
         openOnMount={justAdded}

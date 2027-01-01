@@ -20,6 +20,8 @@ import type { FilterState } from "./FilterBar";
 export interface FilterChipItem {
   key: string;
   label: string;
+  /** What a saved board order records instead of `label`, when the label names people (#1392). */
+  recordLabel?: string;
   colorDot?: string;
   avatarUser?: BoardUser;
   onDismiss: () => void;
@@ -237,6 +239,7 @@ export function buildFilterChips(
   // #371 — custom field filter chips. Dismissing clears the value but keeps
   // the field in visibleCustomFieldFilterIds so its (now-empty) control
   // doesn't disappear mid-interaction.
+  const people = buildPeople(board.members);
   for (const def of board.custom_field_definitions) {
     const v = filters.customFields[def.id];
     if (!v || !isCustomFieldFilterActive(v)) continue;
@@ -247,10 +250,15 @@ export function buildFilterChips(
       continue;
     }
     // #1850 — the one formatter the panel row and the toolbar summary read too.
-    const displayValue = customFieldFilterText(def, v, userDateFormat, buildPeople(board.members));
+    const displayValue = customFieldFilterText(def, v, userDateFormat, people);
     chips.push({
       key: `cf:${def.id}`,
       label: `${def.name}: ${displayValue}`,
+      // #1392 — a saved board order reaches every member and webhook: never record a name there,
+      // nor "Me", which each reader would take to mean themselves.
+      ...(def.field_type === "person" && v.kind === "choice" && v.operands?.length
+        ? { recordLabel: `${def.name}: ${v.op === "not_in" ? "not " : ""}specific people` }
+        : {}),
       onDismiss: () => onChange({ ...filters, customFields: { ...filters.customFields, [def.id]: emptyCustomFieldFilterValue(def) } }),
     });
   }
@@ -332,7 +340,7 @@ export const BOARD_ORDER_MAX_FILTER_LENGTH = 200;
  * limits, so a long chip or a long filter list never makes the save fail.
  */
 export function boardOrderFilterLabels(
-  chips: readonly Pick<FilterChipItem, "key" | "label">[],
+  chips: readonly Pick<FilterChipItem, "key" | "label" | "recordLabel">[],
   parentFilter: FilterState["parentFilter"],
 ): { shown: string[]; sent: string[] } {
   const shown: string[] = [];
@@ -342,7 +350,7 @@ export function boardOrderFilterLabels(
     const field = chipFieldName(c.key);
     const label = field && !c.label.startsWith(`${field}: `) ? `${field}: ${c.label}` : c.label;
     shown.push(label);
-    let record = label;
+    let record = c.recordLabel ?? label;
     if (c.key === "parent" && typeof parentFilter === "number") record = "Parent: a specific card";
     else if (c.key === "parent-lane") record = "Parent lane: a specific lane";
     // eslint-disable-next-line no-control-regex -- the server refuses a NUL in a label

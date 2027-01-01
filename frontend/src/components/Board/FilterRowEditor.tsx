@@ -153,10 +153,13 @@ export default function FilterRowEditor({ board, rowId, filters, onChange, idPre
       const op = v.op ?? "in";
       const picked = v.operands ?? [];
       const stored = board.cards.flatMap((c) => c.custom_field_values.filter((x) => x.field_definition === def.id).map((x) => x.value));
-      const list = checklist(def.name, personFilterOptions(people, stored, picked).map((o) => ({
+      // Counted once per distinct value, not once per option per card.
+      const tally = new Map<string, number>();
+      for (const x of stored) tally.set(x, (tally.get(x) ?? 0) + 1);
+      const list = checklist(def.name, personFilterOptions(people, [...tally.keys()], picked).map((o) => ({
         key: o.value, label: o.label, checked: picked.includes(o.value),
         onToggle: () => setCustom(def.id, personFilterValue(op, toggleIn(picked, o.value))),
-        count: stored.filter((x) => matchesPersonToken(people, o.value, x)).length,
+        count: [...tally].reduce((n, [x, times]) => (matchesPersonToken(people, o.value, x) ? n + times : n), 0),
       })));
       return <ListFilterEditor<ChoiceFilterOp> name={def.name} multi={false} op={op} onOpChange={(next) => setCustom(def.id, personFilterValue(next, picked))} portalMenu={portalMenus} checklist={list} />;
     }

@@ -4,8 +4,9 @@
 #
 # Zero-downtime deploy: safe. ``value_type`` is a nullable column with no
 # default, so adding it rewrites nothing; rows an older release writes during a
-# rolling upgrade leave it NULL, which is right because that release cannot
-# write a person value. ``choices`` is enforced by Django and DRF, never by the
+# rolling upgrade leave it NULL. That release treats a person field as text, so
+# until every instance runs 1.3 it can store unchecked text in one (see
+# docs/administration/upgrade/1.3-behavior.md). ``choices`` is enforced by Django and DRF, never by the
 # database, so both AlterFields emit no DDL. No index or constraint is added
 # and no backfill is needed: no person rows exist yet.
 

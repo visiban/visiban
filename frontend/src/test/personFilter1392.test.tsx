@@ -5,7 +5,7 @@ import { PeopleContext } from "../contexts/PeopleContext";
 import FilterRowEditor from "../components/Board/FilterRowEditor";
 import LaneFilterPopover from "../components/Board/LaneFilterPopover";
 import FilterBar, { EMPTY_FILTER, type FilterState } from "../components/Board/FilterBar";
-import { buildFilterChips, makeLaneValueFormatter } from "../components/Board/filterChips";
+import { boardOrderFilterLabels, buildFilterChips, makeLaneValueFormatter } from "../components/Board/filterChips";
 import { emptyCustomFieldFilterValue } from "../components/Board/filterOptions";
 import { buildPeople, personFilterOptions, NO_PEOPLE } from "../utils/people";
 import {
@@ -104,6 +104,14 @@ describe("person card filter (#1392)", () => {
     const chips = buildFilterChips(board, filters(personFilterValue("not_in", ["me", "2", "former"])), () => {}, "MM/DD/YYYY");
     expect(chips.map((c) => c.label)).toContain("AE: not Me, Ana Li, Former member");
     expect(customFieldFilterText(DEF, personFilterValue("in", ["3"]), "")).toBe("Former member");
+  });
+
+  it("never records a name or Me in a saved board order", () => {
+    const board = { members: MEMBERS, custom_field_definitions: [DEF], labels: [], cards: CARDS, columns: [], swimlanes: [] } as unknown as BoardFull;
+    for (const [op, sent] of [["in", "AE: specific people"], ["not_in", "AE: not specific people"], ["empty", "AE: empty"]] as const) {
+      const chips = buildFilterChips(board, filters(personFilterValue(op, ["me", "2"])), () => {}, "MM/DD/YYYY");
+      expect(boardOrderFilterLabels(chips, undefined).sent).toEqual([sent]);
+    }
   });
 
   it("offers Me, people by name, and Former member only when one is stored or picked", () => {
