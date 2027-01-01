@@ -1,1 +1,0 @@
-- A large export is no longer written to the proxy's temporary space on the way to the browser, so a small space can't cut the download short.
