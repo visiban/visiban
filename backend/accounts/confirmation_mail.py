@@ -36,7 +36,7 @@ from visiban.mail import database_released_while_sending
 
 logger = logging.getLogger(__name__)
 
-# Per address and hour, for each of the three kinds separately.
+# Per address and hour, for each of the four kinds separately.
 LINKS_PER_HOUR = 5
 
 # Requests handled at the same time in one process. A request above it is

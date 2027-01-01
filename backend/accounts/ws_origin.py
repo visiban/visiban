@@ -14,8 +14,10 @@ have, so no new configuration is required:
   origin in dev and prod), and
 * the handshake's own origin: its scheme and ``Host``, as HTTP requests are
   judged (``accounts.session_origin.origin_is_trusted``). The whole origin is
-  compared, so another port on the same hostname does not match, and
-  ``ALLOWED_HOSTS`` only says which ``Host`` values the server answers to.
+  compared, and ``ALLOWED_HOSTS`` only says which ``Host`` values the server
+  answers to. Another port on the same hostname does not match only when the
+  proxy passes the port in ``Host``. The bundled nginx and chart currently
+  send ``Host`` without it, which is read as the default port.
 
 One difference from HTTP: an ``https`` origin whose host and port equal
 ``Host`` is accepted even when the handshake looks like plain HTTP, because a

@@ -1,10 +1,12 @@
 """A display name holds one line of text, and account mail greets with none of it."""
 
+from pathlib import Path
+
 from allauth.account.models import EmailAddress
 from allauth.socialaccount.models import SocialAccount
 from django.core import mail
 from django.core.cache import cache
-from django.template.loader import render_to_string
+from django.template.loader import get_template
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -40,14 +42,17 @@ class ResetMailGreetingTests(TestCase):
         self.assertNotIn(TYPED, body)
         self.assertNotIn("typed.username", body)
 
-    def test_every_project_account_template_greets_the_same_way(self):
+    def test_provider_notice_template_is_the_project_file(self):
         user = User(username="typed.username", display_name=TYPED)
-        context = {"user": user, "provider": "GitHub", "password_reset_url": "https://app.test/r"}
-        for name in ("password_reset_key", "password_reset_no_password"):
-            with self.subTest(name=name):
-                body = render_to_string(f"account/email/{name}_message.txt", context)
-                self.assertNotIn(TYPED, body)
-                self.assertNotIn("typed.username", body)
+        template = get_template("account/email/password_reset_no_password_message.txt")
+        project_file = (
+            Path(__file__).resolve().parents[1]
+            / "templates/account/email/password_reset_no_password_message.txt"
+        )
+        self.assertEqual(Path(template.origin.name), project_file)
+        body = template.render({"user": user, "provider": "GitHub"})
+        self.assertNotIn(TYPED, body)
+        self.assertNotIn("typed.username", body)
 
 
 class DisplayNameWriteTests(TestCase):

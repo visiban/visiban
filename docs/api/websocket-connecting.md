@@ -27,9 +27,9 @@ There are two ways to authenticate the handshake:
 - **A configured origin:** an entry in `CORS_ALLOWED_ORIGINS` or `CSRF_TRUSTED_ORIGINS`.
 - **The server's own origin:** the scheme and `Host` header the handshake arrives with, as for HTTP requests. The `Host` must be one `ALLOWED_HOSTS` accepts. An `https` origin with the same host and port also matches when the handshake reaches the server as plain HTTP, as behind a proxy that ends TLS.
 
-*Changed in 1.3:* being listed in `ALLOWED_HOSTS` no longer accepts an origin on another port, or an `http` origin for an `https` server.
+*Changed in 1.3:* being listed in `ALLOWED_HOSTS` no longer accepts an origin on another port, or an `http` origin for an `https` server. The server takes its own port from the `Host` header, so this holds when the proxy passes the port there.
 
-**Behind a proxy:** forward `Host` with its port (nginx: `$http_host`) and set `X-Forwarded-Proto` on `/ws/` as on `/api/`. The bundled nginx forwards `Host` without the port, so on a port other than 80 or 443, list the public origin with its port.
+**Behind a proxy:** forward `Host` with its port (nginx: `$http_host`) and set `X-Forwarded-Proto` on `/ws/` as on `/api/`. The bundled nginx and Helm chart forward `Host` without the port, which the server reads as the default port, so on a port other than 80 or 443, list the public origin with its port.
 
 An `Origin` that includes credentials, a path, a query, or a fragment, or more than one `Origin` header, is refused.
 

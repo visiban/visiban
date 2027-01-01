@@ -35,7 +35,7 @@ This page lists what an integration can see. The [project changelog](https://git
 ### Changed in 1.3
 
 - **MCP transport:** `GET /mcp` answers `405` (1.2 answered with an event stream that carried no messages), and `subscriptions/listen` is not served. See [Transport](mcp.md#transport).
-- **WebSockets:** a handshake that carries an `Origin` header must match a listed origin or the server's own scheme, host and port; `ALLOWED_HOSTS` alone no longer accepts one. See [Connecting](websocket-connecting.md#connecting).
+- **WebSockets:** a handshake that carries an `Origin` header must match a listed origin or the server's own scheme, host and port; `ALLOWED_HOSTS` alone no longer accepts one. The server's own port is the one in `Host`; the bundled nginx and Helm chart send none. See [Connecting](websocket-connecting.md#connecting).
 - **Token scopes:** granting `mcp:read` or `mcp:write` needs an interactive session, and a scoped token needs both `read` and `write` to open a WebSocket. See [Access tokens](auth-tokens.md).
 - **Superuser only:** granting all-content access, and `PATCH /api/v1/admin/email-settings/`.
 - **Group moves:** changing `parent` needs admin of a current ancestor that is also over the new parent, or of the top-level group when none is, or all-content access. Owning the group is not enough. Any admin of a top-level group can move it.
@@ -86,7 +86,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **CSV import:** refuses a file with more than 100 columns or 1,000 distinct assignees.
 - **Display names:** a new `display_name` (profile, or `name` on the Welcome step) with control characters or line breaks is refused with `400`.
 - **Rate limits:** addresses in one IPv6 /64 count as one client, and `POST /api/v1/auth/password/reset/` sends a recipient at most 5 mails an hour (the response doesn't change).
-- **Closed registration:** `POST /api/v1/auth/registration/` answers `403` before field checks, so it no longer answers `400` for a taken username or email.
+- **Closed registration:** `POST /api/v1/auth/registration/` answers `403` without checking the submitted fields.
 - **Ids in URLs:** read as the digits `0` to `9` only, in REST and WebSocket paths. An id in any other digit characters answers `404`.
 
 ### Deprecated in 1.3

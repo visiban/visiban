@@ -2116,9 +2116,8 @@ class InviteRegisterView(SessionStartOriginMixin, RegisterView):
     transaction. In both modes the submitted address is locked first, so two
     registrations for it are checked one after the other (#3555), and the
     signup mail is sent after the transaction commits.
-    In CLOSED mode: refused with 403 before any field is looked at, for every
-    token kind — CLOSED means no new accounts at all, and the answer must not
-    depend on whether a username or email is in use.
+    In CLOSED mode: answers 403 without looking at any field, for every token
+    kind — CLOSED means no new accounts at all.
 
     Same OpenAPI-schema gap as #1408's other dj-rest-auth subclasses:
     drf-spectacular's RestAuthRegisterView fix matches
@@ -2161,7 +2160,7 @@ class InviteRegisterView(SessionStartOriginMixin, RegisterView):
         from .signup_lock import lock_submitted_signup_email
 
         mode = get_registration_mode()
-        # Before validation, which would say that a name or address is in use.
+        # CLOSED answers without validating the submitted fields.
         if mode == SiteSetting.RegistrationMode.CLOSED:
             from rest_framework.exceptions import PermissionDenied as RegistrationClosed
 

@@ -22,11 +22,10 @@ logger = logging.getLogger(__name__)
 
 @contextlib.contextmanager
 def _reset_mail_failure_logged():
-    """Log a failed reset mail instead of failing the request.
+    """Log a failed reset mail and let the request finish.
 
-    Only an account that gets mail can hit a send error, so letting it through
-    would make that answer differ from the one for an unknown address. Only the
-    class is logged: an error's text can carry the address.
+    A reset request is answered the same way for every address. Only the
+    exception class is logged: an error's text can carry the address.
     """
     try:
         yield
