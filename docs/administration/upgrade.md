@@ -13,7 +13,7 @@ Upgrade a self-hosted Visiban instance between releases with zero downtime, usin
 | 1.0.x | 1.0.x (patch) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). |
 | 1.0.x | 1.1.x (minor) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). Check the [release-specific notes](#release-specific-upgrade-notes) for any migration-window exceptions. |
 | 1.2.0 | 1.2.1 (patch) | Yes, with a new request log format | Compose installs must also re-render and recreate nginx. A data migration cleans up out-of-date email addresses. Granting all-content access needs a superuser, and moving a board out of its group needs group admin. Read [Upgrading to 1.2.1](#upgrading-to-121) first. |
-| 1.2.1 | 1.2.2 (patch) | Yes — zero-downtime | Moving or deleting a subgroup, moving boards out of one, and lowering the role of a group admin follow stricter rules. Read [Upgrading to 1.2.2](#upgrading-to-122) first. |
+| 1.2.1 | 1.2.2 (patch) | Yes — zero-downtime | Moving or deleting a subgroup, moving boards out of one, and lowering the role of a group admin follow stricter rules. Each user may upload 120 attachments an hour; scripts that upload more get `429`. Read [Upgrading to 1.2.2](#upgrading-to-122) first. |
 | 1.1.x | 1.2.x (minor) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). See [Upgrading to 1.2.x](#upgrading-to-12x) — most changes are additive and need no operator action, but read the `!!!` callouts (Compose `ALLOWED_HOSTS`/`DOMAIN`, Helm `NUM_PROXIES` is now 2 behind the chart's Ingress (can change `/admin/` access if only the ingress range was allowlisted), Helm `ALLOWED_HOSTS` no longer includes `localhost`, Helm catch-all/loopback `allowedHosts` entries fail the render (**this one can stop `helm upgrade`**; opt out with `backend.settings.allowUnsafeHosts=true`), Helm values-schema validation, PAT scopes and the MCP server). |
 
 Skipping minor versions (e.g. 1.0 → 1.2 directly) is supported — run all intermediate migrations in sequence. The standard upgrade command (`manage.py migrate`) handles this automatically. The standard path is: pull the new image, run database migrations, restart. The sections below cover what makes each step safe and what to watch out for in more complex deployments.
@@ -383,6 +383,12 @@ These notes also apply when you upgrade straight from 1.2.0 or earlier to 1.2.2.
 
 !!! note "Group ownership can be transferred only to an active account"
     Since 1.2.2 `POST /api/v1/groups/{id}/transfer-ownership/` answers `400` when the new owner's account is deactivated. Transfers made before are not changed; a superuser can move such a group to another member from the Django admin (see [Transferring a group's ownership](django-admin.md#transferring-a-groups-ownership)).
+
+!!! note "Attachment uploads have their own rate limit"
+    Since 1.2.2 each user may upload at most 120 attachments an hour (#2007). Further uploads get `429` with a `Retry-After` header until the hour has passed. A script that uploads more must wait, or you raise the limit: set `ATTACHMENT_THROTTLE_UPLOAD_RATE`, for example `1000/hour`, in `.env` (Helm: `backend.settings.attachmentUploadRate`) and restart the backend. Nothing already stored is affected. See [Attachment limits](configuration.md#attachment-limits).
+
+!!! note "A canceled provider sign-in returns to the login page"
+    Since 1.2.2 a sign-in that is canceled or fails at the provider returns to the app's login page with a message, not to a page of the backend. An invite the person came with is used again on the next try. Nothing to do.
 
 ### Upgrading to 1.2.1
 

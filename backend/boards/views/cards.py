@@ -14,6 +14,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 from drf_spectacular.utils import (
     extend_schema, extend_schema_view, inline_serializer, OpenApiParameter, OpenApiResponse, OpenApiTypes,
 )
@@ -436,6 +437,17 @@ _CARD_UPDATE_SCHEMA = extend_schema(
 # CardViewSet
 # ---------------------------------------------------------------------------
 
+class AttachmentUploadThrottle(UserRateThrottle):
+    """Per-user limit on attachment uploads (#2007), scope ``attachment_upload``.
+
+    Added to the default throttles for ``POST .../attachments/`` only (see
+    ``CardViewSet.get_throttles``), so listing attachments, and every other
+    card request, is not counted against it.
+    """
+
+    scope = "attachment_upload"
+
+
 @extend_schema_view(
     list=_CARD_LIST_SCHEMA,
     create=extend_schema(
@@ -491,6 +503,18 @@ class CardViewSet(viewsets.ModelViewSet):
     # already used by ColumnViewSet and SwimlaneViewSet.
     _cached_board_role = None
     _cached_board_ctx = None
+
+    def get_throttles(self):
+        """The default throttles, plus ``attachment_upload`` on an upload (#2007).
+
+        Appended rather than set through ``@action(throttle_classes=...)``,
+        which would replace the default ``user`` scope and would also count the
+        GET that lists attachments on the same route.
+        """
+        throttles = super().get_throttles()
+        if getattr(self, "action", None) == "attachments" and self.request.method == "POST":
+            throttles.append(AttachmentUploadThrottle())
+        return throttles
 
     def _board_and_role(self):
         if self._cached_board_role is None:
@@ -1456,7 +1480,11 @@ class CardViewSet(viewsets.ModelViewSet):
     )
     @extend_schema(
         summary="Upload an attachment to a card",
-        description="Multipart upload, max 10 MB, validated by MIME type and magic bytes against an allowlist.",
+        description=(
+            "Multipart upload, max 10 MB, validated by MIME type and magic bytes against an allowlist. "
+            "Uploads have their own per-user rate limit, the `attachment_upload` scope "
+            "(`ATTACHMENT_THROTTLE_UPLOAD_RATE`, default 120/hour)."
+        ),
         methods=["POST"],
         request={"multipart/form-data": inline_serializer(name="CardAttachmentUpload", fields={"file": serializers.FileField()})},
         responses={

@@ -160,6 +160,16 @@ Rates use the DRF form `<count>/<period>` with `sec`, `min`, `hour` or `day`. Se
 
 ---
 
+## Attachment limits
+
+| Variable | Description | Default |
+|---|---|---|
+| `ATTACHMENT_THROTTLE_UPLOAD_RATE` | Attachment uploads per user, as `<n>/<second\|minute\|hour\|day>`; anything else refuses to start. Counted on top of the general per-user API limit; listing attachments is not counted. An upload over the limit gets `429`. Empty = the default. Applies in development (`DEBUG`) too, where the default is otherwise `9999/hour`. Helm: `backend.settings.attachmentUploadRate`. *(new in 1.2.2)* | `120/hour` |
+
+The size of one file is limited by `MAX_UPLOAD_SIZE_BYTES`.
+
+---
+
 ## Import limits
 
 | Variable | Description | Default |

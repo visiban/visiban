@@ -1,0 +1,1 @@
+Each user may upload at most 120 card attachments an hour; further uploads get `429 Too Many Requests` with a `Retry-After` header. Set `ATTACHMENT_THROTTLE_UPLOAD_RATE` (Helm: `backend.settings.attachmentUploadRate`) to change it. Listing attachments is not counted (#2007)

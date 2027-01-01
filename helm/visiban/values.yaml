@@ -73,6 +73,10 @@ backend:
     # (default 25 MB). Wired to IMPORT_MAX_SIZE_BYTES. The transport limits
     # are derived from the LARGER of this and maxUploadSizeBytes.
     importMaxSizeBytes: 26214400
+    # Attachment uploads per user, e.g. "500/hour" (#2007, new in 1.2.2). Wired
+    # to ATTACHMENT_THROTTLE_UPLOAD_RATE. Empty keeps the backend default
+    # (120/hour).
+    attachmentUploadRate: ""
     # Number of reverse proxies in front of the backend that append to
     # X-Forwarded-For (NUM_PROXIES). Unset (null) renders 2 while ingress.enabled
     # is true and frontend.service.type is ClusterIP (this chart's frontend nginx

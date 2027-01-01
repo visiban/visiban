@@ -702,6 +702,8 @@ The server validates both the declared `Content-Type` and the file's magic bytes
 { "detail": "File too large. Maximum size is 10 MB." }
 ```
 
+**Error response (upload rate limit)** — `429 Too Many Requests` *(since 1.2.2)*. Uploads have their own per-user limit, the `attachment_upload` throttle scope (default 120 per hour, [`ATTACHMENT_THROTTLE_UPLOAD_RATE`](../administration/configuration.md#attachment-limits)), on top of the general per-user API limit. Every upload request counts, also one that is refused. Listing attachments does not count against it. The `Retry-After` header gives the wait in seconds.
+
 **Error response (viewer role)** — `403 Forbidden`. Viewers cannot upload attachments; collaborators and above can.
 
 ```json
