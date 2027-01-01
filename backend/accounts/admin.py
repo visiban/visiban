@@ -37,6 +37,7 @@ from boards.models import Board, Card, Column
 from boards.admin_mixins import ContainerChangedAdminMixin
 from boards.services.cards import lock_cards_for_cascade
 
+from .admin_sign_in import LimitedAdminAuthenticationForm
 from .email_confirmation import configured_email_verification
 from .email_confirmation_setting import change_refusal
 from .credentials import (
@@ -1317,6 +1318,9 @@ class SiteSettingAdmin(RowVersionAdminMixin, admin.ModelAdmin):
 
 # Django's stock Group admin edits permission sets directly, so it is limited to
 # active superusers (#1617).
+# The admin sign-in page counts failed passwords like every other sign-in.
+admin.site.login_form = LimitedAdminAuthenticationForm
+
 admin.site.unregister(AuthGroup)
 
 
