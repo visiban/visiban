@@ -409,6 +409,12 @@ class VisibanPasswordResetConfirmSerializer(DjRestAuthPasswordResetConfirmSerial
                 raise DRFValidationError({"token": ["Invalid value"]}) from None
             if not reset_link_still_valid(locked, self._reset_token):
                 raise DRFValidationError({"token": ["Invalid value"]})
+            if credentials_module.forced_change_repeats_password(
+                locked, self.set_password_form.cleaned_data.get("new_password1")
+            ):
+                raise DRFValidationError(
+                    {"new_password2": [credentials_module.FORCED_CHANGE_SAME_PASSWORD_MESSAGE]}
+                )
             # Read before the save: a first password gets its own notice.
             first_password = not locked.has_usable_password()
             original = self.user
@@ -522,7 +528,13 @@ class VisibanPasswordChangeSerializer(DjRestAuthPasswordChangeSerializer):
                     "code": credentials_module.RECENT_LOGIN_REQUIRED_CODE,
                 }
             )
-        return super().validate(attrs)
+        attrs = super().validate(attrs)
+        # Runs only once ``validate_old_password`` has accepted the current one.
+        if credentials_module.forced_change_repeats_password(self.user, attrs.get("new_password1")):
+            raise serializers.ValidationError(
+                {"new_password2": [credentials_module.FORCED_CHANGE_SAME_PASSWORD_MESSAGE]}
+            )
+        return attrs
 
     def save(self):
         """dj-rest-auth's ``save``, writing only the password column (#1619).

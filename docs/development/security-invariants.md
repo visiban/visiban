@@ -173,6 +173,14 @@ access described in Rule 2.
 | OAuth pending invite | `accounts/adapter.py` `SocialRegistrationAdapter.is_open_for_signup`, `set_pending_invite` | Invalid or expired token clears `PENDING_INVITE_SESSION_KEY`. Each provider sign-in start sets it to the invite that start carries, or clears it (`accounts/middleware.py` `OAuthInviteTokenMiddleware`) |
 | Grants edited in the Django admin (group permissions, board membership `role` and `is_moderator`, board `owner` and `group`, workspace group `owner`, site settings) | `accounts/admin.py` `SuperuserOnlyGroupAdmin`, `SiteSettingAdmin`; `boards/admin.py` `BoardMembershipAdmin`, `BoardAdmin`; `groups/admin.py` `GroupAdmin` | `groups.admin.GroupAdmin` is superuser-only and read-only (no change form, so the row-version text below does not apply to it); its one write, the "Transfer ownership" action, runs `groups.services.transfer_group_ownership` (shared with the REST endpoint) under row locks, guarded by `expected_owner_id` (the owner recorded in the rendered confirm form, so a stale page is refused and moves nothing), and is recorded in the admin log. A revocation committed by any route (the REST API, another admin form) is not undone by a later save of a form rendered before it: the save writes only the fields the administrator changed, and a form whose `row_version` no longer matches the stored record is refused (`visiban/admin_row_version.py`) |
 
+**Password change sources:** a required change needs a different password.
+
+- While `must_change_password` is set, a new password equal to the stored one is refused and nothing is written: the flag, the tokens and a reset link all stay as they were. An ordinary change may keep the same password.
+- The rule is `accounts/credentials.py` `forced_change_repeats_password`, judged on the row read under `lock_user_row` before the save. The change routes verify the current password first.
+- Callers: `ChangePasswordView`, `VisibanPasswordChangeSerializer.validate`, `VisibanPasswordResetConfirmSerializer.save`, `RegistrationAdapter.set_password` (every allauth form; the forms also answer it as a form error) and `VisibanUserAdmin.user_change_password` for the actor's own account.
+- A site admin who clears the flag by `PATCH`, and the operator command line, are deliberate acts and are not checked.
+- A new route that calls `finalize_password_change` asks this first (`accounts/tests/test_required_password_change.py`).
+
 ## Rule 4: Consume-once tokens are consumed at the gate, under a lock
 
 **Rule.** A single-use invite or token is claimed atomically

@@ -32,7 +32,12 @@ from boards.models import Board, Card, Column
 from boards.admin_mixins import ContainerChangedAdminMixin
 from boards.services.cards import lock_cards_for_cascade
 
-from .credentials import finalize_password_change, require_password_change_after_admin_set
+from .credentials import (
+    FORCED_CHANGE_SAME_PASSWORD_MESSAGE,
+    finalize_password_change,
+    forced_change_repeats_password,
+    require_password_change_after_admin_set,
+)
 
 
 #: Fields only a superuser may edit in the Django admin user form (#1577).
@@ -363,6 +368,13 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
                 and _is_protected_other_account(actor_now, target_now)
             ):
                 raise PermissionDenied
+            if (
+                request.user.pk == target.pk
+                and self.has_change_permission(request, target_now)
+                and forced_change_repeats_password(target_now, request.POST.get("password1"))
+            ):
+                self.message_user(request, FORCED_CHANGE_SAME_PASSWORD_MESSAGE, messages.ERROR)
+                return HttpResponseRedirect(request.get_full_path())
             response = super().user_change_password(request, id, form_url)
             if _stored_password_hash(target.pk) != before:
                 target.refresh_from_db()

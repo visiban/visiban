@@ -168,4 +168,15 @@ describe('ResetPasswordPage', () => {
     // Form remains interactive — no token-invalid state
     expect(screen.queryByText('Link expired or invalid')).not.toBeInTheDocument()
   })
+
+  it('shows the server reason for a password refusal that is not about the link', async () => {
+    mockConfirm.mockRejectedValue({ response: { data: { new_password2: ['This password is too common.'] } } })
+    renderPage()
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'NewPassword9876' } })
+    fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'NewPassword9876' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Set new password' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('This password is too common.'))
+    expect(screen.queryByText('Link expired or invalid')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('New password')).toBeInTheDocument()
+  })
 })

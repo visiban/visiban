@@ -916,6 +916,11 @@ class ChangePasswordView(APIView):
                         status=status.HTTP_400_BAD_REQUEST,
                     )
                 password_attempts.current_password_accepted(attempt)
+            if credentials.forced_change_repeats_password(user, new_password):
+                return Response(
+                    {"detail": credentials.FORCED_CHANGE_SAME_PASSWORD_MESSAGE},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             user.set_password(new_password)
             user.save(update_fields=["password"])
             finalize_password_change(user, first_password=first_password)

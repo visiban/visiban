@@ -401,6 +401,9 @@ These notes also apply when you upgrade straight from 1.2.0 or earlier to 1.2.2.
 
     Revoking an invite still needs only `write` (and `admin` for a site invite). Signed-in sessions, the login API token and tokens created before 1.2 are not affected.
 
+!!! note "A required password change needs a different password"
+    Since 1.2.2, while an account must change its password, the new password has to differ from the one in use. This applies on every page and endpoint where the change can be made, including a reset link and the Django admin's own-password page. Otherwise the request is refused and nothing changes. An ordinary password change may still keep the same password.
+
 !!! note "A personal access token can't sign out"
     Since 1.2.2 [`POST /api/v1/auth/logout/`](../api/authentication.md#3-log-out-invalidate-the-token) answers `403 Forbidden` to a request made with a personal access token, and deletes nothing. A browser session and the login API token sign out as before. A script that ends by signing out can drop the call; to stop using a token, revoke it.
 
