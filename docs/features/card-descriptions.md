@@ -125,7 +125,7 @@ Type markdown directly; no toolbar needed. Pasted markdown is parsed automatical
 - **Opening a description that contains it:** the description opens as plain Markdown in a text field instead, with a note that says so. Only what you type changes; everything else is saved as it was. @mentions and pasted images still work there. Deleting an image there leaves its file under **Links and files**.
 - **Pasting it:** a Markdown table pasted into a description switches the editor to the same Markdown field, with the pasted text at the cursor.
 - **Pasting a table from a web page or a spreadsheet:** it is turned into a Markdown table, in the same field. The first row becomes the header, and a merged cell keeps its text in its first place. A single copied cell is pasted as text.
-- **Pasting text that comes with a picture of it:** a spreadsheet copies its cells as text and also as an image. The text is what is pasted, and the picture is not uploaded. An image or a file copied on its own, with no text besides its name or address, is uploaded as before.
+- **Pasting text that comes with a picture of it:** a spreadsheet copies its cells as text and also as an image. The text is what is pasted, and the picture is not uploaded. A web address copied from a cell or a paragraph is text too, and is pasted as it is. An image or a file copied on its own, with no text besides its name or address, is uploaded as before.
 
 Some other things on a web page have no place in the toolbar editor, so they are pasted as text you can see:
 
