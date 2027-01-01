@@ -25,7 +25,7 @@ from .permissions import SITE_ADMIN, group_derived_board_role
 from .admin_mixins import ContainerChangedAdminMixin
 from .services import setting_changes
 from visiban.colors import ColorAdminFormMixin
-from visiban.admin_actor import require_current_admin_actor
+from visiban.admin_actor import AtomicBulkDeleteMixin, require_current_admin_actor
 from visiban.admin_row_version import RowVersionAdminMixin, RowVersionField, RowVersionFormMixin
 from .services.cards import (
     counted_weight, enforce_column_limits, lock_board_for_card_write, lock_card_cell_entry,
@@ -2011,7 +2011,9 @@ class BoardMembershipAdminForm(RowVersionFormMixin, forms.ModelForm):
 
 
 @admin.register(BoardMembership)
-class BoardMembershipAdmin(RowVersionAdminMixin, _BoardEventAdminMixin, admin.ModelAdmin):
+class BoardMembershipAdmin(
+    AtomicBulkDeleteMixin, RowVersionAdminMixin, _BoardEventAdminMixin, admin.ModelAdmin
+):
     """Admin for BoardMembership that broadcasts mutations (see CardAdmin for rationale).
 
     A save writes only the fields the administrator changed, and a form

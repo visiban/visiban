@@ -15,6 +15,7 @@ from unittest import mock, skipUnless
 
 from allauth.account.models import EmailAddress
 from django.contrib import admin
+from django.contrib.admin.models import LogEntry
 from django.contrib.auth.models import AnonymousUser, Permission
 from django.contrib.auth.models import Group as AuthGroup
 from django.core.exceptions import PermissionDenied
@@ -382,6 +383,29 @@ class ActingAccountRereadTests(_Accounts, TestCase):
         self.assertFalse(EmailAddress.objects.exists())
         client.post(reverse("admin:auth_group_delete", args=[group.pk]), {"post": "yes"})
         self.assertFalse(AuthGroup.objects.exists())
+
+    @override_settings(STORAGES=PLAIN_STATIC)
+    def test_refused_bulk_delete_writes_no_log_entry(self):
+        EmailAddress.objects.create(user=self.plain, email="ao_p@example.com")
+        BoardMembership.objects.get_or_create(board=self.board, user=self.a, defaults={"role": "member"})
+        client = Client()
+        client.force_login(self.root)
+        cases = (
+            ("admin:account_emailaddress_changelist", EmailAddress, "accounts.admin.require_current_superuser_actor"),
+            ("admin:boards_boardmembership_changelist", BoardMembership, "boards.admin.require_current_admin_actor"),
+        )
+        for name, model, check in cases:
+            with self.subTest(model=model.__name__):
+                before = model.objects.count()
+                selected = list(model.objects.values_list("pk", flat=True))
+                with mock.patch(check, side_effect=PermissionDenied):
+                    response = client.post(
+                        reverse(name),
+                        {"action": "delete_selected", "_selected_action": selected, "post": "yes"},
+                    )
+                self.assertEqual(response.status_code, 403)
+                self.assertEqual(model.objects.count(), before)
+                self.assertFalse(LogEntry.objects.exists())
 
     def test_user_form_add_reads_the_stored_account(self):
         stale = User.objects.get(pk=self.root.pk)

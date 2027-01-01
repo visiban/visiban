@@ -17,6 +17,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from visiban.admin_actor import (
+    AtomicBulkDeleteMixin,
     admin_actor_may,
     require_current_admin_actor,
     require_current_superuser_actor,
@@ -1339,7 +1340,7 @@ admin.site.login_form = LimitedAdminAuthenticationForm
 admin.site.unregister(AuthGroup)
 
 
-class CurrentSuperuserDeleteMixin:
+class CurrentSuperuserDeleteMixin(AtomicBulkDeleteMixin):
     """Deletes that judge the acting account once their rows are locked (Rule 35)."""
 
     def _lock_then_judge(self, request, rows):

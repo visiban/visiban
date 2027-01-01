@@ -9,6 +9,7 @@ invariants Rule 35).
 
 from django.contrib.auth import get_permission_codename, get_user_model
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 
 
 def admin_actor_may(actor, model, action):
@@ -41,3 +42,18 @@ def require_current_superuser_actor(request, model, action):
     if not actor.is_superuser:
         raise PermissionDenied
     return actor
+
+
+class AtomicBulkDeleteMixin:
+    """Run the admin bulk delete, its log entries included, in one transaction.
+
+    Django writes the "deleted" log entries before it calls ``delete_queryset``,
+    so a delete refused there needs the outer transaction to drop them too.
+    Only the bulk delete is wrapped: other actions commit as they go.
+    """
+
+    def response_action(self, request, queryset):
+        if "delete_selected" not in request.POST.getlist("action"):
+            return super().response_action(request, queryset)
+        with transaction.atomic():
+            return super().response_action(request, queryset)
