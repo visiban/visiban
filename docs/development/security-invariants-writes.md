@@ -41,23 +41,16 @@ reader who isn't a site admin (neither board role `site_admin` nor
 A site-admin reader gets the full roster and the flag on every row.
 `site_admin_roster_visible` holds this rule.
 
-`has_all_content_access` (#1301) is the exception to that line. It says whether
-a member has `can_access_all_content`, which resolves to full access ahead of
-any membership, so the Members tab can show effective access and withhold a role
-picker that would change nothing.
+`has_all_content_access` (#1301) follows the same line. It says whether a member
+has `can_access_all_content`, which resolves to full access ahead of any
+membership, so a site admin's Members tab can show effective access instead of a
+role picker that would change nothing.
 
-- A board admin who is not a site admin needs it on group-inherited and owner rows and on the all-content-but-not-`is_site_admin` case too.
-- So `get_members` sends it on every row to board admins and site admins (`site_admin_field_visible`) and to `site_admin_roster_visible` readers (an instance site admin on a lower board role).
-- This discloses to a board admin which of the board's own members hold all-content access; it does not list anyone who is not already a member, and a reader below admin gets no key.
-
-That omission is deliberate and has a visible consequence (#2172). For a reader
-below admin, an all-content user whose explicit board row is `viewer` (or outside
-the role enum) shows the stored role and is absent from the assignee pickers,
-although `_get_assignable_member_ids` accepts them on the server.
-
-This fails closed: nothing is refused. No "assignable" signal or other serializer
-field is added for lower readers, because it would reveal instance-wide access to
-them. Pinned by `backend/boards/tests/test_all_content_hidden_from_readers_2172.py`.
+- `get_members` sends it on every row to `site_admin_roster_visible` readers, and to nobody else. A board admin who is not a site admin gets no key, like a reader below admin.
+- The group member list sends it to group admins who are site admins (`reads_all_content_access`).
+- For every other reader, an all-content user on the list reads as an ordinary account with the same listed role, in every answer: who may be assigned (`assignable_ids_for`), the Needs reassignment reasons (`reason_for_reader`), Add child's pick, and the people and counts of a group move preview (`compute_access_diff`). A new answer that depends on `can_access_all_content` follows this rule.
+- So for those readers an all-content user whose explicit board row is `viewer` (or outside the role enum) shows the stored role, is absent from the assignee pickers, and is refused as an assignee (#2172). A current assignee is kept.
+- Pinned by `backend/boards/tests/test_all_content_site_admins_only.py`, `backend/boards/tests/test_all_content_hidden_from_readers_2172.py` and `ReaderPeopleTests` in `backend/groups/tests/test_group_move_reader_count_3271.py`.
 
 `site_admin_roster_visible(role, viewer_is_site_admin)` returns true when the
 reader's board role is `site_admin` (which is what `can_access_all_content`
@@ -81,7 +74,7 @@ Two imports also write **board memberships**, both opt-in.
 - With the Trello import's `add_matched_members`, every matched member, from that same pool and no other, becomes a member of the new board with the fixed role `member` (`execute_plan`). No other role can come from the file, and an unmatched or out-of-pool name gets no row.
 - With the JSON import's `import_members` (#1441, `_import_members`), each `members` entry matched in that same pool gets the file's role capped at `member` (`_IMPORT_MEMBER_ROLE_CAP`, the invite ceiling), so a file can never grant `admin`, a moderator flag or a group or site role.
 - In that JSON case there is no row for the importer, an all-content user, or someone whose group role on the new board is already that role or higher (the rule `invites._would_create_membership` applies).
-- Unmatched, deactivated and out-of-pool names count alike in `import_summary.members.unmatched`, the non-oracle count. `skipped` may reflect all-content access, the same fact the assignable set already shows (#1716). `added_members` lists who got a row.
+- Unmatched, deactivated and out-of-pool names count alike in `import_summary.members.unmatched`, the non-oracle count. `skipped` reflects all-content access only when a site admin imports. `added_members` lists who got a row.
 
 This is not a new authority: the importer is the new board's admin and could add the same people through the members endpoint. Like that endpoint, the import tells each person it added with a `board_invite` notification (#2122), unless that person turned `notif_board_invite` off (the members endpoint behaves the same).
 
@@ -108,7 +101,7 @@ Card assignees follow a separate scope (#1716). The assignable set for a board i
 - The set follows the same ladder as `get_board_role`: a user with an explicit board membership row is judged by that row (a viewer row, or a row whose role is outside the enum, excludes them even if a group would make them a member), except that a lower row doesn't limit an admin of the board's groups.
 - A group-inherited role below admin (the highest in the group chain, as in `get_board_role`) applies only to users with no explicit row. A viewer role alone never makes a user assignable.
 - The effective member set used for notification recipients follows the same ladder, so an out-of-enum row grants no recipient status either.
-- What a caller may assign from that set is `assignable_ids_for(board, user, role)` in `boards/utils.py`. A site admin gets all of it. A board admin gets the people on the board's member list. Anyone else, and an absent user or role, gets the people whose listed role is assignable. An account that isn't on the list is refused like any other id.
+- What a caller may assign from that set is `assignable_ids_for(board, user, role)` in `boards/utils.py`. A site admin gets all of it. Anyone else, board admins included, and an absent user or role, gets the people whose listed role is assignable, whatever else their account can do. An account that isn't on the list is refused like any other id.
 - REST card create and update, checklist items, dimension plan owners and the MCP username lookups all use it, and the serializers fall back to the narrowest set without it. Bulk assign and the undo of a group move apply the same rule through `reason_for_reader()` (`boards/tests/test_assignable_by_caller.py`).
 - The person a card, item or plan already names is always accepted back. Anyone else must be an active account.
 - Imports don't use `assignable_ids_for`. The new board lists only the importer and its group, so that rule would drop most names of a file. They use the importer's own pool (above) instead, for cards, checklist items and plans alike. An assignee without a role on the new board gains none, and shows under **Needs reassignment** there. Trello's matched members are added to the board as members, so they meet both rules.
@@ -142,7 +135,7 @@ the status filter and the uniform response, not scope.
 | Card assignee (MCP) | `mcp_server/tools.py` `create_card`, `update_card` | One shared username lookup within `_get_assignable_member_ids` |
 | MCP | `mcp_server/tools.py` | No import tool; user references resolve through the caller's accessible boards |
 | Board member list | `boards/serializers.py` `BoardFullSerializer.get_members` | `site_admin_roster_visible`, then `site_admin_field_visible` |
-| Group member list | `groups/views.py` `GroupViewSet.members` | `user_is_group_admin` |
+| Group member list | `groups/views.py` `GroupViewSet.members`, `members_paged` | `user_is_group_admin`, then `reads_all_content_access` for `has_all_content_access` |
 
 **JSON import:**
 
@@ -213,10 +206,11 @@ the status filter and the uniform response, not scope.
 **Board member list:**
 
 - `site_admin_roster_visible` covers all-content rows, and `is_site_admin` on rows with no membership, for site-admin readers only. Then `site_admin_field_visible` also gates `is_site_admin`.
-- `has_all_content_access` (#1301) goes on every row when `site_admin_field_visible` or `site_admin_roster_visible` holds. So does `is_active`, which the assignee pickers use to leave out deactivated accounts; no other reader gets the key (`boards/tests/test_member_active_flag.py`).
+- `has_all_content_access` (#1301) goes on every row when `site_admin_roster_visible` holds, and no other reader gets the key (`boards/tests/test_all_content_site_admins_only.py`).
+- `is_active`, which the assignee pickers use to leave out deactivated accounts, goes on every row for board admins as well (`site_admin_field_visible` or `site_admin_roster_visible`), and no other reader gets that key (`boards/tests/test_member_active_flag.py`).
 - The other member-row surfaces (members POST response, `member.*` events, change feed) only ever carry a real membership row.
 
-**Group member list:** `has_all_content_access` (#2075) goes on every row (direct and inherited) for group admin readers only, and the key is absent for other readers.
+**Group member list:** `has_all_content_access` (#2075) goes on every row (direct and inherited) for group admins who are site admins, and the key is absent for other readers. `is_site_admin` goes on direct rows for every group admin.
 
 ## Rule 14: A card placement respects its column's and its swimlane's limits
 

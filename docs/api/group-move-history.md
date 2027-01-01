@@ -40,7 +40,7 @@ The result is an **estimate**: the move recomputes everything under its lock and
 
 **Yes, but:**
 
-- **`access`:** people with access to all content are not counted.
+- **`access`:** a site admin's counts leave out people with all-content access, because no move changes what they can reach. Everyone else gets everyone counted by the role the member lists show. `move-preview/people/` lists the same people, and the counts stored in the group's history always go by the member lists.
 - **`cards_assigned_to_losers`:**
     - "cannot be assigned after the move" means no access, or view only.
     - On boards where the caller is a board admin or site admin, this is what `card_assignment: "unassign"` would unassign.

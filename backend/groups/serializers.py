@@ -1240,20 +1240,22 @@ class GroupMembershipSerializer(serializers.ModelSerializer):
     # understate the real response — declared here for the same
     # schema-accuracy reason as is_inherited/inherited_from above.
     id = serializers.IntegerField(read_only=True, allow_null=True)
-    # Not a model field; set by the members action for group admin readers only.
+    # Not a model field; set by the members action for group admins who are site
+    # admins only.
     # Not read_only: drf-spectacular lists every read-only field in the
     # response component's `required` list, but the members action omits the
-    # key for readers who are not group admins (#2075), so the schema must
+    # key for every other reader (#2075), so the schema must
     # not promise it. Same reason as the board member row's
     # has_all_content_access (#1301).
     has_all_content_access = serializers.BooleanField(
         required=False,
         help_text="Whether the member has all-content access, which always "
                   "resolves to full access and overrides this row's role. "
-                  "Present only for a group admin reader, on every row.",
+                  "Present only for a group admin reader who is a site admin, "
+                  "on every row.",
     )
-    # Not a model field; set by the members action on direct rows, for the same
-    # group admin readers as has_all_content_access (#2164). The server refuses
+    # Not a model field; set by the members action on direct rows, for every
+    # group admin reader (#2164). The server refuses
     # to change or remove a site admin's membership unless the caller is a site
     # admin too, so the Members panel uses this to withhold those controls
     # instead of offering an action that ends in a 403. Not read_only, for the

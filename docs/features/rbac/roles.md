@@ -140,10 +140,9 @@ Most card, comment, attachment and checklist actions split into an "own" row (an
 Who can assign a user with all-content access follows the member list each person is shown.
 
 - A site admin can assign them on any board.
-- A board admin can assign them once they are on the board: with a direct role, a group role, or as the owner. To assign someone who isn't, add them to the board first.
-- Anyone else can assign them when the role listed for them on the board is assignable.
+- Anyone else, board admins included, can assign them when the role listed for them on the board is assignable: admin, member or collaborator. To assign someone who isn't on the board, or is on it as a viewer, give them such a role first.
 - Someone already assigned to a card, a checklist item or a dimension plan stays assigned when other fields are saved.
-- For a reader below admin (member or collaborator), an all-content user whose explicit board row is `viewer` (or is not a recognized role) still shows the role stored on that row and stays out of the assignee picker.
+- For anyone who is not a site admin, an all-content user whose explicit board row is `viewer` (or is not a recognized role) still shows the role stored on that row and stays out of the assignee picker.
 - The API and the MCP tools apply the same rule as the picker.
 
 ## Group membership implies board access
@@ -235,7 +234,7 @@ Site admins can't be demoted or removed by anyone but another site admin. A role
 
 The board **Members** settings follow the same rule, for a board admin who is not a site admin:
 
-- A member with `is_site_admin=True` and a membership on the board (a row with a numeric `id`) shows their role as plain text, with no role dropdown and no remove button. When the member also has all-content access, the row instead shows the **Full access** chip (below) with the stored role line and no dropdown. In that case a visible line, "This membership is managed at the instance level and cannot be removed here", says why there is no **Remove board role** action: the server refuses to change that membership.
+- A member with `is_site_admin=True` and a membership on the board (a row with a numeric `id`) shows their role as plain text, with no role dropdown and no remove button.
 - Members who belong through the board's group, and a board owner without a membership, are editable even when their row carries `is_site_admin=True`. That is because the server accepts a role change for a user with no membership on the board, and the first role change creates a board membership for them.
 - The lock keys on a membership-backed row plus the site-admin flag, so it does not depend on which readers receive the flag.
 - Which readers get the instance-wide roster is unchanged: a reader with `can_access_all_content` already resolves to the `site_admin` board role and gets it, as does a reader with `is_site_admin`.
@@ -245,23 +244,21 @@ The board member list shows the board's own members: direct members, members inh
 
 A site admin (or a user with `can_access_all_content`) viewing the board also sees every user with `can_access_all_content` who has no other role on it, listed with the `site_admin` role in the API.
 
-In the board's **Members** settings, a member with all-content access shows a **Full access** chip (a key icon and the words) instead of a role picker, because a board role cannot change what the member can do.
+In the board's **Members** settings, a site admin sees a member with all-content access with a **Full access** chip (a key icon and the words) instead of a role picker, because a board role cannot change what the member can do.
 
 - Hovering the chip, or reading its description, says: "Full access to all boards. This account's board role doesn't apply."
 - This also applies to a member who has all-content access and an explicit board membership, or who is listed through the board's group.
-- The panel never shows a role that differs from a member's effective access without saying so.
-- Board admins and site admins see this; other members do not see the Members controls.
-
+- Only site admins see who has all-content access. A board admin sees such a member's board role, with the same controls as for anyone else. Changing that role does not change what the member can open.
 - If the member has an explicit board membership, a line under their name reads "Board role: Viewer — not in effect while this account has all-content access." (using the stored role). The stored role is kept: it takes effect if the member's all-content access is later revoked.
 - A row with no explicit membership shows the chip and no extra line.
 - **Remove board role** (only when an explicit membership exists) asks "Remove this board role? Full access is not affected." and deletes only the stored membership; Escape dismisses the prompt.
     - Afterward the member keeps full access.
     - The action is not offered for a site admin whose membership you cannot change (see above).
-- Site admins also see a **Manage in Site admin → Users** link on the row, since the all-content setting is changed there, not per board.
+- Readers with admin panel access also see a **Manage in Site admin → Users** link on the row, since the all-content setting is changed there, not per board.
 
-The panel keeps the row listed until the board is next re-read; a re-read then lists the member only if you see the all-content roster, or they are also in the board's group or its owner. Their effective access stays full for as long as they have `can_access_all_content`. Anyone on the board can still @mention such a user by typing their username.
+Their effective access stays full for as long as they have `can_access_all_content`. Anyone on the board can still @mention such a user by typing their username.
 
-In the group **Members** settings, a group admin sees a member with all-content access with a **Full access** chip, whether the row is a direct membership, inherited from a parent group, the owner or yourself.
+In the group **Members** settings, a group admin who is a site admin sees a member with all-content access with a **Full access** chip, whether the row is a direct membership, inherited from a parent group, the owner or yourself.
 
 - A direct, owner or self row also has a line under the name showing the stored role. For a Viewer, Collaborator or Member it reads "Group role: Viewer — not in effect while this account has all-content access".
 - On a direct row (owner and self rows have no picker), the role picker is limited to the roles that have an effect: the stored role (which applies again if the access is later revoked) and Admin, so you can promote the member to a group admin from this panel.
@@ -269,6 +266,6 @@ In the group **Members** settings, a group admin sees a member with all-content 
 - The **Remove** control stays on a direct membership; removing it does not change the member's full access.
 - *(1.3+)* A group admin who is not a site admin sees a site admin's direct membership locked, as on the board **Members** settings: no role picker and no **Remove**. The line "This membership is managed at the instance level and cannot be removed here" says why, because the server refuses to change that membership.
 - A site admin viewing the group keeps both controls.
-- Other members do not see which accounts have all-content access.
+- Nobody else sees which accounts have all-content access. A group admin who is not a site admin sees the stored role, with the same controls as for anyone else.
 
 See [Managing Roles](managing.md) for how to grant site admin status.

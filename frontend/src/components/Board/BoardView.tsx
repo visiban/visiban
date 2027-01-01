@@ -763,20 +763,23 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // admin or site admin) re-reads the board to get it. The actor's own add
   // re-reads once; its echo event within MEMBER_ECHO_MS does not repeat it.
   const memberReloadAtRef = useRef(0);
-  // A membership frame never carries `has_all_content_access` (#1301), so an
-  // admin reader re-reads `/full/` for any subject whose value is not yet known
-  // in state, even when the frame carries `is_site_admin`. Without it the Members
-  // tab would offer a role picker on an all-content row.
-  const allContentUnknown = useCallback((userId: number) => {
+  // A membership frame never carries `is_active` or `has_all_content_access`
+  // (#1301), so an admin reader re-reads `/full/` for any subject whose values
+  // are not yet in state, even when the frame carries `is_site_admin`. `/full/`
+  // sends `is_active` to board admins and site admins, and sends the
+  // all-content flag with it to site admins only, so `is_active` is the one that
+  // says whether the row has been read: waiting for the other would make a
+  // board admin re-read on every frame.
+  const accountFlagsUnknown = useCallback((userId: number) => {
     const row = boardRef.current?.members.find((m) => m.user.id === userId);
-    return row?.has_all_content_access === undefined;
+    return row?.is_active === undefined;
   }, []);
   // Subjects the latest re-read is known to cover, subjects whose frame arrived
   // inside the window and is waiting for one trailing re-read, and that timer.
   // A frame for a member the latest re-read already covers is an echo and is
   // dropped (#1706). A frame for a different member may postdate that re-read,
   // so it earns a single trailing re-read at the window's end instead of being
-  // lost, which would leave that row without its all-content flag (#1301).
+  // lost, which would leave that row without its account flags (#1301).
   const memberCoveredRef = useRef<Set<number>>(new Set());
   const memberPendingRef = useRef<Set<number>>(new Set());
   const memberTrailingRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1667,7 +1670,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       if (updater) applyComputedValues(updater);
     } else if (event.event === "member.added") {
       onMemberAdded(d as unknown as BoardMembership);
-      if (!("is_site_admin" in d) || allContentUnknown((d as unknown as BoardMembership).user.id)) reloadForMemberFlag([(d as unknown as BoardMembership).user.id]);
+      if (!("is_site_admin" in d) || accountFlagsUnknown((d as unknown as BoardMembership).user.id)) reloadForMemberFlag([(d as unknown as BoardMembership).user.id]);
       // Joined through an invite (#1444): that invite is now used.
       if ((d as { invite?: unknown }).invite) setInviteReloadSignal((n) => n + 1);
     } else if (event.event === "invite_link.created" || event.event === "invite_link.revoked") {
@@ -1677,7 +1680,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     } else if (event.event === "member.updated") {
       const updatedMembership = d as unknown as BoardMembership;
       onMemberUpdated(updatedMembership);
-      if (!("is_site_admin" in updatedMembership) || allContentUnknown(updatedMembership.user.id)) reloadForMemberFlag([updatedMembership.user.id]);
+      if (!("is_site_admin" in updatedMembership) || accountFlagsUnknown(updatedMembership.user.id)) reloadForMemberFlag([updatedMembership.user.id]);
       // If the role change affects the current user, sync current_user_role
       // immediately. Without this, canEdit/isAdmin are computed from the stale
       // value set during the last /full/ fetch and the user retains the wrong
@@ -1754,7 +1757,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     } else if (event.event === "lens_connection.removed") {
       setLensConnection(null);
     }
-  }, [applyComputedValues, bumpMatrix, bumpRelations, bumpChildrenView, scheduleChildrenRecheck, refetchCardParents, refetchSiblingParents, refetchChildrenRollup, refetchRollupIfParentTier, onCardAdded, onCardUpdated, onCardUnarchived, evictCardByUid, archiveCardByUid, onColumnAdded, handleColumnUpdated, evictColumn, onColumnOrderApplied, onSwimlaneAdded, onSwimlaneUpdated, evictSwimlane, onSwimlaneOrderApplied, onLabelAdded, onLabelUpdated, onLabelDeleted, onCustomFieldDefinitionsApplied, onFieldSetsApplied, silentReload, reloadForMemberFlag, allContentUnknown, onSwimlaneFieldDefinitionsApplied, onMemberAdded, onMemberUpdated, onMemberRemoved, mergeBoardState, onBoardDeleted, currentUser, refreshFilters, onSavedFilterEvicted]);
+  }, [applyComputedValues, bumpMatrix, bumpRelations, bumpChildrenView, scheduleChildrenRecheck, refetchCardParents, refetchSiblingParents, refetchChildrenRollup, refetchRollupIfParentTier, onCardAdded, onCardUpdated, onCardUnarchived, evictCardByUid, archiveCardByUid, onColumnAdded, handleColumnUpdated, evictColumn, onColumnOrderApplied, onSwimlaneAdded, onSwimlaneUpdated, evictSwimlane, onSwimlaneOrderApplied, onLabelAdded, onLabelUpdated, onLabelDeleted, onCustomFieldDefinitionsApplied, onFieldSetsApplied, silentReload, reloadForMemberFlag, accountFlagsUnknown, onSwimlaneFieldDefinitionsApplied, onMemberAdded, onMemberUpdated, onMemberRemoved, mergeBoardState, onBoardDeleted, currentUser, refreshFilters, onSavedFilterEvicted]);
 
   // Collect a subset of WS events into the activity feed for the drawer.
   // Runs alongside handleSocketEvent — does not interfere with board state updates.

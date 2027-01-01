@@ -340,7 +340,7 @@ Limits and exceptions:
 
 - **`results[].reason`:**
     - `no_access` means the assignee has no access to the board, or their account is deactivated while still holding a board role. `view_only` means the assignee can see the board but not edit.
-    - *(1.3+)* For a board admin who is not a site admin, an assignee who isn't listed on the board (owner, board membership or group role) reads as `no_access` and the card is flagged, even if that account has all-content access. A site admin's queue doesn't flag a user with all-content access.
+    - *(1.3+)* For a board admin who is not a site admin, the reason follows the role listed on the board (owner, board membership or group role): an assignee who isn't listed reads as `no_access`, and one listed as a viewer as `view_only`, even if that account has all-content access. A site admin's queue doesn't flag a user with all-content access.
     - The set may grow; treat an unrecognized value as a generic reason.
 - **`boards`:** counted over the `group` scope but **not** the `board` filter, so the counts stay stable while a board is selected.
 

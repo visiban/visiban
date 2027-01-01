@@ -598,12 +598,13 @@ def reparent_group(group, new_parent, *, actor, source, undo_of=None, card_assig
             boards_moved=boards_moved,
             card_assignment=card_assignment,
             undoes=undo_of,
-            access_lost=len(diff.lost_user_ids) if diff else None,
-            access_gained=len(diff.gained_user_ids) if diff else None,
-            access_changed=len(diff.role_changed_user_ids) if diff else None,
-            # History is read by every group admin, so the stored number has no
-            # single reader (#3271). "Unassign now" overwrites it below with the
-            # cards actually written.
+            # History is read by every group admin, so the stored numbers have no
+            # single reader and go by the member list (#3271).
+            access_lost=diff.listed_access[0] if diff else None,
+            access_gained=diff.listed_access[1] if diff else None,
+            access_changed=diff.listed_access[2] if diff else None,
+            # "Unassign now" overwrites the card count below with the cards
+            # actually written.
             cards_affected=diff.listed_card_count if diff else None,
         )
         cards_unassigned = 0

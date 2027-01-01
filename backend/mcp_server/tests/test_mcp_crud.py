@@ -1527,6 +1527,28 @@ class UpdateCardTests(CrudToolsTestCase):
         card.refresh_from_db()
         self.assertEqual(card.assignee_id, all_content.id)
 
+    def test_assignee_by_username_listed_viewers_get_one_answer(self):
+        # A listed viewer is judged by that role, whatever else the account can
+        # do, unless a site admin asks.
+        wide = _make_user("listed-wide", email="listed-wide@example.com")
+        wide.can_access_all_content = True
+        wide.save(update_fields=["can_access_all_content"])
+        twin = _make_user("listed-twin", email="listed-twin@example.com")
+        for person in (wide, twin):
+            _make_membership(self.board, person, role=BoardMembership.Role.VIEWER)
+        BoardMembership.objects.filter(board=self.board, user=self.user).update(role=BoardMembership.Role.ADMIN)
+        card = _make_card(self.column, self.swimlane, title="Listed")
+        answers = [
+            self._call("update_card", self.write_token, card_id=card.id, assignee=person.username)
+            for person in (wide, twin)
+        ]
+        self.assertEqual(answers[0], answers[1])
+        self.assertEqual(answers[0]["error"]["code"], "validation_error")
+        self.user.is_site_admin = True
+        self.user.save(update_fields=["is_site_admin"])
+        result = self._call("update_card", self.write_token, card_id=card.id, assignee=wide.username)
+        self.assertEqual(result["assignee"]["username"], wide.username)
+
     def test_assignee_by_username(self):
         member = _make_user("update-assignee", email="update-assignee@example.com")
         _make_membership(self.board, member, role=BoardMembership.Role.MEMBER)

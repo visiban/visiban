@@ -334,7 +334,7 @@ export const BOARD_FULL: Required<BoardFull> = {
       role: 'admin',
       is_moderator: false,
       is_site_admin: false,
-      has_all_content_access: false,
+      is_active: true,
       joined_at: '2026-01-01T00:00:00Z',
     },
   ],
@@ -489,7 +489,7 @@ export const BOARD_TEAM: Required<BoardFull> = {
   members: [
     ...BOARD_FULL.members,
     ...[TEAM_MIA, TEAM_DAN, TEAM_KIM].map((user) => ({
-      id: user.id, user, role: 'member' as const, is_moderator: false, is_site_admin: false, has_all_content_access: false, joined_at: '2026-01-01T00:00:00Z',
+      id: user.id, user, role: 'member' as const, is_moderator: false, is_site_admin: false, is_active: true, joined_at: '2026-01-01T00:00:00Z',
     })),
   ],
   swimlanes: [SWIMLANE_TEAM],

@@ -33,9 +33,8 @@ Two reasons are reported (owner decision on architect review B):
 
 Who may read a reason: ``reason()`` is the full rule, and it depends on account
 state (``is_active``, ``can_access_all_content``). Site admins get all of it.
-Board admins get it for the people on the board's member list, and a
-deactivated account always reads as no access; someone who is not on the list
-reads as no access whatever account they have. Anything that serves a
+Board admins get the reason the member list implies, plus one piece of account
+state: a deactivated account always reads as no access. Anything that serves a
 reason to a reader goes through ``reason_for_reader()`` (or passes
 ``reader_roles`` to ``cards_needing_reassignment``), which gives every other
 reader, and a reader whose role is unknown, only what the board's member list
@@ -49,8 +48,8 @@ from dataclasses import dataclass
 REASON_NO_ACCESS = "no_access"
 REASON_VIEW_ONLY = "view_only"
 REASONS = (REASON_NO_ACCESS, REASON_VIEW_ONLY)
-# Reader roles that see account state (a deactivated assignee): the board's
-# admins and site admins.
+# Reader roles that see a deactivated assignee as one: the board's admins and
+# site admins. Who holds ``can_access_all_content`` is for site admins only.
 ACCOUNT_STATE_READER_ROLES = frozenset({"admin", "site_admin"})
 # Explicit marker for callers that act on the full rule without showing a
 # reason to a reader. Never inferred from a missing value. Group moves
@@ -199,30 +198,17 @@ class AccessSnapshot:
     def reason_for_reader(self, board_id, user_id, reader_role):
         """``reason()`` as a reader with *reader_role* on the board may see it.
 
-        Site admins get ``reason()`` unchanged. Board admins get it too, except
-        that an assignee who is not on the board's member list reads as no
-        access, as for any other account that is not on it. Every other
-        reader, and an absent or unknown *reader_role* (#1075: fail closed),
-        gets the reason the board's member list already implies for them: the
-        assignee's listed role decides, and nothing about the account itself
-        (deactivated, or holding instance-wide access) changes the answer.
+        Site admins get ``reason()`` unchanged. Every other reader, and an
+        absent or unknown *reader_role* (#1075: fail closed), gets the reason
+        the board's member list already implies for them: the assignee's listed
+        role decides, and instance-wide access never changes the answer. Board
+        admins also see a deactivated account as no access, whatever its role.
         """
-        if reader_role in ACCOUNT_STATE_READER_ROLES:
-            if reader_role != "site_admin" and not self._is_listed(board_id, user_id):
-                return REASON_NO_ACCESS
+        if reader_role == "site_admin":
             return self.reason(board_id, user_id)
+        if reader_role in ACCOUNT_STATE_READER_ROLES and user_id in self.inactive_ids:
+            return REASON_NO_ACCESS
         return self._listed_role_reason(board_id, user_id)
-
-    def _is_listed(self, board_id, user_id):
-        """On the member list a board admin reads: owner, explicit row of any role, or a group role."""
-        board = self.boards.get(board_id)
-        if board is None or user_id is None:
-            return False
-        return (
-            user_id == board.owner_id
-            or user_id in self.explicit.get(board_id, {})
-            or self._inherited_role(board_id, user_id) is not None
-        )
 
     def _listed_role_reason(self, board_id, user_id):
         # The role a non-site-admin reader sees for the assignee in ``/full/``

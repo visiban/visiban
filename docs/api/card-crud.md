@@ -159,8 +159,7 @@ Since 1.2, a create returns `404 Not Found` (nothing is written) when its target
 | Caller | May assign |
 |---|---|
 | Site admin who can access the board | Every assignable account, including users with all-content access who aren't on the board |
-| Board admin | Assignable people listed on the board (owner, board membership or group role). A listed user with all-content access counts whatever their stored role |
-| Anyone else with write access | People whose listed role on the board is assignable |
+| Anyone else with write access, board admins included | People whose listed role on the board (owner, board membership or group role) is assignable |
 
 A deactivated account can't be assigned by anyone.
 

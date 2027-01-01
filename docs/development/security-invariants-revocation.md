@@ -75,7 +75,7 @@ re-checks.
 - Bulk assign re-reads the caller's role and everyone's access once per board, after the board and card locks are held.
 - It compares each card's flagged assignee under its lock (`_assign_on_board`).
 - Every view that serves a reason passes the caller's role per board (`reader_roles`).
-- A board admin reads the full reason for people on the board's member list, and `no_access` for an assignee who isn't on it. A site admin reads the full reason for everyone (`reader_role_for`). Bulk assign and the daily digest use the same view.
+- A board admin reads the reason the board's member list implies, and `no_access` for a deactivated account. A site admin reads the full reason for everyone (`reader_role_for`). Bulk assign and the daily digest use the same view.
 - `AccessSnapshot.reason_for_reader()` gives any reader who is not a board admin or site admin, or whose role is unknown, only the reason the board's member list implies: deactivation and instance-wide access never change it (`boards/tests/test_reassignment_reader_reasons.py`).
 - The group move preview count, over-cap count and stored keep-and-flag count follow the same rule (`groups/tests/test_group_move_reader_count_3271.py`). "Unassign now" takes the same cards, by the actor's view of each assignee. Numbers that report cards actually unassigned or restored are the count of writes.
 - The flag itself is derived from current membership (`boards/services/reassignment.py`), never stored, so a removal or demotion is reflected at once (`boards/tests/test_reassignment_3033.py`).
@@ -123,6 +123,7 @@ re-checks.
 - A channel that gets no frame and falls past the `ACCESS_RECHECK_FANOUT_MAX` (500) cap is covered by the periodic re-check.
 - The previews authorize exactly like the move (`_require_group_admin`, then `GroupSerializer.validate_parent`) before computing.
 - "See who" lists only people on the moved group's roster and the two chains the actor administers.
+- For a reader who is not a site admin, the people, the counts and the link estimate go by the roles the member lists show, and so do the counts stored in History (`AccessDiff.listed_access`).
 
 **Site invite links:**
 

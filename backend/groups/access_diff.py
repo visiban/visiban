@@ -19,9 +19,12 @@ from the old parent chain to the new one.
   role, has none after. ``gained``: the reverse. ``role_changed``: a different
   role after (including a direct role now below a newly inherited admin role,
   which the owner ruled tolerated, 2026-12-12). ``unchanged``: the same role.
-  Only people holding a row on the moved group or on either chain are judged;
-  site admins see everything through ``can_access_all_content`` and never
-  change.
+  Only people holding a row on the moved group or on either chain are judged.
+  An account with ``can_access_all_content`` keeps its access whatever moves,
+  so a site admin reader and a system move (no reader) leave those accounts
+  out. Any other reader gets everyone judged by the roles the member list
+  shows, as for the card counts (#3271). ``listed_access`` is that second
+  count, for the number a move stores and every group admin can read.
 - **Cards.** Open cards on the subtree's boards whose assignee is assignable
   today and would not be after the move, judged with the "needs reassignment"
   rule (#3033, ``boards.services.reassignment.AccessSnapshot``) on the
@@ -83,6 +86,8 @@ class AccessDiff:
     groups_moved: int
     boards_moved: int
     direct_members_moved: int
+    #: ``(lost, gained, role_changed)`` counts by the roles the member list shows.
+    listed_access: tuple = (0, 0, 0)
 
 
 def _chain_ids(parent):
@@ -128,7 +133,9 @@ def compute_access_diff(group, new_parent, *, reader=None, people_only=False):
     (never the full rule).
     """
     from boards.models import Board, BoardMembership, Card
-    from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED, _group_ancestor_ids, get_board_roles
+    from boards.permissions import (
+        GROUP_ANCESTOR_SELECT_RELATED, _group_ancestor_ids, get_board_roles, reads_all_content_access,
+    )
     from boards.services.reassignment import AccessSnapshot, reader_role_for
 
     old_chain = _chain_ids(group.parent)
@@ -148,21 +155,28 @@ def compute_access_diff(group, new_parent, *, reader=None, people_only=False):
     people = set(direct)
     for gid in (*old_chain, *new_chain):
         people.update(roles_by_group.get(gid, {}))
+    kept = set()
     if people:
         # Site admins reach every group through ``can_access_all_content``, so
         # no move changes their access and no link they made lapses with one.
         # One query; without it a site admin on the old chain read as "lost".
         from django.contrib.auth import get_user_model
 
-        people -= set(
+        kept = set(
             get_user_model().objects.filter(pk__in=people, can_access_all_content=True)
             .values_list("pk", flat=True)
         )
+    full_view = reader is None or reads_all_content_access(reader)
+    listed = [0, 0, 0]
     lost, gained, changed, unchanged = set(), set(), set(), set()
     old_admin_only = set()
     for uid in people:
         before = _role_in_chain([group.pk, *old_chain], roles_by_group, uid)
         after = _role_in_chain([group.pk, *new_chain], roles_by_group, uid)
+        if before != after:
+            listed[0 if after is None else 1 if before is None else 2] += 1
+        if full_view and uid in kept:
+            continue
         if before is not None and after is None:
             lost.add(uid)
         elif before is None and after is not None:
@@ -182,6 +196,7 @@ def compute_access_diff(group, new_parent, *, reader=None, people_only=False):
             reader_card_count=0, listed_card_count=0,
             subgroups_at_max_depth=0, invite_links_revoked=0, share_links_revoked=0,
             groups_moved=len(subtree_ids), boards_moved=0, direct_members_moved=0,
+            listed_access=tuple(listed),
         )
 
     # Cards: newly unassignable after the move, judged on predicted chains,
@@ -292,4 +307,5 @@ def compute_access_diff(group, new_parent, *, reader=None, people_only=False):
         groups_moved=len(subtree_ids),
         boards_moved=len(boards),
         direct_members_moved=GroupMembership.objects.filter(group_id__in=subtree_ids).values("user_id").distinct().count(),
+        listed_access=tuple(listed),
     )

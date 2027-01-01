@@ -1,9 +1,9 @@
 """Needs reassignment reasons as each reader may see them.
 
 ``AccessSnapshot.reason()`` is the full rule; it depends on account state
-(deactivation, instance-wide access) that only board admins and site admins
-read. ``reason_for_reader()`` gives every other reader, and an absent or
-unknown reader role, the reason the board's member list already implies.
+(deactivation, instance-wide access). Site admins read all of it, board admins
+only deactivation. ``reason_for_reader()`` gives every other reader, and an
+absent or unknown reader role, the reason the board's member list already implies.
 """
 
 from django.test import TestCase
@@ -29,11 +29,11 @@ G = GroupMembership.Role
 FULL_RULE_READERS = (R.ADMIN, SITE_ADMIN)
 LISTED_ROLE_READERS = (R.MEMBER, R.COLLABORATOR, R.VIEWER, None, "", "not-a-role")
 
-# The one case where a board admin's reason differs from a site admin's: not on
-# the board's member list, so no access like any other account that is not.
-OFF_LIST = {"all_content_no_role": REASON_NO_ACCESS}
+# Where a board admin's reason differs from a site admin's: an account with
+# all-content access is judged by the board's member list, like any other.
+BY_LIST = {"all_content_no_role": REASON_NO_ACCESS, "all_content_viewer": REASON_VIEW_ONLY}
 
-# assignee case -> (reason for site admins, and board admins but for OFF_LIST; reason for everyone else)
+# assignee case -> (reason for site admins, and board admins but for BY_LIST; reason for everyone else)
 EXPECTED = {
     "owner": (None, None),
     "member": (None, None),
@@ -104,7 +104,7 @@ class ReaderRoleMatrixTests(_Fixture):
             self.assertEqual(snap.reason(self.board.pk, uid), full, name)
             for reader in FULL_RULE_READERS:
                 with self.subTest(assignee=name, reader=reader):
-                    want = OFF_LIST.get(name, full) if reader == R.ADMIN else full
+                    want = BY_LIST.get(name, full) if reader == R.ADMIN else full
                     self.assertEqual(snap.reason_for_reader(self.board.pk, uid, reader), want)
             for reader in LISTED_ROLE_READERS:
                 with self.subTest(assignee=name, reader=reader):
@@ -163,10 +163,10 @@ class FlaggedCardsForReaderTests(_Fixture):
     def test_explicit_marker_applies_the_full_rule(self):
         self.assertEqual(self.flagged(reader_roles=ALL_READERS_UNREDACTED), self.expected(0))
 
-    def test_admin_reader_gets_the_full_rule(self):
+    def test_admin_readers(self):
         for role in FULL_RULE_READERS:
             with self.subTest(role=role):
-                want = {**self.expected(0), **(OFF_LIST if role == R.ADMIN else {})}
+                want = {**self.expected(0), **(BY_LIST if role == R.ADMIN else {})}
                 self.assertEqual(self.flagged(reader_roles={self.board.pk: role}), want)
 
     def test_other_readers_get_the_listed_role_reason(self):

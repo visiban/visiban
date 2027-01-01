@@ -118,15 +118,12 @@ def site_admin_roster_visible(role, viewer_is_site_admin):
     "Instance-wide" means these things in ``BoardFullSerializer.get_members()``:
 
     - the synthesized rows for ``can_access_all_content`` users who hold no
-      role on the board (``role: "site_admin"``, ``id: null``), and
+      role on the board (``role: "site_admin"``, ``id: null``),
     - ``is_site_admin`` on a row that has no membership row on this board
-      (group-inherited, or an owner without a row).
+      (group-inherited, or an owner without a row), and
+    - ``has_all_content_access`` (#1301), on any row.
 
-    ``has_all_content_access`` (#1301) is deliberately not one of them: it is
-    sent to every board admin and site admin, on every row, because the
-    Members tab needs it to withhold a role picker that cannot take effect.
-
-    The first two describe the instance rather than the board, so only a reader who is
+    They describe the instance rather than the board, so only a reader who is
     a site admin in either sense gets them: a board role of ``site_admin``
     (``can_access_all_content``) or ``User.is_site_admin``. Every other reader
     gets the board's own members, and a board admin keeps ``is_site_admin``
@@ -138,6 +135,20 @@ def site_admin_roster_visible(role, viewer_is_site_admin):
     ``False`` when it is unknown, so the rule fails closed.
     """
     return role == SITE_ADMIN or viewer_is_site_admin is True
+
+
+def reads_all_content_access(user):
+    """Return True if *user* may be told which accounts hold ``can_access_all_content``.
+
+    The same readers as ``site_admin_roster_visible()``, asked of the account
+    alone, for answers that are about a group and so have no board role: the
+    group member list and the group move preview. Everyone else gets those
+    answers by the roles the member list shows. An absent user fails closed.
+    """
+    return (
+        getattr(user, "is_site_admin", False) is True
+        or getattr(user, "can_access_all_content", False) is True
+    )
 
 
 # Roles that may see the ``invite`` object on a ``member.added`` payload (#1677).

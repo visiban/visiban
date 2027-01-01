@@ -85,12 +85,13 @@ class AssignableByCallerTests(TestCase):
         self.assertEqual({code for code, _ in self.writes(self.site_admin, self.stranger).values()}, {400})
 
     def test_people_on_the_board_are_assignable(self):
-        for caller, target in ((self.member, self.admin), (self.admin, self.member), (self.admin, self.wide_viewer)):
+        for caller, target in ((self.member, self.admin), (self.admin, self.member), (self.site_admin, self.wide_viewer)):
             with self.subTest(caller=caller.username, target=target.username):
                 codes = {code for code, _ in self.writes(caller, target).values()}
                 self.assertLessEqual(codes, {200, 201})
-        # A member is shown a viewer row.
-        self.assertEqual({code for code, _ in self.writes(self.member, self.wide_viewer).values()}, {400})
+        # Everyone else is shown a viewer row, and it is judged as one.
+        for caller in (self.member, self.admin):
+            self.assertEqual({code for code, _ in self.writes(caller, self.wide_viewer).values()}, {400})
 
     def test_whoever_is_assigned_already_is_kept(self):
         for person in (self.wide, self.stranger):
@@ -144,13 +145,15 @@ class AssignableByCallerTests(TestCase):
     def test_the_cue_and_the_bulk_assign_agree(self):
         held = {p.username: self.card(assignee=p) for p in (self.wide, self.stranger, self.wide_viewer)}
         wide, stranger, listed = held.values()
-        self.assertEqual(self.cue(self.admin), {wide.pk: "no_access", stranger.pk: "no_access"})
+        self.assertEqual(
+            self.cue(self.admin), {wide.pk: "no_access", stranger.pk: "no_access", listed.pk: "view_only"},
+        )
         self.assertEqual(self.cue(self.site_admin), {stranger.pk: "no_access"})
-        for target in (self.wide, self.stranger):
+        for target in (self.wide, self.stranger, self.wide_viewer):
             self.assertEqual(self.bulk(self.admin, [wide, stranger], target), ["not_assignable"] * 2)
         self.assertEqual(self.bulk(self.site_admin, [wide, stranger], self.wide), ["not_flagged", None])
         # A card the admin's list shows can be reassigned from it.
-        self.assertEqual(self.bulk(self.admin, [wide, listed], self.member), [None, "not_flagged"])
+        self.assertEqual(self.bulk(self.admin, [wide, listed], self.member), [None, None])
 
     def test_an_absent_caller_or_role_gets_the_narrowest_set(self):
         narrow = {self.board.owner_id, self.admin.pk, self.member.pk}
@@ -231,7 +234,7 @@ class AddChildAssigneeTests(TestCase):
             # Not on the child board's member list.
             ((self.wide,), {self.member: None, self.admin: None, self.site_admin: self.wide}),
             # Listed there with a viewer row.
-            ((self.wide_viewer,), {self.member: None, self.admin: self.wide_viewer, self.site_admin: self.wide_viewer}),
+            ((self.wide_viewer,), {self.member: None, self.admin: None, self.site_admin: self.wide_viewer}),
             # The next member the caller may assign is taken.
             ((self.wide, self.member), {self.member: self.member, self.admin: self.member, self.site_admin: self.wide}),
         ]

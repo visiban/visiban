@@ -66,6 +66,7 @@ from .serializers import (
 # boards.serializers/.models lazily, so this does not change the app's
 # dependency direction (groups still has no *runtime* import of boards) — it
 # only makes the response type visible to schema generation.
+from boards.permissions import reads_all_content_access
 from boards.serializers import EXPAND_QUERY_PARAMETER as _EXPAND_QUERY_PARAMETER
 from boards.serializers import BoardSerializer as _BoardSerializer
 from accounts.serializers import BoardUserSerializer
@@ -668,7 +669,7 @@ _GROUPS_STARRED_PARAMETER = OpenApiParameter(
 
 # list is the inherited ModelViewSet action, so its schema is set here.
 
-def _group_member_row(m, *, source, include_all_content, inherited_role=None):
+def _group_member_row(m, *, source, include_site_admin, include_all_content, inherited_role=None):
     """One row of ``GroupViewSet.members`` / ``members_paged`` (#1780).
 
     Shared so the bare list and its paged sibling can never disagree on a
@@ -681,8 +682,9 @@ def _group_member_row(m, *, source, include_all_content, inherited_role=None):
     Effective-access signal for the Members panel (#2075): all-content access
     resolves to full access ahead of any membership, so a stored role on such
     a row is not in effect and must not be offered as an editable picker.
-    Sent only to group admins (``include_all_content``), so an ordinary
-    member cannot learn who holds instance-wide access. ``is_site_admin`` is
+    Sent only to group admins who are site admins (``include_all_content``):
+    who holds instance-wide access is an instance fact, as on a board's member
+    list. ``is_site_admin`` goes to every group admin (``include_site_admin``),
     on direct rows only: they carry the role and Remove controls, which
     update_member refuses on a site admin's row unless the caller is a site
     admin (#2164).
@@ -701,8 +703,8 @@ def _group_member_row(m, *, source, include_all_content, inherited_role=None):
     }
     if include_all_content:
         row["has_all_content_access"] = bool(m.user.can_access_all_content)
-        if direct:
-            row["is_site_admin"] = bool(m.user.is_site_admin)
+    if include_site_admin and direct:
+        row["is_site_admin"] = bool(m.user.is_site_admin)
     return row
 
 
@@ -1728,11 +1730,10 @@ class GroupViewSet(viewsets.ModelViewSet):
         # Effective-access signal for the Members panel (#2075). All-content
         # access resolves to full access ahead of any membership, so a stored
         # role on such a row is not in effect and must not be offered as an
-        # editable picker. Sent only to the readers who see the role controls
-        # (group admins), so an ordinary member cannot learn who holds
-        # instance-wide access; one boolean per row, no extra queries (the
-        # user is already loaded).
-        include_all_content = user_is_group_admin(request.user, group)
+        # editable picker. Sent only to group admins who are site admins; one
+        # boolean per row, no extra queries (the user is already loaded).
+        include_site_admin = user_is_group_admin(request.user, group)
+        include_all_content = include_site_admin and reads_all_content_access(request.user)
 
         # Direct memberships
         direct = list(group.memberships.select_related("user"))
@@ -1772,7 +1773,7 @@ class GroupViewSet(viewsets.ModelViewSet):
         }
         result = [
             _group_member_row(
-                m, source=None, include_all_content=include_all_content,
+                m, source=None, include_site_admin=include_site_admin, include_all_content=include_all_content,
                 inherited_role=in_effect[m.user_id][0] if m.user_id in in_effect else None,
             )
             for m in direct
@@ -1781,7 +1782,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             if m.user_id not in seen_user_ids and in_effect[m.user_id][1] == m.group_id:
                 result.append(_group_member_row(
                     m, source=(m.group_id, m.group.name),
-                    include_all_content=include_all_content,
+                    include_site_admin=include_site_admin, include_all_content=include_all_content,
                 ))
 
         return Response(result)
@@ -1828,7 +1829,8 @@ class GroupViewSet(viewsets.ModelViewSet):
         _require_group_member(request.user, group)
 
         from .models import user_is_group_admin
-        include_all_content = user_is_group_admin(request.user, group)
+        include_site_admin = user_is_group_admin(request.user, group)
+        include_all_content = include_site_admin and reads_all_content_access(request.user)
 
         ancestors = group.ancestors()
         ancestor_ids = [a.pk for a in ancestors]
@@ -1882,7 +1884,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             _group_member_row(
                 m,
                 source=None if m.group_id == group.pk else (m.group_id, ancestor_names[m.group_id]),
-                include_all_content=include_all_content,
+                include_site_admin=include_site_admin, include_all_content=include_all_content,
                 inherited_role=highest_group_role(ancestor_ids, above.get(m.user_id, {}))[0],
             )
             for m in page

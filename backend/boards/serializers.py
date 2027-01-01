@@ -7655,19 +7655,21 @@ class EffectiveBoardMemberSerializer(serializers.Serializer):
                   "on rows backed by a membership on this board (id not null).",
     )
     # Not read_only, same reason as is_site_admin: get_members() omits it for
-    # readers below board admin who are not site admins either (#1301).
+    # readers who are not site admins, board admins included (#1301).
     has_all_content_access = serializers.BooleanField(
         required=False,
         help_text="Whether the member has all-content access, which always "
                   "resolves to full access and overrides this row's role. "
-                  "Present only for a board admin, a site admin (board role "
-                  "site_admin) or an instance site admin reader, on every row.",
+                  "Present only for a site admin reader (board role "
+                  "site_admin, or an instance site admin), on every row.",
     )
-    # Not read_only, same reason and same readers as has_all_content_access.
+    # Not read_only, same reason as is_site_admin. Readers: board admins and
+    # site admins.
     is_active = serializers.BooleanField(
         required=False,
         help_text="False for a deactivated account, which can't be assigned. "
-                  "Present for the same readers as has_all_content_access, on every row.",
+                  "Present only for a board admin, a site admin (board role "
+                  "site_admin) or an instance site admin reader, on every row.",
     )
     joined_at = serializers.DateTimeField(read_only=True)
 
@@ -8210,22 +8212,17 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
             # "viewer" can still be a full-access user. ``role`` cannot say so
             # (it is the stored role whenever a membership exists), and the
             # flag itself is deliberately kept off the nested user.
-            # Sent to the readers who render the Members controls, board
-            # admins and site admins (``site_admin_field_visible``), on every
-            # row: a board admin who is not a site admin would otherwise get
-            # a role picker on an all-content row (group-inherited, or the
-            # #1717 auditor case), and a role set there changes nothing. It
-            # is one boolean per member the admin can already see, and it
-            # does not reveal who else holds instance-wide access: the
-            # synthesized roster rows stay limited to roster-visible readers
-            # (#1714). Readers below admin get no key.
-            # An instance site admin on a lower board role is roster-visible
-            # and already sees these users listed, so they get it too.
-            if site_admin_field_visible(viewer_role) or roster_visible:
+            # An instance fact, so it follows the roster rule (#1714): site
+            # admins get it on every row, and everyone else, board admins
+            # included, gets no key. What another reader may assign is judged
+            # by the listed role alone (``assignable_ids_for``), so no answer
+            # differs between such a row and an ordinary one.
+            if roster_visible:
                 row["has_all_content_access"] = bool(entry["user"].can_access_all_content)
-                # A deactivated account can't be assigned, so the pickers leave
-                # it out. Account state, so only for the readers above: lower
-                # readers get no key, as for a needs-reassignment reason.
+            # A deactivated account can't be assigned, so the pickers leave it
+            # out. Board admins read it as well as site admins; lower readers
+            # get no key, as for a needs-reassignment reason.
+            if site_admin_field_visible(viewer_role) or roster_visible:
                 row["is_active"] = entry["user"].is_active
             result.append(row)
         return result

@@ -31,7 +31,7 @@ List group members. Requires group membership. Returns every direct and inherite
 - **`id`, upgrades:** Upgrading restores that row on any group whose owner lacked it, promoting an existing membership or adding one, so the owner's `id` here is not `null` *(1.2+)*.
 - **`id`, site admins:** a site admin with no membership of their own does not appear in this list at all.
 - **`inherited_role`:** the value is `admin`, `member`, `collaborator` or `viewer`, or `null` when they inherit nothing. `role` is the stored direct role; the role in effect is the higher of the two. Always `null` on an inherited row.
-- **`has_all_content_access`:** Present on every row only when the requesting user is a group admin *(1.3+)*; omitted otherwise.
+- **`has_all_content_access`:** Present on every row only when the requesting user is a group admin and a site admin (`is_site_admin` or all-content access) *(1.3+)*; omitted otherwise.
 - **`is_site_admin`:**
     - Only a site admin can change or remove a site admin's membership ([`PATCH`](#patch-apiv1groupsidmembersuser_id) and `DELETE` answer `403` for anyone else), so clients use it to withhold those controls.
     - Present on direct rows (`is_inherited: false`) only when the requesting user is a group admin *(1.3+)*; omitted on inherited rows and for other readers.
@@ -40,7 +40,7 @@ List group members. Requires group membership. Returns every direct and inherite
 
 > **Added in 1.3**
 
-The same members as `GET /api/v1/groups/{id}/members/`, with the same access rule and the same per-row fields (including the admin-only `has_all_content_access` and `is_site_admin`), returned in pages. Requires group membership.
+The same members as `GET /api/v1/groups/{id}/members/`, with the same access rule and the same per-row fields (including `has_all_content_access` and `is_site_admin`, for the same readers), returned in pages. Requires group membership.
 
 **Query parameters**
 

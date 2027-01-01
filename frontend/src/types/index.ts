@@ -498,14 +498,15 @@ export interface EffectiveBoardMember {
   /**
    * Whether the member has all-content access (#1301), which always resolves
    * to full access and overrides `role` (the stored board role when a
-   * membership exists). Present only for a board admin or site admin reader
-   * (or an instance site admin); a row with
-   * `role: "site_admin"` has it implicitly.
+   * membership exists). Present only for a site admin reader (board role
+   * `site_admin`, or an instance site admin). Any other reader, a board admin
+   * included, gets no key: absent means "not told", and the row is handled by
+   * its `role` alone. A row with `role: "site_admin"` has it implicitly.
    */
   has_all_content_access?: boolean;
   /**
    * False for a deactivated account, which can't be assigned (since 1.3).
-   * Present for the same readers as `has_all_content_access`.
+   * Present for board admin and site admin readers.
    */
   is_active?: boolean;
   joined_at: string;
@@ -2887,8 +2888,8 @@ export interface GroupMembership {
    * higher of `role` and this one. Null on an inherited row.
    */
   inherited_role?: BoardRole | null;
-  // Present only for a group admin reader (the members list is otherwise
-  // unchanged). All-content access resolves to full access ahead of `role`,
+  // Present only for a group admin reader who is a site admin; absent means
+  // "not told", and the row is handled by `role`. All-content access resolves to full access ahead of `role`,
   // so a row with this set is shown as "Full access" with no role picker (#2075).
   has_all_content_access?: boolean;
   // Present on direct rows for a group admin reader (#2164). The server refuses
