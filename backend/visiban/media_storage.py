@@ -113,7 +113,7 @@ class S3MediaStorage(Storage):
                 self._client = build_client()
             return self._client
 
-    def _call(self, operation, run):
+    def _call(self, operation, run, *, fail_fast=True):
         """``run(client, bucket)``, with every failure translated.
 
         ``except Exception`` on purpose: whatever botocore or urllib3 raises may
@@ -121,7 +121,7 @@ class S3MediaStorage(Storage):
         is raised outside the ``except`` block so it has no ``__context__`` for
         an error reporter to walk back to the original.
         """
-        if time.monotonic() < self._refuse_until:
+        if fail_fast and time.monotonic() < self._refuse_until:
             raise MediaStorageUnavailable("fail_fast")
         try:
             return run(self._get_client(), settings.MEDIA_S3_BUCKET)
@@ -216,9 +216,16 @@ class S3MediaStorage(Storage):
 
         return ContentFile(self._call("get", read), name=key)
 
-    def delete(self, name):
+    def delete(self, name, *, fail_fast=True):
+        """``fail_fast=False`` tries the store even just after a connection failure.
+
+        For cleaning up after that very failure; the caller stops at the first
+        error, so an outage costs one call and not one per file.
+        """
         key = self._key(name)
-        self._call("delete", lambda client, bucket: client.delete_object(Bucket=bucket, Key=key))
+        self._call(
+            "delete", lambda client, bucket: client.delete_object(Bucket=bucket, Key=key), fail_fast=fail_fast,
+        )
 
     def exists(self, name):
         try:

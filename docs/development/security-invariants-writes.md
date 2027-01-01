@@ -633,7 +633,7 @@ Tests: `boards/tests/test_attachment_headers_3594.py`, `boards/tests/test_serve_
 Why it is a rule: a presigned link works for whoever holds it until it expires, so removing someone from a board would no longer end their access. A bucket URL also skips the type and disposition of Rule 31.
 
 - The endpoint, bucket and credentials come only from `MEDIA_S3_*` environment variables. Making one an admin setting or an API field would let whoever controls it redirect every file, or make the server send requests to an address they choose.
-- Object names are random, so two uploads can never share one and a file name never reaches a bucket log.
+- New uploads get random object names, so two can never share one and their file names never reach a bucket log. Files moved by `copy_media_to_object_storage` keep their local key, which can contain the original file name.
 - A failure becomes `MediaStorageUnavailable` with a fixed message. botocore's own text holds the endpoint and bucket, so only the error class and the S3 code are logged.
 
 | Surface | Entry point | Enforcement |

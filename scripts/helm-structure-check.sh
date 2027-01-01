@@ -1295,6 +1295,7 @@ DEMO_GUARD_CASES=(
   "reset schedule the backend cannot evaluate|demo.reset.schedule must be a minute/hour cron|--set-string=demo.reset.schedule=0 0 1 * *"
   "malformed user throttle rate|demo.throttle.userRate must look like|--set=demo.throttle.userRate=lots"
   "unsafe-allowedHosts opt-in (#1360)|backend.settings.allowUnsafeHosts is true|--set=backend.settings.allowUnsafeHosts=true"
+  "object storage (#1466)|backend.objectStorage.enabled cannot be used with demo.enabled|--set=backend.objectStorage.enabled=true|--set=backend.objectStorage.bucket=drill|--set=backend.objectStorage.region=us-east-1"
 )
 
 check_demo_guards() {
@@ -2834,6 +2835,12 @@ check_object_storage() {
       fail "--set $refused alone must fail the render: the backend would not start"; bad=1
     fi
   done
+  if out="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" "${on[@]}" \
+      --set backend.objectStorage.endpointUrl=https://drilluser:drillpw@s3.example.test 2>&1)"; then
+    fail "an endpointUrl with a user name and password must fail the render"; bad=1
+  elif ! grep -qF "must not contain a user name or password" <<< "$out" || grep -qE 'drilluser|drillpw' <<< "$out"; then
+    fail "the endpointUrl userinfo refusal must give its own message and never repeat the value"; bad=1
+  fi
   [ "$bad" -eq 0 ] && pass "object storage is absent when off, gives keys to the backend app container only, and refuses incomplete values"
   return 0
 }

@@ -448,6 +448,10 @@ schedule and never empties a bucket, so the two are refused together.
 */}}
 {{- define "visiban.objectStorageGuards" -}}
 {{- $os := .Values.backend.objectStorage | default dict -}}
+{{- /* Any "@": a password with an unencoded "/" would slip past a host-part match. Never echo the value. */ -}}
+{{- if contains "@" (toString ($os.endpointUrl | default "")) -}}
+{{- fail "\n\nVisiban: backend.objectStorage.endpointUrl must not contain a user name or password (or any '@').\nGive the keys in the Secret named by backend.objectStorage.existingSecret.\n" -}}
+{{- end -}}
 {{- if and $os.enabled (not $os.bucket) -}}
 {{- fail "\n\nVisiban: backend.objectStorage.enabled is true but backend.objectStorage.bucket is empty.\n\nSet the bucket name:\n    --set backend.objectStorage.bucket=<bucket>\n" -}}
 {{- end -}}

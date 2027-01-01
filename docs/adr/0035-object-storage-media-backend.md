@@ -22,7 +22,7 @@
     - It builds a client for each thread, and under ASGI each request has its own thread.
     - It signs public links by default.
     - It reads `AWS_*` settings we don't control, and lets errors through that name the bucket and endpoint.
-- **Random object names.** S3 has no safe "create only if free", so two uploads of `report.pdf` could otherwise take the same name.
+- **Random object names.** S3 has no safe "create only if free", so two uploads of `report.pdf` could otherwise take the same name. This covers new uploads only: files moved by `copy_media_to_object_storage` keep their local key, which can contain the original file name, so that name can reach a bucket log.
 - **An outage is a `503`.** It is never a cut-off file or an export that leaves files out. After a connection failure Visiban refuses storage requests for 10 seconds instead of waiting on each one.
 - **Endpoint and keys come only from environment variables.** No admin screen or API can change them.
 

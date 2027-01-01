@@ -81,7 +81,6 @@ Files still download through `/media/` with the same access check, and Visiban n
 
 - **AWS S3:** Enable "Block all public access" on the bucket.
 - **Google Cloud Storage:** Do not grant `allUsers` or `allAuthenticatedUsers` any role on the bucket.
-- **Azure Blob:** Set the container's public access level to `Private`.
 
 ### Set a restrictive bucket policy
 
@@ -113,7 +112,7 @@ Do not add a permissive CORS policy to the bucket. If your infrastructure requir
 
 ### Enable server-side encryption
 
-Enable server-side encryption on the bucket with managed keys (SSE-S3 / Google-managed / Azure-managed) or customer-managed keys (SSE-KMS / CMEK), per your compliance requirements. Visiban requires no specific key type.
+Enable server-side encryption on the bucket with managed keys (SSE-S3 / Google-managed) or customer-managed keys (SSE-KMS / CMEK), per your compliance requirements. Visiban requires no specific key type.
 
 ---
 

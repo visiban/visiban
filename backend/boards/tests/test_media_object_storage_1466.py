@@ -528,6 +528,74 @@ class _BrokenStore(http.server.BaseHTTPRequestHandler):
         pass
 
 
+class _DroppingStore(http.server.BaseHTTPRequestHandler):
+    """Stores every PUT; from the second object on, drops the connection without answering."""
+
+    protocol_version = "HTTP/1.1"
+
+    def _reply(self, status):
+        self.send_response(status)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def do_PUT(self):
+        self.server.objects[self.path] = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        if len(self.server.objects) > 1:
+            self.close_connection = True
+            return
+        self._reply(200)
+
+    def do_HEAD(self):
+        self._reply(200 if self.path in self.server.objects else 404)
+
+    def do_DELETE(self):
+        self.server.deletes += 1
+        if self.server.refuse_deletes:
+            self.close_connection = True
+            return
+        self.server.objects.pop(self.path, None)
+        self._reply(204)
+
+    def log_message(self, *args):
+        pass
+
+
+class ImportCleanupAfterDroppedConnectionTests(SimpleTestCase):
+    """The failed write starts fail-fast for real; the cleanup must still run."""
+
+    def setUp(self):
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _DroppingStore)
+        self.server.daemon_threads = True
+        self.server.objects, self.server.deletes, self.server.refuse_deletes = {}, 0, False
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        endpoint = f"http://127.0.0.1:{self.server.server_port}"
+        override = override_settings(**{**S3_SETTINGS, "MEDIA_S3_ENDPOINT_URL": endpoint})
+        override.enable()
+        self.addCleanup(override.disable)
+
+    def failed_import(self):
+        archive = board_archive.ImportArchive.__new__(board_archive.ImportArchive)
+        archive.stored, archive.written = {}, []
+        archive.files = {sha: (3, io.BytesIO(b"abc")) for sha in ("first", "second")}
+        archive.store("first")
+        with self.assertRaises(MediaStorageUnavailable):
+            archive.store("second")
+        self.assertEqual(len(self.server.objects), 2)
+        return archive
+
+    def test_cleanup_removes_every_object(self):
+        self.failed_import().remove_written()
+        self.assertEqual(self.server.objects, {})
+
+    def test_cleanup_stops_at_the_first_failed_delete(self):
+        archive = self.failed_import()
+        self.server.refuse_deletes = True
+        archive.remove_written()
+        self.assertEqual(self.server.deletes, media_storage._TOTAL_ATTEMPTS)  # one call, its retry included
+
+
 class _Capture(logging.Handler):
     def __init__(self):
         super().__init__(level=logging.DEBUG)

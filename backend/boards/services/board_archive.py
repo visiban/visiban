@@ -439,13 +439,20 @@ class ImportArchive:
 
     def remove_written(self) -> None:
         """Delete every file this import wrote: called when it did not commit."""
+        in_bucket = settings.MEDIA_STORAGE == "s3"
         for name in self.written:
             try:
-                if default_storage.exists(name):
+                if in_bucket:
+                    # The failure that brought us here has usually started the
+                    # fail-fast period, which would refuse every call below.
+                    default_storage.delete(name, fail_fast=False)
+                elif default_storage.exists(name):
                     default_storage.delete(name)
-            except OSError as exc:  # pragma: no cover -- storage outage
+            except OSError as exc:
                 # Never the path: it is generated, but logs stay path-free (#1817).
                 logger.warning("Archive import cleanup could not delete a file: %s", type(exc).__name__)
+                if in_bucket:
+                    break  # one timeout, not one per file; the orphan purge gets the rest
         self.written.clear()
         self.stored.clear()
 

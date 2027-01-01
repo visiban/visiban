@@ -138,6 +138,7 @@ Only the first three are required. The rest default to safe local values, but pr
     - Not yet verified on a live service.
     - Use one bucket per install. Two installs on one bucket, a restored copy included, delete each other's files.
     - Visiban does not back up the bucket.
+    - Before going back to `local`, or to 1.2.0 (which has no `MEDIA_STORAGE` and reads the disk), copy `attachments/` from the bucket into `MEDIA_ROOT`, with the same paths, owned by UID 1001. Otherwise files uploaded to the bucket return `404`.
     - If the bucket can't be reached, Visiban still starts, and uploads and downloads answer [`503`](../api/index.md#file-storage-unavailable-503).
 - **`MEDIA_S3_BUCKET` and the other `MEDIA_S3_*` variables:**
     - They are checked at startup whenever a bucket is set, even with `MEDIA_STORAGE=local`, so you can copy files before you switch. Without a bucket, and with `local`, they are ignored.
