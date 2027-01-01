@@ -102,6 +102,7 @@ If you put your own reverse proxy or CDN in front of Visiban:
 
 - Do **not** cache `index.html` (or any non-`/assets/` path) beyond revalidation. Cache-busting
   depends on the browser fetching a fresh `index.html` that names the new hashed `/assets/*` files.
+- Do **not** cache `/media/` (attachment downloads). Since 1.2.2 Visiban sends `Cache-Control: private, no-store` on it.
 - Pass the `Cache-Control` header through unchanged, and do not rewrite `404` responses for
   `/assets/*` into the SPA fallback.
 

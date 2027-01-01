@@ -657,6 +657,8 @@ curl -O -J http://localhost:8000/media/attachments/abc123.pdf \
 
 A JPEG, PNG, GIF or WebP file served from `/media/` (Visiban's local storage) is sent with its image type and `Content-Disposition: inline`. Every other file served from there is sent as `application/octet-stream` with an `attachment` disposition.
 
+*(1.2.2+)* Every response from `/media/<path>`, errors included, carries `Cache-Control: private, no-store`, so browsers and proxies keep no copy.
+
 ### `POST /api/v1/boards/{board_id}/cards/{id}/attachments/`
 Upload an attachment (`multipart/form-data`, field name `file`). Max size: 10 MB by default, operator-configurable via the `MAX_UPLOAD_SIZE_BYTES` env var. **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
 
