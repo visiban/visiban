@@ -1244,8 +1244,9 @@ class BoardViewSet(
             "site_default), and whether their advanced filters are open. The board's content stays the caller's "
             "own read. subject is a user id or \"default\"; absent means \"default\". Board admins and site "
             "admins with all-content access only: other roles get 403, non-members 404. A subject that is an "
-            "admin, the owner, a site admin, an all-content user, deactivated, not on the board, or the caller "
-            "answers one 404. Each start is recorded in preview-history (deduped per 15 minutes); the subject "
+            "admin, the owner, a site admin, deactivated, not on the board, or the caller "
+            "answers one 404. An all-content user answers that 404 to a caller who is a site admin or has "
+            "all-content access; for every other caller their role on the member list decides. Each start is recorded in preview-history (deduped per 15 minutes); the subject "
             "is not notified."
         ),
         request=BoardPreviewStartSerializer,

@@ -182,7 +182,7 @@ Limits and exceptions:
 
 Limits and exceptions:
 
-- **`404`:** one identical `404` covers any subject that cannot be previewed: an admin, the owner, a site admin, a user with all-content access, a deactivated account, a user who is not on the board, a user id that does not exist, or the caller. The response never says which.
+- **`404`:** one identical `404` covers any subject that cannot be previewed: an admin, the owner, a site admin, a deactivated account, a user who is not on the board, a user id that does not exist, or the caller. The response never says which. A user with all-content access gets this `404` when the caller is a site admin or has all-content access; for every other caller their role on the member list decides, and one who is not on the list gets the `404`.
 
 **Side effect:** each start is recorded in [`preview-history`](#get-apiv1boardsidpreview-history), deduplicated per actor, board and subject for 15 minutes. No notification, event or webhook is sent, so the subject is not told.
 

@@ -48,7 +48,7 @@ role picker that would change nothing.
 
 - `get_members` sends it on every row to `site_admin_roster_visible` readers, and to nobody else. A board admin who is not a site admin gets no key, like a reader below admin.
 - The group member list sends it to group admins who are site admins (`reads_all_content_access`).
-- For every other reader, an all-content user on the list reads as an ordinary account with the same listed role, in every answer: who may be assigned (`assignable_ids_for`), the Needs reassignment reasons (`reason_for_reader`), Add child's pick, and the people and counts of a group move preview (`compute_access_diff`). A new answer that depends on `can_access_all_content` follows this rule.
+- For every other reader, an all-content user on the list reads as an ordinary account with the same listed role, in every answer: who may be assigned (`assignable_ids_for`), the Needs reassignment reasons (`reason_for_reader`), Add child's pick, the people and counts of a group move preview (`compute_access_diff`), and Preview as a member (`resolve_subject`). A new answer that depends on `can_access_all_content` follows this rule.
 - So for those readers an all-content user whose explicit board row is `viewer` (or outside the role enum) shows the stored role, is absent from the assignee pickers, and is refused as an assignee (#2172). A current assignee is kept.
 - Pinned by `backend/boards/tests/test_all_content_site_admins_only.py`, `backend/boards/tests/test_all_content_hidden_from_readers_2172.py` and `ReaderPeopleTests` in `backend/groups/tests/test_group_move_reader_count_3271.py`.
 

@@ -15,6 +15,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import User
+from groups.models import Group, GroupMembership
 from boards.models import (
     Board, BoardEvent, BoardMembership, BoardPreviewLog, CardActivity, Notification,
 )
@@ -186,8 +187,8 @@ class UniformNotFoundTests(_World, TestCase):
         BoardMembership.objects.create(board=self.board, user=deactivated, role="member")
         site_admin = User.objects.create_user(username="sa3202", password="x", is_site_admin=True)
         BoardMembership.objects.create(board=self.board, user=site_admin, role="member")
+        # On no member list; a listed one is ListedAllContentTests.
         all_content = User.objects.create_user(username="all3202", password="x", can_access_all_content=True)
-        BoardMembership.objects.create(board=self.board, user=all_content, role="member")
         other_admin = User.objects.create_user(username="admin2_3202", password="x")
         BoardMembership.objects.create(board=self.board, user=other_admin, role="admin")
         outsider = User.objects.create_user(username="out3202", password="x")
@@ -204,6 +205,81 @@ class UniformNotFoundTests(_World, TestCase):
                 bodies.add(res.content)
         self.assertEqual(len(bodies), 1)
         self.assertEqual(BoardPreviewLog.objects.count(), 0)
+
+
+class ListedAllContentTests(_World, TestCase):
+    """An all-content account on the member list, by who is asking."""
+
+    def setUp(self):
+        self.build()
+
+    def _all_content(self, name, role=None, **fields):
+        user = User.objects.create_user(username=name, password="x", can_access_all_content=True, **fields)
+        if role:
+            BoardMembership.objects.create(board=self.board, user=user, role=role)
+        return user
+
+    def test_board_admin_gets_what_the_listed_role_shows(self):
+        for role, ordinary in self.by_role.items():
+            with self.subTest(role):
+                settings = {"show_column_rules": True, "advanced_filters_open": True}
+                User.objects.filter(pk=ordinary.pk).update(**settings)
+                listed = self._all_content(f"ac_{role}3202", role, **settings)
+                bodies = []
+                for user in (ordinary, listed):
+                    res = self.start(user.pk)
+                    self.assertEqual(res.status_code, 201, res.content)
+                    body = res.json()
+                    subject = body.pop("subject")
+                    self.assertEqual(set(subject), {"id", "username", "display_name", "avatar_url"})
+                    self.assertEqual(subject["id"], user.pk)
+                    bodies.append(body)
+                self.assertEqual(bodies[0], bodies[1])
+                self.assertEqual(bodies[1]["effective_role"], role)
+        rows = self.client.get(_url(self.board, "preview-history")).json()["results"]
+        self.assertEqual(
+            {frozenset(r["subject"]) for r in rows}, {frozenset({"id", "username", "display_name", "avatar_url"})},
+        )
+        self.assertTrue(User.objects.get(username="ac_member3202").can_access_all_content)
+
+    def test_moderator_flag_counts_as_for_any_member(self):
+        listed = self._all_content("ac_mod3202", "member")
+        BoardMembership.objects.filter(board=self.board, user=listed).update(is_moderator=True)
+        body = self.start(listed.pk).json()
+        self.assertEqual((body["can_move_others"], body["can_assign"]), (True, True))
+
+    def test_group_role_lists_the_account(self):
+        group = Group.objects.create(name="Preview group", owner=self.owner)
+        Board.objects.filter(pk=self.board.pk).update(group=group)
+        listed = self._all_content("ac_group3202")
+        GroupMembership.objects.create(group=group, user=listed, role="viewer")
+        self.assertEqual(self.start(listed.pk).json()["effective_role"], "viewer")
+        GroupMembership.objects.filter(group=group, user=listed).update(role="admin")
+        self.assertEqual(self.start(listed.pk).status_code, 404)
+
+    def test_unlisted_or_admin_listed_is_404(self):
+        for user in (self._all_content("ac_off3202"), self._all_content("ac_admin3202", "admin")):
+            with self.subTest(user.username):
+                self.assertEqual(self.start(user.pk).status_code, 404)
+        self.assertEqual(BoardPreviewLog.objects.count(), 0)
+
+    def test_a_caller_who_reads_all_content_access_is_refused(self):
+        listed = self._all_content("ac_listed3202", "member")
+        for name, flags in (("sa_admin3202", {"is_site_admin": True}), ("ac_caller3202", {"can_access_all_content": True})):
+            with self.subTest(name):
+                caller = User.objects.create_user(username=name, password="x", **flags)
+                BoardMembership.objects.create(board=self.board, user=caller, role="admin")
+                client = APIClient()
+                client.force_authenticate(caller)
+                self.assertEqual(self.start(listed.pk, client=client).status_code, 404)
+
+    def test_absent_caller_or_role_fails_closed(self):
+        listed = self._all_content("ac_absent3202", "member")
+        with self.assertRaises(SubjectNotPreviewable):
+            resolve_subject(self.board, listed.pk, None)
+        subject = resolve_subject(self.board, listed.pk, self.admin)
+        d = build_descriptor(self.board, None, subject)
+        self.assertEqual((d["effective_role"], d["can_move_others"], d["can_assign"]), (None, False, False))
 
 
 class AbsentInputTests(_World, TestCase):

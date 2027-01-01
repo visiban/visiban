@@ -573,7 +573,8 @@ the admin's own read, rendered read-only (as a viewer).
 - Only two of the subject's settings are read (`show_column_rules`, `advanced_filters_open`), and only into the descriptor.
 - Nothing scoped to the subject's identity is resolved: cross-board links (`children_for_viewer`, `rollups_for_viewer`, `board_flows_for_viewer`), saved filters, stars, notifications and `PER_USER_EVENTS`.
 - No session, token or WebSocket ticket is ever issued for the subject.
-- A subject that can't be previewed (admin, owner, site admin, all-content user, deactivated, not on the board, the caller) answers one `404` (Rule 7).
+- A subject that can't be previewed (admin, owner, site admin, deactivated, not on the board, the caller) answers one `404` (Rule 7).
+- An all-content user answers that `404` to a caller who reads all-content access (`reads_all_content_access`). For every other caller their role on the member list decides, and `resolve_subject` clears the flag on the in-memory subject so the descriptor goes no further than that role (Rule 13).
 - An absent subject is the explicit `default` sentinel, never the caller (#1075).
 
 | Surface | Entry point | Enforced via |
@@ -587,7 +588,7 @@ the admin's own read, rendered read-only (as a viewer).
 - There is one `SubjectNotPreviewable` → `404` for every refusal.
 - `build_descriptor` reads the two settings off the subject row and returns plain values; the view serializes it with `BoardPreviewDescriptorSerializer` and never passes the subject as `request.user` or as a serializer context reader.
 - Board admins and all-content users only (`PREVIEWER_ROLES`: `admin`, `site_admin`), `403` below admin, `404` without access.
-- The refusals share status and body; their query counts differ (an inactive or privileged account is refused before the role lookup), which only a board admin could observe, about ids they can already see as members.
+- The refusals share status and body; their query counts differ (an inactive account, a site admin or the owner is refused before the role lookup), which only a board admin could observe, about ids they can already see as members.
 
 **MCP:** every tool resolves the token's own user. A preview tool added later must go through `resolve_subject` / `build_descriptor`, add a test, and update this row.
 

@@ -16,7 +16,7 @@ Board admins, the board owner, and site admins with all-content access. Other me
 
 Open **Board settings › Rules & limits** and choose **Preview as a member…** at the top of the tab, or choose **Preview as a member…** from the board menu.
 
-The list starts with **A member with default settings**, then the board's members, viewers and collaborators. Admins, the owner, site admins, all-content users and deactivated accounts aren't listed and can't be previewed.
+The list starts with **A member with default settings**, then the board's members, viewers and collaborators. Admins, the owner, site admins and deactivated accounts aren't listed and can't be previewed. Site admins also don't see all-content users in the list; for other board admins, an all-content user on the member list appears and is previewed by the role listed there.
 
 ## What the preview shows
 

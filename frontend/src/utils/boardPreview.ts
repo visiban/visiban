@@ -34,7 +34,8 @@ export function previewFirstName(user: BoardUser): string {
 
 /**
  * Members the picker offers: members, collaborators and viewers who are not the
- * owner, the caller, a site admin or an all-content user. The server is the
+ * owner, the caller, a site admin or (when the row says so, which only a site
+ * admin's rows do) an all-content user. The server is the
  * gate and answers one 404 for anyone else; this only keeps the list honest.
  */
 export function previewableMembers(
