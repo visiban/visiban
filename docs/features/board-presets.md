@@ -143,7 +143,7 @@ Each entry shows the card's title, what happened, who did it and when. Select an
 
 | Filter | Description |
 |---|---|
-| **Action** | Comments, Moves, Field changes, Blocks or Archived (archived and reactivated cards) |
+| **Action** | Comments, Moves, Field changes, Blocks or Archived (archived and restored cards) |
 | **User** | What one person did |
 | **Current swimlane** | Cards that are in this swimlane now, wherever they were at the time |
 | **From**, **To** | First and last day, both included, in the board's time zone |

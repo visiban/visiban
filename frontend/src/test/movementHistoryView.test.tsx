@@ -797,3 +797,33 @@ describe('MovementHistoryView detail on a phone (#3384)', () => {
     expect(screen.getByRole('dialog', { name: 'Movement detail' })).toHaveAttribute('aria-modal', 'true')
   })
 })
+
+describe('MovementHistoryView — detail panel wording (#3674)', () => {
+  beforeEach(() => { vi.clearAllMocks() })
+
+  async function openPanel(over: Partial<CardMovement>) {
+    mockGetMovements.mockResolvedValue({ results: [makeMovement(over)], count: 1 })
+    renderView()
+    fireEvent.click(await waitFor(() => screen.getByTestId('history-row')))
+    return screen.getByRole('complementary', { name: 'Movement detail' })
+  }
+
+  it.each([['archived', 'Archived'], ['unarchived', 'Restored']] as const)('words a %s row as %s with no From/To pair', async (type, word) => {
+    const panel = await openPanel({ movement_type: type })
+    expect(within(panel).getByText(word)).toBeInTheDocument()
+    expect(within(panel).queryByText(/^(From|To)$/)).not.toBeInTheDocument()
+  })
+
+  it('names a deleted unnamed column as the table does', async () => {
+    const panel = await openPanel({ from_column: null, from_column_name: '', to_column: null, to_column_name: '' })
+    expect(within(panel).getAllByText('a deleted column')).toHaveLength(2)
+  })
+
+  it('shows a dash as the origin of a created row', async () => {
+    const panel = await openPanel({
+      from_column: null, from_column_name: '', from_column_uid: '',
+      from_swimlane: null, from_swimlane_name: '', from_swimlane_uid: '',
+    })
+    expect(within(panel).getByText('From').parentElement?.textContent).toBe('From —')
+  })
+})

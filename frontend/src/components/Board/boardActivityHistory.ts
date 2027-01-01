@@ -118,7 +118,7 @@ export function movementActivityEntry(m: CardMovement): ActivityEntry {
     actor,
     headline: `${kind === "archived" || kind === "restored" ? kind : "moved"} ${title}`,
     subject: m.card_title || undefined,
-    detail: kind === "archived" || kind === "restored" ? "" : text,
+    detail: text,
     cardUid: m.card_uid || undefined,
   };
 }

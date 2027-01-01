@@ -1,10 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import BoardActivityDrawer from "../components/Board/BoardActivityDrawer";
 import ActivityTabPanel from "../components/Card/ActivityTabPanel";
 import { movementActivityEntry } from "../components/Board/boardActivityHistory";
 import { getCardTimeline } from "../api/cards";
 import { describeMovement } from "../utils/cardPeek";
-import { lastActivitySummary } from "../utils/cardTimelineLabels";
+import { activityLabel, lastActivitySummary } from "../utils/cardTimelineLabels";
 import { movementKind, movementWording } from "../utils/movementText";
 import type { CardMovement, CardTimelineEntry, Column } from "../types";
 
@@ -97,10 +98,14 @@ describe("movement wording (#3674)", () => {
     for (const [, movement, text] of cases) {
       expect(describeMovement(deletedSource(movement))).toBe(text.replace(" → ", " to "));
     }
-    expect(movementActivityEntry(mv({ ...sameEnds, movement_type: "archived" }))).toMatchObject({ headline: "archived Card", detail: "" });
-    expect(movementActivityEntry(mv({ ...sameEnds, movement_type: "unarchived" }))).toMatchObject({ headline: "restored Card", detail: "" });
+    expect(movementActivityEntry(mv({ ...sameEnds, movement_type: "archived" }))).toMatchObject({ headline: "archived Card", detail: "Archived" });
+    expect(movementActivityEntry(mv({ ...sameEnds, movement_type: "unarchived" }))).toMatchObject({ headline: "restored Card", detail: "Restored" });
     expect(movementActivityEntry(laneMove)).toMatchObject({ headline: "moved Card", detail: "Moved to APAC" });
     expect(movementActivityEntry(deletedSource(mv({})))).toMatchObject({ kind: "move", detail: "Legal hold → Done" });
+  });
+
+  it("calls a reactivated card event restored", () => {
+    expect(activityLabel("reactivated", {} as never)).toBe("Card restored");
   });
 
   it("drives the Last activity line", () => {
@@ -111,5 +116,19 @@ describe("movement wording (#3674)", () => {
     expect(say(mv({ ...sameEnds, movement_type: "archived" }))).toBe("Someone archived it");
     expect(say(mv({ ...sameEnds, movement_type: "unarchived" }))).toBe("Someone restored it");
     expect(say(laneMove)).toBe("Someone moved to APAC");
+  });
+});
+
+describe("board activity drawer archive and restore rows (#3674)", () => {
+  it.each([["archived", "Archived"], ["unarchived", "Restored"]] as const)("shows %s as %s on screen", (type, word) => {
+    const moved_at = new Date().toISOString();
+    render(
+      <BoardActivityDrawer
+        feed={[movementActivityEntry(mv({ ...sameEnds, movement_type: type, moved_at }))]}
+        onClose={vi.fn()}
+        onOpenHistory={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("listitem").textContent).toContain(word);
   });
 });

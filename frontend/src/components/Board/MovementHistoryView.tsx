@@ -128,6 +128,8 @@ function SlideInPanel({ movement, relatedMovements, onClose, user }: SlideInPane
   const panelRef = useRef<HTMLDivElement>(null);
   useFocusTrap(panelRef, isPhone);
 
+  const { kind, from, to, text } = movementWording(movement);
+
   return (
     <div
       ref={panelRef}
@@ -170,22 +172,28 @@ function SlideInPanel({ movement, relatedMovements, onClose, user }: SlideInPane
           {movement.moved_by ? userDisplayName(movement.moved_by) : <span className="text-fg-muted italic">Unknown</span>}
           <ImportedNoteText importedFrom={movement.imported_from_username} className="text-fg-muted" prefix=" · " />
         </p>
-        <div className="text-xs text-fg-secondary space-y-0.5">
-          <p>
-            <span className="text-fg-muted">From </span>
-            <span className="text-fg">{movement.from_column_name ?? "—"}</span>
-            {movement.from_swimlane_name && (
-              <span className="text-fg-muted"> · {movement.from_swimlane_name}</span>
-            )}
-          </p>
-          <p>
-            <span className="text-fg-muted">To </span>
-            <span className="text-fg">{movement.to_column_name ?? "—"}</span>
-            {movement.to_swimlane_name && (
-              <span className="text-fg-muted"> · {movement.to_swimlane_name}</span>
-            )}
-          </p>
-        </div>
+        {/* #3674: an archive or restore row names one column at both ends, so it gets the
+            table's wording instead of a From and To pair. */}
+        {kind === "archived" || kind === "restored" ? (
+          <p className={`text-xs ${kind === "archived" ? "text-fg-tertiary italic" : "text-accent-violet"}`}>{text}</p>
+        ) : (
+          <div className="text-xs text-fg-secondary space-y-0.5">
+            <p>
+              <span className="text-fg-muted">From </span>
+              <span className="text-fg">{kind === "created" ? "—" : from}</span>
+              {movement.from_swimlane_name && (
+                <span className="text-fg-muted"> · {movement.from_swimlane_name}</span>
+              )}
+            </p>
+            <p>
+              <span className="text-fg-muted">To </span>
+              <span className="text-fg">{to}</span>
+              {movement.to_swimlane_name && (
+                <span className="text-fg-muted"> · {movement.to_swimlane_name}</span>
+              )}
+            </p>
+          </div>
+        )}
         {movement.notes && (
           <p className="text-xs text-fg-tertiary italic mt-1">{movement.notes}</p>
         )}
@@ -204,7 +212,7 @@ function SlideInPanel({ movement, relatedMovements, onClose, user }: SlideInPane
                 <li key={m.id} className="text-xs text-fg-tertiary space-y-0.5">
                   <p className="text-fg-muted tabular-nums">{formatTs(m.moved_at)}</p>
                   <p>
-                    <span className="text-fg">{["archived", "restored"].includes(movementKind(m)) ? movementWording(m).text : m.to_column_name || "—"}</span>
+                    <span className="text-fg">{["archived", "restored"].includes(movementKind(m)) ? movementWording(m).text : movementWording(m).to}</span>
                     {m.to_swimlane_name && (
                       <span className="text-fg-muted"> · {m.to_swimlane_name}</span>
                     )}

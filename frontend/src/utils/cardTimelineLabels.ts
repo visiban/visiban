@@ -237,7 +237,7 @@ export function activityLabel(
     case "archived":
       return "Card archived";
     case "reactivated":
-      return "Card reactivated";
+      return "Card restored";
     default:
       return event_type.replace(/_/g, " ");
   }
