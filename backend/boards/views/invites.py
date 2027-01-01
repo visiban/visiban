@@ -331,7 +331,7 @@ class BoardInviteLinksMixin:
         )},
     )
     # Digits-only link_id, so this pattern can never match invite-links/send/.
-    @action(detail=True, methods=["delete"], url_path=r"invite-links/(?P<link_id>\d+)")
+    @action(detail=True, methods=["delete"], url_path=r"invite-links/(?P<link_id>[0-9]+)")
     def revoke_invite_link(self, request, pk=None, link_id=None):
         """Revoke a pending invite. Any board admin may revoke any admin's invite."""
         board = _require_board_admin(pk, request.user)

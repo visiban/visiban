@@ -469,7 +469,7 @@ class BoardViewSet(
     # derives every `board_pk` segment under boards_router (columns,
     # swimlanes, labels, cards, custom-fields) from *this* viewset's
     # lookup_value_regex, so setting it here also fixes those nested routes.
-    lookup_value_regex = r"\d+"
+    lookup_value_regex = r"[0-9]+"
 
     # Explicitly enumerate the global default permission chain (#989) so that
     # any future @action(permission_classes=[...]) override is visibly diffed

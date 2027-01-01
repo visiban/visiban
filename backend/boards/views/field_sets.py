@@ -143,7 +143,7 @@ class CustomFieldSetViewSet(viewsets.ModelViewSet):
     ]
 
 
-    lookup_value_regex = r"\d+"
+    lookup_value_regex = r"[0-9]+"
     permission_classes = [
         IsAuthenticated,
         MustNotHavePendingPasswordChange,

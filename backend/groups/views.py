@@ -827,7 +827,7 @@ class GroupViewSet(viewsets.ModelViewSet):
     # prefix — e.g. groups/join/<token>/ — from being swallowed by a detail
     # route (groups/<pk>/star/, /boards/, /members/, ...) whenever the token
     # or path segment happens to match an action name (#1202).
-    lookup_value_regex = r"\d+"
+    lookup_value_regex = r"[0-9]+"
 
     # Explicitly enumerate the global default permission chain (#989) so that
     # any future @action(permission_classes=[...]) override is visibly diffed
@@ -3101,7 +3101,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             ),
         },
     )
-    @action(detail=True, methods=["delete"], url_path=r"invite-links/(?P<link_id>\d+)")
+    @action(detail=True, methods=["delete"], url_path=r"invite-links/(?P<link_id>[0-9]+)")
     def revoke_invite_link(self, request, pk=None, link_id=None):
         from .services import lock_group_row
 

@@ -6,7 +6,7 @@ from .views import WebhookSubscriptionViewSet
 # webhooks. The board id segment matches the digits-only rule BoardViewSet uses.
 router = SimpleRouter()
 router.register(
-    r"boards/(?P<board_pk>\d+)/webhooks",
+    r"boards/(?P<board_pk>[0-9]+)/webhooks",
     WebhookSubscriptionViewSet,
     basename="board-webhook",
 )
