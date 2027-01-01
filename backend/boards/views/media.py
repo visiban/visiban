@@ -53,6 +53,14 @@ class ServeMediaView(APIView):
         TokenHasScope,
     ]
 
+    def finalize_response(self, request, response, *args, **kwargs):
+        # Attachments are per-user content behind a static-looking URL, so no
+        # cache (shared or browser) may keep any answer from this view. nginx
+        # passes Cache-Control through an X-Accel-Redirect; it drops Vary.
+        response = super().finalize_response(request, response, *args, **kwargs)
+        response["Cache-Control"] = "private, no-store"
+        return response
+
     def get(self, request, path):
         # FileField has no uniqueness guarantee, so duplicate stored paths can
         # exist (e.g. via Django admin); .get() would raise
