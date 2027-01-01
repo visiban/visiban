@@ -263,6 +263,7 @@ When a destructive admin action has preconditions requiring data collection (e.g
 - **At most 8 steps, and only what a new board shows with no setup (#975).** A concept a board admin has to turn on first is not toured; prefer rewording or folding a step over adding one.
 - **Tooltip buttons are 44px** below `sm` and on coarse pointers (`max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11`).
 - **Each spotlight step's tooltip is its own dialog**, keyed by step, with its own `useFocusTrap`, so a card sheet opened by the tour does not take Tab. It takes focus once it is measured.
+- **The first-visit tour never starts over an open card (#3676).** While the address names a card, or the detail sheet or card summary is open, `BoardView` passes `waitForCard` and the tour is not mounted (nothing marks it as seen); it starts when the card closes, and a running tour is not reset. A restart by hand (Shortcuts overlay) starts at once.
 - **The tour closes only what it opened**, synchronously on Escape and Skip, and carries `data-keeps-card-sheet-open` so a click on it is not a click outside the sheet.
 - **The tour is `z-50`, rendered after the card sheet**, and the toast region (`z-[55]`) stays above it.
 - **First-meet tips read `useOnboardingTourRunning()`** (`utils/onboardingTourRunning.ts`) and render nothing while the tour is on screen. A held-back tip is never marked as seen.

@@ -194,7 +194,7 @@ function TourTooltip({
   );
 }
 
-export default function OnboardingTour({ onComplete, canComment = false, canMoveCards = false, hasOpenCard = false, onOpenTourCard, onCloseTourCard, canManageColumns = false, mode = "cards", hasAddTarget = true, hasExampleCards = false }: Props) {
+function TourOverlay({ onComplete, canComment = false, canMoveCards = false, hasOpenCard = false, onOpenTourCard, onCloseTourCard, canManageColumns = false, mode = "cards", hasAddTarget = true, hasExampleCards = false }: Props) {
   const singleKeys = useSingleKeyShortcuts();
   // #3253: the board scope (below 600px), the width at which BoardView draws the phone board, so the steps describe
   // the board on screen (at 600-639px that is the desktop grid: Swimlanes step, drag, column header menus).
@@ -438,4 +438,15 @@ export default function OnboardingTour({ onComplete, canComment = false, canMove
       />
     </div>
   );
+}
+
+/**
+ * #3676: a first visit that lands on a card (a link, or one opened before the tour started) waits until it is closed,
+ * so the tour never covers it or describes the toolbar behind it. Held back, the tour is not mounted: nothing marks it
+ * as seen, Escape stays the card's, and first-meet tips are not held. Once started it stays, whatever opens over it.
+ */
+export default function OnboardingTour({ waitForCard = false, ...props }: Props & { waitForCard?: boolean }) {
+  const [started, setStarted] = useState(!waitForCard);
+  if (!started && !waitForCard) setStarted(true);
+  return started ? <TourOverlay {...props} /> : null;
 }

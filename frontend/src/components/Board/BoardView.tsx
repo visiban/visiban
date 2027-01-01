@@ -2742,7 +2742,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [tourCardId, setTourCardId] = useState<number | null>(null);
   const tourCardIdRef = useRef<number | null>(null);
   const openTourCard = useCallback((cardId: number): boolean => {
-    // A card the user already has open (a deep link, a click before step 3) is reused, not swapped away: it only
+    // A card the user already has open (a restart by hand over it, #3676) is reused, not swapped away: it only
     // switches to Comments and history, and stays open when the tour ends.
     if (selectedCardIdRef.current != null) {
       setTabRequest((r) => ({ tab: "comments", n: (r?.n ?? 0) + 1 }));
@@ -3398,6 +3398,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // the local user's has_completed_tour flag so the tour re-arms. Shared by
   // the Shortcuts overlay "Restart tour" button (the overflow menu no longer
   // carries a replay item); Settings has its own reset path.
+  // A restart asked for by hand starts at once, even over an open card: only the first-visit tour waits (#3676).
+  const [tourReplayed, setTourReplayed] = useState(false);
   const replayTour = useCallback(async () => {
     if (!currentUser) return;
     try {
@@ -3405,6 +3407,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     } catch {
       // Best-effort — proceed even if the API call fails so the tour restarts locally.
     }
+    setTourReplayed(true);
     if (onUserUpdated) {
       onUserUpdated({ ...currentUser, has_completed_tour: false });
     }
@@ -7576,6 +7579,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
       {currentUser && !currentUser.has_completed_tour && (
         <OnboardingTour
+          // #3676: a card in the address counts before the effect above has opened it, so the tour never flashes first.
+          // A missing or archived card clears the address and opens nothing, so the tour then starts.
+          waitForCard={!tourReplayed && (selectedCard != null || peekCard != null || (isRouteBoard && Boolean(Number(searchParams.get("card")))))}
           canMoveCards={roleCanEditCards(board.current_user_role)}
           // #975: the column menu's copy is role-specific; Children and Matrix mode leave out what they do not draw, and
           // Add a card is left out where no cell takes a card (the same predicate as BoardCell and PhoneBoard).
