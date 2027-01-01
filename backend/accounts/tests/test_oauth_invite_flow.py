@@ -192,6 +192,33 @@ class OAuthInviteTokenMiddlewareTests(TestCase):
         self._process(request)
         self.assertEqual(request.session[PENDING_INVITE_SESSION_KEY], "vbnl_abc123")
 
+    def _token_login(self, query="", cookie="g-token", body="g-token", pending=None):
+        path = "/accounts/google/login/token/" + ("?" + query if query else "")
+        request = self.factory.post(path, {} if body is None else {"g_csrf_token": body})
+        if cookie is not None:
+            request.COOKIES["g_csrf_token"] = cookie
+        request.session = {} if pending is None else {PENDING_INVITE_SESSION_KEY: pending}
+        return request
+
+    def test_a_token_login_without_an_invite_leaves_none_pending(self):
+        request = self._token_login(pending="vbnl_earlier")
+        self._process(request)
+        self.assertNotIn(PENDING_INVITE_SESSION_KEY, request.session)
+
+    def test_a_token_login_with_an_invite_makes_it_pending(self):
+        request = self._token_login("invite_token=vbnl_abc123", pending="vbnl_earlier")
+        self._process(request)
+        self.assertEqual(request.session[PENDING_INVITE_SESSION_KEY], "vbnl_abc123")
+
+    def test_a_token_login_without_matching_tokens_changes_nothing(self):
+        for cookie, body in ((None, "g-token"), ("g-token", None), ("g-token", "other"), ("", "")):
+            with self.subTest(cookie=cookie, body=body):
+                request = self._token_login(
+                    "invite_token=vbnl_abc123", cookie=cookie, body=body, pending="vbnl_earlier"
+                )
+                self._process(request)
+                self.assertEqual(request.session[PENDING_INVITE_SESSION_KEY], "vbnl_earlier")
+
     def test_ignores_unknown_prefix_tokens(self):
         request = self._make_request(
             "/accounts/google/login/",

@@ -1,6 +1,11 @@
 """Middleware for the accounts app."""
 
+import secrets
+
 from .adapter import set_pending_invite
+
+# allauth's Google sign-in by ID token: it starts and finishes in one POST.
+_GOOGLE_TOKEN_LOGIN_PATH = "/accounts/google/login/token/"
 
 
 class OAuthInviteTokenMiddleware:
@@ -16,6 +21,10 @@ class OAuthInviteTokenMiddleware:
     it runs once the URL has resolved and the middleware listed before this
     one has accepted the request. A GET shows allauth's Continue page, whose
     form posts back to the same address with the query string intact.
+
+    ``POST /accounts/google/login/token/`` starts a sign-in too. The view checks
+    Google's double-submit token itself, so the pending invite changes only when
+    that token matches.
     """
 
     def __init__(self, get_response):
@@ -25,9 +34,20 @@ class OAuthInviteTokenMiddleware:
         return self.get_response(request)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
-        if request.method == "POST" and self._is_oauth_login_path(request.path_info):
+        if request.method == "POST" and (
+            self._is_oauth_login_path(request.path_info) or self._is_token_login_start(request)
+        ):
             set_pending_invite(request, request.GET.get("invite_token"))
         return None
+
+    @staticmethod
+    def _is_token_login_start(request) -> bool:
+        """True for a Google ID token sign-in that the view will accept as its own."""
+        if request.path_info != _GOOGLE_TOKEN_LOGIN_PATH:
+            return False
+        cookie = request.COOKIES.get("g_csrf_token")
+        body = request.POST.get("g_csrf_token")
+        return bool(cookie) and bool(body) and secrets.compare_digest(cookie.encode(), body.encode())
 
     @staticmethod
     def _is_oauth_login_path(path: str) -> bool:

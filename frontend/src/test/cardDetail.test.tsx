@@ -2925,6 +2925,18 @@ describe('CardDetail — custom fields (#371, #1236)', () => {
       await waitFor(() => expect(screen.queryByText('Could not upload attachment.')).not.toBeInTheDocument())
       expect(mockUp).toHaveBeenCalledTimes(2)
     })
+
+    it('file upload: a 429 says the upload limit was reached', async () => {
+      const { uploadCardAttachment } = await import('../api/cards')
+      const mockUp = uploadCardAttachment as ReturnType<typeof vi.fn>
+      mockUp.mockRejectedValueOnce({ response: { status: 429 } })
+      const { container } = render(<CardDetail {...defaultProps()} />)
+      const { input, file } = pick(container)
+      fireEvent.change(input, { target: { files: [file] } })
+      const err = await screen.findByText('Upload limit reached. Try again later.')
+      expect(err.closest('[aria-live]')).toHaveAttribute('role', 'status')
+      expect(screen.queryByText('Could not upload attachment.')).not.toBeInTheDocument()
+    })
   })
 
   describe('checklist add, bulk add and label create: re-entry guard (#1498)', () => {

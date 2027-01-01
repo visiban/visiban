@@ -376,7 +376,7 @@ These notes also apply when you upgrade straight from 1.2.0 or earlier to 1.2.2.
 
     Otherwise the API answers `403` with the reason. Top-level groups work as before: their owner moves and deletes them, and their admins move their boards.
 
-    - **Who is affected:** owners and admins of a subgroup who are not admins of a group above it, and scripts that use such an account's token.
+    - **Who is affected:** owners and admins of a subgroup who are not admins of a group that stays above the board or subgroup (for a delete with boards, of the top-level group), and scripts that use such an account's token.
     - **What to do:** have an admin of the parent or top-level group make the change, or give the person the admin role there.
 
 !!! note "The role of a group admin cannot be lowered further down"
@@ -531,7 +531,7 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
     Since 1.2.1, taking a board out of the group it is in, to personal or to another group, needs admin of that group (or of a parent group), or all-content access. Placing a board in a group already needs the same standing. Being the board's owner or a board admin is not enough: `POST /api/v1/boards/{id}/move-group/` and `PATCH`/`PUT /api/v1/boards/{id}/` with `group` answer `403`, and the **Move board** dialog shows those destinations disabled, with the reason. Nothing changes in the data.
 
     - **Who is affected:** board owners and board admins who are not admins of the board's group, and scripts that move boards with such an account's token.
-    - **What to do:** have a group admin move the board, or run the script with a group admin's token. The account also needs to be the board's owner or a board admin; a group admin is one on the group's boards unless the board, or a subgroup it is in, gives them a different role.
+    - **What to do:** have a group admin move the board (in 1.2.2, see the subgroup rule above), or run the script with a group admin's token. The account also needs to be the board's owner or a board admin; a group admin is one on the group's boards unless the board, or a subgroup it is in, gives them a different role.
 
     The other group permission changes in 1.3 are not part of 1.2.1.
 
