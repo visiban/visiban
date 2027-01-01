@@ -8,7 +8,7 @@
 
 Visiban is a Kanban board where every row is an entity, the thing the work is about, such as a customer, a project or a workstream. We call this entity-centric Kanban.
 
-Every card movement is permanently recorded, and that history becomes cycle time, throughput, aging work in progress, bottlenecks, and blocked work. It is open source, self-hosted, and Apache 2.0. Any AI agent you already run can query and update the board through your own API token.
+Every card movement is permanently recorded, and that history becomes cycle time, throughput, aging work in progress, and bottlenecks. Cards that are stuck can be marked blocked. It is open source, self-hosted, and Apache 2.0. Any AI agent you already run can query and update the board through your own API token.
 
 **Why it matters:** Picking the wrong tool is expensive for a team. So this page names the four things that set it apart, and says plainly where other tools are better.
 
@@ -43,7 +43,7 @@ See [Custom Fields](../features/custom-fields.md)
 
 Visiban records every card movement as structured data: from column, to column, from swimlane, to swimlane, actor, and timestamp. It keeps the records permanently.
 
-[Analytics](../features/analytics.md) turns them into cycle time, throughput, WIP age, bottlenecks, and blocked time, grouped around four questions: what is happening, how fast work moves, where it is stuck, and why. Its [Swimlanes view](../features/analytics-views.md#swimlanes-view) compares lanes by cycle time and blocked time.
+[Analytics](../features/analytics.md) turns them into cycle time, throughput, WIP age, and bottlenecks. It also reports blocked time, from the blocks that people mark. It groups these around four questions: what is happening, how fast work moves, where it is stuck, and why. Its [Swimlanes view](../features/analytics-views.md#swimlanes-view) compares lanes by cycle time and blocked time.
 
 In an incident retrospective you can ask *"how long did this actually sit in Review, and how does that compare to the last thirty cards?"* You get an answer, not a scroll-back.
 
