@@ -381,3 +381,19 @@ describe('landscape phone card: the composer is shown while in use (#3561)', () 
     expect(screen.getByLabelText('Card title')).not.toHaveFocus()
   })
 })
+
+describe('a kept comment after a role drop (#3700)', () => {
+  for (const [name, go] of [['landscape', goLandscape], ['portrait', goPortrait]] as const) {
+    it(`scrolls in the Card body on a ${name} phone, never pinned at the foot`, async () => {
+      go()
+      const utils = await renderCard()
+      act(() => { (composerProps.latest!.onChange as (v: string) => void)('Unsent words') })
+      utils.rerender(element({ board: withRole('viewer') }))
+      await flush()
+      const kept = screen.getByTestId('kept-comment-comment')
+      expect(screen.getByRole('tabpanel')).toContainElement(kept)
+      expect(screen.getAllByTestId('kept-comment-comment')).toHaveLength(1)
+      expect(screen.getByTestId('card-view-only-note').compareDocumentPosition(kept) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+  }
+})

@@ -2879,6 +2879,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       text={commentBody}
       kind="comment"
       onDiscard={() => {
+        // The block unmounts with the button that holds focus: the open tab takes it, never <body>.
+        tabRefs.current[tab]?.focus();
         composerUploads.current = [];
         setComposerDiscard(null);
         setCommentBody("");
@@ -3575,6 +3577,10 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   {canComment ? "You can read and comment on this card" : "View only: you can read"}
                 </p>
               )}
+
+              {/* #3700: on a phone, upright or sideways, the kept comment scrolls with the body (#3561: nothing
+                  of this height pins at the sheet's foot) and sits up here so it is seen first. */}
+              {(phoneSheet || phoneLandscape) && keptComposer}
 
               {canEdit && !canEditContent && (
                 // #3089: says why the content controls below are read-only.
@@ -4669,7 +4675,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                           )}
                           {unsaved && !canComment && unsaved.draft.trim() !== "" && (
                             <div className="mt-2">
-                              <KeptCommentText text={unsaved.draft} kind="edit" onDiscard={() => { writeEditDraft(draftKey, null); setEditingCommentId(null); setKeptDiscards((n) => n + 1); }} />
+                              <KeptCommentText text={unsaved.draft} kind="edit" onDiscard={() => { panelRef.current?.querySelector<HTMLElement>(`[data-comment-id="${c.id}"]`)?.focus(); writeEditDraft(draftKey, null); setEditingCommentId(null); setKeptDiscards((n) => n + 1); }} />
                             </div>
                           )}
                           {unsaved && canComment && editingCommentId !== c.id && (
@@ -4686,6 +4692,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   })}
                 </div>
                 </div>
+                {/* #3700: the unsent comment ends the thread, outside it so the Comments toggle never hides it. */}
+                {keptComposer && <div className="mb-3">{keptComposer}</div>}
                 {/* History under the thread (#2905): one tab for "what was said and what changed". The
                     timeline leaves comments out, since the thread above already lists them. */}
                 <h3 className="mt-5 mb-2 text-xs font-semibold uppercase tracking-wide text-fg-muted">History</h3>
@@ -4705,7 +4713,6 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                   commentCount={commentCount}
                   onOpenBoardHistory={onOpenBoardHistory}
                 />
-                {keptComposer && <div className="border-t border-line pt-2">{keptComposer}</div>}
                 {canComment && (
                   // Pinned to the bottom of the Comments and history tab (#967 design § 1.4),
                   // so a note can be written without scrolling the thread. The onboarding tour spotlights it (#3183).
@@ -4749,8 +4756,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
             The comment composer pinned at the foot of the Card tab at every size (#3198), over the same
             draft as Comments and history. R focuses it. While the on-screen keyboard is up the chip row and
             the echo line hide; the phone bar stays under it and the key facts stay in the scrolling body. */}
-        {tab === "details" && keptComposer && (
-          <div className="shrink-0 border-t border-line bg-surface px-5 py-2 max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]">{keptComposer}</div>
+        {tab === "details" && !phoneSheet && !phoneLandscape && keptComposer && (
+          <div className="shrink-0 border-t border-line bg-surface px-5 py-2">{keptComposer}</div>
         )}
         {tab === "details" && canComment && (
           <div

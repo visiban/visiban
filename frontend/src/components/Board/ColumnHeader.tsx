@@ -462,7 +462,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           toggleCommitment(e.currentTarget);
         }}
         onDoubleClick={(e) => e.stopPropagation()}
-        className={`${compact ? "relative z-[1] -ml-3 justify-end" : "-my-0.5 justify-center"} shrink-0 w-6 h-6 flex items-center rounded text-primary dark:text-primary-emphasis hover:bg-surface-hover transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+        className={`${compact ? "relative z-[1] -ml-3 justify-end" : "-my-0.5 justify-center [@media(pointer:coarse)]:my-0 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-[26px]"} shrink-0 w-6 h-6 flex items-center rounded text-primary dark:text-primary-emphasis hover:bg-surface-hover transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
       >
         <CommitmentGlyph size={compact ? 12 : 14} />
       </button>

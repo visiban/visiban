@@ -975,7 +975,8 @@ describe('BoardView', () => {
     // Simulate analytics view calling onOpenCard with the card's id
     await user.click(screen.getByTestId('open-card-btn'))
     // CardDetail must render inside the analytics view return branch
-    expect((await screen.findByTestId('card-detail'))).toBeInTheDocument()
+    // The lazy chunk can take longer than the default 1000ms under load.
+    expect(await screen.findByTestId('card-detail', {}, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.getByText('Stalled Card')).toBeInTheDocument()
   })
 

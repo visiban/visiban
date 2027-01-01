@@ -113,9 +113,9 @@ for (const [role, extraColumns, width] of [['admin', 0, 166], ['admin', 2, 160],
           expect.soft(c.box.right, `${what} ends inside`).toBeLessThanOrEqual(m.header.right)
           expect.soft(c.box.top, `${what} top inside`).toBeGreaterThanOrEqual(m.header.top)
           expect.soft(c.box.bottom, `${what} bottom inside`).toBeLessThanOrEqual(m.header.bottom)
-          // The commitment glyph keeps its 24px target (#2931); the name has a 32px floor (#2843).
-          expect.soft(c.box.width, `${what} width`).toBeGreaterThanOrEqual(c.id === 'commitment' ? 24 : c.id === 'name' ? 32 : 44)
-          expect.soft(c.box.height, `${what} height`).toBeGreaterThanOrEqual(c.id === 'commitment' ? 24 : 43.5)
+          // The commitment glyph is 26px wide, the one narrower target (26 + 3 x 44 fits 160px); the name has a 32px floor (#2843).
+          expect.soft(c.box.width, `${what} width`).toBeGreaterThanOrEqual(c.id === 'commitment' ? 25.5 : c.id === 'name' ? 32 : 44)
+          expect.soft(c.box.height, `${what} height`).toBeGreaterThanOrEqual(43.5)
         }
         for (const [i, a] of m.controls.entries()) {
           for (const b of m.controls.slice(i + 1)) expect.soft(overlap(a.box, b.box), `${column}: ${a.id} overlaps ${b.id}`).toBe(false)
@@ -137,14 +137,15 @@ test.describe('touch column header controls beyond 160px (#3659)', () => {
         el.style.width = `${w}px`
         const h = el.getBoundingClientRect()
         const boxes = Array.from(el.querySelectorAll('[data-testid="column-touch-line"] button')).map((b) => b.getBoundingClientRect())
-        return { width: h.width, boxes: boxes.map((b) => ({ left: b.left - h.left, right: b.right - h.left, width: b.width })) }
+        return { width: h.width, boxes: boxes.map((b) => ({ left: b.left - h.left, right: b.right - h.left, width: b.width, height: b.height })) }
       }, width)
       expect(r.width).toBeCloseTo(width, 0)
       expect(r.boxes).toHaveLength(4)
       r.boxes.forEach((b, i) => {
         expect(b.left, `${width}px mark ${i} starts after the one before`).toBeGreaterThanOrEqual((i === 0 ? 0 : r.boxes[i - 1].right) - 0.5)
         expect(b.right, `${width}px mark ${i} ends inside`).toBeLessThanOrEqual(r.width)
-        expect(b.width, `${width}px mark ${i} width`).toBeGreaterThanOrEqual(i === 0 ? 24 : 44)
+        expect(b.width, `${width}px mark ${i} width`).toBeGreaterThanOrEqual(i === 0 ? 25.5 : 44)
+        expect(b.height, `${width}px mark ${i} height`).toBeGreaterThanOrEqual(43.5)
       })
     }
   })

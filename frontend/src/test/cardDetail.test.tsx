@@ -3205,6 +3205,48 @@ describe('CardDetail', () => {
       expect(sessionStorage.length).toBe(0)
     })
 
+    it('puts the unsent comment between the thread and History, and pins it on the Card tab', async () => {
+      const { viewer } = await open()
+      fireEvent.change(screen.getByRole('textbox', { name: 'Add a comment' }), { target: { value: 'Unsent words' } })
+      viewer()
+      const kept = screen.getByTestId('kept-comment-comment')
+      const after = Node.DOCUMENT_POSITION_FOLLOWING
+      expect(screen.getByTestId('comment-thread').compareDocumentPosition(kept) & after).toBeTruthy()
+      expect(screen.getByTestId('comment-thread')).not.toContainElement(kept)
+      expect(kept.compareDocumentPosition(screen.getByRole('heading', { name: 'History' })) & after).toBeTruthy()
+      fireEvent.click(screen.getByRole('tab', { name: /^Card/ }))
+      expect(screen.getByRole('tabpanel')).not.toContainElement(screen.getByTestId('kept-comment-comment'))
+    })
+
+    it('Keep it and Escape return to Discard text, Escape leaves the card open, and Discard never drops focus to body', async () => {
+      const { viewer, props } = await open()
+      startEdit()
+      fireEvent.change(screen.getByRole('textbox', { name: 'Add a comment' }), { target: { value: 'Unsent words' } })
+      viewer()
+      const user = userEvent.setup()
+      const targets = {
+        'kept-comment-edit': () => document.querySelector('[data-comment-id="1"]'),
+        'kept-comment-comment': () => screen.getByRole('tab', { name: /Comments and history/ }),
+      }
+      for (const [kind, target] of Object.entries(targets)) {
+        const block = screen.getByTestId(kind)
+        const discard = () => within(block).getByRole('button', { name: 'Discard text' })
+        expect(discard()).toHaveClass('focus:ring-danger-emphasis')
+        expect(discard()).not.toHaveClass('focus:ring-primary-emphasis')
+        await user.click(discard())
+        await user.click(within(block).getByRole('button', { name: 'Keep it' }))
+        expect(discard()).toHaveFocus()
+        await user.click(discard())
+        await user.keyboard('{Escape}')
+        expect(discard()).toHaveFocus()
+        expect(props.onClose).not.toHaveBeenCalled()
+        await user.click(discard())
+        await user.click(within(block).getByRole('button', { name: 'Discard' }))
+        expect(screen.queryByTestId(kind)).not.toBeInTheDocument()
+        expect(target()).toHaveFocus()
+      }
+    })
+
     it('never shows another account the kept text', async () => {
       const first = await open()
       startEdit()
