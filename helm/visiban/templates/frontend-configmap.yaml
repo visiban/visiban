@@ -189,7 +189,7 @@ data:
             proxy_set_header Daphne-Root-Path "";
         }
 
-        # Django's static files (the admin's CSS and JS, DRF's browsable API),
+        # Django's static files (the admin's CSS and JS),
         # served by the backend (#3352). Without this block /static/ fell
         # through to the SPA catch-all, which answered every stylesheet with
         # index.html and left the Django admin unstyled. Mirrors the Compose

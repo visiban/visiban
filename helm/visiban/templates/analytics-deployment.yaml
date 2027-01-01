@@ -56,8 +56,8 @@ spec:
         {{- with include "visiban.outboundCA.volume" . }}
         {{- . | nindent 8 }}
         {{- end }}
-        # STATIC_ROOT, written by `collectstatic` below: the browsable API
-        # renderer needs the static manifest (#1228).
+        # STATIC_ROOT, written by `collectstatic` below: templates that
+        # use {% static %} need the manifest (#1228).
         - name: static
           emptyDir: {}
       initContainers:

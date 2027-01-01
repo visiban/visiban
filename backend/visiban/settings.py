@@ -947,6 +947,8 @@ REST_FRAMEWORK = {
     # a JSON ParseError rather than Django's HTML 400 (#2072), and the JSON parser
     # swapped for one that refuses a lone UTF-16 surrogate (#2085). A view that pins
     # parser_classes must use visiban.parsers too.
+    # JSON only. Views that serve another format add their own renderer class.
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": [
         "visiban.parsers.StrictJSONParser",
         "visiban.parsers.LimitedFormParser",

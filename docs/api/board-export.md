@@ -13,7 +13,7 @@ Export the board. CSV is the default; append `?format=json` for a JSON dump. `?f
 
 - Under `format=csv` and `format=json`, error responses (`401`, `403`, `404`, `406`, `429`) are JSON.
 - `Accept: text/csv` alone returns `406 Not Acceptable` on the CSV paths, with or without `format`, because no renderer serves `text/csv`. Send `*/*` or omit `Accept`.
-- With `format` omitted and a browser `Accept` (`text/html`), or with `format=api`, errors render as HTML from the browsable API.
+- Errors are JSON with `format` omitted too. `Accept: text/html` alone returns `406 Not Acceptable`.
 
 **Query parameters**
 
