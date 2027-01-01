@@ -291,6 +291,20 @@ describe('ProfileTab', () => {
     expect(mockUpdateCurrentUser.mock.calls[1][0]).not.toHaveProperty('username')
   })
 
+  it('keeps a username typed while the save is running', async () => {
+    let respond: (value: typeof fakeUser) => void = () => {}
+    mockUpdateCurrentUser.mockReturnValueOnce(new Promise((resolve) => { respond = resolve }))
+    const user = userEvent.setup()
+    renderSettings()
+    const input = screen.getByLabelText('Username')
+    await user.click(saveBtn())
+    await user.clear(input)
+    await user.type(input, 'typed-later')
+    await act(async () => { respond(fakeUser) })
+    expect(input).toHaveValue('typed-later')
+    expect(screen.getByRole('button', { name: 'Save profile' })).toBeInTheDocument()
+  })
+
   it('adopts the returned username while an email change is pending', async () => {
     mockUpdateCurrentUser.mockResolvedValueOnce({ ...fakeUser, username: 'stored-name', pending_email: 'other@example.com' })
     const user = userEvent.setup()

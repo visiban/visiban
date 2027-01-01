@@ -154,9 +154,10 @@ function ProfileTab({ user, onUserUpdated, from, onUnsavedChange }: { user: User
       setEmailPassword("");
       const pending = updated.pending_email ?? null;
       setPendingEmail(pending);
-      // The response carries the stored username; the field shows that one.
+      // The response carries the stored username; the field shows that one,
+      // unless something else was typed while the save was running.
       const stored = { username: updated.username };
-      setForm((f) => ({ ...f, ...stored }));
+      setForm((f) => (f.username === username ? { ...f, ...stored } : f));
       if (pending) {
         // Stay on the page so the confirmation notice can be read, and show
         // the address that is actually in effect in the field.
