@@ -200,7 +200,17 @@ def transfer_group_ownership(
     is no longer who the caller authorized.
 
     ``require_admin_role=True`` is the owner-initiated rule: the new owner must
-    already be an admin of the group. The administrator route passes ``False``
+    already be an admin of the group, by a membership on it or on one of its
+    ancestors (#3712). An admin through an ancestor gets a direct admin
+    membership here in the same transaction (created, or raised from a lower
+    direct role), because an owner always holds one (security invariants,
+    Rule 11). For that person the group's ancestor rows are locked with the
+    group and their ancestor memberships with the direct one, so a removal, a
+    demotion or a move that would end the inherited role either commits first
+    and is seen here, or waits for this transfer. This function sends the
+    ``member.added`` or ``member.updated`` frame of that membership on commit.
+
+    The administrator route passes ``False``
     and ``require_active=True``: a departed owner's group may have no other
     admin, so any active member can be chosen and is made an admin member, which
     keeps the invariant that an owner holds the admin role.
@@ -209,8 +219,12 @@ def transfer_group_ownership(
     ``transaction.on_commit`` callback inside their own ``atomic`` block.
     Raises ``GroupGone`` (a ``GroupTransferError``) when the group no longer
     exists, e.g. a transfer that queued on the row lock behind a delete of
-    the group (#1719); the REST view answers it with 404.
+    the group (#1719); the REST view answers it with 404. ``actor`` is a
+    ``User`` or ``groups.moves.SYSTEM``; ``None`` raises ``ValueError``, as in
+    ``set_member_role``.
     """
+    if actor is None:
+        raise ValueError("transfer_group_ownership needs an actor: a User or groups.moves.SYSTEM.")
     with transaction.atomic():
         # The new owner's account row before the group row, the lock order
         # recorded above ``lock_member_accounts`` (#1814). This lookup used
@@ -223,33 +237,65 @@ def transfer_group_ownership(
         get_user_model().objects.select_for_update(no_key=True).filter(
             pk=new_owner_id
         ).values_list("pk", flat=True).first()
-        group = Group.objects.select_for_update().filter(pk=group_id).first()
+        # The ancestors are locked only when the inherited role could decide.
+        # This read is not under the group lock, but a removal or demotion of
+        # the direct admin row needs the account row held above. Any other
+        # change makes the locked read below refuse, never pass.
+        lock_ids = {group_id}
+        if require_admin_role and not GroupMembership.objects.filter(
+            group_id=group_id, user_id=new_owner_id, role=GroupMembership.Role.ADMIN
+        ).exists():
+            lock_ids.update(ancestor_chain_ids(group_id))
+        # One pk-ordered FOR UPDATE, the shape a move and a subgroup create
+        # lock a chain in, so they queue instead of deadlocking.
+        locked = {
+            g.pk: g for g in Group.objects.select_for_update().filter(pk__in=lock_ids).order_by("pk")
+        }
+        group = locked.get(group_id)
         if group is None:
             raise GroupGone()
         if expected_owner_id is not None and group.owner_id != expected_owner_id:
             raise GroupTransferError("Only the group owner can transfer ownership.")
 
-        try:
-            membership = (
-                GroupMembership.objects.select_for_update(of=("self",))
-                .select_related("user")
-                .get(group=group, user_id=new_owner_id)
-            )
-        except GroupMembership.DoesNotExist:
-            raise GroupTransferError(
-                "New owner must already be a group member."
-            ) from None
+        # Walk the chain again from the locked rows. A move that committed
+        # since the first read can put a group that is not locked in it: stop
+        # there, so a role above that point does not count (#1075).
+        ancestor_ids, parent_id = [], group.parent_id
+        while parent_id in locked and parent_id != group.pk and parent_id not in ancestor_ids:
+            ancestor_ids.append(parent_id)
+            parent_id = locked[parent_id].parent_id
+        rows = {
+            m.group_id: m
+            for m in GroupMembership.objects.select_for_update(of=("self",))
+            .select_related("user")
+            .filter(user_id=new_owner_id, group_id__in=[group.pk, *ancestor_ids])
+            .order_by("pk")
+        }
+        membership = rows.pop(group.pk, None)
+        inherited_admin = next((m for m in rows.values() if m.role == GroupMembership.Role.ADMIN), None)
 
-        if require_active and not membership.user.is_active:
+        # Someone with no direct row and no inherited admin role gets the
+        # answer a stranger gets, whatever lower role a parent gives them.
+        candidate = membership or inherited_admin
+        if candidate is None:
+            raise GroupTransferError("New owner must already be a group member.")
+        if require_active and not candidate.user.is_active:
             raise GroupTransferError("New owner must be an active user.")
-        if require_admin_role and membership.role != GroupMembership.Role.ADMIN:
+        if require_admin_role and candidate.role != GroupMembership.Role.ADMIN and inherited_admin is None:
             raise GroupTransferError("New owner must be an admin of this group.")
 
         previous_owner_id = group.owner_id
         group.owner_id = new_owner_id
         group.save(update_fields=["owner_id"])
-        if membership.role != GroupMembership.Role.ADMIN:
+        if membership is None:
+            membership = GroupMembership.objects.create(
+                group=group, user=candidate.user, role=GroupMembership.Role.ADMIN
+            )
+            _send_direct_member_frame_after_commit(membership, created=True, actor=actor)
+        elif membership.role != GroupMembership.Role.ADMIN:
             set_member_role(membership, GroupMembership.Role.ADMIN, actor=actor, source="api")
+            if inherited_admin is not None:
+                _send_direct_member_frame_after_commit(membership, created=False, actor=actor)
         # The previous owner stays on the group as an admin member. The owner
         # always holds the admin role (member removal and demotion refuse the
         # owner, #2114), so this creates a missing row rather than changing a
@@ -260,6 +306,23 @@ def transfer_group_ownership(
             defaults={"role": GroupMembership.Role.ADMIN},
         )
         return group
+
+
+def _send_direct_member_frame_after_commit(membership, *, created, actor):
+    """Send the group's ``member.added`` / ``member.updated`` frame for a transfer's new owner (#3712).
+
+    The payload an invite join or a role change sends. Only the group's own
+    channel: the caller of ``transfer_group_ownership`` already tells the
+    subgroups about both owners.
+    """
+    from .broadcast import EVT_MEMBER_ADDED, EVT_MEMBER_UPDATED, broadcast_group_event
+    from .serializers import direct_member_frame
+
+    event = EVT_MEMBER_ADDED if created else EVT_MEMBER_UPDATED
+    group_id, data = membership.group_id, direct_member_frame(membership)
+    # ``moves.SYSTEM`` has no pk: no acting person.
+    actor_id = getattr(actor, "pk", None)
+    transaction.on_commit(lambda: broadcast_group_event(group_id, event, data, actor_id=actor_id))
 
 
 BELOW_INHERITED_ADMIN_CODE = "below_inherited_admin"

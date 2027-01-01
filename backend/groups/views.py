@@ -689,9 +689,10 @@ def _group_member_row(m, *, source, include_site_admin, include_all_content, inh
     update_member refuses on a site admin's row unless the caller is a site
     admin (#2164).
 
-    ``is_active`` is on direct rows for the group owner only
-    (``include_is_active``): transfer-ownership refuses a deactivated account,
-    and the owner's picker must not offer one (#3671).
+    ``is_active`` is for the group owner only (``include_is_active``), on
+    direct rows and on inherited admin rows: transfer-ownership accepts both
+    but refuses a deactivated account, and the owner's picker must not offer
+    one (#3671, #3712).
     """
     from accounts.serializers import BoardUserSerializer
 
@@ -705,7 +706,7 @@ def _group_member_row(m, *, source, include_site_admin, include_all_content, inh
         "joined_at": m.joined_at,
         **member_row_source_fields(source=source, inherited_role=inherited_role),
     }
-    if include_is_active and direct:
+    if include_is_active and (direct or m.role == GroupMembership.Role.ADMIN):
         row["is_active"] = m.user.is_active
     if include_all_content:
         row["has_all_content_access"] = bool(m.user.can_access_all_content)
@@ -1791,6 +1792,7 @@ class GroupViewSet(viewsets.ModelViewSet):
                 result.append(_group_member_row(
                     m, source=(m.group_id, m.group.name),
                     include_site_admin=include_site_admin, include_all_content=include_all_content,
+                    include_is_active=include_is_active,
                 ))
 
         return Response(result)
@@ -2660,7 +2662,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             name="GroupTransferOwnership",
             fields={
                 "new_owner_id": drf_serializers.IntegerField(
-                    help_text="User id of the new owner; must already be a direct admin of the group.",
+                    help_text="User id of the new owner; must be an active admin of the group, directly or through a parent group.",
                 ),
                 "confirmation": drf_serializers.CharField(
                     help_text="Must exactly match the group's name (case-sensitive).",

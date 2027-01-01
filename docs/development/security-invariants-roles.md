@@ -349,7 +349,10 @@ with it. The order is also recorded in `groups/services.py`, above
 **Group ownership transfer (REST):**
 
 - The new owner must already be an admin, on an active account, and the previous owner stays an admin (#1828).
+- An admin role from an ancestor group counts (#3712). The transfer then writes that person's direct `admin` row in the same transaction, so the owner always holds one.
 - The new owner's account row is locked first, then the group row `FOR UPDATE`, which queues with the member-change lock.
+- For a new owner without a direct admin row, the ancestor rows are locked with the group in one pk-ordered statement, and the chain is read again from the locked rows. So a removal or demotion on the ancestor, or a move of an ancestor, can't end the role between the check and the write. An ancestor that isn't locked ends the chain, so an unresolved role is refused.
+- Pinned by `groups/tests/test_transfer_to_inherited_admin_3712.py`.
 
 **User delete (Django admin):**
 
@@ -627,7 +630,7 @@ which asks every lookup about one tree and compares the answers.
 | Surface | Entry point | Enforced via |
 |---|---|---|
 | REST member role change | `groups/views.py` `GroupViewSet.update_member` (PATCH) | `groups/services.py` `set_member_role` calls `refuse_role_below_inherited_admin` before writing; the view answers `400` with `code: below_inherited_admin` |
-| Ownership transfer (REST and Django admin) | `groups/services.py` `transfer_group_ownership` | Writes `admin` only, through `set_member_role` and the previous owner's admin row, so the rule cannot refuse it |
+| Ownership transfer (REST and Django admin) | `groups/services.py` `transfer_group_ownership` | Writes `admin` only: through `set_member_role`, as a new direct row for an inherited admin (#3712), and as the previous owner's row. So the rule cannot refuse it |
 | Invite link join | `groups/views.py` `JoinGroupView.post` | Calls `refuse_role_below_inherited_admin` before `get_or_create`, when no membership exists yet; a refusal answers `400` with the same code and leaves the invite unconsumed |
 | Invite-only registration and its confirmation grant | `groups/invite_registration.py` `_grant_membership` | Same check before `get_or_create`; a refusal raises `InviteTokenError` with the code, rolling back the claim |
 | Group create | `groups/views.py` `GroupViewSet.perform_create` | Writes the creator's `admin` row only |

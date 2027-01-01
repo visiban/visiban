@@ -1254,13 +1254,13 @@ class GroupMembershipSerializer(serializers.ModelSerializer):
                   "Present only for a group admin reader who is a site admin, "
                   "on every row.",
     )
-    # Not a model field; set by the members actions on direct rows for the group
-    # owner only (#3671). Not read_only, as for has_all_content_access above.
+    # Not a model field; set by the members actions for the group owner only
+    # (#3671, #3712). Not read_only, as for has_all_content_access above.
     is_active = serializers.BooleanField(
         required=False,
         help_text="Whether the member's account is active; a deactivated account "
-                  "cannot receive ownership. Present only on direct rows, and only "
-                  "for the group owner.",
+                  "cannot receive ownership. Present only for the group owner, on "
+                  "direct rows and on inherited admin rows.",
     )
     # Not a model field; set by the members action on direct rows, for every
     # group admin reader (#2164). The server refuses

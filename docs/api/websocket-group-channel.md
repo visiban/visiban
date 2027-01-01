@@ -38,7 +38,7 @@ The server checks that the user is a member of the group or one of its ancestors
 | `group.label.created` | Group shared label created | Full [group label object](group-crud.md#get-apiv1groupsidlabels) |
 | `group.label.updated` | Group shared label renamed or recolored | Full group label object |
 | `group.label.deleted` | Group shared label deleted | `{ "id": <int> }` |
-| `member.added` | User joined this group via an invite link | Full [group membership object](group-members.md#get-apiv1groupsidmembers) |
+| `member.added` | User joined this group via an invite link, or *(1.3+)* an admin of a parent group with no direct membership here received its ownership | Full [group membership object](group-members.md#get-apiv1groupsidmembers) |
 | `member.updated` | Group membership role changed | Full group membership object; *(1.3+)* for an inherited row, `id` is `null` |
 | `member.removed` | User removed from this group | `{ "user_id": <int> }` |
 | `invite_link.created` | An invite link for this group was emailed to someone (new in 1.2) | `{ "id": <int> }` |
@@ -90,6 +90,7 @@ For `member.added` and `member.updated`.
 - **`member.added`, board channel:** Unlike a removal, a join sends no board-channel `member.*` frame to the group's boards (see the note under [Member events](websocket-events-access.md#member-events)).
 - **`member.added`, subgroups:** *(1.3+)* The subgroups that now list the new member inherited from this group get `member.updated` with that inherited row (see the `member.updated` bullets), not `member.added`.
 - **`member.added`, source keys:** *(1.3+)* The payload has the members list's source keys of a direct row: `is_inherited: false`, `inherited_from: null`, `inherited_from_group: null` and `inherited_role` (the highest role the person holds on an ancestor, `null` when none). The owner-only `is_active` of the members list is not sent.
+- **`member.updated`, ownership transfer:** *(1.3+)* Sent when a transfer through the API raises the new owner's lower direct role to `admin`, because they were an admin through a parent group.
 - **`member.updated`, board channel:** Mirrors the board channel's `member.updated`. A role change sends no board-channel `member.*` frame to the group's boards (see the note under [Member events](websocket-events-access.md#member-events)).
 - **`member.updated`, after a removal:** *(1.3+)* It is also sent on the channel of each subgroup below a group a user was removed from, when the subgroup keeps listing that user through a membership on an ancestor above the removed group: the subgroup's inherited row now takes its role and source from that farther ancestor.
 - **`member.updated`, after a join or role change:** *(1.3+)* It is likewise sent on the channel of each subgroup that lists a user inherited from a group when that user joins the group or their role on it changes (including an ownership transfer, which leaves the new and the previous owner admins of the group).

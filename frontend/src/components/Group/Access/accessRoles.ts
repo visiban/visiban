@@ -17,6 +17,17 @@ export function effectiveGroupRole(m: GroupMembership): BoardRole {
   return directRoleChange(m) === "below" && m.inherited_role ? m.inherited_role : m.role;
 }
 
+/**
+ * The parent group that makes this person an admin here, when their own row does not (#3712). Its name
+ * is known on an inherited row only; a lower direct row reads "a parent group".
+ * Null for a direct admin and for anyone who is not an admin.
+ */
+export function inheritedAdminGroup(m: GroupMembership): string | null {
+  if (effectiveGroupRole(m) !== "admin") return null;
+  if (m.is_inherited) return m.inherited_from ?? "a parent group";
+  return m.role === "admin" ? null : "a parent group";
+}
+
 /** The server's `detail` (for example the inherited-admin refusal), else `fallback`. */
 export function roleChangeErrorText(err: unknown, fallback = "Failed to change member role. Please try again."): string {
   const detail = (err as { response?: { data?: { detail?: unknown } } } | null)?.response?.data?.detail;

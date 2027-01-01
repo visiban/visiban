@@ -174,8 +174,8 @@ The hooks, settings and seams an enterprise install registers against, and their
     - Pinned by `groups/tests/test_group_signals_3036.py`.
 - **`group_member_role_changed` signal:**
     - Same dispatch convention as `group_moved`.
-    - Sent by `groups.services.set_member_role`, the only writer of an existing membership's role (pinned by the writer scan above), when the role actually changes: today `PATCH /groups/{id}/members/{user_id}/` and an ownership transfer that promotes the new owner (Django admin transfer only; the REST transfer requires an existing admin).
-    - **Not sent** when a member is added or removed (invite redemption, join, add, remove).
+    - Sent by `groups.services.set_member_role`, the only writer of an existing membership's role (pinned by the writer scan above), when the role actually changes: today `PATCH /groups/{id}/members/{user_id}/` and an ownership transfer that raises the new owner's direct role (any Django admin transfer; over REST, only for an admin of a parent group whose direct role here is lower).
+    - **Not sent** when a member is added or removed (invite redemption, join, add, remove, or an ownership transfer that creates the new owner's direct membership).
     - Kwargs: `group_id`, `user_id`, `old_role`, `new_role`, `actor_id`, `source`, `history_entry_id` (the change's group History row).
 
 ### A broken enterprise install fails startup (#1753)

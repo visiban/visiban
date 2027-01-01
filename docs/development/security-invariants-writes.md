@@ -14,6 +14,7 @@ instance.
 - On the member-add and member-removal routes listed below, an id that matches no user, an inactive user, or (for removal) an active user with no membership on the target gets the same response, status and body.
 - Existing memberships of inactive users stay listed and editable; the active-user filter applies when a membership is created.
 - The refusal to modify or remove a site admin's membership (for a caller who isn't a site admin) applies only to a membership that already exists on that board or group. A target with no membership gets the response any other target gets, whatever the target's site role (#1706).
+- A group ownership transfer isn't held to that refusal. It only raises a site admin's direct row to `admin`, a role they already hold through a parent group, and only when the owner hands them the group (#3712).
 
 Adding a site admin to a board is therefore an ordinary add:
 
@@ -210,7 +211,7 @@ the status filter and the uniform response, not scope.
 - `is_active`, which the assignee pickers use to leave out deactivated accounts, goes on every row for board admins as well (`site_admin_field_visible` or `site_admin_roster_visible`), and no other reader gets that key (`boards/tests/test_member_active_flag.py`).
 - The other member-row surfaces (members POST response, `member.*` events, change feed) only ever carry a real membership row.
 
-**Group member list:** `has_all_content_access` (#2075) goes on every row (direct and inherited) for group admins who are site admins, and the key is absent for other readers. `is_site_admin` goes on direct rows for every group admin.
+**Group member list:** `has_all_content_access` (#2075) goes on every row (direct and inherited) for group admins who are site admins, and the key is absent for other readers. `is_site_admin` goes on direct rows for every group admin. For the group owner only, `is_active` goes on direct rows and inherited admin rows (#3671, #3712).
 
 ## Rule 14: A card placement respects its column's and its swimlane's limits
 

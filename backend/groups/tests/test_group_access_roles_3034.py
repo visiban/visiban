@@ -475,7 +475,7 @@ KNOWN_MEMBERSHIP_CREATORS = {
     "groups/views.py:GroupViewSet.perform_create": "the creator's admin row",
     "groups/views.py:JoinGroupView.post": "JoinGroupView: checked before get_or_create",
     "groups/invite_registration.py:_grant_membership": "checked before get_or_create",
-    "groups/services.py:transfer_group_ownership": "the previous owner's admin row",
+    "groups/services.py:transfer_group_ownership": "admin rows only: the previous owner's, and an inherited admin's who becomes owner (#3712)",
     "boards/management/commands/seed_demo_data.py:Command._create_demo_group": "demo data on a fresh tree",
     "boards/management/commands/seed_demo_data.py:Command._seed_demo_site_groups": "demo-site seed: admin ADMIN, others MEMBER on a tree it creates (#3196)",
     "boards/management/commands/_load_test_fixtures.py:seed_move_preview_group": "load-test seed on a fresh group it creates (#3148)",

@@ -67,7 +67,7 @@ import { useShellNavData } from "../contexts/ShellNavContext";
 import { useDropUnreadableBoard } from "../hooks/useDropUnreadableBoard";
 import { useDropUnreadableGroup } from "../hooks/useDropUnreadableGroup";
 import GroupAccessTab from "../components/Group/Access/GroupAccessTab";
-import { effectiveGroupRole, roleChangeErrorText } from "../components/Group/Access/accessRoles";
+import { effectiveGroupRole, inheritedAdminGroup, roleChangeErrorText } from "../components/Group/Access/accessRoles";
 import { useAccessMembers } from "../components/Group/Access/useAccessMembers";
 import { canDeleteBoard } from "../utils/canDeleteBoard";
 import { colorChipStyle } from "../utils/colorContrast";
@@ -1286,10 +1286,14 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
     if (!group || newOwnerId === "" || transferring || transferConfirmation !== group.name) return;
     setTransferError(null);
     setTransferring(true);
+    const addsNewOwner = adminMembers.some((m) => m.user.id === newOwnerId && inheritedAdminGroup(m) !== null);
     try {
       const updated = await transferGroupOwnership(groupId, newOwnerId, transferConfirmation);
       // Only the owner changes, so a replay over a newer answer cannot revert other fields.
       writeGroup((prev) => (prev ? { ...prev, owner: updated.owner } : prev));
+      // An inherited admin now has a direct membership here (#3712): re-read their row,
+      // in case the group socket is down and its member frame never arrives.
+      if (addsNewOwner) refetchMembers();
       // The owner now is someone else, so the opener button is gone: land on the section heading.
       setShowTransfer(false);
       setTransferNewOwnerId("");
@@ -1395,10 +1399,11 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   }, [groupId, writeGroup, refreshHealthListings]);
   const fetchGroupHealthHistory = useCallback(() => getGroupHealthHistory(groupId), [groupId]);
 
-  // #3671: the same rule as transfer-ownership on the server: an active admin with
-  // a direct membership. An inherited row has no membership here and is refused.
+  // The same rule as transfer-ownership on the server: an active account whose role in
+  // effect is admin (#3671). An admin through a parent group gets a direct admin
+  // membership with the transfer (#3712).
   const adminMembers = members.filter(
-    (m) => m.role === "admin" && !m.is_inherited && m.is_active !== false && m.user.id !== user.id
+    (m) => effectiveGroupRole(m) === "admin" && m.is_active !== false && m.user.id !== user.id
   );
   // #3471: a picked owner who has since left or is no longer an admin counts as not picked.
   const newOwnerId = adminMembers.some((m) => m.user.id === transferNewOwnerId) ? transferNewOwnerId : "";
@@ -2294,7 +2299,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               >
                 Transfer ownership
               </Button>
-              <p id="group-transfer-requirement" className="text-xs text-fg-secondary">The new owner must already be an active admin added to this group directly. Admin access inherited from a parent group doesn&rsquo;t count.</p>
+              <p id="group-transfer-requirement" className="text-xs text-fg-secondary">The new owner must be an active admin of this group. An admin from a parent group is also added to this group directly as an admin.</p>
             </div>
           )}
           {userCanDeleteGroup && (
@@ -2312,7 +2317,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               // No eligible admin: nothing to confirm, so no dead input or a label pointing at nothing.
               // Members are loaded here: the page renders only after the first load.
               <>
-                <p className="text-fg-secondary text-sm">No one can receive ownership yet. Make another direct member of this group an admin first.</p>
+                <p className="text-fg-secondary text-sm">No one can receive ownership yet. Make another member of this group an admin first.</p>
                 <div className="flex justify-end">
                   <Button variant="quiet" onClick={closeTransfer}>Close</Button>
                 </div>
@@ -2334,7 +2339,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                       { value: "", label: "Select an admin…" },
                       ...adminMembers.map((m) => ({
                         value: String(m.user.id),
-                        label: m.user.display_name || m.user.username,
+                        label: inheritedAdminGroup(m) === null ? memberName(m) : `${memberName(m)} (admin from ${inheritedAdminGroup(m)})`,
                       })),
                     ]}
                     className="w-full"
