@@ -144,6 +144,8 @@ def build_entries(movements, gates, activities, viewer):
                 "from_gates_passed": m.from_gates_passed,
                 "from_gates_open": m.from_gates_open,
                 "to_gates_passed": m.to_gates_passed,
+                # Additive (#3709): the entered sub-column's name as of the move.
+                "to_sub_column_name": m.to_sub_column_name,
                 # Additive (#2655): the Warn record, null unless the card
                 # entered a ``warn`` column with unmet requirements.
                 "entry_unmet": warn_record_items(m.entry_unmet),

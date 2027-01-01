@@ -2124,6 +2124,7 @@ class ExportJsonShapeTests(ExportBase):
                     "from_gates_passed": None,
                     "from_gates_open": None,
                     "to_gates_passed": None,
+                    "to_sub_column": None,
                     "entry_unmet": None,
                 },
                 {
@@ -2139,6 +2140,7 @@ class ExportJsonShapeTests(ExportBase):
                     "from_gates_passed": None,
                     "from_gates_open": None,
                     "to_gates_passed": None,
+                    "to_sub_column": None,
                     "entry_unmet": None,
                 },
             ],
@@ -2158,6 +2160,7 @@ class ExportJsonShapeTests(ExportBase):
                 "from_gates_passed",
                 "from_gates_open",
                 "to_gates_passed",
+                "to_sub_column",
                 "entry_unmet",
             ],
         )

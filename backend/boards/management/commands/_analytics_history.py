@@ -178,7 +178,10 @@ def add_analytics_history(board, *, key, actor, anchor, assignees=(), rework_col
     if entering:
         for mv in entering.values():
             mv.to_gates_passed = 0
-        CardMovement.objects.bulk_update(list(entering.values()), ["to_gates_passed"], batch_size=_BATCH)
+            mv.to_sub_column_name = gate_subs[0].name if gate_subs else None
+        CardMovement.objects.bulk_update(
+            list(entering.values()), ["to_gates_passed", "to_sub_column_name"], batch_size=_BATCH,
+        )
     if leaving:
         for mv in leaving.values():
             mv.from_gates_passed = max(0, len(gate_subs) - 1)
@@ -245,6 +248,7 @@ def add_history_gates(board, *, actor):
             # The movement fields move_card writes: entered at gate 0, left
             # with every gate passed and none open.
             mv.to_gates_passed = 0
+            mv.to_sub_column_name = subs[0].name
             leave = card_moves[i + 1]
             leave.from_gates_passed = len(subs) - 1
             leave.from_gates_open = 0
@@ -263,6 +267,7 @@ def add_history_gates(board, *, actor):
                 ))
     CardGateTransition.objects.bulk_create(rows, batch_size=_BATCH)
     CardMovement.objects.bulk_update(
-        touched, ["to_gates_passed", "from_gates_passed", "from_gates_open"], batch_size=_BATCH,
+        touched, ["to_gates_passed", "to_sub_column_name", "from_gates_passed", "from_gates_open"],
+        batch_size=_BATCH,
     )
     return len(rows)

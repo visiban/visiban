@@ -3683,6 +3683,9 @@ class CardMovementSerializer(serializers.ModelSerializer):
             # Additive (#1102): gate position at each end, null where that
             # column is not a gated stage. Left with gates open = from_gates_open > 0.
             "from_gates_passed", "from_gates_open", "to_gates_passed",
+            # Additive (#3709): the entered sub-column's name as of the move,
+            # null outside a gated stage and on rows written before it.
+            "to_sub_column_name",
             # Additive (#2655): the Warn record of a move, create or restore
             # into a ``warn`` column with unmet entry requirements (#1923);
             # null on every other row. Ids, operators and names, never values.
@@ -3694,7 +3697,7 @@ class CardMovementSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = [
             "imported_from_username", "from_gates_passed", "from_gates_open", "to_gates_passed",
-            "entry_unmet", "card_deleted",
+            "to_sub_column_name", "entry_unmet", "card_deleted",
         ]
 
 

@@ -66,6 +66,13 @@ describe("Activity tab movement rows (#3674)", () => {
   it("words a creation whose column was since deleted", async () => {
     expect((await renderRow({ ...creation, to_column: null })).textContent).toContain("Created in Done");
   });
+
+  it("names the sub-column the move recorded, and the number when it recorded none (#3709)", async () => {
+    await renderRow(mv({ to_gates_passed: 1, to_sub_column_name: "Review" }));
+    expect(screen.getByTestId("history-gate-note")).toHaveTextContent("entered at Review");
+    expect(describeMovement(mv({ to_gates_passed: 1, to_sub_column_name: "Review" }))).toBe("Legal hold to Done, entered at Review");
+    expect(describeMovement(mv({ to_gates_passed: 1 }))).toBe("Legal hold to Done, entered at sub-column 2");
+  });
 });
 
 describe("movement wording (#3674)", () => {

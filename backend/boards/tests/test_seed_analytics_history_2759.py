@@ -193,8 +193,10 @@ class DemoSiteAnalyticsFloorTests(FloorAssertions, TestCase):
             into = CardMovement.objects.filter(card__in=history, to_column=stage).exclude(from_column=stage)
             out = CardMovement.objects.filter(card__in=history, from_column=stage).exclude(to_column=stage)
             self.assertTrue(into.exists() and out.exists())
+            first_name = SubColumn.objects.filter(column=stage).earliest("position").name
             for mv in into:
                 self.assertEqual(mv.to_gates_passed, 0)
+                self.assertEqual(mv.to_sub_column_name, first_name)
             for mv in out:
                 self.assertEqual(mv.from_gates_passed, gates)
                 self.assertEqual(mv.from_gates_open, 0)

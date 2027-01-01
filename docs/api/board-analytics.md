@@ -530,6 +530,7 @@ For an id the detail reads `<param> must be an integer.` (*changed in 1.3*). An 
       "from_gates_passed": null,
       "from_gates_open": null,
       "to_gates_passed": null,
+      "to_sub_column_name": null,
       "entry_unmet": null,
       "imported_from_username": null,
       "card_deleted": false
@@ -556,6 +557,7 @@ Each result object fields:
 | `movement_type` | string | One of `move`, `archived`, `unarchived` |
 | `notes` | string | Optional notes recorded at move time |
 | `from_gates_passed`, `from_gates_open`, `to_gates_passed` | integer / null | The [gate position](cards.md#new-read-fields) at each end of the movement (*Added in 1.3*) |
+| `to_sub_column_name` | string / null | The [name of the sub-column](card-stages.md#new-read-fields) the card entered, as of the move (*Added in 1.3*) |
 | `entry_unmet` | array / null | *Added in 1.3*. The [Warn record](cards.md#entry-requirements-since-13-1923) of unmet entry requirements, or `null` |
 | `card_deleted` | boolean | Read-only, never `null`: `true` when the card was hard-deleted (*Added in 1.3*) |
 | `imported_from_username` | string / null | `null` unless the record was created by a board import with history (*Since 1.2*) |

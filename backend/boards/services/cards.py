@@ -69,7 +69,7 @@ from .. import hooks
 from ..models import (
     Board, BoardMembership, Card, CardActivity, CardBlock, CardDimensionPlan, CardGateTransition,
     CardMovement, CardOverride, CustomFieldDefinition, CustomFieldValue, CardRelation, Column, Notification, SubColumn,
-    Swimlane,
+    Swimlane, sub_column_name_at,
 )
 from ..permissions import SITE_ADMIN, can_modify_others_content, get_board_role
 from ..serializers import _card_labels
@@ -1279,6 +1279,9 @@ def create_card(
             swimlane=swimlane, actor=actor, override_reason=override_reason,
             check_entry=True,
         )
+        sub_names = list(
+            SubColumn.objects.filter(column=column).order_by("position", "id").values_list("name", flat=True)
+        )
         movement = CardMovement(
             card=card,
             from_column=None,
@@ -1302,7 +1305,8 @@ def create_card(
             # 2026-11-29). ``gates_passed`` is read-only on create, so this is
             # the first sub-column. NULL in a column with no sub-columns, as a
             # move writes it. Not backfilled: history is append-only.
-            to_gates_passed=card.gates_passed if SubColumn.objects.filter(column=column).exists() else None,
+            to_gates_passed=card.gates_passed if sub_names else None,
+            to_sub_column_name=sub_column_name_at(sub_names, card.gates_passed),
         )
         # A create that sends the "assigned" notification must not also send
         # the creation "moved to <column>" one: one notification, not two.
@@ -2865,6 +2869,8 @@ def _move_card_attempt(
                     if source_subs and column_changed else None
                 ),
                 to_gates_passed=to_gates if target_subs else None,
+                # From the rows already read under the column lock (#3709).
+                to_sub_column_name=sub_column_name_at([sub.name for sub in target_subs], to_gates),
                 entry_unmet=_warn_record(outcome),
                 notes=MOVE_BACK_NOTE if is_move_back else "",
             )

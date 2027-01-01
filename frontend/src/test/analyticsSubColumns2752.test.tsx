@@ -139,6 +139,17 @@ describe('drawer moves (#2753)', () => {
     expect(moveText({ ...move, to_column_name: '' })).toBe('Up next → a deleted column')
   })
 
+  it('names the sub-column the move recorded, whatever the column holds now (#3709)', () => {
+    const move = { from_column: 1, from_column_name: 'Up next', to_column: 2, to_column_name: 'Build', movement_type: 'move', to_gates_passed: 2, to_sub_column_name: 'Ready' }
+    expect(moveText(move, columns)).toBe('Up next → Build · Ready')
+    expect(skippedText(move, columns)).toBe('via Doing, Review, no time spent there')
+    const renamed = { ...move, to_sub_column_name: 'Sign-off' }
+    expect(moveText(renamed, columns)).toBe('Up next → Build · Sign-off')
+    expect(moveText(renamed)).toBe('Up next → Build · Sign-off')
+    // The list has changed since, so the sub-columns before it may not be the ones skipped.
+    expect(skippedText(renamed, columns)).toBeNull()
+  })
+
   it('names a gate move and a reopen as sent back', () => {
     const gate = { column: 2, column_name: 'Build', sub_column_name: 'Review', kind: 'pass' as const, from_index: 0, to_index: 1 }
     expect(gateText(gate, columns)).toBe('Doing › Review, within Build')

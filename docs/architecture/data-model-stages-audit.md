@@ -91,7 +91,7 @@ Lane exceptions are keyed by swimlane and field, not by column, so editing them 
 
 ## CardMovement
 
-`CardMovement` also records the gate state of a move (1.3, #1102): `from_gates_passed`, `from_gates_open` and `to_gates_passed`, nullable smallints (null where that end is not a gated stage). `entry_unmet` (1.3, #1923) is the nullable JSON Warn record of an entry into a `warn` column: requirement and field uids, operators, operands and names, never a card's value; every reader serves it through `warn_record_items` (#2655).
+`CardMovement` also records the gate state of a move (1.3, #1102): `from_gates_passed`, `from_gates_open` and `to_gates_passed`, nullable smallints (null where that end is not a gated stage). `to_sub_column_name` (1.3, #3709) is the nullable name of the sub-column at `to_gates_passed` when the row was written, filled by `save()` and `bulk_create`. It is never backfilled or looked up by position for a row that lacks it, because the column's sub-columns may have changed since. `entry_unmet` (1.3, #1923) is the nullable JSON Warn record of an entry into a `warn` column: requirement and field uids, operators, operands and names, never a card's value; every reader serves it through `warn_record_items` (#2655).
 
 `movement_type` distinguishes regular workflow moves from system events:
 

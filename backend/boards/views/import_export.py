@@ -473,6 +473,9 @@ def _movement_export_entry(mv):
         "from_gates_passed": mv.from_gates_passed,
         "from_gates_open": mv.from_gates_open,
         "to_gates_passed": mv.to_gates_passed,
+        # Additive (#3709): the entered sub-column's name as of the move, not
+        # its current one; null on rows recorded before it.
+        "to_sub_column": mv.to_sub_column_name,
         # Additive (#2655): the Warn record (#1923), null unless the card
         # entered a ``warn`` column with unmet requirements. Informational:
         # its uids name the source board's requirements, so import ignores it.
@@ -2814,6 +2817,10 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, 
             ("from_gates_passed", _nullable_gate_index_error),
             ("from_gates_open", _nullable_gate_index_error),
             ("to_gates_passed", _nullable_gate_index_error),
+            # #3709: null (or absent, as in older files) keeps the position.
+            ("to_sub_column", functools.partial(
+                _optional_name_error, max_length=_field_max_length(CardMovement, "to_sub_column_name"),
+            )),
         )),
         "activities": ("activity", (
             ("from_value", _text()), ("to_value", _text()),
@@ -5033,6 +5040,13 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
             from_gates_passed=mv_data.get("from_gates_passed"),
             from_gates_open=mv_data.get("from_gates_open"),
             to_gates_passed=mv_data.get("to_gates_passed"),
+            # #3709: the file's own word, never looked up by position. Kept
+            # only beside a gate position, where History shows it, so a file
+            # cannot park text on other rows.
+            to_sub_column_name=(
+                (mv_data.get("to_sub_column") or None)
+                if mv_data.get("to_gates_passed") is not None else None
+            ),
         )
 
     def _imported_activity(act_data, event_type, **identity):

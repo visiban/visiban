@@ -50,7 +50,7 @@ def _backdate(model, pk, field, at):
     model.objects.filter(pk=pk).update(**{field: at})
 
 
-def _movement(card, *, src, dst, src_lane, dst_lane, actor, at, notes="", movement_type=None):
+def _movement(card, *, src, dst, src_lane, dst_lane, actor, at, notes="", movement_type=None, to_gates_passed=None):
     fields = dict(
         card=card,
         from_column=src, to_column=dst, from_swimlane=src_lane, to_swimlane=dst_lane,
@@ -58,7 +58,7 @@ def _movement(card, *, src, dst, src_lane, dst_lane, actor, at, notes="", moveme
         from_column_uid=src.uid if src else "", to_column_uid=dst.uid,
         from_swimlane_name=src_lane.name if src_lane else "", to_swimlane_name=dst_lane.name,
         from_swimlane_uid=src_lane.uid if src_lane else "", to_swimlane_uid=dst_lane.uid,
-        moved_by=actor, notes=notes,
+        moved_by=actor, notes=notes, to_gates_passed=to_gates_passed,
     )
     if movement_type:
         fields["movement_type"] = movement_type
@@ -75,14 +75,13 @@ def record_creation(card, *, column, swimlane, actor, at):
     credited to its actor: ``create_card`` writes ``created_by`` and the
     creation movement's ``moved_by`` as the same user.
     """
-    mv = _movement(card, src=None, dst=column, src_lane=None, dst_lane=swimlane,
-                   actor=actor, at=at, notes=CREATED_NOTE)
     # As ``create_card`` writes it (#2822): a creation in a gated stage records
     # the sub-column the card starts in. A seed that splits the stage later
     # leaves it NULL, which is history from before the split.
-    if SubColumn.objects.filter(column=column).exists():
-        CardMovement.objects.filter(pk=mv.pk).update(to_gates_passed=card.gates_passed)
-        mv.to_gates_passed = card.gates_passed
+    gated = SubColumn.objects.filter(column=column).exists()
+    mv = _movement(card, src=None, dst=column, src_lane=None, dst_lane=swimlane,
+                   actor=actor, at=at, notes=CREATED_NOTE,
+                   to_gates_passed=card.gates_passed if gated else None)
     Card.objects.filter(pk=card.pk).update(created_at=at, created_by=actor)
     card.created_at, card.created_by = at, actor
     return mv

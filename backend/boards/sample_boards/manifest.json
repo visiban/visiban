@@ -26,7 +26,7 @@
         "A child board: a card here is the smallest piece of work"
       ]
     },
-    "sha256": "b6daa2b9d71f67664cd3c69ee886ed49006d2768a5fbdb6b095db0cbb545fa32",
+    "sha256": "89cb6302550e960832b2cd825595cc5c54a4659ff4998792005d765bb48100b6",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -46,7 +46,7 @@
     "file": "sales_overlay.json",
     "order": 2,
     "recipe": null,
-    "sha256": "0bc0b204705f1076ebe4b773c273cfe0ff94ee4e1d7c28a3c1f0f212665e4595",
+    "sha256": "b1ccb9b7a2dce774e70ff360fc4a75e9ac6db0184882a21a231cee8c56277015",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": {
@@ -1558,7 +1558,7 @@
           ]
         }
       ],
-      "sha256": "6276d88f2d68e3d8ace9e719d53a6834d1c374aa73158cd87175122db4b93145"
+      "sha256": "6cf4f08a15672bf071dce626850c4c4b69704982bfbc2f6c4328720e3e289d51"
     }
   },
   {
@@ -1576,7 +1576,7 @@
     "file": "simple_kanban.json",
     "order": 3,
     "recipe": null,
-    "sha256": "912f3c93d77a9308b9e1941d3c13481a0bb66c23da9ee6c82bc3f0f842e15f87",
+    "sha256": "e2fa3fdd701f1c1f43217fcc7a13f984f2132522c8751f791922070e766a29a1",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -1608,7 +1608,7 @@
         "Forecast totals: Forecast and Win probability are fields that somebody fills in"
       ]
     },
-    "sha256": "ce4c14cec53d0d6ecebf40f115b58ca728d7346f33c73e045c10692cca3e6ff4",
+    "sha256": "8496567e04d0ffb5367cb497b0cfc09f8ccc634c78ea051b7fa6202cf4cc99f5",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": {
@@ -2693,7 +2693,7 @@
           ]
         }
       ],
-      "sha256": "a13f7d453d5f2557d5ae231303a7a798e7ad2f3569ad41920458dd407e15f678"
+      "sha256": "15962df387e9ff1963aaaf736aa2cfd33b8133fa47e6409cc50fdf687abb03b5"
     }
   },
   {
@@ -2711,7 +2711,7 @@
     "file": "product_roadmap.json",
     "order": 5,
     "recipe": null,
-    "sha256": "a0b035ebb0d3f754d362abfc29d4db458eb632a4896d1a3a7ca5752b3ffaf75c",
+    "sha256": "de7e3dd915137dcf301eec490eeb1261948f622e545f3a6655a0f402b3f0630a",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": {
@@ -3343,7 +3343,7 @@
           ]
         }
       ],
-      "sha256": "031174240b328c4cbea7edbd744b8c8fcdf80aa4a49ea244c8a7466264145c17"
+      "sha256": "40d587b350fe1e989f47e53e515ab9703292df3b89a5e920f59da6e452c8fd81"
     }
   },
   {
@@ -3361,7 +3361,7 @@
     "file": "customer_support.json",
     "order": 6,
     "recipe": null,
-    "sha256": "dd7370e99095674e6bda23f4a53d191b241b335e0f8e759280bdde9b9162226a",
+    "sha256": "a66870387dfe33509933fafd31063bb63d56786d95978e6b4efee83fcbde4068",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3381,7 +3381,7 @@
     "file": "customer_success.json",
     "order": 7,
     "recipe": null,
-    "sha256": "023fe7a1bc375318816db647c9946ac2a977bfa38a6884f53bf502406b80529a",
+    "sha256": "b3c14d39cd80b5fe2a33897ac957f607f9b2b68131d302b65395831fb1805a1c",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3401,7 +3401,7 @@
     "file": "project_delivery.json",
     "order": 8,
     "recipe": null,
-    "sha256": "e22a3e0ca9dc548344735ca628a1c4571e58116347befe916987a52bb87fa192",
+    "sha256": "fc71cc8069dc3f25c6798d6123b5d97e39d1e6ae057361b4b5fdfb5fb0783bd8",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3421,7 +3421,7 @@
     "file": "content_production.json",
     "order": 9,
     "recipe": null,
-    "sha256": "7107ebba529b21117fb387870cfe109917edf312d89a687164501ae9f89962d0",
+    "sha256": "15c88034f521d581ed39629e61c0507d0a01d064a9c321e2f1cd5c915ae67a5a",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3441,7 +3441,7 @@
     "file": "hiring_recruiting.json",
     "order": 10,
     "recipe": null,
-    "sha256": "95696188c80a7f8206484a38a5a20091d1bbbea256c260a5de4ce1acbfd5a9f5",
+    "sha256": "fe4153b3c73937f70b704891c6581aa8f0a35392a9c4bf04494853f6ddddf0fc",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3461,7 +3461,7 @@
     "file": "infra_devops.json",
     "order": 11,
     "recipe": null,
-    "sha256": "3732a58c239c8362ec6ddbc6eafdf3d0c90a60cb2662b3d4feb4ed9b2f3cc8e3",
+    "sha256": "6f513389a825cb3ddcdb7e5d1c242acc97273b1a094d4eee7b7e407562044e8e",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3493,7 +3493,7 @@
         "Legal holds and retention rules: the board records the work, not the records policy"
       ]
     },
-    "sha256": "ec0a999befc1808aad4aedc41d815c7e8e9a35599b39cc2ecee03c2e8e2f52c2",
+    "sha256": "839e92530c9ea447baf087d2a5997296e723e01e413fd3db4cae9e666f682a8e",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3513,7 +3513,7 @@
     "file": "software_team.json",
     "order": 13,
     "recipe": null,
-    "sha256": "511a3dc00ee534ab9246785ae09c1c820fc855c88788824d63df08fc4cea8168",
+    "sha256": "e4773283afce9c5fa0088fc61458bcd32d394e0bca14291bf72448fcd5634f44",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3533,7 +3533,7 @@
     "file": "property_management.json",
     "order": 14,
     "recipe": null,
-    "sha256": "4f8b0be2053c0501fa07b6f4fae942120b8e81f89e1854b16c49b0b030581d57",
+    "sha256": "8f0d097823e067f438dafda0367dd6e658579e833d7d821db51fbf20e48f434f",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3553,7 +3553,7 @@
     "file": "construction.json",
     "order": 15,
     "recipe": null,
-    "sha256": "acc3ffe6c3f09b061db7d2633f5b3e2c84ef3020740bdb9e3d098f76e3f3bc1b",
+    "sha256": "989570ad5b9b484495c0e5bc14ffe182726973144b6270a1e8978c77bf199a9f",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3585,7 +3585,7 @@
         "Deployment: the board records the go-ahead, it does not ship anything"
       ]
     },
-    "sha256": "3598a2be3185dff210e4bdd0a1029c254ad376e38efa8fc5f6c135fcb88420e6",
+    "sha256": "b9e3027e50fd72cd5e45ae5ffd1e2d5b998a8162c7a1aa8dada0ca93097ff3af",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": {
@@ -3971,7 +3971,7 @@
           ]
         }
       ],
-      "sha256": "1a913b09da77127ae3a4cbe0ba324df85d4517c5c15afeab64fd6aca0c24bb36"
+      "sha256": "9dbc3ca0853dbae1a1a6c347747d35a0a58fac877b36097c413b3fdb30a664f0"
     }
   },
   {
@@ -3989,7 +3989,7 @@
     "file": "content_moderation.json",
     "order": 17,
     "recipe": null,
-    "sha256": "d15b3ae06b89b80f4a104a3b35f3462f43d9dd95ff84a0ad90e311c6b2ef2f01",
+    "sha256": "6e4764186f9266665205cd9623f5daf769efbb8a2e97e0aeebb82777f2707d72",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -4009,7 +4009,7 @@
     "file": "logistics_exceptions.json",
     "order": 18,
     "recipe": null,
-    "sha256": "8d510b78edf585e343cf81367ec26b55e363e4a09262629a3176378e093c16f4",
+    "sha256": "e03d94371c16d723bb682bbee2a42d4461902f07eeb7f02a12230aafee803eb8",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -4029,7 +4029,7 @@
     "file": "rollout_waves.json",
     "order": 19,
     "recipe": null,
-    "sha256": "acdc72756f306e64a5337e8eed76529dd1173eb9b361c2053a9a97aadc8abf43",
+    "sha256": "b69cc04c40d0a5eadb0c54507be40a7ac9cae04452a09632201f977e8a19a119",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -4061,7 +4061,7 @@
         "Contract terms and invoices: keep them in your CRM or finance system"
       ]
     },
-    "sha256": "162d13c09e0111197e0103ef1a9d58dbd5d98f6f1a471a4a19003ddc8f6415b5",
+    "sha256": "edff0235a456a8580f1a10bc7952e304dbb77b237a694f6a53d91b0d95671714",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -4080,7 +4080,7 @@
     "file": "platform_program.json",
     "order": 21,
     "recipe": null,
-    "sha256": "858b2b1b4a5732155fa1616a259a2e7a5725f68b2355a5a0f4632f0f12075b7a",
+    "sha256": "7d6a880ad56248e117c47f587f880aee6071d1a0336d870e59e35d9d07e2fc0b",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": {
@@ -4545,7 +4545,7 @@
           ]
         }
       ],
-      "sha256": "3383b90c39fb29d42ce50d6489119717cb4899061fb93373397b6f13ae88b99d"
+      "sha256": "f532ea96e108944ac9f5cc2e913b56e315238eeef579df6e370a55efc5fe48ec"
     }
   },
   {
@@ -4562,7 +4562,7 @@
     "file": "simple_kanban_one_lane.json",
     "order": 22,
     "recipe": null,
-    "sha256": "5f59eb8e5de43659a368745e9376a17dcdd15e30b003b37dcca8565deae6338c",
+    "sha256": "3a20dc71fa38a57c603189b82b2fc0d9fccfee3f5e7d300396f2b3415116bea2",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -4582,7 +4582,7 @@
     "file": "deal_support.json",
     "order": 23,
     "recipe": null,
-    "sha256": "80bafbf0e7dbc7449b91eb8618ce682f0d667e8a3a423969b15449313dd11d81",
+    "sha256": "d7314b0a3ccdb2f5667b0d68c48a5c0e60a2754ac2d49ef14365083d17c9da52",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -4614,7 +4614,7 @@
         "A request form: somebody with access to the board adds each card"
       ]
     },
-    "sha256": "e1daaea6f3e724326d14e19fe2953c6e1036e13ca83de97758a67598195c26dd",
+    "sha256": "da7f9c5d63075c4d230c0f0df9c36e8726cf651130a57be254ce46872f313ae8",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null

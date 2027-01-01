@@ -2071,6 +2071,12 @@ export interface CardMovement {
   from_gates_open?: number | null;
   to_gates_passed?: number | null;
   /**
+   * #3709 — the name, as of the move, of the sub-column at `to_gates_passed`.
+   * `null` outside a gated stage and on rows recorded before it, which show the
+   * position: never look their name up in the column's current sub-columns.
+   */
+  to_sub_column_name?: string | null;
+  /**
    * #2655 — the Warn record: the entry requirements (#1923) the card did not
    * meet when it entered a `warn` column on this move, create or restore.
    * Ids, operators and names only, never a card's value. `null` on every
