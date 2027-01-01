@@ -152,6 +152,7 @@ The open drawer and the URL stay in step: closing the drawer, or changing a filt
 
 A card's **transitions** list its moves between columns and between sub-columns together, oldest first, from the same history as the card's Comments and history tab.
 
-- A move between columns reads as an arrow, naming the sub-column it landed in ("Up next → Build · Doing"); when it landed past sub-columns it names them ("via Doing, Review, no time spent there"). A move recorded without the sub-column's name gives its position instead ("Up next → Build · sub-column 2").
-- A move between sub-columns is indented ("Doing › Review, within Build"), and a reopen reads "Sent back".
+- A move between columns reads as an arrow, naming the sub-column it landed in ("Up next → Build · Doing"); when it landed past sub-columns it gives their positions ("via sub-column 1, sub-column 2, no time spent there"). A move recorded without the sub-column's name gives its position too ("Up next → Build · sub-column 2").
+- A move between sub-columns is indented ("sub-column 1 › Review, within Build"), and a reopen reads "Sent back".
+- A position is the one the sub-column had at the time of the move. Only the sub-column a card entered has a recorded name, so the drawer never names the others from the column as it is today, which may have been reordered or renamed since.
 - Each row names who moved the card. The newest 100 moves are listed, and a note says how many older ones are not.

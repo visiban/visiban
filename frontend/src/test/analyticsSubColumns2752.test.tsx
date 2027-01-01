@@ -123,46 +123,64 @@ describe('drawer moves (#2753)', () => {
     const move = { from_column: 1, from_column_name: 'Up next', to_column: 2, to_column_name: 'Build', movement_type: 'move', to_gates_passed: 0 }
     // No recorded name: the position, never today's name there (#3709).
     expect(moveText(move)).toBe('Up next → Build · sub-column 1')
-    expect(skippedText(move, columns)).toBeNull()
+    expect(skippedText(move)).toBeNull()
     expect(moveText({ ...move, to_gates_passed: 2 })).toBe('Up next → Build · sub-column 3')
-    expect(skippedText({ ...move, to_gates_passed: 2 }, columns)).toBe('via sub-column 1, sub-column 2, no time spent there')
+    expect(skippedText({ ...move, to_gates_passed: 2 })).toBe('via sub-column 1, sub-column 2, no time spent there')
     // A move outside a split stage, or before 1.3, names columns only.
     expect(moveText({ ...move, to_gates_passed: null })).toBe('Up next → Build')
-    expect(skippedText({ ...move, to_gates_passed: null }, columns)).toBeNull()
+    expect(skippedText({ ...move, to_gates_passed: null })).toBeNull()
     expect(moveText({ ...move, from_column_name: '' })).toBe('Created in Build · sub-column 1')
     expect(moveText({ ...move, movement_type: 'archived' })).toBe('Archived in Build')
-    expect(skippedText({ ...move, movement_type: 'unarchived', to_gates_passed: 2 }, columns)).toBeNull()
+    expect(skippedText({ ...move, movement_type: 'unarchived', to_gates_passed: 2 })).toBeNull()
     // A swimlane change inside a split stage records its gate too, but skipped nothing.
     const lane = { ...move, from_column: 2, from_column_name: 'Build', to_gates_passed: 2 }
     expect(moveText(lane)).toBe('Changed swimlane in Build')
-    expect(skippedText(lane, columns)).toBeNull()
+    expect(skippedText(lane)).toBeNull()
     expect(moveText({ ...move, to_column_name: '' })).toBe('Up next → a deleted column · sub-column 1')
   })
 
-  it('names the sub-column the move recorded, whatever the column holds now (#3709)', () => {
+  it('names the sub-column the move recorded, and numbers the ones it skipped (#3709, #3713)', () => {
     const move = { from_column: 1, from_column_name: 'Up next', to_column: 2, to_column_name: 'Build', movement_type: 'move', to_gates_passed: 2, to_sub_column_name: 'Ready' }
     expect(moveText(move)).toBe('Up next → Build · Ready')
-    expect(skippedText(move, columns)).toBe('via Doing, Review, no time spent there')
+    expect(skippedText(move)).toBe('via sub-column 1, sub-column 2, no time spent there')
+    // The recorded name stays after a rename, and the skipped line does not depend on it.
     const renamed = { ...move, to_sub_column_name: 'Sign-off' }
     expect(moveText(renamed)).toBe('Up next → Build · Sign-off')
-    // The list has changed since, so the sub-columns before it may not be the ones skipped.
-    expect(skippedText(renamed, columns)).toBeNull()
+    expect(skippedText(renamed)).toBe('via sub-column 1, sub-column 2, no time spent there')
   })
 
-  it('never names an older move from a reordered column (#3709)', () => {
-    const move = { from_column: 1, from_column_name: 'Up next', to_column: 2, to_column_name: 'Build', movement_type: 'move', to_gates_passed: 2, to_sub_column_name: null }
-    const [doing, review, ready] = columns[1].sub_columns
-    const reordered = [columns[0], { id: 2, sub_columns: [ready, review, doing] }]
-    expect(moveText(move)).toBe('Up next → Build · sub-column 3')
-    expect(skippedText(move, reordered)).toBe('via sub-column 1, sub-column 2, no time spent there')
-  })
-
-  it('names a gate move and a reopen as sent back', () => {
+  it('names a gate move and a reopen as sent back, numbering the sub-column left (#3713)', () => {
     const gate = { column: 2, column_name: 'Build', sub_column_name: 'Review', kind: 'pass' as const, from_index: 0, to_index: 1 }
-    expect(gateText(gate, columns)).toBe('Doing › Review, within Build')
-    expect(gateText({ ...gate, kind: 'reopen', from_index: 2, sub_column_name: 'Review' }, columns)).toBe('Sent back: Ready › Review, within Build')
+    expect(gateText(gate)).toBe('sub-column 1 › Review, within Build')
+    expect(gateText({ ...gate, kind: 'reopen', from_index: 2 })).toBe('Sent back: sub-column 3 › Review, within Build')
+    // No recorded name or column name: positions only.
     expect(gateText({ ...gate, sub_column_name: '', column_name: '' })).toBe('sub-column 1 › sub-column 2')
     expect(gateText({ kind: 'pass' })).toBe('a sub-column › a sub-column')
+  })
+
+  // The drawer gets today's columns, which may have changed since the moves were written (#3713).
+  const [doing, review, ready] = columns[1].sub_columns
+  it.each([
+    ['reordered', [ready, review, doing]],
+    ['renamed', [{ ...doing, name: 'Drafting' }, { ...review, name: 'Checking' }, ready]],
+    ['removed', [ready]],
+    ['all removed', []],
+  ])('takes no name from today’s columns once sub-columns are %s (#3713)', async (_, subs) => {
+    vi.mocked(getCardTimeline).mockResolvedValue({
+      count: 2, next: null, previous: null,
+      results: [
+        { id: 2, kind: 'gate', ts: '2026-11-03T00:00:00Z', actor: null, event_type: 'gate_passed', imported_from_username: null,
+          data: { column: 2, column_name: 'Build', sub_column_name: 'Ready', kind: 'pass', from_index: 0, to_index: 2 } },
+        { id: 1, kind: 'move', ts: '2026-11-02T00:00:00Z', actor: null, event_type: 'move', imported_from_username: null,
+          data: { from_column: 1, from_column_name: 'Up next', to_column: 2, to_column_name: 'Build', movement_type: 'move', to_gates_passed: 2, to_sub_column_name: 'Ready' } },
+      ],
+    } as never)
+    const card = { id: 5, uid: 'c5', title: 'Card', assignee: null, archived: false } as unknown as FlowCard
+    render(<FlowDrillDrawer boardId={3} selection={{ kind: 'card', uid: 'c5', facts: [] }} cards={new Map([['c5', card]])} columns={[columns[0], { id: 2, sub_columns: subs }]} onChange={() => {}} onClose={() => {}} />)
+    const items = within(await screen.findByRole('list', { name: 'Transitions' })).getAllByRole('listitem')
+    expect(items[0]).toHaveTextContent('Up next → Build · Ready')
+    expect(items[0]).toHaveTextContent('via sub-column 1, sub-column 2, no time spent there')
+    expect(items[1]).toHaveTextContent('sub-column 1 › Ready, within Build')
   })
 
   beforeEach(() => vi.clearAllMocks())
@@ -189,7 +207,7 @@ describe('drawer moves (#2753)', () => {
     expect(items).toHaveLength(2)
     expect(items[0]).toHaveTextContent('Up next → Build · sub-column 1')
     expect(items[0]).toHaveAttribute('data-kind', 'move')
-    expect(items[1]).toHaveTextContent('Doing › Review, within Build')
+    expect(items[1]).toHaveTextContent('sub-column 1 › Review, within Build')
     expect(items[1]).toHaveTextContent('Priya')
     expect(items[1].className).toContain('pl-4')
     expect(getCardTimeline).toHaveBeenCalledWith(3, 5, { event_types: 'move,gate', limit: 100 })

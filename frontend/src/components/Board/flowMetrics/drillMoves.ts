@@ -23,11 +23,15 @@ export interface GateData {
   to_index?: number;
 }
 
-/** Board columns as the drawer reads them: by id, for a split stage's sub-column names. */
+/** Board columns as the drawer reads them, for a split stage's work and wait line. */
 export type StageColumns = Partial<Pick<Column, "id" | "sub_columns">>[];
 
-const subNames = (columns: StageColumns, columnId: number | null | undefined) =>
-  (columns.find((c) => c.id === columnId)?.sub_columns ?? []).map((sub) => sub.name);
+/**
+ * A sub-column the record has no name for, by the position it had when the move was written (#3713).
+ * Today's sub-column at that position may be another one, after a reorder, rename or removal.
+ */
+const numbered = (index: number | undefined) =>
+  index === undefined ? "a sub-column" : `sub-column ${index + 1}`;
 
 /**
  * "Build · Review" when the move landed in a split stage, else the column's name. The sub-column is
@@ -38,7 +42,7 @@ function landing(name: string, data: MoveData) {
   if (data.to_sub_column_name) return `${name} · ${data.to_sub_column_name}`;
   const gates = data.to_gates_passed;
   if (gates === null || gates === undefined) return name;
-  return `${name} · sub-column ${gates + 1}`;
+  return `${name} · ${numbered(gates)}`;
 }
 
 /** The arrow line for a `move` entry: "Up next → Build · Doing". */
@@ -52,33 +56,27 @@ export function moveText(data: MoveData) {
 }
 
 /**
- * The sub-columns a move skipped as it landed past them (#2753): "via Doing, Review, no time spent
- * there". Null when it landed in the first sub-column or outside a split stage, and on a swimlane
- * change: that records the card's gate too, but the card skipped nothing. A move with no recorded
- * sub-column (#3709) numbers them. Null when the recorded one is no longer at that position: today's
- * names before it may be others.
+ * The sub-columns a move skipped as it landed past them (#2753): "via sub-column 1, sub-column 2,
+ * no time spent there". Numbered because the move records no name for them (#3713). Null when it
+ * landed in the first sub-column or outside a split stage, and on a swimlane change: that records
+ * the card's gate too, but the card skipped nothing.
  */
-export function skippedText(data: MoveData, columns: StageColumns = []) {
+export function skippedText(data: MoveData) {
   const gates = data.to_gates_passed ?? 0;
   if (data.from_column_name && data.from_column_name === data.to_column_name) return null;
   if (gates <= 0 || data.movement_type === "archived" || data.movement_type === "unarchived") return null;
-  let skipped = Array.from({ length: gates }, (_, i) => `sub-column ${i + 1}`);
-  if (data.to_sub_column_name) {
-    const subs = subNames(columns, data.to_column);
-    if (subs[gates] !== data.to_sub_column_name) return null;
-    skipped = subs.slice(0, gates);
-  }
+  const skipped = Array.from({ length: gates }, (_, i) => numbered(i));
   return `via ${skipped.join(", ")}, no time spent there`;
 }
 
-/** The chevron line for a `gate` entry: "Doing › Review, within Build", or "sent back" for a reopen. */
-export function gateText(data: GateData, columns: StageColumns = []) {
-  const subs = subNames(columns, data.column);
-  const name = (index: number | undefined) =>
-    (index !== undefined && subs[index]) || (index !== undefined ? `sub-column ${index + 1}` : "a sub-column");
-  const to = data.sub_column_name || name(data.to_index);
+/**
+ * The chevron line for a `gate` entry: "sub-column 1 › Review, within Build", or "sent back" for a
+ * reopen. Only the sub-column entered has a recorded name.
+ */
+export function gateText(data: GateData) {
+  const to = data.sub_column_name || numbered(data.to_index);
   const within = data.column_name ? `, within ${data.column_name}` : "";
-  const from = name(data.from_index);
+  const from = numbered(data.from_index);
   return data.kind === "reopen" ? `Sent back: ${from} › ${to}${within}` : `${from} › ${to}${within}`;
 }
 

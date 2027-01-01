@@ -160,7 +160,7 @@ const ownerName = (card: FlowCard | undefined) =>
  * timeline (`event_types=move,gate`, #2365), so they match the card's History. A kind the drawer
  * does not know is skipped.
  */
-function Transitions({ boardId, card, onBeforeRetry, timeZone, columns }: { boardId: number; card: FlowCard; onBeforeRetry: () => void; timeZone: string; columns: StageColumns }) {
+function Transitions({ boardId, card, onBeforeRetry, timeZone }: { boardId: number; card: FlowCard; onBeforeRetry: () => void; timeZone: string }) {
   const [entries, setEntries] = useState<CardTimelineEntry[] | null>(null);
   const [older, setOlder] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -201,8 +201,8 @@ function Transitions({ boardId, card, onBeforeRetry, timeZone, columns }: { boar
     kind: e.kind,
     ts: e.ts,
     actor: e.actor,
-    text: e.kind === "gate" ? gateText(e.data as GateData, columns) : moveText(e.data as MoveData),
-    note: e.kind === "move" ? skippedText(e.data as MoveData, columns) : null,
+    text: e.kind === "gate" ? gateText(e.data as GateData) : moveText(e.data as MoveData),
+    note: e.kind === "move" ? skippedText(e.data as MoveData) : null,
   }));
   if (rows.length === 0) return <p className="text-xs text-fg-tertiary">No recorded transitions.</p>;
   return (
@@ -232,7 +232,7 @@ function Transitions({ boardId, card, onBeforeRetry, timeZone, columns }: { boar
 function CardBody({
   boardId, selection, card, onOpenCard, onClose, onBeforeRetry, timeZone, columns,
 }: {
-  /** The board's columns, to name a split stage's sub-columns in the transitions (#2753). */
+  /** The board's columns, to name a split stage's sub-columns in the time-per-column split. */
   columns: StageColumns;
   boardId: number;
   selection: Extract<DrillSelection, { kind: "card" }>;
@@ -283,7 +283,7 @@ function CardBody({
       {card && (
         <section aria-label="Transitions section" className="flex flex-col gap-1.5">
           <h3 className="text-sm font-medium text-fg-tertiary uppercase tracking-wide">Transitions</h3>
-          <Transitions boardId={boardId} card={card} onBeforeRetry={onBeforeRetry} timeZone={timeZone} columns={columns} />
+          <Transitions boardId={boardId} card={card} onBeforeRetry={onBeforeRetry} timeZone={timeZone} />
         </section>
       )}
       {card && onOpenCard && !card.archived && (
@@ -352,7 +352,7 @@ function ExpandedRow({
       {card && (
         <section aria-label="Transitions section" className="flex flex-col gap-1.5">
           <h4 className="text-sm font-medium text-fg-tertiary uppercase tracking-wide">Transitions</h4>
-          <Transitions boardId={boardId} card={card} onBeforeRetry={() => regionRef.current?.focus()} timeZone={timeZone} columns={columns} />
+          <Transitions boardId={boardId} card={card} onBeforeRetry={() => regionRef.current?.focus()} timeZone={timeZone} />
         </section>
       )}
       {card && onOpenCard && !card.archived && (
