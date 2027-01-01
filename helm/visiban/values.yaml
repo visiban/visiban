@@ -6,7 +6,8 @@
 # Before raising this above 1 (#1466): media must be reachable from every
 # replica. The default media PVC is ReadWriteOnce, so a second replica only
 # starts if the scheduler places it on the same node; for multi-node scale-out
-# use a ReadWriteMany storage class (see backend.mediaPersistence). Point
+# use a ReadWriteMany storage class (see backend.mediaPersistence), or turn on
+# backend.objectStorage and turn the media PVC off. Point
 # externalDatabase and externalRedis at shared instances rather than the
 # bundled single-replica ones. See docs/architecture/scaling.md.
 backendReplicaCount: 1

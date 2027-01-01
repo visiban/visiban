@@ -148,11 +148,13 @@ Only the first three are required. The rest default to safe local values, but pr
     - `MEDIA_S3_ENDPOINT_URL` can't hold a user name, password, query or fragment.
     - With no keys, the AWS default credential chain is used (a role for the service account or the machine, for example).
     - The keys need `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on `attachments/*`, and `s3:ListBucket` on the bucket. Without `ListBucket`, a missing file looks like an outage.
+    - According to AWS documentation, a customer-managed KMS key (SSE-KMS) also needs `kms:GenerateDataKey` to write and `kms:Decrypt` to read.
     - Extra root CAs from `OUTBOUND_TLS_EXTRA_CA_FILE` apply.
 - **Copying existing files to the bucket:** run `manage.py copy_media_to_object_storage`. It first writes, reads and deletes one small test file, so it also checks your settings.
     - It then reports what it would copy. Add `--yes` to copy. It can be run again, skips files already in the bucket with the same contents, and never deletes a local file.
     - To check the move, run it once more without `--yes`. It should report `0 would be copied` and `0 missing from both places`. It compares contents by ETag, so on a bucket whose ETag is not the file's MD5 (with SSE-KMS encryption, for example) it lists every file that is still on local disk.
     - Order: set the `MEDIA_S3_*` variables and copy, set `MEDIA_STORAGE=s3` and restart, then copy once more for files uploaded in between. Last, run [`purge_orphaned_attachments`](media-security.md#removing-orphaned-attachment-files) to remove objects for files deleted during the move.
+    - Last step: once the copy is verified and the files are backed up, remove the old `attachments/` from the media volume, or delete the kept PVC. The originals stay there after a move, and in `s3` mode deletes and the purge only touch the bucket, so a file deleted after the switch still exists on disk. This cannot be undone.
 - **`COMMENT_MAX_PER_CARD`, `CHECKLIST_MAX_ITEMS_PER_CARD`:** `0` turns a cap off. See [Comment and checklist limits](limits.md#comment-and-checklist-limits).
 - **`BOARD_EVENT_RETENTION_DAYS`:**
     - Nothing expires on its own: schedule `manage.py prune_board_events` (see [Scheduled Jobs](scheduled-jobs.md)) or the `board_events` table grows without bound.

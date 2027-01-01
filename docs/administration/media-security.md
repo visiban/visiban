@@ -51,13 +51,15 @@ This applies to files stored by earlier releases too. The frontend also sets the
 
 ### Authenticated serving, not a bare static-file mount
 
-`/media/` is **not** a raw Nginx file mount, which would serve any attachment to anyone who guessed its URL. Every download is proxied through Django's `ServeMediaView`, which checks board membership before serving the file. It then hands off delivery one of two ways, controlled by `USE_X_ACCEL_REDIRECT`:
+`/media/` is **not** a raw Nginx file mount, which would serve any attachment to anyone who guessed its URL. Every download is proxied through Django's `ServeMediaView`, which checks board membership before serving the file. It then delivers the file in one of three ways. `MEDIA_STORAGE` and `USE_X_ACCEL_REDIRECT` control which:
 
-- **On** (production default): Django returns an `X-Accel-Redirect` header
+- **Bucket** (`MEDIA_STORAGE=s3`): Django reads the file from the bucket and
+  sends it. `USE_X_ACCEL_REDIRECT` is ignored.
+- **On** (local storage, production default): Django returns an `X-Accel-Redirect` header
   and Nginx streams the file itself from the internal-only
   `/protected-media/` location — no Python I/O in the transfer path, and that
   location rejects any request that doesn't come from Django's redirect.
-- **Off** (development default, and the Helm chart): Django streams the file
+- **Off** (local storage, development default and the Helm chart): Django streams the file
   body directly via `FileResponse`. Helm sets this because the frontend Nginx
   pod doesn't mount the media PVC; only the backend does. A `ReadWriteOnce`
   volume attaches to one node, so backend replicas on different nodes need a
@@ -112,7 +114,7 @@ Do not add a permissive CORS policy to the bucket. If your infrastructure requir
 
 ### Enable server-side encryption
 
-Enable server-side encryption on the bucket with managed keys (SSE-S3 / Google-managed) or customer-managed keys (SSE-KMS / CMEK), per your compliance requirements. Visiban requires no specific key type.
+Enable server-side encryption on the bucket with managed keys (SSE-S3 / Google-managed) or customer-managed keys (SSE-KMS / CMEK), per your compliance requirements. Visiban requires no specific key type. According to AWS documentation, a customer-managed KMS key also needs `kms:GenerateDataKey` to write and `kms:Decrypt` to read.
 
 ---
 
@@ -145,6 +147,8 @@ docker compose -f docker-compose.prod.yml exec backend python manage.py purge_or
 - Removal runs one file at a time after the delete commits, inside the request that deleted. On local storage that is quick. Deleting a board with thousands of attachments on slow network storage can take long enough to hit a proxy timeout even though the delete itself committed; any file not removed is picked up by the next run of this command.
 - Bulk database operations that fire no signals, such as `TRUNCATE` (which `seed_demo_data --reset-database` uses) or raw SQL deletes, leave their files behind; this command removes them.
 - With the default `FileSystemStorage` on a volume that is not shared between replicas, it sees only the files on the node it runs on. Run it on each node.
+
+**After a move to a bucket:** the original files stay on the media volume. With `MEDIA_STORAGE=s3`, deletes and this command only touch the bucket, so a file deleted after the switch still exists on disk. As the last step of the move, once the copy is verified and the files are backed up, remove the old `attachments/` from the volume, or delete the kept PVC. This cannot be undone.
 
 ---
 

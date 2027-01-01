@@ -271,7 +271,9 @@ is listed as supported.
   as long as your database backups. With object storage on, the backup CronJob saves the
   database only.
 - **Access.** The identity needs `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on
-  `attachments/*`, and `s3:ListBucket` on the bucket. Block public access.
+  `attachments/*`, and `s3:ListBucket` on the bucket. According to AWS documentation, a
+  customer-managed KMS key (SSE-KMS) also needs `kms:GenerateDataKey` to write and
+  `kms:Decrypt` to read. Block public access.
 - **Keys.** Put them in your own Secret and name it in `existingSecret`, or leave it empty
   and set `backend.serviceAccountName` for workload identity (IRSA, EKS Pod Identity). The
   chart takes no inline keys. Only the backend app container gets them.
@@ -301,6 +303,9 @@ To move an existing install:
 3. Set `enabled: true`, upgrade, and run the copy again to pick up files uploaded in between.
 4. Later, set `backend.mediaPersistence.enabled=false`. With `keepOnUninstall: true` (the
    default) the claim is kept. With `false`, this upgrade **deletes** it.
+5. Once the copy is verified and the files are backed up, delete the kept claim. The originals
+   stay on it, and deletes and the purge now only touch the bucket, so a file deleted after the
+   switch still exists there. This cannot be undone.
 
 More than one backend replica needs object storage on and the media PVC off, or a
 `ReadWriteMany` claim.

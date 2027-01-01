@@ -28,6 +28,7 @@ With `MEDIA_STORAGE=s3`, a backup set holds the database only. It has no `media.
 - **Visiban does not back up the bucket.** Turn on bucket versioning, and keep old versions at least as long as you keep database backups. A restored database refers to files that may have been deleted since.
 - **Never point two installs, or a restored copy, at one bucket.** A delete or an orphan purge in one removes the other's files. Give a copy its own bucket and copy the objects into it first.
 - **Restore** a database-only set with `--skip-media`. On Helm, add `"--skip-media"` to the restore pod's `command`, and if the media PVC is off, remove its `media` volume and mount from the pod. See [Restore on Kubernetes](#restore-on-kubernetes).
+- **A set taken before the switch** contains `media.tar.gz`. `scripts/restore.sh` unpacks it to the media volume, where an `s3` install does not see it. After restoring such a set, run `python manage.py copy_media_to_object_storage --yes` in the backend. On Helm, the restore pod and the backend both need the media volume mounted for this.
 
 ## What a backup is
 
