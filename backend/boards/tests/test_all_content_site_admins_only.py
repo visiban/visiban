@@ -116,7 +116,9 @@ class MemberListTests(_Board, TestCase):
             with self.subTest(context=context):
                 rows = BoardFullSerializer(board, context=dict(context)).get_members(board)
                 self.assertTrue(rows)
-                self.assertEqual([r for r in rows if KEY in r or "is_active" in r], [])
+                self.assertEqual([r for r in rows if KEY in r], [])
+                # is_active is for every reader, so an absent one gets it too (#1392, ADR 0037).
+                self.assertTrue(all("is_active" in r for r in rows))
 
     def test_who_may_be_told(self):
         self.assertTrue(reads_all_content_access(self.content_admin))
