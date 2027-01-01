@@ -57,7 +57,7 @@ By default, WIP limit enforcement is "soft": board admins can bypass a full colu
 Hard enforcement is **off by default**. Enable it in **Board settings → Rules & limits → Enforce WIP limits → Hard mode (no admin override)**; turning it on asks for inline confirmation because it applies board-wide immediately.
 
 !!! tip
-    Hard WIP enforcement is useful for teams that treat WIP limits as a strict policy rather than a guideline. To unblock a column, move a card out of it or ask an admin to raise the WIP limit.
+    Hard WIP enforcement is useful for teams that treat WIP limits as a strict policy rather than a guideline. To unblock a column, move a card out of it or ask an admin to raise the WIP limit. A board admin is told to raise the limit in **Column settings** (**Edit swimlane** for a swimlane limit) instead.
 
 **Where limits are checked:** WIP and weight limits, soft or hard, are checked whenever a card is moved into a column, created in it, or restored into it from the archive, and weight limits also when a card's weight is raised. The same paths also check a swimlane's own limits; see [Swimlane limits](swimlanes.md#swimlane-limits).
 
@@ -73,7 +73,7 @@ Hard enforcement is **off by default**. Enable it in **Board settings → Rules 
     | Refusal | Next step shown |
     |---|---|
     | Soft limit, no override | Move a card out of the column (or swimlane) first, and ask a board admin to move the card anyway, or to raise the limit when adding, restoring (or to unarchive it anyway), using **Add child**, moving in bulk or using **Fill in and move** |
-    | Hard limit | Move a card out, or ask an admin to raise the WIP limit |
+    | Hard limit | Move a card out, or ask an admin to raise the WIP limit. A board admin is told to move a card out, or raise the limit in **Column settings** (**Edit swimlane** for a swimlane limit) |
     | Move, with an override (board admins, assignees) | The **Move anyway** button |
     | Restore from the archive, with an override (board admins, assignees; *1.3*) | The **Unarchive anyway** button. A board admin is also told where to raise the limit |
     | Board admin adding, using **Add child**, moving in bulk or using **Fill in and move** (no override there) | Move a card out first, or raise the limit in **Column settings** (**Edit swimlane** for a swimlane limit) |

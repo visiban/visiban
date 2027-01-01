@@ -584,7 +584,7 @@ describe('CardSummary', () => {
       it('a Hard column offers no override and says so', async () => {
         await refuse({ onForceMoveCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: entry('hard') }) })
         expect(screen.queryByRole('button', { name: /Move anyway/ })).not.toBeInTheDocument()
-        expect(screen.getByText("No one can override this column's requirements. Only a board admin can change them.")).toBeInTheDocument()
+        expect(screen.getByText("No one can override this column's requirements. Change them in Column settings.")).toBeInTheDocument()
       })
 
       it('tells a member who cannot override who can, tied to Move card (#3626)', async () => {
@@ -600,7 +600,7 @@ describe('CardSummary', () => {
         await userEvent.type(screen.getByLabelText('Reason (required)'), 'Signed')
         await userEvent.click(screen.getByRole('button', { name: 'Move anyway' }))
         await waitFor(() => expect(screen.queryByLabelText('Reason (required)')).not.toBeInTheDocument())
-        expect(screen.getByText("No one can override this column's requirements. Only a board admin can change them.")).toBeInTheDocument()
+        expect(screen.getByText("No one can override this column's requirements. Change them in Column settings.")).toBeInTheDocument()
       })
     })
 
@@ -755,7 +755,7 @@ describe('CardSummary', () => {
     it('gives a hard limit the hard next step (#3231)', async () => {
       const hard = axiosRefusal({ code: 'wip_hard_blocked', column_name: 'Prospect', wip_limit: 2, current_count: 2 })
       await refuse({ onForceMoveCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: hard }) })
-      expect(screen.getByText('To unblock, move a card out of "Prospect", or ask an admin to raise the WIP limit.')).toBeInTheDocument()
+      expect(screen.getByText('To unblock, move a card out of "Prospect", or raise the limit in Column settings.')).toBeInTheDocument()
     })
 
     it('never offers it for a hard limit', async () => {

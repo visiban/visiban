@@ -597,7 +597,7 @@ describe('MoveBlockedToast — swimlane limits (#1150)', () => {
     expect(document.querySelector('[data-status-icon="blocked"]')).not.toBeNull()
     expect(toast().getByText(/Swimlane at capacity — no exceptions/)).toBeInTheDocument()
     expect(toast().queryByRole('button', { name: /Move anyway/ })).not.toBeInTheDocument()
-    expect(toast().getByText('To unblock, move a card out of "Identity", or ask an admin to raise the WIP limit.')).toBeInTheDocument()
+    expect(toast().getByText('To unblock, move a card out of "Identity", or raise the limit in Edit swimlane.')).toBeInTheDocument()
   })
 
   it('words the row weight block', () => {
