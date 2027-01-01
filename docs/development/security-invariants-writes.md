@@ -1,6 +1,6 @@
 # Write, limit and outbound rules
 
-This page holds 8 rules of the [Security Invariants Registry](security-invariants.md): imports, card limits, storage budget, rich text, attachment downloads, outbound requests, TLS trust and mail settings.
+This page holds 9 rules of the [Security Invariants Registry](security-invariants.md): imports, card limits, storage budget, rich text, attachment downloads and file storage, outbound requests, TLS trust and mail settings.
 
 **Go deeper:** The registry lists every rule by name and says [how to read a rule](security-invariants.md#how-to-read-a-rule).
 
@@ -142,6 +142,7 @@ the status filter and the uniform response, not scope.
 
 - `_resolve_import_users` covers assignee, checklist assignee and, since #2704, dimension plan owner and, since #2761, swimlane `default_team`.
 - Unmatched `default_team` names are dropped and counted in `skipped.team_members`.
+- Since #1392 it also covers person custom field values and the names in person history rows. An unmatched value is left unset and counted in `skipped.person_values`; a history row with an unmatched name stays plain text. A file can't name a person by id (`boards/tests/test_person_field_export_import_1392.py`).
 - `_imported_plan_owner_names` feeds the resolver and `_imported_dimension_plans` reads only its `user_map`, so an unmatched owner imports the plan Unassigned.
 - History rows (movements, activities, blocks and, since #1102, gate transitions), since #1796 the retained `deleted_card_history` movements and activities (and, since #2413, its blocks and gate transitions), and comments use the importer plus `_imported_from_username`.
 - Since #1441, with `import_members` only, `members` entries also go through `_resolve_import_users` and become board memberships (`_import_members`, roles capped at `member`, each person told with `board_invite` via `trello_import._notify_added_members`; pinned by `boards/tests/test_member_export_import_1441.py`).
@@ -202,13 +203,22 @@ the status filter and the uniform response, not scope.
 - A `PATCH` without `owner_id` keeps the stored owner without checking it again (#3479). A submitted `owner_id` is always checked, whatever the method, even when it repeats the stored one.
 - Pinned by `boards/tests/test_dimension_plans_1922.py` (`DimensionPlanWriteTests`) and `boards/tests/test_dimension_plan_patch_3479.py`.
 
+**Person custom field (#1392):** `_normalize_custom_field_value` checks a card or swimlane person value with `boards/services/person_fields.py` `PersonPool`.
+
+- The pool is the active accounts in the board's own member list, viewers included. Access to all content alone never counts, so the pool is the same for every caller and equals the rows every reader of `/full/` gets.
+- Every refusal has one message, so it does not say whether an id exists, is deactivated or has all-content access.
+- The value already stored on that card or swimlane passes without a check, since repeating it names nobody new. Without a pool (no board), only that value passes.
+- A `CUSTOM_FIELD_VALIDATORS` or `SWIMLANE_CUSTOM_FIELD_VALIDATORS` replacement is checked against the same pool.
+- MCP has no custom field write tool.
+- Pinned by `boards/tests/test_person_field_1392.py`.
+
 **Card assignee (MCP):** the username is matched case-insensitively, and anything outside the pool gets the uniform assignee error. Pinned through `update_card` by `mcp_server/tests/test_mcp_crud.py`.
 
 **Board member list:**
 
 - `site_admin_roster_visible` covers all-content rows, and `is_site_admin` on rows with no membership, for site-admin readers only. Then `site_admin_field_visible` also gates `is_site_admin`.
 - `has_all_content_access` (#1301) goes on every row when `site_admin_roster_visible` holds, and no other reader gets the key (`boards/tests/test_all_content_site_admins_only.py`).
-- `is_active`, which the assignee pickers use to leave out deactivated accounts, goes on every row for board admins as well (`site_admin_field_visible` or `site_admin_roster_visible`), and no other reader gets that key (`boards/tests/test_member_active_flag.py`).
+- `is_active`, which the assignee pickers use to leave out deactivated accounts, goes on every row for every board reader since #1392 ([ADR 0037](../adr/0037-person-custom-field.md), owner ruling 2027-01-01; `boards/tests/test_member_active_flag.py`). Why a card needs reassignment still goes to board admins only.
 - The other member-row surfaces (members POST response, `member.*` events, change feed) only ever carry a real membership row.
 
 **Group member list:** `has_all_content_access` (#2075) goes on every row (direct and inherited) for group admins who are site admins, and the key is absent for other readers. `is_site_admin` goes on direct rows for every group admin. For the group owner only, `is_active` goes on direct rows and inherited admin rows (#3671, #3712).
@@ -554,6 +564,7 @@ one of those secrets, may.
 | Surface | Entry point | Enforced via |
 |---|---|---|
 | Configuration | `visiban/settings.py` `OUTBOUND_TLS_EXTRA_CA_FILE` | Env var only; `tls_trust.validate_bundle` refuses a bad file at import |
+| Attachments in a bucket (`MEDIA_STORAGE=s3`) | `visiban/media_storage.py` `build_client` | `verify=tls_trust.combined_bundle_path()`, or the public roots when unset; always explicit, so `AWS_CA_BUNDLE` cannot replace them |
 | Webhook delivery and test sends | `visiban/egress.py` `guarded_post` | `tls_trust.client_context()`: a fresh context with certifi plus the extra roots, passed as `ssl_context`; the address pin, `server_hostname` and `assert_hostname` unchanged (Rule 15) |
 | OIDC and social sign-in (token, user info, JWKS) | `accounts/adapter.py` `SocialRegistrationAdapter.get_requests_session` | `tls_trust.requests_kwargs()`: a per-request `verify=` that wins over `REQUESTS_CA_BUNDLE` |
 | Git Lens provider fetches | `git_lens/providers.py` `_provider_get` | `tls_trust.requests_kwargs()` |
@@ -616,7 +627,7 @@ Why it is a rule: attachments are served from the application's own origin. The 
 
 | Surface | Entry point | Enforcement |
 |---|---|---|
-| Attachment download, both delivery modes | `boards/views/media.py` `ServeMediaView.get` | Type and disposition decided from the stored name; `content_disposition_header`; the `X-Accel-Redirect` path is percent-encoded |
+| Attachment download, every delivery mode (Django, X-Accel, S3) | `boards/views/media.py` `ServeMediaView.get` | Type and disposition decided from the stored name; `content_disposition_header`; the `X-Accel-Redirect` path is percent-encoded |
 | REST attachment upload | `boards/views/cards.py` `CardViewSet.attachments` (`POST`) | `_validate_upload_mime` and `_extension_type_error` |
 | Board import with files (archive) | `boards/views/import_export.py` | The type is `_type_for_filename`, the inverse of the upload's extension table, then `_validate_upload_mime`; a name with no allowed type is skipped |
 | Django admin | `boards/admin.py` `CardAttachmentAdmin` | Staff only; no upload check, so the download rule is what applies |
@@ -624,3 +635,25 @@ Why it is a rule: attachments are served from the application's own origin. The 
 | MCP | `mcp_server/tools.py` | No tool stores files today |
 
 Tests: `boards/tests/test_attachment_headers_3594.py`, `boards/tests/test_serve_media_access.py`.
+
+## Rule 34: Clients only ever receive `/media/` URLs for stored files
+
+*Since 1.3 (#1466).* Attachments can be kept in an S3-compatible bucket. Every byte still goes through `ServeMediaView`, which checks board access first. No response, redirect, broadcast or log line names the bucket, its endpoint, a key or a credential, and nothing presigns a URL.
+
+Why it is a rule: a presigned link works for whoever holds it until it expires, so removing someone from a board would no longer end their access. A bucket URL also skips the type and disposition of Rule 31.
+
+- The endpoint, bucket and credentials come only from `MEDIA_S3_*` environment variables. Making one an admin setting or an API field would let whoever controls it redirect every file, or make the server send requests to an address they choose.
+- New uploads get random object names, so two can never share one and their file names never reach a bucket log. Files moved by `copy_media_to_object_storage` keep their local key, which can contain the original file name.
+- A failure becomes `MediaStorageUnavailable` with a fixed message. botocore's own text holds the endpoint and bucket, so only the error class and the S3 code are logged.
+
+| Surface | Entry point | Enforcement |
+|---|---|---|
+| Attachment download | `boards/views/media.py` `ServeMediaView.get` | The access check runs first. With `MEDIA_STORAGE=s3` the view reads the whole object and sends it; names outside `attachments/` are `404` |
+| `url` in the attachment list, upload and edit answers | `boards/serializers.py` `CardAttachmentSerializer.get_url` | `S3MediaStorage.url` returns `MEDIA_URL` plus the name |
+| Django admin | `boards/admin.py` `CardAttachmentAdmin` | The file link is the same `S3MediaStorage.url` |
+| REST errors (upload, download, export and import with files) | `visiban/exceptions.py` `api_exception_handler` | `MediaStorageUnavailable` becomes a fixed `503` body |
+| Logs | `visiban/media_storage.py` `S3MediaStorage._translate` | Class and code only; `settings.LOGGING` silences `boto3`, `botocore`, `s3transfer` and `urllib3` |
+| `copy_media_to_object_storage`, `purge_orphaned_attachments` | `boards/management/commands/` | Print counts, and file names only at `--verbosity 2`; never the bucket or endpoint |
+| MCP | `mcp_server/tools.py` | No tool returns a file URL today |
+
+Tests: `boards/tests/test_media_object_storage_1466.py`, `boards/tests/test_media_s3_settings_1466.py`.

@@ -31,6 +31,7 @@ not change.
 from django.db.models import Case, F, Q, TextField, Value, When
 from django.utils import timezone
 
+from ..custom_field_types import activity_value_type
 from ..models import (
     Card, CardActivity, CardDimensionPlan, CustomFieldValue, SwimlaneCustomFieldValue,
 )
@@ -236,6 +237,7 @@ def apply_custom_field_values(*, card, pairs, actor=None):
                 to_value=new_value,
                 actor=actor if getattr(actor, "pk", None) else None,
                 item_text=definition.name[:500],
+                value_type=activity_value_type(definition.field_type),
             )
             for definition, old_value, new_value in changed
         ])

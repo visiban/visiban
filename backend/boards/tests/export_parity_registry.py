@@ -217,6 +217,7 @@ EXPORTED = {
         "event_type": "event_type", "from_value": "from_value", "to_value": "to_value", "actor": "actor",
         "created_at": "created_at", "imported_from_username": "imported_from_username",
         "item_text": "item_text", "assigned_by": "assigned_by", "column_name": "column_name",
+        "value_type": "value_type",
     },
     "CardBlock": {
         "blocked_at": "blocked_at", "blocked_by": "blocked_by", "reason": "reason",

@@ -15,6 +15,7 @@ import { useEscapeStack } from "../../hooks/useEscapeStack";
 import ActiveUnderline from "../Common/ActiveUnderline";
 import CustomFieldEditRow from "./CustomFieldEditRow";
 import { formatCustomFieldValue } from "../../utils/customFieldValue";
+import { usePeople } from "../../contexts/PeopleContext";
 import {
   OTHER_FIELDS_KEY, blockProgress, buildCardBlocks, chipsThatFit, defaultSize, isValueFilled, summaryChips, valueOf,
   type CardFieldBlock,
@@ -143,13 +144,14 @@ const CHIP = "shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-xs";
 function SummaryRow({ block, values, userDateFormat, onMore }: {
   block: CardFieldBlock; values: CustomFieldValue[]; userDateFormat: string; onMore: () => void;
 }) {
+  const people = usePeople();
   const chips = useMemo(() => summaryChips(block.definitions, values).map((chip) => {
     const v = valueOf(values, chip.definition.id);
     const text = chip.definition.field_type === "checkbox"
       ? `${chip.definition.name}: ${v === "true" ? "Yes" : "No"}`
-      : chip.missing ? `${chip.definition.name} — missing` : `${chip.definition.name} ${formatCustomFieldValue(chip.definition, v ?? "", userDateFormat)}`;
+      : chip.missing ? `${chip.definition.name} — missing` : `${chip.definition.name} ${formatCustomFieldValue(chip.definition, v ?? "", userDateFormat, people)}`;
     return { ...chip, text };
-  }), [block.definitions, values, userDateFormat]);
+  }), [block.definitions, values, userDateFormat, people]);
   const rowRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(chips.length);

@@ -67,18 +67,23 @@ MCP_SERVER_ENABLED=true
 |---|---|
 | Endpoint | `/mcp` |
 | Transport | Streamable HTTP (MCP spec rev `2025-03-26`) |
-| Methods | `POST` |
+| Methods | `POST` (`OPTIONS` for CORS preflight) |
 | Session mode | Stateless |
 
 The server runs **stateless**: every request is self-contained and no session state is pinned to a single process. This means a deployment running several backend replicas needs no sticky-session configuration.
 
+The server has no server-initiated messages:
+
+- `GET`, `DELETE` and every other method answer `405 Method Not Allowed` with `Allow: POST, OPTIONS`, with or without a token. The Streamable HTTP spec lets a server that offers no event stream answer `GET` this way, and clients carry on with `POST`.
+- `subscriptions/listen` is not served (`-32601`, method not found), and no `listChanged` or `subscribe` capability is advertised.
+
 Browser-based clients also depend on the [CORS headers `/mcp` sends](mcp-resources.md#resources).
 
-**Watch out:** If you terminate TLS behind a reverse proxy, the `/mcp` location must disable response buffering: the transport holds a long-lived Server-Sent Events response open, and a buffering proxy withholds event frames. The bundled Nginx templates and the Helm chart already include a correct `/mcp` block.
+**Watch out:** If you terminate TLS behind a reverse proxy, the `/mcp` location must disable response buffering: a response can arrive as a Server-Sent Events stream, and a buffering proxy withholds its event frames. The bundled Nginx templates and the Helm chart already include a correct `/mcp` block.
 
 ### DNS rebinding protection
 
-The transport checks every request's `Host` and `Origin` headers against `ALLOWED_HOSTS` and `CORS_ALLOWED_ORIGINS`, which stops a malicious web page from using DNS rebinding to reach the MCP server from a victim's browser.
+The transport checks every `POST` request's `Host` and `Origin` headers against `ALLOWED_HOSTS` and `CORS_ALLOWED_ORIGINS`, which stops a malicious web page from using DNS rebinding to reach the MCP server from a victim's browser.
 
 **Watch out:** A request whose `Host` is not allowed gets `421 Misdirected Request`. If you reach the server on a hostname the backend does not know, add it to `ALLOWED_HOSTS`.
 
@@ -97,7 +102,7 @@ The transport checks every request's `Host` and `Origin` headers against `ALLOWE
 
 ## Authentication
 
-Every request to `/mcp` must carry a Visiban [Personal Access Token](../features/personal-access-tokens.md) in an `Authorization` header using the **`Bearer`** scheme:
+Every `POST` request to `/mcp` must carry a Visiban [Personal Access Token](../features/personal-access-tokens.md) in an `Authorization` header using the **`Bearer`** scheme:
 
 ```
 Authorization: Bearer vbn_0123456789abcdef0123456789abcdef01234567
@@ -225,7 +230,7 @@ The per-token limits above only apply once a token has resolved, so they cannot 
 
 Only failed lookups spend this budget. A valid token that merely lacks the `mcp:read` scope is not counted, and neither are successful requests, but the check runs before the lookup for every request.
 
-**Watch out:** Once an IP has used its budget, further requests from it, **valid ones included**, are answered `429` (a `Retry-After` header and a JSON-RPC error with `data.code: "throttled"` and `data.retry_after`) until the window slides. Valid agents that share an IP with a client that keeps failing (an agent looping on a revoked token, or a hostile host behind the same NAT) are therefore blocked too.
+**Watch out:** Once an IP has used its budget, further `POST` requests from it, **valid ones included**, are answered `429` (a `Retry-After` header and a JSON-RPC error with `data.code: "throttled"` and `data.retry_after`) until the window slides. Valid agents that share an IP with a client that keeps failing (an agent looping on a revoked token, or a hostile host behind the same NAT) are therefore blocked too.
 
 This is a best-effort brake on guessing, not a hard cap: the counter is approximate, and concurrent or multi-replica failures can exceed the budget or lose counts.
 

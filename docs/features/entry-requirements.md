@@ -13,7 +13,7 @@ entry criteria.
 
 | Field type | Conditions |
 |---|---|
-| Text, URL, date, dropdown | is filled |
+| Text, URL, date, dropdown, person | is filled |
 | Number | is filled, is more than, is at least, is less than, is at most |
 | Multi-select | is filled, has at least N choices |
 | [Check](dimension-fields.md#dimension-fields-13) | is done, is filled. *Not applicable* in a swimlane counts as done. |

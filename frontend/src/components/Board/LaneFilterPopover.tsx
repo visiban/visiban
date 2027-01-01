@@ -45,6 +45,8 @@ import {
   type LaneRule,
   type LaneValueFormatter,
 } from "../../utils/laneFilter";
+import { usePeople } from "../../contexts/PeopleContext";
+import { PERSON_ME, personFilterOptions } from "../../utils/people";
 
 const PANEL_WIDTH = 560;
 /** Above the popover's own 25 so Escape in an open inner menu closes only that menu. */
@@ -100,6 +102,11 @@ type FocusTarget = { kind: "row"; id: number } | { kind: "add" };
  * the row that unmounts alone (field change swaps the value select) is covered
  * by the dropdown closing itself; this covers whole-row removal (#2231).
  */
+/** #1392 — choosing a person field starts at "is Me", which is "My accounts". */
+function defaultOperand(t: RuleFieldType | undefined): { value?: string } {
+  return t === "person" ? { value: PERSON_ME } : {};
+}
+
 function MenuUnmountGuard({ ruleId, onGone }: { ruleId: number; onGone: (key: string, open: boolean) => void }) {
   useEffect(
     () => () => { for (const k of ["field", "op", "value"]) onGone(`${ruleId}:${k}`, false); },
@@ -151,6 +158,10 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
   // the menu's row sits low in a long list. Capped by the list's max-height in
   // CSS; the scroll effect below then brings the menu into view.
   const [menuReserve, setMenuReserve] = useState<number | null>(null);
+  const people = usePeople();
+  /** #1392 — `textChoices` also carries the values lanes hold in each person field. */
+  const personOptions = (r: LaneRule) =>
+    personFilterOptions(people, (r.field !== null && textChoices?.get(r.field)) || [], ruleValues(r));
   const readsAsId = `${id}-reads-as`;
   const headingId = `${id}-heading`;
   const items = filter?.items ?? [];
@@ -243,7 +254,7 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
       if (canAdd) {
         // The first operator of the field's own type: "is" is never valid on a number or date (isRuleComplete).
         const wantType = fieldsById.get(want)?.field_type as RuleFieldType | undefined;
-        const r: LaneRule = { ...newRule("and"), field: want, op: wantType ? opsForFieldType(wantType)[0] : "is" };
+        const r: LaneRule = { ...newRule("and"), field: want, op: wantType ? opsForFieldType(wantType)[0] : "is", ...defaultOperand(wantType) };
         commit([...items, r]);
         setFocusTarget({ kind: "row", id: r.id });
         return;
@@ -403,7 +414,7 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
             if (fid === null || fid === r.field) return;
             const nt = fieldsById.get(fid)?.field_type as RuleFieldType;
             // A new field resets the operator and operands: they are typed.
-            updateRule(r.id, { field: fid, op: opsForFieldType(nt)[0], value: undefined, values: undefined, min: undefined, max: undefined });
+            updateRule(r.id, { field: fid, op: opsForFieldType(nt)[0], value: undefined, values: undefined, min: undefined, max: undefined, ...defaultOperand(nt) });
           }}
         />
         {ops.length > 1 ? (
@@ -455,6 +466,25 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
                 if (picked.length > LANE_FILTER_MAX_VALUES && picked.length > ruleValues(r).length) return;
                 const order = [...def.choices, ...picked.filter((v) => !def.choices.includes(v))];
                 updateRule(r.id, withRuleValues(order.filter((v) => picked.includes(v))));
+              }}
+            />
+          </div>
+        )}
+        {t === "person" && def && (
+          <div className="flex-1 min-w-[10rem]">
+            <CheckboxDropdown<string>
+              label={`Filter ${n} values`}
+              placeholder="Choose people"
+              ariaLabel={`Filter ${n} value`}
+              menuMode="inline"
+              triggerClassName="w-full justify-between max-sm:min-h-11"
+              escapePriority={INNER_ESCAPE_PRIORITY}
+              options={personOptions(r)}
+              selected={ruleValues(r)}
+              onChange={(picked) => {
+                if (picked.length > LANE_FILTER_MAX_VALUES && picked.length > ruleValues(r).length) return;
+                // Kept in the list's order, so the chip reads the same however they were picked.
+                updateRule(r.id, withRuleValues(personOptions(r).map((o) => o.value).filter((v) => picked.includes(v))));
               }}
             />
           </div>

@@ -42,6 +42,7 @@ import {
   type FieldRuleOp,
   type RuleFieldType,
 } from "./fieldRules";
+import type { PeopleDirectory } from "./people";
 
 /** Built-in swimlane fields a rule can target (#2336). */
 export type LaneBuiltinField = "name" | "contact_email" | "health_status" | "lane";
@@ -434,8 +435,8 @@ function pruneRule(r: LaneRule, types: Map<LaneFieldKey, RuleFieldType>, laneIds
   // left as is, so an admin's own filter comes back if they regain the role.
   if (!t || !opsForFieldType(t).includes(r.op)) return null;
   // #2659 — several values on a field that is no longer a multi-select (its type changed).
-  if (r.values !== undefined && t !== "multi_select") return null;
-  if (t === "dropdown" || t === "enum" || t === "checkbox" || t === "multi_select" || isTextRuleType(t)) return r;
+  if (r.values !== undefined && t !== "multi_select" && t !== "person") return null;
+  if (t === "dropdown" || t === "enum" || t === "checkbox" || t === "multi_select" || t === "person" || isTextRuleType(t)) return r;
   const norm = t === "number" ? normalizeNumber : normalizeDate;
   const badMin = !!r.min && norm(r.min) === null;
   const badMax = !!r.max && norm(r.max) === null;
@@ -538,13 +539,13 @@ interface CompiledEntry {
   test: (values: Map<LaneFieldKey, string>) => boolean;
 }
 
-function compileRules(rules: readonly LaneRule[], types: Map<LaneFieldKey, RuleFieldType>): CompiledEntry[] {
+function compileRules(rules: readonly LaneRule[], types: Map<LaneFieldKey, RuleFieldType>, people?: PeopleDirectory): CompiledEntry[] {
   return rules
     .filter((r) => isRuleComplete(r, r.field === null ? null : types.get(r.field)))
     .map((r) => {
       const t = types.get(r.field as LaneFieldKey) as RuleFieldType;
       const id = r.field as LaneFieldKey;
-      return { join: r.join, test: (vals) => matchRule(r, t, vals.get(id)) };
+      return { join: r.join, test: (vals) => matchRule(r, t, vals.get(id), people) };
     });
 }
 
@@ -556,15 +557,17 @@ function compileRules(rules: readonly LaneRule[], types: Map<LaneFieldKey, RuleF
 export function compileLaneFilter(
   f: LaneFilter | undefined,
   fields: readonly FieldLike[],
+  /** #1392 — resolves "Me" and "Former member" in person rules. */
+  people?: PeopleDirectory,
 ): ((lane: LaneFilterLane) => boolean) | null {
   if (!f) return null;
   const types = typeMap(fields);
   const top: CompiledEntry[] = [];
   for (const it of f.items) {
     if (it.kind === "rule") {
-      top.push(...compileRules([it], types).map((e) => ({ ...e, join: it.join })));
+      top.push(...compileRules([it], types, people).map((e) => ({ ...e, join: it.join })));
     } else {
-      const inner = compileRules(it.rules, types);
+      const inner = compileRules(it.rules, types, people);
       if (inner.length > 0) top.push({ join: it.join, test: (vals) => evalChain(inner, (e) => e.test(vals)) });
     }
   }
@@ -580,14 +583,15 @@ export function laneIdsHiddenByFilter(
   swimlanes: readonly (LaneFilterLane & Pick<Swimlane, "id">)[],
   f: LaneFilter | undefined,
   fields: readonly FieldLike[],
+  people?: PeopleDirectory,
 ): Set<number> {
-  const test = compileLaneFilter(f, fields);
+  const test = compileLaneFilter(f, fields, people);
   if (!test) return new Set();
   return new Set(swimlanes.filter((s) => !test(s)).map((s) => s.id));
 }
 
 /**
- * For each text or url field, the distinct non-empty values the lanes carry,
+ * For each text, url or person (#1392) field, the distinct non-empty values the lanes carry,
  * trimmed and sorted alphabetically: the choices for a text `is` / `is not`
  * rule (#2226). Values that differ only in case collapse to the first
  * spelling seen, since matching ignores case. A value longer than the
@@ -599,7 +603,7 @@ export function laneTextValueChoices(
   swimlanes: readonly LaneFilterLane[],
   fields: readonly FieldLike[],
 ): Map<LaneFieldKey, string[]> {
-  const textIds = new Set(fields.filter((f) => isRuleFieldType(f.field_type) && isTextRuleType(f.field_type)).map((f) => f.id));
+  const textIds = new Set(fields.filter((f) => isRuleFieldType(f.field_type) && (isTextRuleType(f.field_type) || f.field_type === "person")).map((f) => f.id));
   const seen = new Map<LaneFieldKey, Map<string, string>>();
   const add = (fid: LaneFieldKey, raw: unknown) => {
     if (!textIds.has(fid) || typeof raw !== "string") return;

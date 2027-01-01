@@ -39,6 +39,7 @@ import { isRuleComplete, ruleValueText, type RuleFieldType } from "../../utils/f
 import { isDimensionFilterActive } from "../../utils/dimensionFilter";
 import { customFieldFilterText } from "../../utils/customFieldFilter";
 import { makeLaneValueFormatter } from "./filterChips";
+import { usePeople } from "../../contexts/PeopleContext";
 import { resolveCardSections } from "./cardSections";
 import { addedValues, applyRecent, entryKey, isRecentActive, loadRecent, recordRecent, RECENT_SHOWN, type RecentEntry } from "../../utils/filterRecent";
 import { EMPTY_FILTER, type FilterState } from "./FilterBar";
@@ -425,6 +426,7 @@ export default function FilterPanel({
   const { assigneeUsers, subColumnOptions, counts, customDefs } = useFilterOptions(board);
   // #3203: a Needs reassignment value already in the filter counts the same as on the board.
   const needsReassignment = useNeedsReassignment();
+  const people = usePeople();
   const hasSubColumns = subColumnOptions.length > 0;
   const hasTracks = board.columns.some((c) => (c.tracks?.length ?? 0) > 0);
   const blockedCount = useMemo(() => board.cards.filter(isCardBlocked).length, [board.cards]);
@@ -554,7 +556,7 @@ export default function FilterPanel({
       id: `cf:${def.id}`,
       label: def.name,
       // #1850 — the same formatter as the chip; "+N" parts only for a legacy any-of list.
-      value: active ? customFieldFilterText(def, v, userDateFormat) : null,
+      value: active ? customFieldFilterText(def, v, userDateFormat, people) : null,
       parts: active && (v.kind === "choice" || v.kind === "multi_choice") && v.op === undefined && !(v.kind === "choice" && isDimensionFilterActive(v)) ? v.values.map((x) => (def.field_type === "checkbox" ? (x === "true" ? "Yes" : "No") : x)) : undefined,
     });
   }
@@ -648,13 +650,14 @@ export default function FilterPanel({
       cards: board.cards,
       lanes: board.swimlanes,
       isAdmin: isBoardAdmin,
+      people,
       tiers,
       format: (sc, f, raw) => {
         const def = sc === "card" ? customDefs.find((d) => d.id === f.id) : (board.swimlane_custom_field_definitions ?? []).find((d) => d.id === f.id);
         return def ? formatCustomFieldValue(def, raw, userDateFormat) : raw;
       },
     }),
-    [query, scope, builtins, customDefs, laneFields, board.cards, board.swimlanes, board.swimlane_custom_field_definitions, isBoardAdmin, tiers, userDateFormat],
+    [query, scope, builtins, customDefs, laneFields, board.cards, board.swimlanes, board.swimlane_custom_field_definitions, isBoardAdmin, tiers, userDateFormat, people],
   );
   // The built-in and card-field rows narrow by name exactly as before; lane fields come from the search.
   const showNames = !result.shorthand || result.shorthand.value === "";
@@ -667,8 +670,8 @@ export default function FilterPanel({
   const valueHits = result.values;
   const laneTextChoices = useMemo(() => laneTextValueChoices(board.swimlanes, laneFields), [board.swimlanes, laneFields]);
   const laneValueFmt = useMemo(
-    () => makeLaneValueFormatter(board.swimlane_custom_field_definitions, userDateFormat),
-    [board.swimlane_custom_field_definitions, userDateFormat],
+    () => makeLaneValueFormatter(board.swimlane_custom_field_definitions, userDateFormat, people),
+    [board.swimlane_custom_field_definitions, userDateFormat, people],
   );
   const laneHitValue = (h: NameHit): string | null => {
     const def = laneFields.find((f) => f.id === h.fieldId);
@@ -696,7 +699,7 @@ export default function FilterPanel({
     const next = applyValueHit(filters, h);
     onChange(next);
     const name = `${h.fieldName}: ${h.label}`;
-    const shown = h.scope === "card" ? filterCards(board.cards, next, null, undefined, board.custom_field_definitions, undefined, undefined, undefined, undefined, undefined, needsReassignment).length : null;
+    const shown = h.scope === "card" ? filterCards(board.cards, next, null, undefined, board.custom_field_definitions, undefined, undefined, undefined, undefined, undefined, needsReassignment, people).length : null;
     setAddedNote(shown === null ? `${name} added.` : `${name} added. ${shown} of ${board.cards.length} cards.`);
     setQuery("");
     if (closeAfter) { close(); triggerRef.current?.focus(); } else findRef.current?.focus();

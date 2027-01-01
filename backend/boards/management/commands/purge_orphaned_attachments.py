@@ -23,7 +23,10 @@ Safety rails:
   output is counts only.
 
 Run it against the node that holds the files: with ``FileSystemStorage`` on
-per-node volumes it sees only the local node's files.
+per-node volumes it sees only the local node's files. With ``MEDIA_STORAGE=s3``
+it lists the bucket, from any node. A listing that fails stops the command before
+anything is deleted. Never run it when another install uses the same bucket: that
+install's files have no row here, so they would be deleted as orphans.
 
 Usage::
 

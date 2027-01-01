@@ -1,3 +1,4 @@
+import type { PeopleDirectory } from "../utils/people";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SetURLSearchParams } from "react-router-dom";
 import { useLiveAnnouncer } from "./useLiveAnnouncer";
@@ -22,6 +23,8 @@ export type LaneSortNotice =
   | { kind: "cant_use"; mine?: boolean };
 
 interface Args {
+  /** #1392 — names a person field sorts by. */
+  people?: PeopleDirectory;
   /** Every lane, in board order. */
   swimlanes: readonly Swimlane[];
   laneFieldDefs: readonly SwimlaneCustomFieldDefinition[];
@@ -104,7 +107,7 @@ export interface LaneSortState {
  * board. A key this board cannot resolve falls back to the board order and
  * says why, once.
  */
-export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, cards, columns, shownCardIds, serverValues, serverWholeLane, searchParams, setSearchParams, personal = null }: Args): LaneSortState {
+export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, cards, columns, shownCardIds, serverValues, serverWholeLane, searchParams, setSearchParams, personal = null, people }: Args): LaneSortState {
   const fromUrl = useMemo(() => parseLaneSortParams(searchParams), [searchParams]);
   const view = personal?.view ?? null;
   const viewOn = !fromUrl && !!view?.is_active;
@@ -167,7 +170,7 @@ export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, 
     return { ...requested, thenBy: thenOk ? requested.thenBy : null, pins: requested.pins.filter((id) => laneIds.has(id)) };
   }, [requested, mainOk, thenOk, swimlanes]);
 
-  const ctx = useMemo<LaneSortContext>(() => ({ cards, columns, shownCardIds, serverValues, serverWholeLane }), [cards, columns, shownCardIds, serverValues, serverWholeLane]);
+  const ctx = useMemo<LaneSortContext>(() => ({ cards, columns, shownCardIds, serverValues, serverWholeLane, people }), [cards, columns, shownCardIds, serverValues, serverWholeLane, people]);
 
   const result = useMemo(() => (sort ? sortLanes(swimlanes, sort, options, ctx) : null), [sort, swimlanes, options, ctx]);
 

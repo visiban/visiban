@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { PeopleContext } from "./contexts/PeopleContext";
+import { buildPeople } from "./utils/people";
 import { createPortal } from "react-dom";
 import { useEscapeStack } from "./hooks/useEscapeStack";
 import { Routes, Route, Navigate, matchPath, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -698,6 +700,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
         {/* Portaled (#2571): opened from the card sheet or the peek, it must paint above them (both z-50,
             later in the DOM than this host). */}
         {entryResolve && resolveCard && board && createPortal(
+          <PeopleContext.Provider value={buildPeople(board.members, user.id)}>
           <EntryResolveDialog
             open
             card={resolveCard}
@@ -720,7 +723,8 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
             retry={entryResolve.target && retryMoveCard ? () => retryMoveCard(entryResolve.target) : retryMoveCard}
             onSurfaced={() => setValuesSaved(true)}
             onClose={() => setEntryResolve(null)}
-          />,
+          />
+          </PeopleContext.Provider>,
           document.body,
         )}
         {importSummary && board && (

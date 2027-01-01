@@ -104,6 +104,13 @@ The server rejects unknown top-level keys and type-checks each known key, but do
 - **`customFields`, `date`:** `{kind, equals, op?, min?, max?, preset?}`. `op` is `eq` (the default), `between` (needs a non-blank `min` or `max`), `before` (needs `max`), `after` (needs `min`), `empty`, `not_empty` or `relative` (needs `preset`, one of `overdue`, `today`, `next_7`, `last_30`).
 - **`customFields`, `text`:** `{kind, query, op?, operand?}`. `op` is `contains` (the default), `exact`, `starts` (both need a non-blank `operand`), `empty` or `not_empty`.
 - **`customFields`, `choice`:** `{kind, values, op?, operands?}`. `op` is `in` (the default), `not_in` (needs at least 1 operand), `empty` or `not_empty`.
+- **`customFields`, person fields:** *added in 1.3*: the web app stores a [person field](board-custom-fields.md#person-fields-since-13) filter as `{"kind": "choice", "values": [], "op": ..., "operands": [...]}`. `op` is `in`, `not_in`, `empty` or `not_empty`; `empty` and `not_empty` carry no `operands`. Each operand is a token:
+    - A user id as a string, for that person.
+    - `"me"`, for whoever is viewing.
+    - `"former"`, for any stored person who is not an active member of the board.
+
+    The server checks the shape only. It does not resolve or validate the tokens.
+
 - **`customFields`, `multi_choice`:** `{kind, values, op?, operands?}`. `op` is `any` (the default), `all`, `none` (both need at least 1 operand), `empty` or `not_empty`.
 - **`customFields`, limits and errors:** `operands` has at most 50 strings; `min`, `max`, `operand` and `preset` are strings of at most 500 characters. An unknown `op`, a missing required operand or bound, or an unknown `preset` is a `400` with a plain-string `detail`.
 - **`customFields`, dimension fields:** *added in 1.3*: a `choice` value, used for a dimension field, may also carry `resolutions` (distinct strings from `open`, `not_set`, `done`, `not_applicable`), `unassigned` (boolean) and `stale` (boolean), all optional. A `{kind, values}` entry saved earlier stays valid. Unknown keys on a `choice` or `multi_choice` entry are ignored, and so are these three keys on a `multi_choice` entry.
@@ -125,6 +132,7 @@ The server rejects unknown top-level keys and type-checks each known key, but do
 
     The server checks the shape and not the field's type, and neither type takes `is_set` or `is_empty`. A client that does not know these types treats such a rule as unusable and ignores it.
 
+- **`laneFilter`, person:** *added in 1.3*: a rule on a [person](board-custom-fields.md#person-fields-since-13) swimlane field uses `is` or `is_not` with the tokens above (a user id as a string, `"me"` or `"former"`). The web app stores one token in `value`, including the default `"me"`, and several in `values`, a list under the limits for several entries below. `is` matches a lane holding any of them and `is_not` a lane holding none of them; a lane with no value fails `is` and passes `is_not`. The server does not check the tokens.
 - **`laneFilter`, several entries:** *added in 1.3*: a multi-select rule may instead name several entries in `values`, a list of 1 to 100 non-empty strings (the most choices a multi-select field may have) of at most 500 characters each. `is` matches a lane holding any of them and `is_not` a lane holding none of them; a lane with no value fails `is` and passes `is_not`.
 - **`laneFilter`, `values` rules:** `values` is valid only with `is` or `is_not` on a swimlane field id (not a built-in or `null`) and never together with `value`, `min` or `max`; any other use is a `400`. As with `value` on a custom field, the server does not check entries against the field's choices; an entry no lane holds matches nothing.
 - **`laneFilter`, older clients:** clients write a one-entry rule as `value`, so a single-value rule keeps its shape, and `value` is never removed. A client that predates `values` reads only `value`, so it sees a `values` rule as unfinished and ignores it rather than applying part of it.

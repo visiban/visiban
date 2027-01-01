@@ -20,6 +20,7 @@ CLIENT_CALL = re.compile(
     r"|\bsmtplib\.\w+"
     r"|\bhttpx\b|\baiohttp\b|\bhttp\.client\b|\burllib\.request\b|\burlopen\("
     r"|\bssl\.create_default_context\(|\bwrap_socket\("
+    r"|\bboto3\.(?:client|resource|session|Session)\b"
 )
 
 # File -> the tls_trust function it must call. Each is the only client in its file.
@@ -27,6 +28,7 @@ WIRED = {
     "visiban/egress.py": "client_context(",  # webhook egress (urllib3, IP-pinned)
     "git_lens/providers.py": "tls_trust.requests_kwargs(",  # Git Lens provider API
     "visiban/mail.py": "tls_trust.add_extra_roots(",  # SMTP (smtplib via Django)
+    "visiban/media_storage.py": "tls_trust.combined_bundle_path(",  # attachments in S3 (boto3, #1466)
     "visiban/tls_trust.py": "",  # the module itself
 }
 
@@ -37,6 +39,7 @@ WIRED_CALL_COUNTS = {
     "visiban/egress.py": 3,  # two pool constructors + the pinned urlopen
     "git_lens/providers.py": 1,  # the one requests.get in _provider_get
     "visiban/mail.py": 7,  # SMTP subclasses + exception-class references
+    "visiban/media_storage.py": 1,  # the one client factory
     "visiban/tls_trust.py": 1,  # the ssl.create_default_context() validity probe
 }
 
@@ -47,7 +50,7 @@ ALLAUTH_ADAPTER = ("accounts/adapter.py", "tls_trust.requests_kwargs(")
 # (`from requests import post`, `import smtplib as s`). File -> why it may.
 CLIENT_IMPORT = re.compile(
     r"^\s*(?:from|import)\s+(?:requests|httpx|aiohttp|urllib3|smtplib|imaplib|poplib|ftplib|"
-    r"http\.client|urllib\.request)\b"
+    r"http\.client|urllib\.request|boto3|botocore|s3transfer)\b"
 )
 EXCEPTION_CLASSES_ONLY = {
     "git_lens/views.py": "catches provider fetch errors",
@@ -140,6 +143,7 @@ class OutboundTlsCoverageTests(SimpleTestCase):
             "server = smtplib.SMTP(host)",
             "client = httpx.Client()",
             "ctx = ssl.create_default_context()",
+            'client = boto3.client("s3")',
         ):
             self.assertRegex(sample, CLIENT_CALL)
         for sample in ("from requests import post", "import smtplib as s", "from urllib3 import PoolManager"):

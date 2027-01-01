@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CARD_FIELD_CAP } from "../../utils/stageSettings";
 import type { ReactNode } from "react";
-import { ChevronDownIcon, PencilIcon } from "../Layout/shellIcons";
+import { ChevronDownIcon, PencilIcon, UserIcon } from "../Layout/shellIcons";
 import { CUSTOM_FIELD_TYPE_LABEL as TYPE_LABEL } from "../../utils/customFieldValue";
 import { useConfirmFocusReturn } from "../../hooks/useConfirmFocusReturn";
 import { useConfirmAnnouncement } from "../../hooks/useConfirmAnnouncement";
@@ -62,6 +62,7 @@ const FIELD_TYPE_OPTIONS: { value: CustomFieldType; label: string; glyph: ReactN
   { value: "checkbox", label: "Checkbox", glyph: "☑" },
   { value: "url", label: "URL", glyph: "↗" },
   { value: "multi_select", label: "Multi-select", glyph: "☰" },
+  { value: "person", label: "Person", glyph: <UserIcon /> },
 ];
 
 const TYPE_GLYPH: Record<CustomFieldType, ReactNode> = {
@@ -72,6 +73,7 @@ const TYPE_GLYPH: Record<CustomFieldType, ReactNode> = {
   checkbox: "☑",
   url: "↗",
   multi_select: "☰",
+  person: <UserIcon />,
 };
 
 const RESOLUTION_OPTIONS: { value: DimensionResolution; label: string }[] = [
@@ -1164,6 +1166,10 @@ function FieldEditPanel({
           );
         })}
       </div>
+
+      {form.field_type === "person" && (
+        <p className="text-xs text-fg-muted mb-3 max-w-prose">Pick someone on this board. Naming a person doesn't assign or notify them.</p>
+      )}
 
       {typeLocked && (
         <p id="card-field-type-lock" className="text-xs text-fg-muted mb-3 max-w-prose">

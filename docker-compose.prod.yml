@@ -392,6 +392,8 @@ services:
       MEDIA_DIR: /app/media
       BACKUP_DIR: /backups
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      # s3 makes the run database-only: the attachments are in the bucket (#1466).
+      MEDIA_STORAGE: ${MEDIA_STORAGE:-}
     entrypoint: ["/bin/sh", "/opt/visiban/backup.sh"]
     command: ["--daily-at", "${BACKUP_TIME:-02:17}"]
     volumes:

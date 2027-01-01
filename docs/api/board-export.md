@@ -51,7 +51,7 @@ Requires board membership; a caller with no access gets `404 Not Found`, as for 
 
 Any `|`, `;` or line break in that source name is written as a space, so the record keeps its four parts. Since 1.3, when a column has been deleted, `<from_column>` and `<to_column>` come from the movement's saved column-name snapshot instead of being empty.
 
-Since 1.2, one column is **appended** per [custom field](board-custom-fields.md#custom-fields-since-12) on the board, in display order, headed `Custom: <field name>`. The fixed columns keep their positions, so index-based consumers are unaffected, and the prefix keeps a field named `Title` from colliding with a built-in header. A [multi-select](board-custom-fields.md#multi-select-fields) value is written as its entries joined with `"; "`.
+Since 1.2, one column is **appended** per [custom field](board-custom-fields.md#custom-fields-since-12) on the board, in display order, headed `Custom: <field name>`. The fixed columns keep their positions, so index-based consumers are unaffected, and the prefix keeps a field named `Title` from colliding with a built-in header. A [multi-select](board-custom-fields.md#multi-select-fields) value is written as its entries joined with `"; "`, and a [person](board-custom-fields.md#person-fields-since-13) as their username (`Former member` once the account is deleted).
 
 Also since 1.2, one column is appended per [swimlane custom field](board-swimlanes.md#swimlane-custom-fields-since-12), after the `Custom: ` block, headed `Swimlane Custom: <field name>`. A row field's value repeats on every card row of its swimlane, so the CSV stays one row per card.
 

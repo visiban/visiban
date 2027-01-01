@@ -232,6 +232,9 @@ BASE_PAYLOAD = {
                 "event_type": "custom_field_changed", "from_value": "1", "to_value": "3", "actor": _ME,
                 "created_at": "2026-11-05T09:00:00+00:00", "item_text": "Estimate",
             }, {
+                "event_type": "custom_field_changed", "from_value": "", "to_value": _ME, "actor": _ME,
+                "created_at": "2026-11-05T10:00:00+00:00", "item_text": "AE", "value_type": "person",
+            }, {
                 "event_type": "override_used", "from_value": "", "to_value": "entry_requirements",
                 "actor": _ME, "created_at": "2026-11-02T09:00:00+00:00", "column_name": "Doing",
                 "assigned_by": _ME,

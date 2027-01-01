@@ -385,6 +385,38 @@
         }
       }
     },
+    "serviceAccountName": {
+      "description": "Existing ServiceAccount for the backend pod (#1466).",
+      "type": "string"
+    },
+    "objectStorage": {
+      "description": "Card attachments in an S3-compatible bucket (#1466).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "bucket": {
+          "type": "string"
+        },
+        "region": {
+          "type": "string"
+        },
+        "endpointUrl": {
+          "type": "string"
+        },
+        "existingSecret": {
+          "type": "string"
+        },
+        "accessKeyIdKey": {
+          "type": "string"
+        },
+        "secretAccessKeyKey": {
+          "type": "string"
+        }
+      }
+    },
     "mediaPersistence": {
           "type": "object",
           "additionalProperties": false,

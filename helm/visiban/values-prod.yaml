@@ -60,6 +60,7 @@ backend:
       # ReadWriteOnce is correct only while backendReplicaCount pods can be
       # scheduled on one node. For multi-node HA, switch to ReadWriteMany on a
       # storage class that supports it, or the second replica will not start.
+      # Or turn on backend.objectStorage and turn this PVC off.
       - ReadWriteOnce
   resources:
     requests:

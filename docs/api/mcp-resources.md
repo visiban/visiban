@@ -62,7 +62,7 @@ Card detail plus audit history (the 200 newest movements, activities and comment
 | `movements` | array | `{id, from_column, to_column, from_swimlane, to_swimlane, from_column_uid, to_column_uid, from_swimlane_uid, to_swimlane_uid, to_sub_column, moved_at, moved_by, imported_from_username, entry_unmet}` objects |
 | `movements_truncated` | boolean | Since 1.3: `true` when the card has more than 200 movements and the oldest were left out |
 | `checklist_items` | array | `{id, text, is_checked, position, created_by, assignee, due_date}` objects (`assignee` is a nested user or `null`; `due_date` is `YYYY-MM-DD` or `null`; the three fields after `position` since 1.3). |
-| `activities` | array | `{id, event_type, from_value, to_value, actor, created_at, imported_from_username, item_text, assigned_by, column_name}` objects, newest first |
+| `activities` | array | `{id, event_type, from_value, to_value, actor, created_at, imported_from_username, item_text, assigned_by, column_name, value_type}` objects, newest first |
 | `activities_truncated` | boolean | Since 1.3: `true` when the card has more than 200 activities and the oldest were left out |
 | `comments` | array | `{id, body, body_format, author, created_at, updated_at, imported_from_username, edited_at}` objects, oldest first |
 | `comments_truncated` | boolean | Since 1.3: `true` when the card has more than 200 comments and the oldest were left out |
@@ -78,6 +78,7 @@ Card detail plus audit history (the 200 newest movements, activities and comment
 - **`activities`, `item_text` on relations:** (since 1.3) the other card's title on `relation_added` and `relation_removed` entries. The relation as that card reads it is in `to_value` on an added entry and `from_value` on a removed one: `blocks`, `blocked_by` or `relates_to`.
 - **`activities`, `item_text` elsewhere:** `null` on other entries and on entries recorded before 1.3.
 - **`activities`, `assigned_by`:** (since 1.3) `{username, display_name}` of who assigned the card on an assignee `override_used` entry, `null` otherwise.
+- **`activities`, `value_type`:** (since 1.3) `"person"` on a `custom_field_changed` entry whose `from_value` and `to_value` are user ids, `null` otherwise.
 - **`activities`, `column_name`:** (since 1.3) the name of the column the override applied to (a move's destination, otherwise the card's own column) on an `override_used` entry, `null` otherwise.
 - **`activities_truncated`:** page through all of them with REST `GET /api/v1/boards/{board_id}/cards/{id}/activities/?limit=&offset=`.
 - **`comments`:**

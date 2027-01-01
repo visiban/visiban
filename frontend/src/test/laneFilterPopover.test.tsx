@@ -850,3 +850,16 @@ describe('LaneFilterPopover closed by an outside scroll (#3630)', () => {
     expect(document.body).toHaveFocus()
   })
 })
+
+describe('switching a rule to a person field (#1392)', () => {
+  it('starts the rule at Me', async () => {
+    const user = userEvent.setup()
+    const onState = vi.fn()
+    render(<Harness initial={{ items: [rule(1, AE.id, 'is', { value: 'Priya' })] }} board={makeBoard([AE, def(8, 'Owner', 'person')])} onState={onState} />)
+    await openPopover(user)
+    await user.click(screen.getByRole('button', { name: /Filter 1 field/ }))
+    await user.click(screen.getByRole('menuitem', { name: 'Owner' }))
+    expect(onState.mock.calls.at(-1)![0].laneFilter.items[0]).toMatchObject({ field: 8, value: 'me' })
+  })
+})
+

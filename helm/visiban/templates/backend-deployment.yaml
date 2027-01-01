@@ -51,6 +51,9 @@ spec:
       # cannot run as this numeric UID, or needs a writable root filesystem,
       # sets backend.securityContext.pod / .container in their values.
       automountServiceAccountToken: false
+      {{- with .Values.backend.serviceAccountName }}
+      serviceAccountName: {{ . | quote }}
+      {{- end }}
       {{- if not (kindIs "invalid" .Values.backend.terminationGracePeriodSeconds) }}
       terminationGracePeriodSeconds: {{ .Values.backend.terminationGracePeriodSeconds | int }}
       {{- end }}
@@ -204,6 +207,20 @@ spec:
             {{- end }}
             - name: VISIBAN_ADMIN_PASSWORD_FILE
               value: /run/visiban/admin_password
+            {{- /* Object-storage keys (#1466): this container only. It serves and deletes attachments. */}}
+            {{- $objectStorage := .Values.backend.objectStorage | default dict }}
+            {{- if and $objectStorage.bucket $objectStorage.existingSecret }}
+            - name: MEDIA_S3_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $objectStorage.existingSecret | quote }}
+                  key: {{ $objectStorage.accessKeyIdKey | default "access-key-id" | quote }}
+            - name: MEDIA_S3_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $objectStorage.existingSecret | quote }}
+                  key: {{ $objectStorage.secretAccessKeyKey | default "secret-access-key" | quote }}
+            {{- end }}
           securityContext:
             {{- include "visiban.backend.securityContext.container" (.Values.backend.securityContext | default dict) | nindent 12 }}
           volumeMounts:

@@ -268,6 +268,8 @@ Comments, checklist items, and card history belong to cards: unchecking **Cards*
 
 **Skipped-items notice:** when an import leaves out cards or anything on them, the new board opens with a short notice counting what was skipped, for example "Board imported. Skipped: 12 cards, 30 comments, 4 card labels."
 
+The notice also counts person field values whose user matched nobody you can see.
+
 - It counts cards, comments, checklist items, labels on cards, and history entries (movements, activity entries, and block and gate history together), and card relations. Label definitions that no card uses are not counted, so leaving **Labels** out of a file whose labels are unused shows no notice.
 - It also reports **unmatched assignees** in a sentence of their own, before the skipped list, for example "Board imported. 2 assignees didn't match a user and were left unassigned."
     - A card or checklist item whose assignee is not someone you already share a board or group with (or who has no account here) is still imported, unassigned, and each one is counted, in JSON and CSV imports alike.

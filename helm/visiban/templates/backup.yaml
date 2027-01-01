@@ -25,7 +25,9 @@ Every pod:
 {{- $b := .Values.backup }}
 {{- $fullname := include "visiban.fullname" . }}
 {{- $claim := $b.persistence.existingClaim | default (printf "%s-backup" $fullname) }}
-{{- $media := and $b.includeMedia .Values.backend.mediaPersistence.enabled }}
+{{- /* With object storage the attachments are not on the PVC (#1466): database only, never a stale volume recorded as media. */}}
+{{- $objectStorage := .Values.backend.objectStorage | default dict }}
+{{- $media := and $b.includeMedia .Values.backend.mediaPersistence.enabled (not $objectStorage.enabled) }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -141,6 +143,10 @@ spec:
                   value: /app/media
                 - name: BACKUP_SKIP_MEDIA
                   value: {{ ternary "0" "1" $media | quote }}
+                {{- if $objectStorage.enabled }}
+                - name: MEDIA_STORAGE
+                  value: s3
+                {{- end }}
                 - name: HOME
                   value: /tmp
                 - name: DATABASE_URL
