@@ -1,3 +1,4 @@
+import { movementWording, type MovementLike } from "./movementText";
 import type { Card, Column, CustomFieldDefinition, SubColumn, Swimlane } from "../types";
 import { activityActorName } from "../types";
 import type { ToastInput } from "./toastQueue";
@@ -308,12 +309,20 @@ export function subColumnNeighbors(card: Pick<Card, "column" | "gates_passed">, 
  * Recorded, never enforced. Null for none. The row carries only counts, not
  * the sub-column names (those may since have been renamed).
  */
-export function movementGateNote(m: { from_gates_open?: number | null; to_gates_passed?: number | null }): string | null {
+export function movementGateNote(
+  m: { from_gates_open?: number | null; to_gates_passed?: number | null; to_column?: number | null },
+  columns: ReadonlyArray<{ id?: number; sub_columns?: ReadonlyArray<{ name: string }> }> = [],
+): string | null {
   const parts: string[] = [];
   const open = m.from_gates_open ?? 0;
   if (open > 0) parts.push(`left ${open} ${open === 1 ? "sub-column" : "sub-columns"} early`);
   const passed = m.to_gates_passed ?? 0;
-  if (passed > 0) parts.push(`entered at sub-column ${passed + 1}`);
+  if (passed > 0) {
+    // The row stores a position, not a name (#3674): the name is read from the
+    // column as it is now, and the number stands in when that is not known.
+    const name = columns.find((c) => c.id !== undefined && c.id === m.to_column)?.sub_columns?.[passed]?.name;
+    parts.push(`entered at ${name || `sub-column ${passed + 1}`}`);
+  }
   return parts.length > 0 ? parts.join(", ") : null;
 }
 
@@ -328,7 +337,7 @@ export function cardMovedActivity(d: Record<string, unknown>): { actor: string; 
   // The payload's movement is a CardMovementSerializer row, whose actor is
   // `moved_by`; this read `movement.user`, which it never has, so every live
   // column move was credited to "Someone" (#2596).
-  const movement = d.movement as { from_column_name?: string; to_column_name?: string; moved_by?: { display_name?: string; username?: string } | null } | undefined;
+  const movement = d.movement as (MovementLike & { moved_by?: { display_name?: string; username?: string } | null }) | undefined;
   type Transition = { actor?: string | null; sub_column_name?: string | null; kind?: string };
   const transitions = (d.gate_transitions ?? card?.gate_transitions) as Transition[] | undefined;
   const last = Array.isArray(transitions) && transitions.length > 0 ? transitions[transitions.length - 1] : undefined;
@@ -340,7 +349,7 @@ export function cardMovedActivity(d: Record<string, unknown>): { actor: string; 
     headline: sub ? `moved ${title} ${back ? "back " : ""}to ${sub}` : `moved ${title}`,
     subject: card?.title,
     detail: movement
-      ? `${movement.from_column_name} → ${movement.to_column_name}`
+      ? movementWording(movement).text
       : sub ? `${back ? "Back to" : "On to"} ${sub}` : "Reordered within its cell",
   };
 }

@@ -1,3 +1,4 @@
+import { movementWording } from "../../utils/movementText";
 import { forwardRef, useRef } from "react";
 import { stashBoardSeed } from "../../hooks/boardSeed";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
@@ -192,7 +193,7 @@ export default function ChildBoardPreview({ id, boardId, boardName, entry, child
               {moves.map((m) => (
                 <li key={m.id} className="text-sm text-fg-secondary">
                   <span className="font-medium text-fg">{m.card_title}</span>
-                  {m.from_column_name ? ` ${m.from_column_name} → ${m.to_column_name}` : ` → ${m.to_column_name}`}
+                  {` ${movementWording(m).text}`}
                   {` · ${actorName(m)} · `}
                   <time dateTime={m.moved_at} title={shortAge(m.moved_at, now)}>{moveTime(m.moved_at, userTimezone)}</time>
                 </li>

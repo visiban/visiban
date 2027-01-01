@@ -3,6 +3,7 @@ import { getBoardEvents, getBoardMovements, type BoardFeedRow } from "../../api/
 import type { CardMovement } from "../../types";
 import { activityActorName } from "../../types";
 import type { ActivityEntry } from "./BoardActivityDrawer";
+import { movementWording } from "../../utils/movementText";
 import { boardOrderActivityText, type BoardOrderEvent } from "../../utils/boardOrder";
 
 /**
@@ -97,8 +98,8 @@ async function loadBoardOrderEntries(boardId: number, sinceMs: number): Promise<
 export function movementActivityEntry(m: CardMovement): ActivityEntry {
   const actor = activityActorName(m.moved_by);
   const title = m.card_title || "a card";
-  // The creation movement is the only one with no origin column.
-  if (!m.from_column_uid && !m.from_column_name) {
+  const { kind, text } = movementWording(m);
+  if (kind === "created") {
     return {
       id: m.card_uid ? createEntryId(m.card_uid) : movementEntryId(m.id),
       timestamp: new Date(m.moved_at),
@@ -115,9 +116,9 @@ export function movementActivityEntry(m: CardMovement): ActivityEntry {
     timestamp: new Date(m.moved_at),
     kind: "move",
     actor,
-    headline: `moved ${title}`,
+    headline: `${kind === "archived" || kind === "restored" ? kind : "moved"} ${title}`,
     subject: m.card_title || undefined,
-    detail: `${m.from_column_name} → ${m.to_column_name}`,
+    detail: kind === "archived" || kind === "restored" ? "" : text,
     cardUid: m.card_uid || undefined,
   };
 }

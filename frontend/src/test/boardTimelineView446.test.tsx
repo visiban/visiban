@@ -130,7 +130,7 @@ describe('rows', () => {
     expect(note).not.toHaveClass('text-warning-on-tint')
     expect(text[2]).toContain('Created in DiscoveryUnknown · ')
     expect(text[3]).toContain('Archived')
-    expect(text[4]).toContain('Reactivated')
+    expect(text[4]).toContain('Restored')
     expect(text[5]).toContain('Moved to Review in Build')
     expect(text[6]).toContain('Due date: (none) → 2026-06-01')
     expect(text[6]).toContain('imported, originally ada')

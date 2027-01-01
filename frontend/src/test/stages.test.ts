@@ -83,6 +83,11 @@ describe('stage structure (#1102)', () => {
     expect(movementGateNote({ from_gates_open: 2, to_gates_passed: 1 })).toBe('left 2 sub-columns early, entered at sub-column 2')
     expect(movementGateNote({ from_gates_open: 1 })).toBe('left 1 sub-column early')
     expect(movementGateNote({ to_gates_passed: 2 })).toBe('entered at sub-column 3')
+    // #3674: the name where the column is known, the number when it is not or was deleted.
+    const cols = [{ id: 7, sub_columns: [{ name: 'Doing' }, { name: 'Review' }] }]
+    expect(movementGateNote({ to_gates_passed: 1, to_column: 7 }, cols)).toBe('entered at Review')
+    expect(movementGateNote({ to_gates_passed: 2, to_column: 7 }, cols)).toBe('entered at sub-column 3')
+    expect(movementGateNote({ to_gates_passed: 1, to_column: null }, cols)).toBe('entered at sub-column 2')
     expect(movementGateNote({ from_gates_open: null, to_gates_passed: null })).toBeNull()
     // #2822: a card created in a gated stage records to_gates_passed 0; its creation row gets no note.
     expect(movementGateNote({ from_gates_open: null, to_gates_passed: 0 })).toBeNull()

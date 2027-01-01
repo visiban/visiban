@@ -1,3 +1,4 @@
+import { movementWording } from "./movementText";
 import type { CardActivity, CardGateTransition, CardMovement, CardTimelineEntry, PlannedReleaseParentMove } from "../types";
 import { userDisplayName } from "../types";
 import { formatBlockedDuration } from "./blockedState";
@@ -276,8 +277,11 @@ export function lastActivitySummary(entry: CardTimelineEntry, userDateFormat = "
   const who = entry.actor ? userDisplayName(entry.actor) : "Someone";
   if (entry.kind === "move") {
     const m = entry.data as unknown as CardMovement;
-    const to = m.to_column_name || "another column";
-    return m.from_column === null ? `${who} created it in ${to}` : `${who} moved to ${to}`;
+    const { kind, to } = movementWording(m);
+    if (kind === "archived") return `${who} archived it`;
+    if (kind === "restored") return `${who} restored it`;
+    if (kind === "created") return `${who} created it in ${to}`;
+    return `${who} moved to ${kind === "lane" ? m.to_swimlane_name || "another lane" : to}`;
   }
   if (entry.kind === "gate") {
     const g = entry.data as unknown as CardGateTransition;

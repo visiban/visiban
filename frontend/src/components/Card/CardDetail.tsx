@@ -4646,6 +4646,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                 <h3 className="mt-5 mb-2 text-xs font-semibold uppercase tracking-wide text-fg-muted">History</h3>
                 <ActivityTabPanel
                   boardId={board.id}
+                  columns={board.columns}
                   cardId={card.id}
                   userDateFormat={userDateFormat}
                   user={currentUser}

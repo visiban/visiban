@@ -6,6 +6,7 @@ import { activityLabel, gateTransitionLabel, movementEntryNote } from "../../uti
 import { formatDateTimeUser } from "../../utils/date";
 import { importedNote } from "../../utils/importedHistory";
 import { movementGateNote } from "../../utils/stages";
+import { movementWording } from "../../utils/movementText";
 import { HISTORY_TOGGLES } from "../Card/historyToggles";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 
@@ -50,20 +51,19 @@ const DATE_INPUT = `bg-surface border border-line rounded px-2 py-1 ${TOUCH} tex
 const SMALL_BUTTON = `px-3 py-1 ${TOUCH} text-xs rounded bg-surface border border-line-strong text-fg-secondary hover:text-fg hover:border-line-emphasis transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40`;
 
 /** Line 2 of a row: what happened to the card. */
-function EntryText({ entry, dateFormat }: { entry: BoardTimelineEntry; dateFormat?: string }) {
+function EntryText({ entry, dateFormat, columns }: { entry: BoardTimelineEntry; dateFormat?: string; columns: BoardFull["columns"] }) {
   if (entry.kind === "gate") return <>{gateTransitionLabel(entry.data as unknown as CardGateTransition)}</>;
   if (entry.kind !== "move") return <>{activityLabel(entry.event_type, entry.data, dateFormat)}</>;
   const m = entry.data as unknown as CardMovement;
-  if (m.movement_type === "archived") return <span className="text-fg-tertiary italic">Archived</span>;
-  if (m.movement_type === "unarchived") return <span className="text-accent-violet">Reactivated</span>;
-  const created = m.from_column === null && !m.from_column_name;
-  const gateNote = movementGateNote(m);
+  const { kind, from, to, text } = movementWording(m);
+  if (kind === "archived") return <span className="text-fg-tertiary italic">{text}</span>;
+  if (kind === "restored") return <span className="text-accent-violet">{text}</span>;
+  const gateNote = movementGateNote(m, columns);
   const entryNote = movementEntryNote(m);
   return (
     <>
-      {created ? "Created in " : `${m.from_column_name || "—"} → `}
-      <span className="text-fg">{m.to_column_name || "—"}</span>
-      {!created && m.to_swimlane_name && m.to_swimlane_name !== m.from_swimlane_name && ` · ${m.to_swimlane_name}`}
+      {kind === "move" ? <>{`${from} → `}<span className="text-fg">{to}</span></> : <span className="text-fg">{text}</span>}
+      {kind === "move" && m.to_swimlane_name && m.to_swimlane_name !== m.from_swimlane_name && ` · ${m.to_swimlane_name}`}
       {gateNote && <span className="text-fg-tertiary"> · {gateNote}</span>}
       {entryNote && <span data-testid="timeline-entry-note" className="text-fg-tertiary"> · {entryNote}</span>}
     </>
@@ -75,11 +75,13 @@ interface RowProps {
   /** The card is on the loaded board, so its title opens it. */
   openable: boolean;
   user?: User | null;
+  /** For the sub-column names on move rows (#3674). */
+  columns: BoardFull["columns"];
   onOpen: (key: string, cardId: number) => void;
 }
 
 /** Memoized: every live board update re-renders the page, and Load more can put hundreds of rows on it. */
-const TimelineRow = memo(function TimelineRow({ entry, openable, user, onOpen }: RowProps) {
+const TimelineRow = memo(function TimelineRow({ entry, openable, user, columns, onOpen }: RowProps) {
   const key = entryKey(entry);
   const { card } = entry;
   const cardId = card.id;
@@ -105,7 +107,7 @@ const TimelineRow = memo(function TimelineRow({ entry, openable, user, onOpen }:
           )}
         </p>
       )}
-      <p className="text-xs text-fg-secondary break-words"><EntryText entry={entry} dateFormat={user?.date_format} /></p>
+      <p className="text-xs text-fg-secondary break-words"><EntryText entry={entry} dateFormat={user?.date_format} columns={columns} /></p>
       <p className="text-xs text-fg-muted">
         {entry.actor ? userDisplayName(entry.actor) : "Unknown"}
         {" · "}
@@ -348,7 +350,7 @@ export default function BoardTimelineView({ board, currentUser, onOpenCard, card
           ) : (
             <ol ref={listRef} aria-label="Board activity">
               {entries.map((e) => (
-                <TimelineRow key={entryKey(e)} entry={e} openable={e.card.id !== null && openable.has(e.card.id)} user={currentUser} onOpen={openEntry} />
+                <TimelineRow key={entryKey(e)} entry={e} openable={e.card.id !== null && openable.has(e.card.id)} user={currentUser} columns={board.columns} onOpen={openEntry} />
               ))}
             </ol>
           )}
