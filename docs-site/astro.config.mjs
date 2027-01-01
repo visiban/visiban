@@ -57,7 +57,7 @@ export default defineConfig({
       title: 'Visiban',
       tagline: 'Self-hosted Kanban with swimlanes and a full movement history.',
       description:
-        'Open-source Kanban board with a swimlane for every customer, project or workstream, and every move on record.',
+        'Open-source Kanban board where every row is an entity, the thing the work is about (a customer, project or workstream), and every move is on record.',
       logo: { src: './src/assets/visiban-icon.png', alt: 'Visiban' },
       favicon: '/favicon.ico',
       social: [{ icon: 'gitlab', label: 'GitLab', href: 'https://gitlab.com/visiban/visiban' }],

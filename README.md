@@ -12,7 +12,7 @@
 
 **See how work flows. Know what needs attention.**
 
-Visiban is a Kanban board with a swimlane for every customer, project or workstream, so the whole board shows where everything stands at a glance. Because every card move is recorded, Visiban turns that history into cycle time, throughput, aging work in progress, bottlenecks, and blocked work, without a plugin or a spreadsheet. You can see which cards are blocked or stalled, and compare swimlanes by how long work takes and how long it sits blocked. Blocked state, the flow charts (cycle time, throughput, cumulative flow, WIP age), the bottleneck panel and the Swimlanes view are new in 1.3; 1.2 does not have them.
+Visiban is an open-source, self-hosted Kanban board for managing how work flows through known stages. Every row is an entity, the thing the work is about, such as a customer, a project or a workstream, and each row carries its own data. Every card move is recorded with who made it and when, and Visiban uses that record to show what is aging, where the bottleneck is and when work is likely to finish. Cards that are stuck can be marked blocked, and columns can state what a card needs before it enters.
 
 - **Every move is on the record.** Each move is written down automatically: who moved it, when, and from where. You always know where something is _and_ how it got there.
 - **Rows carry data.** Swimlane rows have typed fields of their own, so the data teams usually keep in a side-spreadsheet lives on the board instead.
@@ -38,7 +38,7 @@ GitHub is a read-only mirror of the GitLab repository. All development happens o
 
 ## Quick start
 
-New to Visiban? [Move your first card in 10 minutes](docs/getting-started/quickstart.md) goes from install to a moved card and its history.
+New to Visiban? [Move your first card in 10 minutes](https://docs.visiban.com/getting-started/quickstart/) goes from install to a moved card and its history.
 
 These commands build the development branch from source and run it as a local development stack, not a stable release.
 
@@ -77,16 +77,16 @@ All connected users see changes in **real time** over a WebSocket connection. Dr
 | **Checks & entry requirements** | Track the separate parts of a stage, such as a security review and a legal review, as checks. Say what a card needs before it enters a column. See a board's checks in one table in the Matrix view. *(new in 1.3)* [→ Checks](https://docs.visiban.com/features/dimension-fields/) · [→ Entry requirements](https://docs.visiban.com/features/entry-requirements/) · [→ Matrix](https://docs.visiban.com/features/dimension-matrix/) |
 | **Real-time sync** | WebSocket-powered — card moves, edits, and structural changes appear instantly for all connected users. [→ Real-time](https://docs.visiban.com/features/realtime/) |
 | **Groups & RBAC** | Boards live inside nested groups (access is inherited through up to 6 levels; creating a subgroup or moving a group past that depth is refused). Four roles — admin, member, collaborator, viewer — plus a moderator entitlement, with automatic group inheritance. [→ Groups](https://docs.visiban.com/features/groups/) |
-| **Card detail** | Rich-text description, priority, assignee, labels, due date, weight, checklist, file attachments, and threaded comments with @mentions. [→ Cards](https://docs.visiban.com/features/board/#cards) |
-| **Board sharing** | Generate a read-only public link. Anyone with the URL can view the board — no account needed. Revoke it any time. [→ Sharing](https://docs.visiban.com/features/board/#board-sharing) |
-| **Import & export** | JSON round-trip with full movement history, or CSV for spreadsheets. Import from the dashboard; export from the board's **Board actions** menu. [→ Export & import](https://docs.visiban.com/features/board/#export-import) |
+| **Card detail** | Rich-text description, priority, assignee, labels, due date, weight, checklist, file attachments, and threaded comments with @mentions. [→ Cards](https://docs.visiban.com/features/cards/#cards) |
+| **Board sharing** | Generate a read-only public link. Anyone with the URL can view the board — no account needed. Revoke it any time. [→ Sharing](https://docs.visiban.com/features/board-settings/#board-sharing) |
+| **Import & export** | JSON round-trip with full movement history, or CSV for spreadsheets. Import from the dashboard; export from the board's **Board actions** menu. [→ Export & import](https://docs.visiban.com/features/export-import/#export-import) |
 | **Bulk operations** | Select multiple cards and move, reassign, reprioritize, archive, or delete them all at once. |
 | **OAuth & OIDC login** | Google, GitHub, and GitLab OAuth out of the box. Connect any OIDC provider via environment variables. [→ OAuth setup](https://docs.visiban.com/getting-started/oauth/) |
 | **Notifications** | In-app alerts for @mentions, card assignments, and stale cards. [→ Notifications](https://docs.visiban.com/features/notifications/) |
-| **Saved filters** | Save and restore filter presets per board — private to each user, synced across devices. [→ Saved filters](https://docs.visiban.com/features/board/#saved-filters) |
+| **Saved filters** | Save and restore filter presets per board — private to each user, synced across devices. [→ Saved filters](https://docs.visiban.com/features/saved-filters/#saved-filters) |
 | **Board history** | Board-level Full history with filterable movement log — search by swimlane, column, user, and date range. [→ Card history](https://docs.visiban.com/features/card-history/) |
-| **Swimlane focus** | Focus on a single swimlane to dim all other rows — toggle via crosshair button or URL `?focus=`. [→ Swimlanes](https://docs.visiban.com/features/board/#swimlane-focus-mode) |
-| **Hard WIP enforcement** | Block all card moves (including admins) when a column is at capacity. [→ Board guide](https://docs.visiban.com/features/board/#hard-wip-enforcement) |
+| **Swimlane focus** | Focus on a single swimlane to dim all other rows — toggle via crosshair button or URL `?focus=`. [→ Swimlanes](https://docs.visiban.com/features/swimlanes/#swimlane-focus-mode) |
+| **Hard WIP enforcement** | Block all card moves (including admins) when a column is at capacity. [→ Board guide](https://docs.visiban.com/features/board-column-limits/#hard-wip-enforcement) |
 | **Invite links** | Shareable URLs with configurable role, expiry (1d/7d/30d), and single-use options. [→ Group invite links](https://docs.visiban.com/features/groups/#invite-links) |
 | **Personal access tokens** | Token-based API access for scripts and integrations. [→ PATs](https://docs.visiban.com/features/personal-access-tokens/) |
 
@@ -94,15 +94,15 @@ All connected users see changes in **real time** over a WebSocket connection. Dr
 
 ## Documentation
 
-Full documentation is at **[docs.visiban.com](https://docs.visiban.com/)**, which covers the latest release. Running `main` or a 1.3 pre-release? Read the [unreleased docs](https://docs.visiban.com/next/).
+Full documentation is at **[docs.visiban.com](https://docs.visiban.com/)**, which covers the latest release. Running `main`? Read the [unreleased docs](https://docs.visiban.com/next/).
 
 | Topic | Link |
 |---|---|
-| 10-minute quickstart | [Quickstart](docs/getting-started/quickstart.md) |
+| 10-minute quickstart | [Quickstart](https://docs.visiban.com/getting-started/quickstart/) |
 | Installation & configuration | [Getting started](https://docs.visiban.com/getting-started/installation/) |
 | First boot | [First boot](https://docs.visiban.com/getting-started/first-boot/) |
 | Board layout | [Lay out the board](https://docs.visiban.com/features/board/) |
-| Cards | [Work with cards](https://docs.visiban.com/features/board/#cards) |
+| Cards | [Work with cards](https://docs.visiban.com/features/cards/#cards) |
 | Analytics & summary | [Analytics](https://docs.visiban.com/features/analytics/) |
 | Groups | [Groups](https://docs.visiban.com/features/groups/) |
 | Roles & permissions | [RBAC](https://docs.visiban.com/features/rbac/roles/) |

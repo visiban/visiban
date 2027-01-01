@@ -6,7 +6,7 @@
 
 **See how work flows. Know what needs attention.**
 
-Visiban is a Kanban board with a swimlane for every customer, project or workstream. We call this entity-centric Kanban: every row is an entity, the thing the work is about.
+Visiban is a Kanban board where every row is an entity, the thing the work is about, such as a customer, a project or a workstream. We call this entity-centric Kanban.
 
 Every card movement is permanently recorded, and that history becomes cycle time, throughput, aging work in progress, bottlenecks, and blocked work. It is open source, self-hosted, and Apache 2.0. Any AI agent you already run can query and update the board through your own API token.
 

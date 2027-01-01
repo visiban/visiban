@@ -5,14 +5,14 @@
 
 **See how work flows. Know what needs attention.**
 
-Visiban is a Kanban board with a swimlane for every customer, project or workstream. Every card move is recorded with who made it and when, so you can see where work is slow or stuck. It is open source, self-hosted, and Apache 2.0.
+Visiban is an open-source, self-hosted Kanban board for managing how work flows through known stages. Every row is an entity, the thing the work is about, such as a customer, a project or a workstream, and each row carries its own data. Every card move is recorded with who made it and when, and Visiban uses that record to show what is aging, where the bottleneck is and when work is likely to finish. Cards that are stuck can be marked blocked, and columns can state what a card needs before it enters. It is Apache 2.0.
 
 **Why it matters:** The data that used to live in a spreadsheet beside the board lives on the board. The movement history lets you measure how work moves instead of guessing.
 
 <a id="highlights"></a>
 <a id="what-you-get"></a>
 
-- **A swimlane for every customer, account or project.** Each row shows its own cards and how long they have sat.
+- **A swimlane for every entity.** A row might be a customer, an account or a project. Each row shows its own cards and how long they have sat.
 - **Per-swimlane limits <span class="vb-version" title="Added in 1.3">1.3+</span>.** Give a swimlane its own [WIP and weight limits](features/swimlane-limits.md#swimlane-limits).
 - **Typed row fields <span class="vb-version" title="Added in 1.2">1.2+</span>.** Keep what you know about each customer or project on its swimlane.
 - **Every move is on the record.** Visiban keeps a permanent audit trail of every card movement.

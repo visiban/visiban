@@ -31,7 +31,7 @@ const maps = readdirSync(dist).filter((n) => /^sitemap-\d+\.xml$/.test(n))
 if (!maps.length) problems.push('no sitemap')
 for (const n of maps) if (/docs\.visiban\.com\/v\d+\.\d+\//.test(readFileSync(join(dist, n), 'utf8'))) problems.push(`${n} lists an archived version`)
 
-const fallback = 'Open-source Kanban board with a swimlane for every customer'
+const fallback = 'Open-source Kanban board where every row is an entity'
 const seen = new Map()
 let pages = 0
 for (const file of walk(dist)) {
