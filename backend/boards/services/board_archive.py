@@ -94,12 +94,18 @@ _CHUNK = 64 * 1024
 # spool, so an import keeps at most one file open however many members it has;
 # past this size the spool is an anonymous temp file.
 _SPOOL_MEMORY_TOTAL_BYTES = 32 * MiB
+#: JSON, CSV, Trello and group imports running at once, per site. Each holds
+#: its whole parsed file until it answers, up to a few hundred MiB at the size
+#: limits. Double the archive slots: an ordinary import takes seconds.
+MAX_CONCURRENT_DOCUMENT_IMPORTS = 4
 # A PostgreSQL advisory-lock namespace of its own (two-int form): the slots
 # 0..MAX_CONCURRENT_ARCHIVE_IMPORTS-1 under it are the import slots.
 _IMPORT_SLOT_NAMESPACE = 28970
 _DAILY_ALLOWANCE_NAMESPACE = 28971
+_DOCUMENT_SLOT_NAMESPACE = 28972
 # SQLite (local development) has no advisory locks: one process, one semaphore.
 _LOCAL_SLOTS = threading.BoundedSemaphore(MAX_CONCURRENT_ARCHIVE_IMPORTS)
+_LOCAL_DOCUMENT_SLOTS = threading.BoundedSemaphore(MAX_CONCURRENT_DOCUMENT_IMPORTS)
 
 
 class ArchiveRefusal(Exception):
@@ -515,41 +521,53 @@ class ImportArchive:
 
 
 @contextmanager
-def archive_import_slot():
-    """Hold one of the instance's archive-import slots, or refuse with ``import_busy``.
+def _import_slot(namespace: int, count: int, local, kind: str):
+    """Hold one of ``count`` instance-wide slots, or refuse with ``import_busy``.
 
     PostgreSQL session advisory locks, so the limit holds across every worker
     process; released in ``finally``, and by PostgreSQL if the connection dies.
     """
+    busy = ArchiveRefusal(
+        ImportErrorCode.IMPORT_BUSY,
+        f"{count} {kind} are already running on this site. Try again in a minute.",
+        status=429,
+    )
     if connection.vendor != "postgresql":
-        if not _LOCAL_SLOTS.acquire(blocking=False):
-            raise _busy()
+        if not local.acquire(blocking=False):
+            raise busy
         try:
             yield
         finally:
-            _LOCAL_SLOTS.release()
+            local.release()
         return
     held = None
     with connection.cursor() as cursor:
-        for slot in range(MAX_CONCURRENT_ARCHIVE_IMPORTS):
-            cursor.execute("SELECT pg_try_advisory_lock(%s, %s)", [_IMPORT_SLOT_NAMESPACE, slot])
+        for slot in range(count):
+            cursor.execute("SELECT pg_try_advisory_lock(%s, %s)", [namespace, slot])
             if cursor.fetchone()[0]:
                 held = slot
                 break
     if held is None:
-        raise _busy()
+        raise busy
     try:
         yield
     finally:
         with connection.cursor() as cursor:
-            cursor.execute("SELECT pg_advisory_unlock(%s, %s)", [_IMPORT_SLOT_NAMESPACE, held])
+            cursor.execute("SELECT pg_advisory_unlock(%s, %s)", [namespace, held])
 
 
-def _busy():
-    return ArchiveRefusal(
-        ImportErrorCode.IMPORT_BUSY,
-        f"{MAX_CONCURRENT_ARCHIVE_IMPORTS} archive imports are already running on this site. Try again in a minute.",
-        status=429,
+def archive_import_slot():
+    """One of the instance's archive-import (``.zip``) slots."""
+    return _import_slot(_IMPORT_SLOT_NAMESPACE, MAX_CONCURRENT_ARCHIVE_IMPORTS, _LOCAL_SLOTS, "archive imports")
+
+
+def document_import_slot():
+    """One of the slots for every other board or group import, dry runs included.
+
+    Take it before the file is parsed.
+    """
+    return _import_slot(
+        _DOCUMENT_SLOT_NAMESPACE, MAX_CONCURRENT_DOCUMENT_IMPORTS, _LOCAL_DOCUMENT_SLOTS, "file imports",
     )
 
 

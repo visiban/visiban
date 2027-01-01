@@ -77,6 +77,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Group roles:** the highest role in a group chain applies to role fields, and a group admin is an admin of every board in the group. See [Current user role](group-crud.md#current-user-role-current_user_role).
 - **Provider sign-in limit:** `POST /accounts/<provider>/login/`, `POST /accounts/google/login/token/` and `POST /accounts/oidc/<provider_id>/logout/` count toward the `provider_sign_in` limit and answer `429` above it. See [Rate limits](index.md#rate-limits).
 - **Import with files:** with file uploads off, no file is stored and `import_summary.files.uploads_disabled` is `true`. An oversized zip entry list is refused with `archive_too_many_entries`. A server that cannot hold the files answers `503` `import_storage_unavailable`. See [Import with files](board-import.md#import-with-files-since-13).
+- **Imports running at once:** the JSON, CSV, Trello and group imports answer `429` `import_busy` with `Retry-After: 60` when 4 are already running on the site. See [Import boards](board-import.md#post-apiv1boardsimport).
 - **Signing out:** `POST /api/v1/auth/logout/` refuses a personal access token with `403`. A session and the login token sign out as before. See [Log out](authentication.md#post-apiv1authlogout).
 - **Browsers on another origin:** can read `Content-Disposition` and `Retry-After`.
 - **Change feed:** answers `410 cursor_expired`, not an empty page, when events you could have read were pruned.

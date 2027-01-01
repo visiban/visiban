@@ -4151,8 +4151,54 @@ class JsonImportResult:
     references_skipped: int
 
 
-def _load_json_upload(file):
-    """``(data, None)`` for an uploaded JSON file, or ``(None, refusing Response)``."""
+#: The top-level keys of a board document that an import reads, and the two
+#: that mark a group export. Anything else is dropped straight after the parse,
+#: so it is not held for the length of the import. A new export key goes here.
+_IMPORT_DOCUMENT_KEYS = frozenset("""
+    schema_version name description date_anchor bundle bundle_version
+    columns swimlanes labels cards members relations deleted_card_history
+    custom_fields swimlane_custom_fields field_sets computed_values
+    lane_details_cap parent_name_singular parent_name_plural cards_can_have_children
+    allow_assignee_override card_sections enforce_weight_limits weight_limits_suspended
+    time_zone commitment_column swimlane_rollup_field class_of_service_field
+    default_preset health_status health_status_note health_review_days
+    health_auto_enabled health_off_track_cards staleness_threshold_days stale_warning_pct
+    allowed_priorities card_density
+""".split()) | frozenset(_IMPORT_BOARD_BOOL_SETTINGS)
+
+
+def _keep_keys(data, keys):
+    """``data`` without the keys outside ``keys``; anything but an object as it is."""
+    return {k: v for k, v in data.items() if k in keys} if isinstance(data, dict) else data
+
+
+def _import_refusal_response(refusal):
+    """The answer for an ``ArchiveRefusal``: busy and storage answers say when to retry."""
+    response = Response({"detail": refusal.detail, "code": refusal.code}, status=refusal.status)
+    if refusal.status in (status.HTTP_429_TOO_MANY_REQUESTS, status.HTTP_503_SERVICE_UNAVAILABLE):
+        response["Retry-After"] = "60"
+    return response
+
+
+def _holds_import_slot(handler):
+    """Run ``handler`` inside one import slot, or answer busy without running it."""
+
+    @functools.wraps(handler)
+    def wrapped(*args, **kwargs):
+        try:
+            with _archive.document_import_slot():
+                return handler(*args, **kwargs)
+        except _archive.ArchiveRefusal as refusal:
+            return _import_refusal_response(refusal)
+
+    return wrapped
+
+
+def _load_json_upload(file, keys=_IMPORT_DOCUMENT_KEYS):
+    """``(data, None)`` for an uploaded JSON file, or ``(None, refusing Response)``.
+
+    Only the top-level ``keys`` of an object are returned.
+    """
     raw = file.read()
     # Before the decode and the parse, for the .json upload and the
     # archive's board.json alike: nothing after this line can bound the
@@ -4188,7 +4234,7 @@ def _load_json_upload(file):
     try:
         # Rebound so the bytes are released before the tree is built.
         raw = raw.decode("utf-8")
-        return json.loads(raw), None
+        return _keep_keys(json.loads(raw), keys), None
     # JSONDecodeError is a ValueError, and so is the "too many digits"
     # refusal of a huge integer literal; deep nesting raises
     # RecursionError (#1507). Only the type is logged: the message can
@@ -6508,7 +6554,11 @@ class BoardImportExportMixin:
         options, error = _parse_import_options(request.data.get("options"), options_serializer)
         if error:
             return Response({"detail": error, "code": ImportErrorCode.INVALID_OPTIONS}, status=status.HTTP_400_BAD_REQUEST)
-        return importer(request, file, options)
+        try:
+            with _archive.document_import_slot():
+                return importer(request, file, options)
+        except _archive.ArchiveRefusal as refusal:
+            return _import_refusal_response(refusal)
 
     def _import_archive(self, request, file, options):
         """Import a board export with files, a ``.zip`` archive (#2897).
@@ -6531,10 +6581,7 @@ class BoardImportExportMixin:
                 committed = response.status_code == status.HTTP_201_CREATED
                 return response
         except _archive.ArchiveRefusal as refusal:
-            response = Response({"detail": refusal.detail, "code": refusal.code}, status=refusal.status)
-            if refusal.status in (status.HTTP_429_TOO_MANY_REQUESTS, status.HTTP_503_SERVICE_UNAVAILABLE):
-                response["Retry-After"] = "60"
-            return response
+            return _import_refusal_response(refusal)
         finally:
             if not committed:
                 archive.remove_written()
@@ -6638,6 +6685,7 @@ class BoardImportExportMixin:
     )
     @action(detail=False, methods=["post"], url_path="import/trello", parser_classes=[LimitedMultiPartParser],
             throttle_classes=[TrelloImportThrottle])
+    @_holds_import_slot
     def import_trello(self, request):
         """Import a Trello JSON export into a new board (#456).
 

@@ -126,6 +126,8 @@ export function describeGroupImportError(
   const status = errorStatus(err);
   const { code, detail } = asBody(e.response?.data);
   if (status === 401) return null;
+  // Too many imports running on the site, not this user's hourly limit.
+  if (code === "import_busy" && detail) return { tone: "warning", text: detail };
   if (status === undefined || (status >= 500 && !code)) {
     return {
       tone: "danger",
