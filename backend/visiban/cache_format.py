@@ -52,6 +52,10 @@ Old entries are never read, and expire on their own TTL.
 
 import base64
 import json
+
+# Bound here so that a test which watches ``json.loads`` to see whether an
+# uploaded file was parsed does not also see the cache reading its own entries.
+from json import loads as _json_loads
 import logging
 from datetime import date, datetime
 from decimal import Decimal
@@ -142,7 +146,7 @@ class JSONCacheSerializer:
         try:
             # Most entries hold no marked value, and the hook is a Python call
             # per object: about 15 ms on a large shared board.
-            return json.loads(data, object_hook=_decode_object if b'"$' in data else None)
+            return _json_loads(data, object_hook=_decode_object if b'"$' in data else None)
         except Exception as exc:  # noqa: BLE001 - whatever is wrong with the bytes, they are not an entry of ours
             # Not chained: a parser error can quote the stored value.
             raise UnreadableCacheEntry(type(exc).__name__) from None

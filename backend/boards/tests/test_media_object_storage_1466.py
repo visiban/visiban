@@ -576,9 +576,12 @@ class ImportCleanupAfterDroppedConnectionTests(SimpleTestCase):
         self.addCleanup(override.disable)
 
     def failed_import(self):
-        archive = board_archive.ImportArchive.__new__(board_archive.ImportArchive)
-        archive.stored, archive.written = {}, []
-        archive.files = {sha: (3, io.BytesIO(b"abc")) for sha in ("first", "second")}
+        archive = board_archive.ImportArchive(None)
+        self.addCleanup(archive.close)
+        for sha in ("first", "second"):
+            offset = archive._end_of_spool()
+            archive._spool.write(b"abc")
+            archive.files[sha] = (3, offset)
         archive.store("first")
         with self.assertRaises(MediaStorageUnavailable):
             archive.store("second")
