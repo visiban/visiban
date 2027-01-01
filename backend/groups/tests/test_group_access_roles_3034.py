@@ -245,11 +245,10 @@ class MemberRowSourceFieldTests(_Tree):
         rest_row = self._rows(f"/api/v1/groups/{self.team.pk}/members/")[self.alice.pk]
         frame = direct_member_frame(mine)
         admin_only = {"has_all_content_access", "is_site_admin"}
-        # For the group owner only (#3671, #3712), so a frame, which every
-        # member receives, never carries them.
-        owner_only = {"is_active", "inherited_role_group"}
-        self.assertEqual(owner_only & set(frame), set())
-        self.assertEqual(set(frame) - admin_only, set(rest_row) - admin_only - owner_only)
+        # is_active is for the group owner only (#3671), so a frame, which every
+        # member receives, never carries it.
+        self.assertNotIn("is_active", frame)
+        self.assertEqual(set(frame) - admin_only, set(rest_row) - admin_only - {"is_active"})
         self.assertEqual(frame["inherited_role"], Role.VIEWER)  # nearest: Engineering
         self.assertEqual(frame["inherited_role"], rest_row["inherited_role"])
         self.assertIsNone(frame["inherited_from_group"])

@@ -24,7 +24,6 @@ List group members. Requires group membership. Returns every direct and inherite
 | `has_all_content_access` | boolean | Whether the member has all-content access, which resolves to full access and overrides `role` |
 | `is_site_admin` | boolean | Whether the member is a site admin |
 | `is_active` | boolean | *(1.3+)* Whether the member's account is active |
-| `inherited_role_group` | object | *(1.3+)* `{ "id": 3, "name": "Acme Corp" }` of the ancestor group that `inherited_role` comes from |
 
 **Yes, but:**
 
@@ -38,7 +37,6 @@ List group members. Requires group membership. Returns every direct and inherite
     - Only a site admin can change or remove a site admin's membership ([`PATCH`](#patch-apiv1groupsidmembersuser_id) and `DELETE` answer `403` for anyone else), so clients use it to withhold those controls.
     - Present on direct rows (`is_inherited: false`) only when the requesting user is a group admin *(1.3+)*; omitted on inherited rows and for other readers.
 - **`is_active`:** Present only when the requesting user is the group owner, on direct rows and on inherited rows whose `role` is `admin`; a deactivated account can't receive [ownership](#transfer-ownership). Omitted on the role-change response and `member.*` events.
-- **`inherited_role_group`:** Present only when the requesting user is the group owner, on direct rows whose `inherited_role` is not `null`. Omitted on the role-change response and `member.*` events.
 
 ### `GET /api/v1/groups/{id}/members/paged/`
 

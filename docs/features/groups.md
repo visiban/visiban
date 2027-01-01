@@ -273,7 +273,7 @@ Only the **current owner** can transfer ownership. Open **Group settings → Dan
 
 The new owner must have an active account and be an **admin** of this group. The list offers only those people.
 
-*(1.3+)* On a subgroup, the list includes admins of a parent group, each with the group the role comes from, for example "Ana (admin from Engineering)". The transfer also adds that person to the subgroup directly as an admin. If they already have a lower direct role there, it becomes Admin.
+*(1.3+)* On a subgroup, the list includes admins of a parent group. Someone with no direct role on the subgroup is shown with the group the role comes from, for example "Ana (admin from Engineering)". Someone with a lower direct role there reads "admin from a parent group". The transfer also adds that person to the subgroup directly as an admin. If they already have a lower direct role there, it becomes Admin.
 
 **Watch out:** the direct admin role stays. Removing the person from the parent group later doesn't remove them from the subgroup.
 

@@ -669,10 +669,7 @@ _GROUPS_STARRED_PARAMETER = OpenApiParameter(
 
 # list is the inherited ModelViewSet action, so its schema is set here.
 
-def _group_member_row(
-    m, *, source, include_site_admin, include_all_content, inherited_role=None, inherited_role_group=None,
-    for_owner=False,
-):
+def _group_member_row(m, *, source, include_site_admin, include_all_content, inherited_role=None, include_is_active=False):
     """One row of ``GroupViewSet.members`` / ``members_paged`` (#1780).
 
     Shared so the bare list and its paged sibling can never disagree on a
@@ -692,11 +689,10 @@ def _group_member_row(
     update_member refuses on a site admin's row unless the caller is a site
     admin (#2164).
 
-    Two keys are for the group owner only (``for_owner``), whose transfer
-    picker needs them. ``is_active`` is on direct rows and on inherited admin
-    rows: transfer-ownership accepts both but refuses a deactivated account
-    (#3671, #3712). ``inherited_role_group`` is on direct rows with an
-    ``inherited_role``: ``(group_id, group_name)`` of the ancestor it comes from.
+    ``is_active`` is for the group owner only (``include_is_active``), on
+    direct rows and on inherited admin rows: transfer-ownership accepts both
+    but refuses a deactivated account, and the owner's picker must not offer
+    one (#3671, #3712).
     """
     from accounts.serializers import BoardUserSerializer
 
@@ -710,10 +706,8 @@ def _group_member_row(
         "joined_at": m.joined_at,
         **member_row_source_fields(source=source, inherited_role=inherited_role),
     }
-    if for_owner and (direct or m.role == GroupMembership.Role.ADMIN):
+    if include_is_active and (direct or m.role == GroupMembership.Role.ADMIN):
         row["is_active"] = m.user.is_active
-    if for_owner and direct and inherited_role_group is not None:
-        row["inherited_role_group"] = {"id": inherited_role_group[0], "name": inherited_role_group[1]}
     if include_all_content:
         row["has_all_content_access"] = bool(m.user.can_access_all_content)
     if include_site_admin and direct:
@@ -1747,11 +1741,13 @@ class GroupViewSet(viewsets.ModelViewSet):
         # boolean per row, no extra queries (the user is already loaded).
         include_site_admin = user_is_group_admin(request.user, group)
         include_all_content = include_site_admin and reads_all_content_access(request.user)
-        for_owner = group.owner_id == request.user.pk
+        include_is_active = group.owner_id == request.user.pk
 
         # Direct memberships
         direct = list(group.memberships.select_related("user"))
         seen_user_ids = {m.user_id for m in direct}
+
+        result = []
 
         # Inherited memberships from ancestor groups (ancestors() returns
         # nearest-first; the highest role wins, see groups.roles).
@@ -1783,22 +1779,20 @@ class GroupViewSet(viewsets.ModelViewSet):
         in_effect = {
             uid: highest_group_role(ancestor_ids, by_group) for uid, by_group in by_user.items()
         }
-        ancestor_names = {a.pk: a.name for a in ancestors}
-        result = []
-        for m in direct:
-            inherited_role, source_id = in_effect.get(m.user_id, (None, None))
-            result.append(_group_member_row(
+        result = [
+            _group_member_row(
                 m, source=None, include_site_admin=include_site_admin, include_all_content=include_all_content,
-                inherited_role=inherited_role,
-                inherited_role_group=None if source_id is None else (source_id, ancestor_names[source_id]),
-                for_owner=for_owner,
-            ))
+                inherited_role=in_effect[m.user_id][0] if m.user_id in in_effect else None,
+                include_is_active=include_is_active,
+            )
+            for m in direct
+        ]
         for m in sorted_memberships:
             if m.user_id not in seen_user_ids and in_effect[m.user_id][1] == m.group_id:
                 result.append(_group_member_row(
                     m, source=(m.group_id, m.group.name),
                     include_site_admin=include_site_admin, include_all_content=include_all_content,
-                    for_owner=for_owner,
+                    include_is_active=include_is_active,
                 ))
 
         return Response(result)
@@ -1896,17 +1890,16 @@ class GroupViewSet(viewsets.ModelViewSet):
                 role__in=GroupMembership.Role.values,
             ).values_list("user_id", "group_id", "role"):
                 above.setdefault(uid, {})[gid] = role
-        rows = []
-        for m in page:
-            inherited_role, source_id = highest_group_role(ancestor_ids, above.get(m.user_id, {}))
-            rows.append(_group_member_row(
+        rows = [
+            _group_member_row(
                 m,
                 source=None if m.group_id == group.pk else (m.group_id, ancestor_names[m.group_id]),
                 include_site_admin=include_site_admin, include_all_content=include_all_content,
-                inherited_role=inherited_role,
-                inherited_role_group=None if source_id is None else (source_id, ancestor_names[source_id]),
-                for_owner=group.owner_id == request.user.pk,
-            ))
+                inherited_role=highest_group_role(ancestor_ids, above.get(m.user_id, {}))[0],
+                include_is_active=group.owner_id == request.user.pk,
+            )
+            for m in page
+        ]
         return self.get_paginated_response(rows)
 
     @extend_schema(

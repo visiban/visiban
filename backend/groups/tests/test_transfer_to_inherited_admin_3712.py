@@ -187,7 +187,6 @@ class TransferFramesTests(_Tree):
             (row.pk, self.heir.pk, Role.ADMIN, False, Role.ADMIN),
         )
         self.assertNotIn("is_active", data)
-        self.assertNotIn("inherited_role_group", data)
         self.assertIn((self.child.pk, "group.updated"), [f[:2] for f in frames])
 
     def test_raised_row_is_announced_like_a_role_change(self):
@@ -208,40 +207,30 @@ class OwnerMemberRowsTests(_Tree):
         data = _client(reader or self.owner).get(f"/api/v1/groups/{self.child.pk}/{path}/").json()
         return {r["user"]["id"]: r for r in (data["results"] if path == "members/paged" else data)}
 
-    def test_owner_sees_account_state_of_inherited_admins_and_the_source_of_an_inherited_role(self):
+    def test_owner_sees_account_state_of_inherited_admins(self):
         User.objects.filter(pk=self.heir.pk).update(is_active=False)
-        raised = self._user("raised", root=Role.ADMIN, mid=Role.MEMBER, child=Role.VIEWER)
-        plain = self._user("plain", child=Role.MEMBER)
         inherited_member = self._user("inherited_member", root=Role.MEMBER)
         for path in ("members", "members/paged"):
             with self.subTest(path=path):
                 rows = self._rows(path)
                 self.assertIs(rows[self.heir.pk]["is_active"], False)
-                self.assertNotIn("inherited_role_group", rows[self.heir.pk])
-                self.assertEqual(
-                    rows[raised.pk]["inherited_role_group"], {"id": self.root.pk, "name": "Root"},
-                )
-                self.assertNotIn("inherited_role_group", rows[plain.pk])
                 # Not someone who can receive ownership, so nothing about the account.
                 self.assertNotIn("is_active", rows[inherited_member.pk])
 
-    def test_row_built_without_the_owner_flag_has_neither_key(self):
+    def test_row_built_without_the_owner_flag_has_no_is_active(self):
         from groups.views import _group_member_row
 
         row = _group_member_row(
             GroupMembership.objects.get(group=self.child, user=self.owner), source=None,
             include_site_admin=False, include_all_content=False,
-            inherited_role=Role.ADMIN, inherited_role_group=(self.root.pk, "Root"),
         )
         self.assertNotIn("is_active", row)
-        self.assertNotIn("inherited_role_group", row)
 
-    def test_other_readers_get_neither_key(self):
+    def test_other_readers_get_no_is_active(self):
         for path in ("members", "members/paged"):
             with self.subTest(path=path):
                 for row in self._rows(path, reader=self.heir).values():
                     self.assertNotIn("is_active", row)
-                    self.assertNotIn("inherited_role_group", row)
 
 
 @skipUnless(connection.vendor == "postgresql", "row locks are only observable on PostgreSQL")

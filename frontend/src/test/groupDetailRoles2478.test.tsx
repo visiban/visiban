@@ -469,13 +469,13 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
         inherited(mkUser(5, 'Ina'), { is_active: false }),
         inherited(mkUser(6, 'Ed'), { role: 'member' }),
         // A lower role stored here, under an admin role from a parent group.
-        row(mkUser(7, 'Lou'), 'viewer', { inherited_role: 'admin', inherited_role_group: { id: 3, name: 'Root' } }),
+        row(mkUser(7, 'Lou'), 'viewer', { inherited_role: 'admin' }),
         row(mkUser(8, 'Max'), 'viewer', { inherited_role: 'admin' }),
-        row(mkUser(10, 'Dee'), 'admin', { inherited_role: 'admin', inherited_role_group: { id: 3, name: 'Root' } }),
+        row(mkUser(10, 'Dee'), 'admin', { inherited_role: 'admin' }),
       ])
       await userEvent.setup().click(within(panel).getByRole('combobox', { name: /New owner$/ }))
       expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual([
-        'Select an admin…', 'Owen', 'Mia (admin from Acme)', 'Lou (admin from Root)', 'Max (admin from a parent group)', 'Dee',
+        'Select an admin…', 'Owen', 'Mia (admin from Acme)', 'Lou (admin from a parent group)', 'Max (admin from a parent group)', 'Dee',
       ])
     })
 

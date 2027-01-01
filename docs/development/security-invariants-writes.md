@@ -211,7 +211,7 @@ the status filter and the uniform response, not scope.
 - `is_active`, which the assignee pickers use to leave out deactivated accounts, goes on every row for board admins as well (`site_admin_field_visible` or `site_admin_roster_visible`), and no other reader gets that key (`boards/tests/test_member_active_flag.py`).
 - The other member-row surfaces (members POST response, `member.*` events, change feed) only ever carry a real membership row.
 
-**Group member list:** `has_all_content_access` (#2075) goes on every row (direct and inherited) for group admins who are site admins, and the key is absent for other readers. `is_site_admin` goes on direct rows for every group admin. For the group owner only, `is_active` goes on direct rows and inherited admin rows (#3671, #3712), and `inherited_role_group` on direct rows with an inherited role (#3712).
+**Group member list:** `has_all_content_access` (#2075) goes on every row (direct and inherited) for group admins who are site admins, and the key is absent for other readers. `is_site_admin` goes on direct rows for every group admin. For the group owner only, `is_active` goes on direct rows and inherited admin rows (#3671, #3712).
 
 ## Rule 14: A card placement respects its column's and its swimlane's limits
 
