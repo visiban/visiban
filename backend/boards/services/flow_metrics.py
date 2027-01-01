@@ -1307,12 +1307,20 @@ def _attach_wait(cards, selected, gate_last, now):
                 continue
             carried = visit.restored and visit.entry_gates is None and visit.key in left
             origin = origins.get(visit.key) if carried else visit.entry_movement_id
+            # A gate row while archived moved the card off the position the
+            # recorded name stood for. Read ``left`` before it is overwritten.
+            if carried and any(g.key == visit.key and left[visit.key][1] <= g.at < visit.start for g in transitions):
+                origin = None
             entry = _entry_position(visit, transitions, left.get(visit.key))
             wait_spans, position = _wait_spans(visit, transitions, stage, entry, now)
             end = visit.end if visit.end is not None else now
             evidence = _has_gate_evidence(visit, transitions, end, evidenced.get(visit.key, False))
             left[visit.key] = (position, end)
-            origins[visit.key] = origin
+            moved = any(
+                g.key == visit.key and visit.start <= g.at < end and g.movement_id != visit.entry_movement_id
+                for g in transitions
+            )
+            origins[visit.key] = None if moved else origin
             evidenced[visit.key] = evidence
             if evidence:
                 visit.wait_spans = wait_spans

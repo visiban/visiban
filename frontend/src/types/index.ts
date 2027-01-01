@@ -4138,7 +4138,8 @@ export interface FlowAgeDwell {
   sub_columns?: { sub_column_uid: string; is_wait: boolean; value_days: number; blocked_days: number }[];
   /**
    * The same time by the sub-column the record can name (#3719), null when it cannot. Sent only when
-   * `sub_columns` names a part by its position alone; totals come from `sub_columns` either way.
+   * `sub_columns` names a part by its position alone and that name differs from the recorded one;
+   * totals come from `sub_columns` either way.
    */
   time_by_sub_column?: { sub_column_uid: string | null; value_days: number; blocked_days: number }[];
 }

@@ -76,6 +76,30 @@ class CardSplitNameTests(_GatedBoard, TestCase):
         CardGateTransition.objects.filter(card=card).update(sub_column_uid="removeduid")
         self.assertEqual(self._named(self._entry(card)), [(self.subs[0].uid, 2.0), (None, 4.0)])
 
+    def _archive_and_restore(self, card, entered):
+        """Archived 2 days after ``entered`` and restored a day later."""
+        for kind, day in (("archived", 2), ("unarchived", 3)):
+            mv = self._move(card, self.build, self.build, entered + day * DAY)
+            CardMovement.objects.filter(pk=mv.pk).update(movement_type=kind)
+
+    def test_a_restored_card_keeps_the_name_its_entry_recorded(self):
+        card, entered = self._in_build("restored")
+        self._archive_and_restore(card, entered)
+        self._reorder()
+        self.assertEqual(self._named(self._entry(card)), [(self.subs[0].uid, 5.0)])
+
+    def test_a_restore_after_an_unnamed_gate_is_not_given_the_entry_name(self):
+        card, entered = self._in_build("gate then restore")
+        self._gate(card, 0, 1, entered + DAY)
+        self._archive_and_restore(card, entered)
+        self.assertEqual(self._named(self._entry(card)), [(self.subs[0].uid, 1.0), (None, 4.0)])
+
+    def test_a_gate_while_archived_drops_the_entry_name(self):
+        card, entered = self._in_build("gate while archived")
+        self._archive_and_restore(card, entered)
+        self._gate(card, 0, 1, entered + 2.5 * DAY)
+        self.assertEqual(self._named(self._entry(card)), [(self.subs[0].uid, 2.0), (None, 3.0)])
+
     def test_the_names_take_one_query_however_many_cards(self):
         self._in_build("one")
 
