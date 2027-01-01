@@ -550,6 +550,7 @@ Since 1.3 every error body is `{"detail": "...", "code": "..."}` (the `ImportErr
 | `404 Not Found` | `{"detail": "...", "code": "not_found"}` | `group_id` does not match a group that exists and is visible to the caller |
 | `429 Too Many Requests` | `{"detail": "...", "code": "throttled"}` | The `board_import` rate limit was exceeded. |
 | `429 Too Many Requests` | `{"detail": "...", "code": "import_busy"}` | Too many imports are [running at once](#post-apiv1boardsimport). Retry after `Retry-After`. |
+| `503 Service Unavailable` | `{"detail": "...", "code": "import_storage_unavailable"}` | *(Zip imports only)* The server could not hold the [archive's files](#import-with-files-since-13). Retry after `Retry-After` (60 seconds). |
 
 Limits and exceptions:
 
