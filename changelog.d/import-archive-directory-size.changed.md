@@ -1,0 +1,1 @@
+Importing a board export with files now checks the size of the zip's list of entries before opening it: at most 400 bytes per entry allowed by `IMPORT_ARCHIVE_MAX_ENTRIES` (2,000,000 bytes at the default), and never less than 64 KiB. An export made by Visiban is well within it.

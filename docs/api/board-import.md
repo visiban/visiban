@@ -127,7 +127,7 @@ A refusal returns `{"detail": "...", "code": "<code>"}`. `400` unless noted.
 | `code` | When |
 |---|---|
 | `archive_too_large` | The archive is over `IMPORT_ARCHIVE_MAX_BYTES` (ceiling 256 MiB). |
-| `archive_too_many_entries` | More entries than `IMPORT_ARCHIVE_MAX_ENTRIES` (ceiling 5,000). |
+| `archive_too_many_entries` | More entries than `IMPORT_ARCHIVE_MAX_ENTRIES` (ceiling 5,000), or a list of entries too large for that limit: over 400 bytes per allowed entry (2,000,000 bytes at 5,000), and never less than 64 KiB. |
 | `archive_file_too_large` | One file is over `MAX_UPLOAD_SIZE_BYTES`. |
 | `archive_uncompressed_too_large` | The members add up to more than 1 GiB uncompressed. |
 | `archive_compression_ratio` | A member is compressed more than 100:1. |
