@@ -378,7 +378,7 @@ These notes also apply when you upgrade straight from 1.2.0 or earlier to 1.2.2.
     Since 1.2.2 the browsable HTML view of API endpoints is gone. A request whose `Accept` header allows only `text/html` gets `406 Not Acceptable`, and `?format=api` gets `404 Not Found` (board export still returns CSV for it). A browser that opens an API URL sees JSON. A script that sends `Accept: text/html` should send `application/json` or `*/*`.
 
 !!! note "The bundled nginx checks credentials before it accepts a large body"
-    Since 1.2.2 the bundled nginx (Compose and Helm) asks the backend whether the caller is signed in before it accepts a body of 1 MB or more, or a chunked one, under `/api/`. Without a valid session or token the answer is `401`. Paths outside `/api/` accept at most 1 MB. Signed-in uploads and imports keep their size limits.
+    Since 1.2.2 the bundled nginx (Compose and Helm) asks the backend whether the caller is signed in before it accepts a body of 1 MB or more, or a chunked one, under `/api/`. Without a valid session or token the answer is `401`. Other paths accept at most 1 MB, except `/admin/`, which keeps its address restriction and its limit. Signed-in uploads and imports keep their size limits.
 
     - **Compose.** Re-run `./init-prod.sh` to render the new nginx config, then recreate `nginx`, as in the note above. Its temporary directory is now limited to a quarter of the host's RAM; Docker's default is half. Set `NGINX_TEMP_SIZE` in `.env` if you need more.
     - **Helm.** Nothing to do. The frontend pod's temporary volume now has a limit, `frontend.cacheSizeLimit` (default `4Gi`).

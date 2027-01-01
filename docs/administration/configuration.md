@@ -205,6 +205,7 @@ created:
 | Under `/api/`, not signed in | Just under 1 MB, with a declared length |
 | Under `/api/`, signed in with a session or a token | `35M` (Helm: derived, see [Import limits](#import-limits)) |
 | `/accounts/`, `/mcp`, `/media/`, `/ws/`, and `/static/` on Compose | `1M` |
+| `/admin/`, from an allowed address only | `35M` (Helm: derived) |
 
 **How it works:** for a body of 1 MB or more, or a chunked one, nginx first asks `GET /api/v1/auth/me/` with the caller's cookie or token. Smaller requests cost no extra call.
 
