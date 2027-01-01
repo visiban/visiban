@@ -40,7 +40,7 @@ One file per architecture decision, numbered in order: records 0001 to 0033 keep
 | [0032](0032-custom-field-is-required-deprecated.md) | Custom field `is_required` is deprecated, not enforced | Accepted | 2026-12-16 |
 | [0033](0033-connect-account-via-api.md) | Connect account starts through the API | Accepted | 2026-12-13 |
 | [0034](0034-full-event-cursor.md) | An event cursor on `/full/` closes the load-to-connect gap | Accepted | 2026-12-21 |
-| [0035](0035-object-storage-media-backend.md) | Object storage for attachments | Proposed | 2026-12-21 |
+| [0035](0035-object-storage-media-backend.md) | Object storage for attachments | Accepted | 2026-12-21 |
 | [0036](0036-container-base-images-ubi.md) | Container base images stay on Debian slim and Alpine, not Red Hat UBI | Accepted | 2026-12-21 |
 | [0037](0037-person-custom-field.md) | A person custom field type | Proposed | 2026-12-26 |
 | [0038](0038-attention-queue-ranking.md) | The attention queue uses the server's order and asks rarely | Proposed | 2026-12-27 |

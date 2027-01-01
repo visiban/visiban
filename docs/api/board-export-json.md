@@ -408,6 +408,7 @@ Export the board with its card files as a zip, streamed (`application/zip`, `Con
 | `404` | | No access to the board. |
 | `400` | `export_too_large` | The export is over the size or entry limit |
 | `429` | | `board_export_files` or `board_export` rate limit. |
+| `503` | `storage_unavailable` | The server keeps files in a bucket and [file storage is unavailable](index.md#file-storage-unavailable-503). Nothing is sent. |
 
 **Yes, but:**
 

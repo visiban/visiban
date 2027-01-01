@@ -1,6 +1,6 @@
 # Write, limit and outbound rules
 
-This page holds 8 rules of the [Security Invariants Registry](security-invariants.md): imports, card limits, storage budget, rich text, attachment downloads, outbound requests, TLS trust and mail settings.
+This page holds 9 rules of the [Security Invariants Registry](security-invariants.md): imports, card limits, storage budget, rich text, attachment downloads and file storage, outbound requests, TLS trust and mail settings.
 
 **Go deeper:** The registry lists every rule by name and says [how to read a rule](security-invariants.md#how-to-read-a-rule).
 
@@ -554,6 +554,7 @@ one of those secrets, may.
 | Surface | Entry point | Enforced via |
 |---|---|---|
 | Configuration | `visiban/settings.py` `OUTBOUND_TLS_EXTRA_CA_FILE` | Env var only; `tls_trust.validate_bundle` refuses a bad file at import |
+| Attachments in a bucket (`MEDIA_STORAGE=s3`) | `visiban/media_storage.py` `build_client` | `verify=tls_trust.combined_bundle_path()`, or the public roots when unset; always explicit, so `AWS_CA_BUNDLE` cannot replace them |
 | Webhook delivery and test sends | `visiban/egress.py` `guarded_post` | `tls_trust.client_context()`: a fresh context with certifi plus the extra roots, passed as `ssl_context`; the address pin, `server_hostname` and `assert_hostname` unchanged (Rule 15) |
 | OIDC and social sign-in (token, user info, JWKS) | `accounts/adapter.py` `SocialRegistrationAdapter.get_requests_session` | `tls_trust.requests_kwargs()`: a per-request `verify=` that wins over `REQUESTS_CA_BUNDLE` |
 | Git Lens provider fetches | `git_lens/providers.py` `_provider_get` | `tls_trust.requests_kwargs()` |
@@ -616,7 +617,7 @@ Why it is a rule: attachments are served from the application's own origin. The 
 
 | Surface | Entry point | Enforcement |
 |---|---|---|
-| Attachment download, both delivery modes | `boards/views/media.py` `ServeMediaView.get` | Type and disposition decided from the stored name; `content_disposition_header`; the `X-Accel-Redirect` path is percent-encoded |
+| Attachment download, every delivery mode (Django, X-Accel, S3) | `boards/views/media.py` `ServeMediaView.get` | Type and disposition decided from the stored name; `content_disposition_header`; the `X-Accel-Redirect` path is percent-encoded |
 | REST attachment upload | `boards/views/cards.py` `CardViewSet.attachments` (`POST`) | `_validate_upload_mime` and `_extension_type_error` |
 | Board import with files (archive) | `boards/views/import_export.py` | The type is `_type_for_filename`, the inverse of the upload's extension table, then `_validate_upload_mime`; a name with no allowed type is skipped |
 | Django admin | `boards/admin.py` `CardAttachmentAdmin` | Staff only; no upload check, so the download rule is what applies |
@@ -624,3 +625,25 @@ Why it is a rule: attachments are served from the application's own origin. The 
 | MCP | `mcp_server/tools.py` | No tool stores files today |
 
 Tests: `boards/tests/test_attachment_headers_3594.py`, `boards/tests/test_serve_media_access.py`.
+
+## Rule 34: Clients only ever receive `/media/` URLs for stored files
+
+*Since 1.3 (#1466).* Attachments can be kept in an S3-compatible bucket. Every byte still goes through `ServeMediaView`, which checks board access first. No response, redirect, broadcast or log line names the bucket, its endpoint, a key or a credential, and nothing presigns a URL.
+
+Why it is a rule: a presigned link works for whoever holds it until it expires, so removing someone from a board would no longer end their access. A bucket URL also skips the type and disposition of Rule 31.
+
+- The endpoint, bucket and credentials come only from `MEDIA_S3_*` environment variables. Making one an admin setting or an API field would let whoever controls it redirect every file, or make the server send requests to an address they choose.
+- Object names are random, so two uploads can never share one and a file name never reaches a bucket log.
+- A failure becomes `MediaStorageUnavailable` with a fixed message. botocore's own text holds the endpoint and bucket, so only the error class and the S3 code are logged.
+
+| Surface | Entry point | Enforcement |
+|---|---|---|
+| Attachment download | `boards/views/media.py` `ServeMediaView.get` | The access check runs first. With `MEDIA_STORAGE=s3` the view reads the whole object and sends it; names outside `attachments/` are `404` |
+| `url` in the attachment list, upload and edit answers | `boards/serializers.py` `CardAttachmentSerializer.get_url` | `S3MediaStorage.url` returns `MEDIA_URL` plus the name |
+| Django admin | `boards/admin.py` `CardAttachmentAdmin` | The file link is the same `S3MediaStorage.url` |
+| REST errors (upload, download, export and import with files) | `visiban/exceptions.py` `api_exception_handler` | `MediaStorageUnavailable` becomes a fixed `503` body |
+| Logs | `visiban/media_storage.py` `S3MediaStorage._translate` | Class and code only; `settings.LOGGING` silences `boto3`, `botocore`, `s3transfer` and `urllib3` |
+| `copy_media_to_object_storage`, `purge_orphaned_attachments` | `boards/management/commands/` | Print counts, and file names only at `--verbosity 2`; never the bucket or endpoint |
+| MCP | `mcp_server/tools.py` | No tool returns a file URL today |
+
+Tests: `boards/tests/test_media_object_storage_1466.py`, `boards/tests/test_media_s3_settings_1466.py`.
