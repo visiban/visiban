@@ -23,6 +23,7 @@ from dj_rest_auth.registration.views import (
     ResendEmailVerificationView as DjRestAuthResendEmailVerificationView,
 )
 from dj_rest_auth.registration.views import VerifyEmailView as DjRestAuthVerifyEmailView
+from drf_spectacular.contrib.rest_auth import RestAuthDetailSerializer
 from drf_spectacular.utils import (
     OpenApiParameter,
     OpenApiResponse,
@@ -32,6 +33,7 @@ from drf_spectacular.utils import (
 )
 from rest_framework import serializers
 from dj_rest_auth.views import LoginView as DjRestAuthLoginView
+from dj_rest_auth.views import LogoutView as DjRestAuthLogoutView
 from dj_rest_auth.views import PasswordResetView as DjRestAuthPasswordResetView
 from dj_rest_auth.views import PasswordResetConfirmView as DjRestAuthPasswordResetConfirmView
 from dj_rest_auth.views import PasswordChangeView as DjRestAuthPasswordChangeView
@@ -324,6 +326,44 @@ class ThrottledLoginView(SessionStartOriginMixin, DjRestAuthLoginView):
             if locked.password != user.password or not locked.is_active:
                 raise refused
             super().login()
+
+
+LOGOUT_ACCESS_TOKEN_MESSAGE = (
+    "An access token can't sign out. To stop using it, revoke it under Settings > Access tokens."
+)
+
+
+class LogoutView(DjRestAuthLogoutView):
+    """``POST /auth/logout/``: end the session and delete the login token.
+
+    AllowAny, like the stock view: it acts only on the caller's own sign-in and
+    has nothing to end without one. A personal access token is not a sign-in,
+    so a request made with one is refused before anything is deleted, whatever
+    its scopes. It is revoked on its own route instead.
+    """
+
+    def logout(self, request):
+        # ``request.auth`` is the credential that was accepted: None for a
+        # session or no credential, a ``Token`` for the login token.
+        if isinstance(request.auth, PersonalAccessToken):
+            raise PermissionDenied(LOGOUT_ACCESS_TOKEN_MESSAGE)
+        return super().logout(request)
+
+    # drf-spectacular describes the stock class by exact identity, so the same
+    # description is repeated here.
+    @extend_schema(exclude=True)
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
+
+    @extend_schema(
+        request=None,
+        responses={
+            200: RestAuthDetailSerializer,
+            403: OpenApiResponse(description="The request was made with a personal access token."),
+        },
+    )
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
 
 
 class VerifyEmailThrottle(AnonRateThrottle):

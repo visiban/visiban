@@ -41,7 +41,8 @@ write the same data over MCP, a socket, an invite link or an import.
 - Each permission class delegates to its shared gate (`visiban.authorization.PENDING_PASSWORD_CHANGE`, `PENDING_USERNAME_CHANGE`).
 - Documented exceptions declare their own `permission_classes` so a forced-change user can reach them: `CurrentUserView`, `ChangePasswordView`, `ChooseUsernameView`, `/auth/user/` and `/auth/password/change/` (`visiban/urls.py`).
 - Every `/api/v1/auth/` route is registered explicitly and anchored in `visiban/urls.py`, matching both slash forms.
-- So each resolves to an explicitly chosen view: the project's override, or a deliberately kept stock view (logout).
+- So each resolves to the project's own view, never a stock dj-rest-auth one.
+- Logout (`accounts/views.py` `LogoutView`) is open to anyone and ends the caller's own session and login token. It refuses a personal access token with `403` and deletes nothing, whatever the token's scopes (`accounts/tests/test_logout_credentials.py`).
 - dj-rest-auth's urlconfs aren't included (`accounts/tests/test_auth_routes.py`).
 - The OpenAPI schema views (`visiban/urls.py`) declare `IsAuthenticated, TokenHasScope`.
 - `boards/views/boards.py` `BoardViewSet` and `accounts/views.py` `WSTicketView` declare an explicit list that includes both gates.
