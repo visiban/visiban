@@ -14,10 +14,14 @@ opt back in with ``@override_settings(PASSWORD_HASHERS=[...])`` -- see
 ``docs/development/testing.md``.
 
 #2490 adds the ``migrations`` marker guard and the pg_trgm pre_migrate receiver
-below the hasher hook.
+below the hasher hook. Last is the VACUUM after each ``slow`` test class.
 """
 
 import pytest
+from pytest_django.plugin import blocking_manager_key
+
+# The database name before pytest-django swaps in the test database's.
+_configured_db_name = pytest.StashKey[str]()
 
 # Test-only hasher: never reachable from a production settings module.
 # PBKDF2 stays second so a fixture carrying a real production hash still verifies
@@ -150,7 +154,34 @@ def _create_pg_extensions(sender, using="default", **kwargs):
 def pytest_sessionstart(session):
     # A separate hook from the hasher's pytest_configure above (one name per
     # module); runs before any fixture builds the test DB.
+    from django.conf import settings
+
+    session.config.stash[_configured_db_name] = str(settings.DATABASES["default"]["NAME"])
     if session.config.getoption("nomigrations", default=False):
         from django.db.models.signals import pre_migrate
 
         pre_migrate.connect(_create_pg_extensions, dispatch_uid="visiban_2490_pg_extensions")
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_teardown(item, nextitem):
+    """VACUUM after a class that ran ``slow`` tests; see ``vacuum_dead_tables``.
+
+    A hook, and after the ``yield``, because by then the class teardown has
+    rolled back ``setUpTestData`` and no transaction is open. A class fixture
+    would have no such ordering against ``TestCase``'s own class teardown.
+    """
+    result = yield
+    from boards.tests.suite_isolation import is_slow_class_boundary, vacuum_dead_tables
+
+    if is_slow_class_boundary(item, nextitem):
+        from django.db import connection
+
+        # An unchanged name means no test database was set up, and the
+        # connection still points at the configured one: leave it alone.
+        # No recorded name means pytest_sessionstart did not run: skip.
+        configured = item.config.stash.get(_configured_db_name, None)
+        if configured is not None and str(connection.settings_dict["NAME"]) != configured:
+            with item.config.stash[blocking_manager_key].unblock():
+                vacuum_dead_tables()
+    return result
