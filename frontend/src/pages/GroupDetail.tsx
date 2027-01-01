@@ -67,7 +67,7 @@ import { useShellNavData } from "../contexts/ShellNavContext";
 import { useDropUnreadableBoard } from "../hooks/useDropUnreadableBoard";
 import { useDropUnreadableGroup } from "../hooks/useDropUnreadableGroup";
 import GroupAccessTab from "../components/Group/Access/GroupAccessTab";
-import { roleChangeErrorText } from "../components/Group/Access/accessRoles";
+import { effectiveGroupRole, roleChangeErrorText } from "../components/Group/Access/accessRoles";
 import { useAccessMembers } from "../components/Group/Access/useAccessMembers";
 import { canDeleteBoard } from "../utils/canDeleteBoard";
 import { colorChipStyle } from "../utils/colorContrast";
@@ -1401,14 +1401,18 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   // #3471: a picked owner who has since left or is no longer an admin counts as not picked.
   const newOwnerId = adminMembers.some((m) => m.user.id === transferNewOwnerId) ? transferNewOwnerId : "";
 
+  // The role in effect, as the server checks it: an admin of a parent group is
+  // an admin here, whatever lower role their own row stores.
+  const ownRow = members.find((m) => m.user.id === user.id);
   const isAdmin = user.is_site_admin ||
     group?.owner.id === user.id ||
-    members.find((m) => m.user.id === user.id)?.role === "admin";
+    group?.current_user_role === "admin" || group?.current_user_role === "site_admin" ||
+    (ownRow !== undefined && effectiveGroupRole(ownRow) === "admin");
 
   // Creating or importing a board here is board placement, which the server
   // allows only for a group admin of this group or an ancestor (or a user with
-  // access to all content). Follow its answer rather than isAdmin, which looks
-  // only at this group's direct roles (#1692).
+  // access to all content). Follow its answer rather than isAdmin, which a site
+  // admin without that access also gets (#1692).
   const canPlaceBoards = group?.can_place_boards === true;
 
   // #2324 — `?import=1` (the empty board's Import cards) opens the import dialog
@@ -2003,7 +2007,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               <Avatar user={m.user} size="sm" />
               <span className="min-w-[8ch] flex-1 break-words text-sm text-fg">{memberName(m)}</span>
               <span className="shrink-0 text-xs bg-surface-hover text-fg-secondary px-1.5 py-0.5 rounded whitespace-nowrap capitalize">
-                {m.user.id === group.owner.id ? "Owner" : m.role}
+                {m.user.id === group.owner.id ? "Owner" : effectiveGroupRole(m)}
               </span>
               {m.is_inherited && m.inherited_from && (
                 <span className="min-w-0 break-words text-xs bg-surface-hover text-fg-secondary px-1.5 py-0.5 rounded">↑ {m.inherited_from}</span>
@@ -2049,6 +2053,10 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                     {!m.is_inherited && m.has_all_content_access === true && GROUP_ROLES.includes(m.role) && (
                       <p className="text-xs text-fg-secondary">{groupRoleNote(m.role)}</p>
                     )}
+                    {/* The picker holds the role stored here; say so when a parent group gives a higher one. */}
+                    {canManage && m.has_all_content_access !== true && effectiveGroupRole(m) !== m.role && (
+                      <p className="text-xs text-fg-secondary">Role in effect: <span className="capitalize">{effectiveGroupRole(m)}</span></p>
+                    )}
                     {isLocked && <p className="text-xs text-fg-secondary">{LOCKED_MEMBERSHIP_NOTE}</p>}
                   </div>
                 </div>
@@ -2057,7 +2065,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                     {m.has_all_content_access === true ? (
                       <GroupFullAccessChip userId={m.user.id} role={m.role} describeRole />
                     ) : (
-                      <span className="text-xs text-fg-secondary capitalize">{m.role}</span>
+                      <span className="text-xs text-fg-secondary capitalize">{effectiveGroupRole(m)}</span>
                     )}
                     <span className="min-w-0 break-words text-xs bg-surface-hover text-fg-secondary px-1.5 py-0.5 rounded">↑ {m.inherited_from}</span>
                   </div>
@@ -2106,7 +2114,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                     {m.has_all_content_access === true ? (
                       <GroupFullAccessChip userId={m.user.id} role={m.role} />
                     ) : (
-                      <p className="text-fg-secondary text-xs capitalize" title={isLocked ? LOCKED_MEMBERSHIP_NOTE : undefined}>{m.role}</p>
+                      <p className="text-fg-secondary text-xs capitalize" title={isLocked ? LOCKED_MEMBERSHIP_NOTE : undefined}>{effectiveGroupRole(m)}</p>
                     )}
                     {m.user.id === group.owner.id && (
                       <span className="text-xs bg-surface-hover text-fg-secondary px-1.5 py-0.5 rounded whitespace-nowrap">Owner</span>
