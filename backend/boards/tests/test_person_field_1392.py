@@ -366,6 +366,18 @@ class PersonFieldEventTests(PersonFieldBase):
             self.full(self.admin)["swimlanes"][0]["custom_field_values"],
             [{"field_definition": self.lane_field.pk, "value": str(self.viewer.pk)}])
 
+    def test_the_feed_drops_a_person_stored_before_the_field_became_admin_only(self):
+        # The stored row still holds the value, so only the read-time filter can drop it.
+        self.payloads(lambda: self.set(self.lane_url, self.lane_field, self.viewer.pk))
+        event = BoardEvent.objects.get(board_id=self.board.pk, event="swimlane.updated")
+        self.assertEqual(event.data["custom_field_values"],
+                         [{"field_definition": self.lane_field.pk, "value": str(self.viewer.pk)}])
+        SwimlaneCustomFieldDefinition.objects.filter(pk=self.lane_field.pk).update(is_admin_only=True)
+        feed = self.api(self.member).get(f"/api/v1/boards/{self.board.pk}/events/?since=0")
+        self.assertEqual(feed.status_code, 200)
+        self.assertIn("swimlane.updated", json.dumps(feed.json()))
+        self.assertNotIn(f'"value": "{self.viewer.pk}"', json.dumps(feed.json()))
+
     def test_the_public_share_page_carries_no_person(self):
         for url, field in self.targets():
             self.assertEqual(self.set(url, field, self.viewer.pk).status_code, 200)

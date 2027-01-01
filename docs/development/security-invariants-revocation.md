@@ -70,7 +70,7 @@ re-checks.
 - The functions are `administered_boards` and `bulk_assign` (#3033), and `BoardNeedsReassignmentView` (#3203, experimental).
 - Scope is the boards where `get_board_roles` resolves the caller's current role to admin or site admin, re-read on every request.
 - A `board` filter (or the cue's board path) outside access is a 404 and a non-admin board a 403, and neither carries a card id or reason.
-- The cue's card ids and reasons reach board admins only (owner ruling 2026-12-16: a per-card flag tells its reader that a teammate lost access or had it reduced). Deactivation is the exception since 1.3: every board reader gets `is_active` on member rows (#1392).
+- The cue's card ids and reasons reach board admins only (owner ruling 2026-12-16: a per-card flag tells its reader that a teammate lost access or was deactivated). Since 1.3 every board reader can see deactivation from `is_active` on member rows (#1392); the flag itself, and lost or reduced access, stay admin-only.
 - So they are served only from `GET /api/v1/boards/<id>/needs-reassignment/` and never from `CardSerializer`, `/full/`, broadcasts, the change feed, MCP `_serialize_card`, export or webhooks.
 - Bulk assign re-reads the caller's role and everyone's access once per board, after the board and card locks are held.
 - It compares each card's flagged assignee under its lock (`_assign_on_board`).
