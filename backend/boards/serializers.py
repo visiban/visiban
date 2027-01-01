@@ -2710,6 +2710,43 @@ class CustomFieldDefinitionSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class EntryRequirementWarningSerializer(serializers.Serializer):
+    """One entry requirement a field change touches, or that no card can meet (#3675).
+
+    Schema only: the rows are built by ``boards.services.entry_requirements``.
+    """
+
+    requirement_uid = serializers.CharField(read_only=True)
+    column_uid = serializers.CharField(read_only=True)
+    column_name = serializers.CharField(read_only=True)
+    operator = serializers.ChoiceField(choices=ColumnEntryRequirement.Operator.choices, read_only=True)
+    field_uid = serializers.CharField(read_only=True, allow_null=True)
+    field_name = serializers.CharField(read_only=True, allow_null=True)
+    field_set_name = serializers.CharField(read_only=True, allow_null=True)
+    operand = serializers.CharField(read_only=True, allow_null=True)
+    entry_enforcement = serializers.ChoiceField(
+        choices=Column.EntryEnforcement.choices, read_only=True, allow_null=True,
+        help_text="The column's mode. Null means its requirements are off.",
+    )
+    problem = serializers.ChoiceField(
+        choices=["field_type", "too_few_choices", "no_done_choice"], read_only=True, allow_null=True,
+        help_text="Why no card can meet the requirement, or null when one still can.",
+    )
+
+
+class CustomFieldDefinitionSavedSerializer(CustomFieldDefinitionSerializer):
+    """The update response: the definition plus its impossible requirements (#3675).
+
+    Schema only. The key stays off ``CustomFieldDefinitionSerializer``, which
+    also renders the board read and the socket events.
+    """
+
+    entry_requirement_warnings = EntryRequirementWarningSerializer(many=True, read_only=True)
+
+    class Meta(CustomFieldDefinitionSerializer.Meta):
+        fields = [*CustomFieldDefinitionSerializer.Meta.fields, "entry_requirement_warnings"]
+
+
 class ChoiceUsageSerializer(serializers.Serializer):
     """How many cards hold one choice of a dropdown field (#3489)."""
 

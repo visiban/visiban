@@ -615,6 +615,19 @@ export interface AffectedEntryRequirement {
   field_set_name?: string | null;
 }
 
+/** Why no card can meet an entry requirement (#3675): the field's type, too few choices, or no choice that counts as done. */
+export type EntryRequirementProblem = "field_type" | "too_few_choices" | "no_done_choice";
+
+/** One entry requirement a field change touches, or that no card can meet (#3675). In a field's
+ *  `?dry_run=true` `affected_requirements` and in `entry_requirement_warnings` on a saved field or column. */
+export interface EntryRequirementWarning extends AffectedEntryRequirement {
+  operand: string | null;
+  /** The column's mode; null when its requirements are off. */
+  entry_enforcement: EntryEnforcement | null;
+  /** Null when a card can still meet it. */
+  problem: EntryRequirementProblem | null;
+}
+
 /** One sub-column of a gated stage (#1102). */
 export interface SubColumn {
   id: number;

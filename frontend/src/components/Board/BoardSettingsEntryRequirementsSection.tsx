@@ -22,6 +22,7 @@ import {
   DISCARD_ESCAPE_PRIORITY, ENTRY_MODE_LABEL, SAVE_CONFIRM_ESCAPE_PRIORITY, ENTRY_REQUIREMENTS_CAP, MARKER, MODE_HELP, NEEDS_OPERAND, NUMBER_COMPARISONS,
   OPERATOR_LABEL, laneSuffix, operatorsFor, sameDraft, saveErrorMessage, seed, toWrite, validateDraft, type Draft, type Row,
 } from "../../utils/entryRequirementsEditor";
+import { conditionWarning } from "../../utils/fieldRequirementImpact";
 import { EntryModeGlyph, WarningIcon, BlockedIcon, CheckIcon, LockIcon } from "../Common/StatusIcons";
 
 interface Props {
@@ -378,6 +379,7 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
               const field = r.kind === "field" ? fieldByUid.get(r.uid) : undefined;
               const ops = r.kind === "set" ? (["set_complete"] as EntryRequirementOperator[]) : field ? operatorsFor(field) : [];
               const invalid = error?.index === i;
+              const cannotMeet = field ? conditionWarning(r, field) : null;
               const lanes = mixed && r.uid ? rowLanes(r.kind, r.uid) : null;
               return (
                 <li key={r.key} className="flex flex-wrap items-center gap-2">
@@ -446,7 +448,7 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
                     const suffix = unitField?.number_suffix ?? "";
                     const prefixId = `${idBase}-prefix-${r.key}`;
                     const suffixId = `${idBase}-suffix-${r.key}`;
-                    const describedBy = [invalid ? statusId : "", prefix ? prefixId : "", suffix ? suffixId : ""].filter(Boolean).join(" ");
+                    const describedBy = [invalid ? statusId : "", cannotMeet ? `${idBase}-cannot-${r.key}` : "", prefix ? prefixId : "", suffix ? suffixId : ""].filter(Boolean).join(" ");
                     return (
                       <span className="inline-flex items-center gap-1">
                         {prefix && <span id={prefixId} data-testid="entry-operand-prefix" className="text-sm text-fg-secondary">{prefix}</span>}
@@ -474,6 +476,8 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
                     <span aria-hidden="true">×</span>
                   </button>
                   <p role="alert" className={(pasteError?.key === r.key) ? "basis-full min-w-0 ml-10 text-xs text-danger" : "sr-only"}>{(pasteError?.key === r.key) ? pasteError.message : null}</p>
+                  {/* #3675: saved or not, a condition the field can't satisfy is flagged, never changed for the admin. */}
+                  {cannotMeet && <p id={`${idBase}-cannot-${r.key}`} className="basis-full ml-10 text-xs text-warning-on-tint"><WarningIcon size={12} className="mr-1" />{cannotMeet}</p>}
                   {field?.is_dimension && r.operator === "satisfied" && (
                     <p className="basis-full ml-10 text-xs text-fg-tertiary">Not applicable in a swimlane counts as done.</p>
                   )}

@@ -439,7 +439,9 @@ class ColumnViewSet(viewsets.ModelViewSet):
             "list becomes the column's whole list (at most 10), in order. "
             "`entry_enforcement` (`warn`, `block`, `hard` or null) is optional: "
             "a column's first requirements start in `warn`, and null keeps the "
-            "rows but stops evaluating them. Emits `column.updated`."
+            "rows but stops evaluating them. Emits `column.updated`. The response "
+            "adds `entry_requirement_warnings`: the saved requirements no card can "
+            "meet, such as more choices than the field has."
         ),
         request=inline_serializer(
             name="ColumnEntryRequirementsWrite",
@@ -507,7 +509,9 @@ class ColumnViewSet(viewsets.ModelViewSet):
                 board.id, _broadcast.EVT_COLUMN_UPDATED, {**column_data, "remapped": []},
                 actor_id=request.user.id,
             )
-        return Response(column_data)
+            # Flagged, never refused (#3675): the response only, not the event.
+            warnings = entry_services.impossible_requirements(column=column)
+        return Response({**column_data, "entry_requirement_warnings": warnings})
 
     @extend_schema(
         summary="Preview how many cards an entry-requirements save would hold back",

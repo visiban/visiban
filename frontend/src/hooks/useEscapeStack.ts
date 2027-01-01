@@ -75,6 +75,7 @@ function dispatch(e: KeyboardEvent): void {
  *   40.67 — Board Settings "Reset to the board order?" confirm (SwimlaneFieldOrderTarget, #1456): cancels it; consumes Escape while saving
  *   40.66 — Board Settings entry-requirements "Save and block entry?" confirm (SAVE_CONFIRM_ESCAPE_PRIORITY, #2649): cancels it, else false
  *   40.65 — Board Settings entry-requirements discard prompt (BoardSettingsEntryRequirementsSection, #1923): cancels the prompt, else false
+ *   40.64 — Board Settings Card fields "Save field" confirm for entry requirements (FIELD_SAVE_CONFIRM_ESCAPE_PRIORITY, #3675): cancels it, else false; consumes Escape while saving
  *   40.63 — Board Settings stale-threshold close prompt (BoardSettingsModal, #3056): cancels the prompt, else false; below the entry-requirements prompt (40.65), which can be open with it
  *   40.6 — Board Settings column-policy discard prompt (BoardSettingsPoliciesSection, #2156): cancels the prompt, else false
  *   40.5 — Board Settings Danger Zone delete confirmation (BoardSettingsModal, #2034): swallowed while the request runs, clears a typed name, else false
