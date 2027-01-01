@@ -185,6 +185,7 @@ A person field names one person on the board, such as an account executive or a 
 - **Where it shows:** as text, for example `AE: Priya Shah`, on the card face, the swimlane band and the hover peek. The card panel and the picker also show the person's avatar.
 - **Former member:** if the person leaves the board or their account is deactivated, the field reads **Former member**. The value is kept, so the name comes back if their access does. It still counts as filled.
 - **History:** changes read like `AE: Priya Shah → Former member`.
+- **Filtering and search:** see [Filtering by a person](#filtering-by-a-person). Card search and the Filter panel's field search match the shown name, never a user id. Lane [sorting](swimlane-sorting.md) is by name, A → Z or Z → A.
 
 ### Choice colors
 
@@ -216,6 +217,7 @@ The filter bar shows a control for each **pinned** field; **+ Custom fields** ad
 | Checkbox | Multi-select of Yes / No |
 | URL | Substring match on the full address; the text [operators](#filter-operators) |
 | Multi-select | Multi-select list of choices; [operators](#filter-operators) in the Filter panel |
+| Person | Multi-select of **Me** and people; [operators](#filter-operators) in the Filter panel |
 | Check | [Filter by a check](dimension-fields.md#dimension-filters) |
 
 - **Matching:** a never-checked checkbox counts as **No**. A multi-select matches **any** checked choice, whole values only (`web` never matches `webhooks`).
@@ -235,6 +237,7 @@ In the [Filter panel](filtering.md#filter-panel), each field row except checkbox
 | Text, URL | **contains**, **is exactly**, **starts with**, **is empty**, **has a value** | `Owner: is "Bob"`, `Site: starts with "https://"` |
 | Dropdown | **is any of**, **is none of**, **is empty**, **has a value** | `Tier: not Gold, Silver` |
 | Multi-select | **has any of**, **has all of**, **has none of**, **is empty**, **has a value** | `Tags: all of web, api`, `Tags: none of web` |
+| Person | **is any of**, **is none of**, **is empty**, **has a value** | `AE: Me, Ana Li`, `AE: not Former member` |
 
 - **Date ranges:** **before** and **after** exclude the picked day; **between** includes both, and either may be blank. A start after the end warns and matches nothing.
 - **In a period:** **overdue** (before today), **today**, **next 7 days** (today and six more, the same window as **Due this week**) or **last 30 days** (today and the 29 before), in the instance time zone. **overdue** includes cards in done columns, unlike the built-in Due date **Overdue**.
@@ -243,6 +246,14 @@ In the [Filter panel](filtering.md#filter-panel), each field row except checkbox
 - **Switching operators** keeps what you typed where it fits.
 - **Filter bar:** its control sets the plain operator; with another in use it is read-only there (change it in the Filter panel, click it to open its editor, or remove its chip).
 - **Saved filters** keep the operator. A release before 1.3 ignores it and filters nothing on that field.
+
+### Filtering by a person
+
+The list holds **Me**, then the board's people by name, then **Former member** when a loaded value names someone who is no longer on the board (1.3+).
+
+- **Me** means whoever is looking. A saved filter or shared link that uses it shows each person their own cards.
+- **Former member** matches every value that names no active board person.
+- **Lanes:** [lane filters](lane-filters.md#lane-filters) offer the same list for swimlane person fields. **is Me** there shows only your lanes.
 
 ### Number filter operators
 
