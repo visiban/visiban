@@ -443,6 +443,14 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
     it('says why when the only other admins are inherited', async () => {
       const panel = await openPanel([row(admin, 'admin'), inherited(owner)])
       expect(within(panel).getByText('No one can receive ownership yet. Make another direct member of this group an admin first.')).toBeInTheDocument()
+      // Nothing to confirm: no input and no label pointing at nothing, only Close.
+      expect(within(panel).queryByRole('textbox')).not.toBeInTheDocument()
+      expect(within(panel).queryByText('New owner')).not.toBeInTheDocument()
+      expect(within(panel).getAllByRole('button').map((b) => b.textContent)).toEqual(['Close'])
+      fireEvent.click(within(panel).getByRole('button', { name: 'Close' }))
+      expect(screen.queryByRole('group', { name: 'Transfer ownership details' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Transfer ownership' })).toHaveFocus()
+      expect(screen.getByRole('button', { name: 'Transfer ownership' })).toHaveAccessibleDescription(/^The new owner must already/)
       expect(within(panel).queryByRole('combobox')).not.toBeInTheDocument()
     })
   })

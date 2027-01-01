@@ -10,5 +10,5 @@
  */
 export const EXPORT_FORMAT_HELP: Record<"json" | "csv", string> = {
   json: "Full history: movements, activity log, assignees, and deleted-card history",
-  csv: "Card data and movement history, without deleted cards'. Importing a CSV does not restore movement history, the done column, limits, sub-columns, blocks or column order. Use JSON for a full copy",
+  csv: "Card data and movement history, but no history for deleted cards. Importing a CSV does not restore movement history, the done column, limits, sub-columns, blocked status or column order. Use JSON for a full copy.",
 };

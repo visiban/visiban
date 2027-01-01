@@ -48,6 +48,15 @@ for (const width of [1600, 320]) {
     await page.getByRole('button', { name: 'Delete field' }).click()
     const del = page.getByRole('dialog', { name: 'Delete field?' })
     await expect(del.getByText(`the entry requirement that uses it on ${name}.`)).toBeVisible()
+    // A landscape phone (568x320): the dialog fits, the buttons stay on screen and the text scrolls.
+    await page.setViewportSize({ width: 568, height: 320 })
+    const fit = (await del.boundingBox())!
+    expect(fit.y).toBeGreaterThanOrEqual(0)
+    expect(fit.y + fit.height).toBeLessThanOrEqual(320)
+    await expect(del.getByRole('button', { name: 'Cancel' })).toBeInViewport({ ratio: 1 })
+    await expect(del.getByRole('button', { name: 'Delete', exact: true })).toBeInViewport({ ratio: 1 })
+    expect(await del.getByTestId('delete-field-body').evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+    await page.setViewportSize({ width, height: 900 })
     await del.getByRole('button', { name: 'Cancel' }).click()
 
     await page.getByRole('button', { name: 'Remove choice APAC' }).click()

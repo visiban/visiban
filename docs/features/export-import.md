@@ -13,7 +13,7 @@ Choose **Export board** in the board header's **Board actions ⋮** menu (or pre
 - **JSON** (recommended) — full board structure including columns, swimlanes, labels, and cards with comments, checklists, assignee, movement history (the card's Comments and history tab), and activity log. Use JSON for backups, migrations, and any situation where full card history must be preserved.
 - **CSV** — one row per card with columns for ID, title, description, column, swimlane, priority, assignee, labels, due date, weight, dates, and movement history. Since 1.3 the column **Sub-column** names the [sub-column](sub-columns.md) a card is in (empty for a column without any), the column **References** lists the card's references as `title <url>`, separated by `; `, and the last column, **Archived**, is `true` for an archived card.
     - CSV import reads **Archived**, so archived cards stay archived. It ignores **Sub-column** and **References**.
-    - Importing a CSV does not restore the done column, limits, sub-columns, blocks or column order. Use JSON for a full copy.
+    - Importing a CSV does not restore the done column, limits, sub-columns, blocked status or column order. Use JSON for a full copy.
     - CSV import creates no references. CSV import also restores no movement history or activity log.
     - Use CSV when you need the data in a spreadsheet.
 - **Include files (zip)** <span class="vb-version" title="Added in 1.3">1.3+</span> — the JSON export plus every attachment file, as one `.zip`. Tick **Include files (zip)** in the export dialog, which shows how many files and how much data that is.

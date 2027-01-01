@@ -880,7 +880,10 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
       )}
 
       {deleteTarget && (
-        <ModalWrapper open onClose={() => { setDeleteTarget(null); setDeleteInput(""); }} title="Delete field?" maxWidth="max-w-sm" restoreFocusTo={deleteFocusFallback}>
+        <ModalWrapper open onClose={() => { setDeleteTarget(null); setDeleteInput(""); }} title="Delete field?" maxWidth="max-w-sm" restoreFocusTo={deleteFocusFallback} noPadding
+          // A landscape phone is shorter than the dialog: cap the panel, scroll the body, pin the buttons (#3460).
+          panelClassName="max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]">
+          <div className="px-6 pt-0.5 pb-4 relative min-h-0 overflow-y-auto" data-testid="delete-field-body">
           <p className="text-fg-tertiary text-sm mb-1 break-words">
             <span className="text-fg font-medium">{deleteTarget.name}</span> will be permanently deleted.
           </p>
@@ -892,7 +895,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
           </p>
           {deleteImpact && <p id="delete-field-requirements" className="text-danger text-sm mb-1 break-words">{deleteImpact}</p>}
           <p className="text-fg-muted text-sm mb-5">This cannot be undone.</p>
-          <div className="mb-5">
+          <div>
             <label htmlFor="delete-field-confirm-input" className="block text-xs text-fg-muted mb-1 break-words">
               Type <span className="text-fg-secondary font-mono">{deleteTarget.name}</span> to confirm deletion.
             </label>
@@ -910,7 +913,8 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
               className="w-full bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-danger-emphasis focus:border-transparent placeholder-fg-muted"
             />
           </div>
-          <div className="flex items-center justify-end gap-3">
+          </div>
+          <div className="flex items-center justify-end gap-3 px-6 pt-1 pb-6">
             <button
               onClick={() => { setDeleteTarget(null); setDeleteInput(""); }}
               className="text-fg-secondary hover:text-fg hover:bg-surface-hover px-3 py-1.5 rounded text-sm focus:outline-none focus:ring-2 focus:ring-primary-emphasis"

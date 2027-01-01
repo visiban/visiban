@@ -62,7 +62,7 @@ describe("fieldRequirementImpact", () => {
   it("separates impossible requirements from the ones that only use the field", () => {
     const before = field({});
     expect(saveFieldImpact(columns, "f1", before, { ...before, choices: ["a"] }, true)).toBe(
-      "No card can be filled in to meet the entry requirement on Proposal (needs at least 3 choices, and the field will have 1). Change it in Rules & limits, or cards will keep missing it. Entry requirements on Commit (off) also use this field and stay as they are.");
+      "No card can meet the entry requirement on Proposal (needs at least 3 choices, and the field will have 1). Change it in Rules & limits. Entry requirements on Commit (off) also use this field and stay as they are.");
     expect(saveFieldImpact(columns, "f1", before, before, false)).toBeNull();
     // Already impossible, and this edit is not what broke it.
     const broken = { ...before, choices: ["a"] };
@@ -74,6 +74,14 @@ describe("fieldRequirementImpact", () => {
     const done = field({ field_type: "dropdown", is_dimension: true, choices: ["Done"], choice_resolutions: { Done: "satisfied" } });
     expect(saveFieldImpact(check, "f1", done, { ...done, choice_resolutions: {} }, false))
       .toContain("Proposal (needs this check to be done, and no choice will count as done)");
+  });
+
+  it("claims no effect on cards when every affected column has requirements off", () => {
+    const off = [col(3, "Commit", null, [req({ uid: "r3", field_uid: "f1", operator: "min_count", operand: "3" })])];
+    expect(deleteFieldImpact(off, { uid: "f1" })).toBe("This also removes the entry requirement that uses it on Commit (off).");
+    const before = field({});
+    expect(saveFieldImpact(off, "f1", before, { ...before, choices: ["a"] }, true)).toBe(
+      "The entry requirement on Commit (off) (needs at least 3 choices, and the field will have 1) can no longer be met. Change it in Rules & limits.");
   });
 
   it("words the note under a condition", () => {
@@ -120,7 +128,7 @@ describe("Card fields tab", () => {
     await user.click(screen.getByRole("button", { name: "Remove choice b" }));
     for (const leave of [() => user.click(within(confirm()!).getByRole("button", { name: "Cancel" })), () => user.keyboard("{Escape}")]) {
       await user.click(screen.getByRole("button", { name: "Save field" }));
-      expect(confirm()).toHaveAccessibleDescription(/^Save Tags\? No card can be filled in to meet the entry requirement on Proposal \(needs at least 3 choices, and the field will have 2\)/);
+      expect(confirm()).toHaveAccessibleDescription(/^Save Tags\? No card can meet the entry requirement on Proposal \(needs at least 3 choices, and the field will have 2\)/);
       expect(within(confirm()!).getByRole("button", { name: "Cancel" })).toHaveFocus();
       await leave();
       expect(confirm()).not.toBeInTheDocument();

@@ -2273,10 +2273,12 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
       {sectionHead("Danger zone", "These actions are permanent and cannot be undone.")}
       <section aria-label="Danger zone actions" className="border border-danger/40 rounded-[10px] p-[18px] bg-surface">
         <div className="flex flex-wrap gap-3">
+          {/* The hint is long: without a width it stretches the button and pushes Delete group to its own line. */}
           {group.owner.id === user.id && (
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col items-start gap-1 max-w-xs">
               <Button
                 variant="danger-outline"
+                aria-describedby="group-transfer-requirement"
                 buttonRef={transferTriggerRef}
                 aria-expanded={showTransfer}
                 aria-controls="group-transfer-panel"
@@ -2284,7 +2286,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               >
                 Transfer ownership
               </Button>
-              <p className="text-xs text-fg-secondary">The new owner must already be an active admin added to this group directly. Admin access inherited from a parent group doesn&rsquo;t count.</p>
+              <p id="group-transfer-requirement" className="text-xs text-fg-secondary">The new owner must already be an active admin added to this group directly. Admin access inherited from a parent group doesn&rsquo;t count.</p>
             </div>
           )}
           {userCanDeleteGroup && (
@@ -2298,63 +2300,72 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
         </div>
         {showTransfer && group.owner.id === user.id && (
           <div id="group-transfer-panel" role="group" aria-label="Transfer ownership details" className="mt-4 flex flex-col gap-4 max-w-md rounded-[10px] border border-danger/40 bg-danger/10 p-3">
-            <p className="text-sm text-fg break-words">
-              Transfer ownership of <span className="font-medium">{group.name}</span> to another admin.
-              You will remain as an admin after the transfer.
-            </p>
-            <div>
-              <label htmlFor="group-transfer-owner" className="text-sm font-medium text-fg-secondary block mb-1">New owner</label>
-              {adminMembers.length === 0 ? (
+            {adminMembers.length === 0 ? (
+              // No eligible admin: nothing to confirm, so no dead input or a label pointing at nothing.
+              // Members are loaded here: the page renders only after the first load.
+              <>
                 <p className="text-fg-secondary text-sm">No one can receive ownership yet. Make another direct member of this group an admin first.</p>
-              ) : (
-                <SelectDropdown
-                  id="group-transfer-owner"
-                  ariaLabel="New owner"
-                  value={String(newOwnerId)}
-                  onChange={(v) => setTransferNewOwnerId(v === "" ? "" : Number(v))}
-                  options={[
-                    { value: "", label: "Select an admin…" },
-                    ...adminMembers.map((m) => ({
-                      value: String(m.user.id),
-                      label: m.user.display_name || m.user.username,
-                    })),
-                  ]}
-                  className="w-full"
-                />
-              )}
-            </div>
-            <div>
-              <label htmlFor="group-transfer-confirm" className="text-sm font-medium text-fg-secondary block mb-1 break-words">
-                Type the group name to confirm: <span className="text-fg font-medium">{group.name}</span>
-              </label>
-              <input
-                id="group-transfer-confirm"
-                type="text"
-                autoComplete="off"
-                value={transferConfirmation}
-                onChange={(e) => setTransferConfirmation(e.target.value)}
-                placeholder={group.name}
-                className="w-full h-9 max-sm:h-11 [@media(pointer:coarse)]:h-11 bg-surface border border-line-strong text-fg text-sm rounded px-3 focus:outline-none focus:ring-2 focus:ring-primary-emphasis placeholder-fg-muted"
-              />
-            </div>
-            {/* Reserved error slot: always rendered so an error does not shift the buttons, and the
-                alert is the slot itself so the failure is announced (#1437). */}
-            <p role="alert" aria-atomic="true" className="text-sm text-danger min-h-5" data-testid="group-transfer-error">
-              {transferError}
-            </p>
-            <p id="group-transfer-hint" className="sr-only">Select an admin and type the group name to enable transfer.</p>
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="quiet" onClick={closeTransfer}>Cancel</Button>
-              <Button
-                variant="danger"
-                onClick={() => { void handleTransferOwnership(); }}
-                aria-disabled={transferring || newOwnerId === "" || transferConfirmation !== group.name || undefined}
-                aria-describedby="group-transfer-hint"
-                className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
-              >
-                {transferring ? "Transferring…" : "Transfer ownership"}
-              </Button>
-            </div>
+                <div className="flex justify-end">
+                  <Button variant="quiet" onClick={closeTransfer}>Close</Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-fg break-words">
+                  Transfer ownership of <span className="font-medium">{group.name}</span> to another admin.
+                  You will remain as an admin after the transfer.
+                </p>
+                <div>
+                  <label htmlFor="group-transfer-owner" className="text-sm font-medium text-fg-secondary block mb-1">New owner</label>
+                  <SelectDropdown
+                    id="group-transfer-owner"
+                    ariaLabel="New owner"
+                    value={String(newOwnerId)}
+                    onChange={(v) => setTransferNewOwnerId(v === "" ? "" : Number(v))}
+                    options={[
+                      { value: "", label: "Select an admin…" },
+                      ...adminMembers.map((m) => ({
+                        value: String(m.user.id),
+                        label: m.user.display_name || m.user.username,
+                      })),
+                    ]}
+                    className="w-full"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="group-transfer-confirm" className="text-sm font-medium text-fg-secondary block mb-1 break-words">
+                    Type the group name to confirm: <span className="text-fg font-medium">{group.name}</span>
+                  </label>
+                  <input
+                    id="group-transfer-confirm"
+                    type="text"
+                    autoComplete="off"
+                    value={transferConfirmation}
+                    onChange={(e) => setTransferConfirmation(e.target.value)}
+                    placeholder={group.name}
+                    className="w-full h-9 max-sm:h-11 [@media(pointer:coarse)]:h-11 bg-surface border border-line-strong text-fg text-sm rounded px-3 focus:outline-none focus:ring-2 focus:ring-primary-emphasis placeholder-fg-muted"
+                  />
+                </div>
+                {/* Reserved error slot: always rendered so an error does not shift the buttons, and the
+                    alert is the slot itself so the failure is announced (#1437). */}
+                <p role="alert" aria-atomic="true" className="text-sm text-danger min-h-5" data-testid="group-transfer-error">
+                  {transferError}
+                </p>
+                <p id="group-transfer-hint" className="sr-only">Select an admin and type the group name to enable transfer.</p>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button variant="quiet" onClick={closeTransfer}>Cancel</Button>
+                  <Button
+                    variant="danger"
+                    onClick={() => { void handleTransferOwnership(); }}
+                    aria-disabled={transferring || newOwnerId === "" || transferConfirmation !== group.name || undefined}
+                    aria-describedby="group-transfer-hint"
+                    className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
+                  >
+                    {transferring ? "Transferring…" : "Transfer ownership"}
+                  </Button>
+                </div>
+              </>
+            )}
           </div>
         )}
         {/* Same wording shape as Board Settings' note (#2034): the server

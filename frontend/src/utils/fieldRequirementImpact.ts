@@ -37,12 +37,13 @@ function uses(columns: Column[], match: (r: ColumnEntryRequirement) => boolean) 
 
 const columnNames = (found: { column: Column }[]) => [...new Set(found.map((u) => columnLabel(u.column)))].join(", ");
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+const isOff = (u: { column: Column }) => u.column.entry_enforcement == null;
 
 /** What the delete confirm adds when columns require the field, or null. */
 export function deleteFieldImpact(columns: Column[], field: Pick<CustomFieldDefinition, "uid">): string | null {
   const found = uses(columns, (r) => r.field_uid === field.uid);
   if (found.length === 0) return null;
-  return `This also removes the entry ${plural(found.length, "requirement", "requirements")} that ${plural(found.length, "uses", "use")} it on ${columnNames(found)}. Cards will no longer need it to enter.`;
+  return `This also removes the entry ${plural(found.length, "requirement", "requirements")} that ${plural(found.length, "uses", "use")} it on ${columnNames(found)}.${found.every((u) => isOff(u)) ? "" : " Cards will no longer need it to enter."}`;
 }
 
 /** The same for a field set's own "whole set complete" requirements, which go with the set. */
@@ -75,8 +76,14 @@ export function saveFieldImpact(
   const broken = found.flatMap((u) => (u.problem ? [`${columnLabel(u.column)} (${reason(u.problem, u.req, after)})`] : []));
   const brokenColumns = new Set(found.filter((u) => u.problem).map((u) => u.column.id));
   const others = found.filter((u) => !brokenColumns.has(u.column.id));
+  // With checking off on every broken column no card is affected, so say nothing about cards.
+  const allOff = found.filter((u) => u.problem).every((u) => isOff(u));
+  const noun = plural(broken.length, "requirement", "requirements");
+  const fix = `Change ${plural(broken.length, "it", "them")} in Rules & limits.`;
   return [
-    broken.length > 0 && `No card can be filled in to meet the entry ${plural(broken.length, "requirement", "requirements")} on ${broken.join("; ")}. Change ${plural(broken.length, "it", "them")} in Rules & limits, or cards will keep missing ${plural(broken.length, "it", "them")}.`,
+    broken.length > 0 && (allOff
+      ? `The entry ${noun} on ${broken.join("; ")} can no longer be met. ${fix}`
+      : `No card can meet the entry ${noun} on ${broken.join("; ")}. ${fix}`),
     others.length > 0 && `Entry requirements on ${columnNames(others)} ${broken.length > 0 ? "also " : ""}use this field and stay as they are.`,
   ].filter(Boolean).join(" ");
 }
