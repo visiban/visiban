@@ -67,14 +67,19 @@ MCP_SERVER_ENABLED=true
 |---|---|
 | Endpoint | `/mcp` |
 | Transport | Streamable HTTP (MCP spec rev `2025-03-26`) |
-| Methods | `POST` |
+| Methods | `POST` (`OPTIONS` for CORS preflight) |
 | Session mode | Stateless |
 
 The server runs **stateless**: every request is self-contained and no session state is pinned to a single process. This means a deployment running several backend replicas needs no sticky-session configuration.
 
+The server has no server-initiated messages:
+
+- `GET`, `DELETE` and every other method answer `405 Method Not Allowed` with `Allow: POST, OPTIONS`, with or without a token. The Streamable HTTP spec lets a server that offers no event stream answer `GET` this way, and clients carry on with `POST`.
+- `subscriptions/listen` is not served (`-32601`, method not found), and no `listChanged` or `subscribe` capability is advertised.
+
 Browser-based clients also depend on the [CORS headers `/mcp` sends](mcp-resources.md#resources).
 
-**Watch out:** If you terminate TLS behind a reverse proxy, the `/mcp` location must disable response buffering: the transport holds a long-lived Server-Sent Events response open, and a buffering proxy withholds event frames. The bundled Nginx templates and the Helm chart already include a correct `/mcp` block.
+**Watch out:** If you terminate TLS behind a reverse proxy, the `/mcp` location must disable response buffering: a response can arrive as a Server-Sent Events stream, and a buffering proxy withholds its event frames. The bundled Nginx templates and the Helm chart already include a correct `/mcp` block.
 
 ### DNS rebinding protection
 
