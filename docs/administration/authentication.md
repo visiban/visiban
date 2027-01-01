@@ -253,6 +253,7 @@ Visiban never attaches a provider to an existing account only because the emails
     - The prompt names the provider account that tried (for example its GitHub username), so someone on a shared computer who doesn't recognize it can decline.
     - The offer lasts 10 minutes and is shown once; **Not now** dismisses it for good. It is discarded if anyone else signs in on that browser, or on sign-out.
     - **Connect** only connects the same provider account that tried to sign in. If a different account of that provider is signed in on the browser, nothing is connected.
+- **No account has that email, but the address can't be used for a new account** (for example, it is another account's username). When the provider verified the address, the login page says "This email address can't be used for a new account. If you already have an account, sign in to it. If not, ask your administrator." No connect is offered.
 - **The matching account is deactivated.** The user sees the generic sign-in error; the account is never revealed or offered.
 - **Email matching** ignores case only. `alice+work@example.com` and `a.lice@gmail.com` are treated as different addresses from `alice@example.com` and `alice@gmail.com`.
 

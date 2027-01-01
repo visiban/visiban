@@ -1563,7 +1563,8 @@ class ChooseUsernameView(APIView):
         # collision returns a clean 400 instead of an unhandled 500.
         try:
             with transaction.atomic():
-                if username != request.user.username:
+                renaming = username != request.user.username
+                if renaming:
                     # Before the user row: see ``signup_lock`` for the order.
                     lock_signup_email(username)
                     current = credentials.lock_user_row(request.user).username or ""
@@ -1574,9 +1575,20 @@ class ChooseUsernameView(APIView):
                             {"detail": USERNAME_TAKEN_MESSAGE},
                             status=status.HTTP_400_BAD_REQUEST,
                         )
-                request.user.username = username
-                request.user.must_change_username = False
-                request.user.save(update_fields=["username", "must_change_username"])
+                # An unchanged username is not written: the stored username may
+                # differ from the loaded one.
+                update_fields = []
+                if renaming:
+                    request.user.username = username
+                    update_fields.append("username")
+                if renaming or request.user.must_change_username:
+                    request.user.must_change_username = False
+                    update_fields.append("must_change_username")
+                if update_fields:
+                    request.user.save(update_fields=update_fields)
+                if not renaming:
+                    # The response shows the stored name.
+                    request.user.refresh_from_db(fields=["username"])
         except IntegrityError:
             return Response(
                 {"detail": "That username is already taken."},

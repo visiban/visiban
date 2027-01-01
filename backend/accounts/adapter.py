@@ -1090,9 +1090,14 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         which #1321 could only turn into a generic ``oauth_failed``. The
         outcomes, in the order they are decided:
 
-        - No account matches, or the IdP sent no email: return, and let allauth
-          carry on to signup (``is_auto_signup_allowed`` decides whether the
-          Welcome step comes first).
+        - No account matches, the IdP *verified* the email, and
+          ``validators.registration_email_in_use`` (the Welcome step's rule,
+          which also compares with usernames) refuses the address the account
+          would get or the one the provider is judged on: ``account_exists``,
+          with no connect offered and no ``provider`` in the redirect.
+        - Otherwise, no account matches, or the IdP sent no email: return, and
+          let allauth carry on to signup (``is_auto_signup_allowed`` decides
+          whether the Welcome step comes first).
         - Every match is deactivated: generic ``oauth_failed``. Naming the
           state of an account nobody can use would reveal it, and offering to
           connect to it would be pointless.
@@ -1112,14 +1117,25 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         page keeps the invite in the tab, and the login page sends it again, so
         it survives that detour.
         """
-        from .social_connect import find_accounts_for_email, stash_pending_connect
+        from allauth.account.utils import user_email
+
+        from .social_connect import clear_pending_connect, find_accounts_for_email, stash_pending_connect
+        from .validators import registration_email_in_use
 
         first = provider_address(sociallogin)
         email = getattr(first, "email", "") or ""
-        if not email:
-            return
-        matches = list(find_accounts_for_email(email))
+        matches = list(find_accounts_for_email(email)) if email else []
         if not matches:
+            # ``user_email`` becomes ``User.email`` and can differ from the
+            # address judged above (GitHub's public profile address). An
+            # unverified address goes to the Welcome step, which applies the
+            # rule to the address entered there.
+            if idp_email_is_verified(first) and (
+                registration_email_in_use(user_email(sociallogin.user))
+                or registration_email_in_use(email)
+            ):
+                clear_pending_connect(request)
+                self._redirect_with_error(request, "account_exists")
             return
         # Shared inactive-account rule (#1517): a disabled account is never a
         # match, the same predicate every other entry point applies.
@@ -1228,8 +1244,9 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         to the SPA with ``auth_error``), so the user sees a normal
         signup-refused page instead of a 500.
 
-        The checks ``pre_social_login`` made run again once the address is
-        locked, so a callback that waited for another one gets the answer it
+        The checks ``pre_social_login`` made, including the address rule of
+        ``_handle_email_collision``, run again once the address is locked, so a
+        callback that waited for another one gets the answer it
         would have had if it had started after it. When the other one was for
         the same provider identity, that account exists now, so the answer is
         "sign-in failed, try again" and trying again signs in. A generated

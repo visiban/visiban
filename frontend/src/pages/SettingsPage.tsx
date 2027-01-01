@@ -137,9 +137,11 @@ function ProfileTab({ user, onUserUpdated, from, onUnsavedChange }: { user: User
       // Only send `email` when it was edited. On EMAIL_VERIFICATION=mandatory
       // installs, sending the current address back withdraws a pending email
       // change (#1273), so an unrelated profile save must not include it.
-      const { email, ...rest } = form;
+      // `username` likewise goes only when it differs from the saved one.
+      const { email, username, ...rest } = form;
       const updated = await updateCurrentUser({
         ...rest,
+        ...(username !== baseline.username ? { username } : {}),
         ...(emailChanged ? { email } : {}),
         ...(emailNeedsPassword ? { current_password: emailPassword } : {}),
         timezone: form.timezone || browserTimezone(),
@@ -152,13 +154,17 @@ function ProfileTab({ user, onUserUpdated, from, onUnsavedChange }: { user: User
       setEmailPassword("");
       const pending = updated.pending_email ?? null;
       setPendingEmail(pending);
+      // The response carries the stored username; the field shows that one,
+      // unless something else was typed while the save was running.
+      const stored = { username: updated.username };
+      setForm((f) => (f.username === username ? { ...f, ...stored } : f));
       if (pending) {
         // Stay on the page so the confirmation notice can be read, and show
         // the address that is actually in effect in the field.
         setForm((f) => ({ ...f, email: updated.email ?? "" }));
-        setBaseline({ ...form, email: updated.email ?? "" });
+        setBaseline({ ...form, ...stored, email: updated.email ?? "" });
       } else {
-        setBaseline(form);
+        setBaseline({ ...form, ...stored });
         if (leaveTimerRef.current) clearTimeout(leaveTimerRef.current);
         leaveTimerRef.current = setTimeout(() => navigate(from ?? "/", { replace: true }), 1500);
       }

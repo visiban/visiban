@@ -91,7 +91,7 @@ A failed OAuth (or invite-gated registration) flow redirects the browser to the 
 | `invite_not_for_registration` | **Added in 1.2** — in invite-only mode, the invite token is a group or board invite that cannot create accounts. |
 | `signup_closed` | Registration is closed for this instance. |
 | `oauth_failed` | **Added in 1.2** — generic fallback for an OAuth signup that could not complete automatically. |
-| `account_exists` | **Added in 1.2** — the provider's email already belongs to an active account. |
+| `account_exists` | **Added in 1.2** — the provider's email already belongs to an active account. *(1.3+)* On a first sign-in with a verified address, also sent, without `provider`, when the address is another account's username or is otherwise [in use](auth-registration.md#an-address-that-is-already-in-use). |
 | `account_exists_provider` | **Added in 1.2** — as `account_exists`, but the account has no password and signs in with another provider, named by `via=<id>`. |
 | `email_unverified` | **Added in 1.3** — the account must confirm its email address before it can sign in. |
 
@@ -106,11 +106,12 @@ A failed OAuth (or invite-gated registration) flow redirects the browser to the 
     - *(1.3+)* It is also sent when another sign-up finished at the same moment with the same provider account or the same generated username. Signing in again works.
     - It is also sent when a connect or re-authentication returns and the session is no longer signed in.
     - allauth's own HTML signup form at `accounts/3rdparty/signup/` is overridden to redirect here, so a second account can't be created under an edited email.
-    - Since 1.2, an email collision with an *active* account gets `account_exists` / `account_exists_provider` instead. `oauth_failed` remains for a collision with a deactivated account (never revealed as such).
+    - Since 1.2, an email collision with an *active* account gets `account_exists` / `account_exists_provider` instead. `oauth_failed` remains for a collision with a deactivated account's email (never revealed as such).
     - *(Changed in 1.3)* a provider that returned no email no longer ends here. The browser goes to the [Welcome step](auth-registration.md#finish-a-provider-sign-up), where the person enters an address.
 - **`account_exists`:**
     - Emails are compared ignoring case only. The redirect also carries `provider=<id>`, the provider that was tried.
     - The user signs in normally, then is offered to connect `provider` (see [`pending_connect_provider`](auth-profile.md#get-apiv1authme)).
+    - *(1.3+)* When no account's email matches the provider's email, for example when the address is only another account's username, the redirect carries no `provider` and no connect is offered. This applies when the provider verified the email; otherwise the browser goes to the [Welcome step](auth-registration.md#finish-a-provider-sign-up).
     - Takes priority over the `invite_*` codes and over closed registration.
 - **`account_exists_provider`:** only sent when the provider verified the email and exactly one account matches; otherwise `account_exists` is sent.
 - **`email_unverified`:** only with [email confirmation required](../administration/authentication.md#require-email-confirmation), when someone signs in with a provider, or on a server-rendered `/accounts/` page, before confirming the account's own email address. Another confirmed address on the account doesn't count. Not sent when the provider itself reports the account's own address as verified: that sign-in confirms it. A new confirmation link is sent to the account's email, subject to its rate limit. `POST /api/v1/auth/login/` applies the same rule and [answers `400`](authentication.md#1-obtain-a-token).
@@ -364,6 +365,7 @@ Since 1.2, a body that is not a JSON object returns `400 Bad Request`, and a non
 - Uniqueness is checked case-insensitively (`iexact`), and since 1.2 the username also can't be another active account's email address. Both failures return the same `"That username is already taken."`
 - On success, `must_change_username` is cleared
 - **Changed in 1.2:** changing the username is available from an interactive session only. A request authenticated with a token (a personal access token or the login API token) that sends a different username answers `403 Forbidden` and nothing is written; sending the stored username back unchanged is not a change.
+- An unchanged username is not written, and the response shows the stored name.
 
 **Response** `200 OK` with the updated user object on success; `400 Bad Request` with `detail` on failure; `403 Forbidden` with `{"detail": "Changing the username is available from an interactive session only."}` when a token credential requests a different username; `429 Too Many Requests` when the per-user `choose_username` throttle (10 requests/minute, shared with a `username` or `email` change on [`PATCH /api/v1/auth/me/`](auth-profile.md#patch-apiv1authme)) is exceeded.
 
