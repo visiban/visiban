@@ -469,6 +469,9 @@ class Visit:
     # one of the stage's current sub-columns, from the same walk as
     # ``wait_spans``; None outside a gated stage.
     sub_spans: list | None = None
+    # Stays in ``sub_spans`` whose sub-column is a guess (#3719), see
+    # ``_sub_column_spans``.
+    sub_tags: dict | None = None
 
     @property
     def is_open(self):
@@ -1208,6 +1211,10 @@ class _GateStage(NamedTuple):
             return ""
         return self.order[min(max(index, 0), len(self.order) - 1)]
 
+    def uid_named(self, name):
+        """The current sub-column called ``name``, or None: names are unique in a column (#3719)."""
+        return self.order[self.names.index(name)] if name in self.names else None
+
     def waits(self, index, sub_uid):
         """True when a card at this position sits in the sub-column that counts as waiting.
 
@@ -1291,19 +1298,25 @@ def _attach_wait(cards, selected, gate_last, now):
         # Per stage: the position the card held when its last visit there ended,
         # and whether that visit had gate evidence.
         left, evidenced = {}, {}
+        # Per stage: the movement whose recorded sub-column name a carried
+        # fallback position still stands for (#3719).
+        origins = {}
         for visit in card.visits:
             stage = gate_last.get(visit.key)
             if stage is None:
                 continue
+            carried = visit.restored and visit.entry_gates is None and visit.key in left
+            origin = origins.get(visit.key) if carried else visit.entry_movement_id
             entry = _entry_position(visit, transitions, left.get(visit.key))
             wait_spans, position = _wait_spans(visit, transitions, stage, entry, now)
             end = visit.end if visit.end is not None else now
             evidence = _has_gate_evidence(visit, transitions, end, evidenced.get(visit.key, False))
             left[visit.key] = (position, end)
+            origins[visit.key] = origin
             evidenced[visit.key] = evidence
             if evidence:
                 visit.wait_spans = wait_spans
-                visit.sub_spans = _sub_column_spans(visit, transitions, stage, entry, now)
+                visit.sub_spans, visit.sub_tags = _sub_column_spans(visit, transitions, stage, entry, origin, now)
 
 
 def _has_gate_evidence(visit, transitions, end, carried):
@@ -1385,7 +1398,7 @@ def _wait_spans(visit, transitions, stage, entry, now):
     return spans, (index, sub_uid)
 
 
-def _sub_column_spans(visit, transitions, stage, entry, now):
+def _sub_column_spans(visit, transitions, stage, entry, origin, now):
     """The visit's ``(begin, end, sub-column uid)`` stays, oldest first (#2752).
 
     The walk ``_wait_spans`` makes, keeping every sub-column rather than only
@@ -1393,12 +1406,25 @@ def _sub_column_spans(visit, transitions, stage, entry, now):
     wait spans. A separate helper so ``_wait_spans`` keeps its shape. A
     sub-column passed at once (several gates in one move) gets no span: no
     time was spent there.
+
+    Returns ``(spans, tags)``. A span is tagged when ``sub_at`` only guessed its
+    sub-column from the position, which the drawer must not present as fact
+    (#3719). ``tags`` is keyed by the span's end, which no later clipping
+    moves. The value is the movement that recorded the sub-column's name
+    (``origin``, before the first gate), or None when nothing records it (the
+    gate row's sub-column was removed).
     """
     end = visit.end if visit.end is not None else now
     if end <= visit.start:
-        return []
+        return [], {}
     index, sub_uid = entry
-    spans, since = [], visit.start
+    spans, tags, since = [], {}, visit.start
+
+    def stay(until):
+        spans.append((since, until, stage.sub_at(index, sub_uid)))
+        if sub_uid not in stage.uids:
+            tags[until] = None if sub_uid else origin
+
     for g in transitions:
         if g.key != visit.key or g.at < visit.start:
             continue
@@ -1407,11 +1433,11 @@ def _sub_column_spans(visit, transitions, stage, entry, now):
         if g.at >= end:
             break
         if g.at > since:
-            spans.append((since, g.at, stage.sub_at(index, sub_uid)))
-        index, sub_uid, since = g.to_index, g.sub_uid, g.at
+            stay(g.at)
+        index, sub_uid, since, origin = g.to_index, g.sub_uid, g.at, None
     if end > since:
-        spans.append((since, end, stage.sub_at(index, sub_uid)))
-    return spans
+        stay(end)
+    return spans, tags
 
 
 def _split(value, wait):
@@ -2483,7 +2509,22 @@ def column_entered_at(flow):
     return entered
 
 
-def _dwell_by_column(flow, card, since=None, blocks=()):
+def _recorded_sub_columns(cards):
+    """``{movement id: sub-column name it recorded}`` for the guessed stays of ``cards`` (#3719).
+
+    One query for all of them, and none when every stay is known by identity.
+    """
+    ids = {
+        movement_id
+        for card in cards for visit in card.visits for movement_id in (visit.sub_tags or {}).values()
+        if movement_id is not None
+    }
+    if not ids:
+        return {}
+    return dict(CardMovement.objects.filter(id__in=ids).values_list("id", "to_sub_column_name"))
+
+
+def _dwell_by_column(flow, card, since=None, blocks=(), recorded=None):
     """The card's measured visits summed per column key, in order of first entry.
 
     With ``since`` each visit is clipped to ``[since, now]`` (#2292): the drawer
@@ -2501,7 +2542,7 @@ def _dwell_by_column(flow, card, since=None, blocks=()):
     for visit in card.visits:
         if visit.key in flow.done_uids or not visit.measured:
             continue
-        sub_spans = visit.sub_spans
+        sub_spans, tags = visit.sub_spans, visit.sub_tags or {}
         if since is not None:
             end = visit.end if visit.end is not None else flow.now
             if end <= since:
@@ -2513,7 +2554,10 @@ def _dwell_by_column(flow, card, since=None, blocks=()):
         if value is not None:
             totals[visit.key] = totals.get(visit.key, 0.0) + value
             if visit.key in flow.gate_last:
-                _add_card_split(splits.setdefault(visit.key, {}), sub_spans, blocks)
+                _add_card_split(
+                    splits.setdefault(visit.key, {}), sub_spans, blocks,
+                    stage=flow.gate_last[visit.key], tags=tags, recorded=recorded or {},
+                )
     return [
         {
             "column_uid": flow.column_ref(key),
@@ -2524,25 +2568,37 @@ def _dwell_by_column(flow, card, since=None, blocks=()):
     ]
 
 
-def _add_card_split(acc, sub_spans, blocks):
+def _add_card_split(acc, sub_spans, blocks, *, stage, tags, recorded):
     """Add one visit's per-sub-column seconds and blocked seconds to ``acc`` (#2765).
 
     A visit with no sub-column record (``sub_spans`` None) adds nothing, so its
     time stays unrecorded. Blocked time is the overlap of each block with each
     stay, never subtracted from the stay (#2757).
+
+    ``seconds`` and ``blocked`` follow the position rule, which decides work and
+    wait. ``named`` holds the same time under the sub-column the record can
+    actually name (None when it cannot), and ``renamed`` says the two differ
+    (#3719).
     """
     if sub_spans is None:
         return
     acc["recorded"] = True
     seconds, blocked = acc.setdefault("seconds", {}), acc.setdefault("blocked", {})
+    named = acc.setdefault("named", {})
     for begin, end, sub_uid in sub_spans:
         if end <= begin:
             continue
+        name_uid = stage.uid_named(recorded.get(tags[end])) if end in tags else sub_uid
+        if name_uid != sub_uid:
+            acc["renamed"] = True
+        part = named.setdefault(name_uid, [0.0, 0.0])
         seconds[sub_uid] = seconds.get(sub_uid, 0.0) + (end - begin).total_seconds()
+        part[0] += (end - begin).total_seconds()
         for block_begin, block_end in blocks:
             overlap = (min(end, block_end) - max(begin, block_begin)).total_seconds()
             if overlap > 0:
                 blocked[sub_uid] = blocked.get(sub_uid, 0.0) + overlap
+                part[1] += overlap
 
 
 def _card_split(stage, acc, value_days):
@@ -2562,7 +2618,7 @@ def _card_split(stage, acc, value_days):
     seconds, blocked = acc["seconds"], acc["blocked"]
     wait = seconds.get(stage.wait_uid, 0.0) / SECONDS_PER_DAY
     work = sum(v for uid, v in seconds.items() if uid != stage.wait_uid) / SECONDS_PER_DAY
-    return {
+    split = {
         "work_days": work,
         "wait_days": wait,
         "unrecorded_days": max(0.0, value_days - work - wait),
@@ -2577,6 +2633,19 @@ def _card_split(stage, acc, value_days):
             if seconds.get(sub_uid, 0.0) > 0 or blocked.get(sub_uid, 0.0) > 0
         ],
     }
+    # Sent only when ``sub_columns`` names a part the record cannot (#3719).
+    if acc.get("renamed"):
+        named = acc["named"]
+        split["time_by_sub_column"] = [
+            {
+                "sub_column_uid": sub_uid,
+                "value_days": named[sub_uid][0] / SECONDS_PER_DAY,
+                "blocked_days": named[sub_uid][1] / SECONDS_PER_DAY,
+            }
+            for sub_uid in (*stage.order, None)
+            if sub_uid in named
+        ]
+    return split
 
 
 def _relation_blocked_ids(card_ids):
@@ -3042,6 +3111,7 @@ def age(flow, flow_range):
     block_intervals = _block_intervals_in_progress(flow, in_progress)
     blocked_seconds = _blocked_seconds_in_progress(flow, in_progress, block_intervals)
     blocked = blocked_card_ids(flow, in_progress)
+    recorded = _recorded_sub_columns(in_progress)
     samples = [
         {
             "card_uid": card.uid,
@@ -3049,7 +3119,7 @@ def age(flow, flow_range):
             "value_days": _days_between(aging_start(card), flow.now),
             "start": _iso(aging_start(card)),
             "dwell_by_column": _dwell_by_column(
-                flow, card, since=aging_start(card), blocks=block_intervals.get(card.id, ()),
+                flow, card, since=aging_start(card), blocks=block_intervals.get(card.id, ()), recorded=recorded,
             ),
             # Additive to the ADR's sample for the drawer's blocked time and
             # the chart's square mark.

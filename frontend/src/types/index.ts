@@ -4136,6 +4136,11 @@ export interface FlowAgeDwell {
   unrecorded_days?: number;
   /** The stage's sub-columns in board order that held the card (a row with no time and no blocked time is omitted, so it may list fewer than the stage defines); empty with no record. Blocked is never subtracted. */
   sub_columns?: { sub_column_uid: string; is_wait: boolean; value_days: number; blocked_days: number }[];
+  /**
+   * The same time by the sub-column the record can name (#3719), null when it cannot. Sent only when
+   * `sub_columns` names a part by its position alone; totals come from `sub_columns` either way.
+   */
+  time_by_sub_column?: { sub_column_uid: string | null; value_days: number; blocked_days: number }[];
 }
 
 export interface FlowAgeSample {

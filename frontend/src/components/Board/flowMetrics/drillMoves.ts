@@ -1,5 +1,6 @@
 /** How the flow drill-down drawer names a card's moves (#2753), from card timeline entries (#2365). */
-import type { Column } from "../../../types";
+import type { CardGateTransition, Column } from "../../../types";
+import { gateTransitionLabel } from "../../../utils/cardTimelineLabels";
 
 /** The fields of a timeline `move` entry's `data` the drawer reads (#2753). */
 export interface MoveData {
@@ -21,6 +22,7 @@ export interface GateData {
   kind?: "pass" | "reopen";
   from_index?: number;
   to_index?: number;
+  cause?: CardGateTransition["cause"];
 }
 
 /** Board columns as the drawer reads them, for a split stage's work and wait line. */
@@ -72,8 +74,12 @@ export function skippedText(data: MoveData) {
 /**
  * The chevron line for a `gate` entry: "sub-column 1 › Review, within Build", or "sent back" for a
  * reopen. Only the sub-column entered has a recorded name.
+ *
+ * A stage-settings remap is no one's move, and its "from" number belongs to the old layout, so it
+ * reads as card history words it (#3720): "Now in Review in Build (column edited)".
  */
 export function gateText(data: GateData) {
+  if (data.cause === "stage_edited") return gateTransitionLabel(data as CardGateTransition);
   const to = data.sub_column_name || numbered(data.to_index);
   const within = data.column_name ? `, within ${data.column_name}` : "";
   const from = numbered(data.from_index);

@@ -68,6 +68,24 @@ describe('per-card split (#2765)', () => {
     expect(split).not.toHaveTextContent('unrecorded')
   })
 
+  it('names the time by what the record can name, and keeps the totals (#3719)', () => {
+    const entry = {
+      ...gated(2, 3, 0, [['ready', false, 2, 1], ['gone', true, 3, 0]]),
+      time_by_sub_column: [
+        { sub_column_uid: 'doing', value_days: 2, blocked_days: 1 },
+        { sub_column_uid: null, value_days: 3, blocked_days: 0 },
+      ],
+    }
+    const subsWithGone = gated(2, 3, 0, [['ready', false, 2, 1], ['doing', true, 3, 0]])
+    const dwell = dwellEntries([{ ...entry, sub_columns: subsWithGone.sub_columns }], new Map())
+    render(<Host pick={{ kind: 'card', uid: 'c1', facts: [], dwell }} />)
+    const split = screen.getByTestId('card-split')
+    expect(split).toHaveTextContent('Work 2.0d · wait 3.0d')
+    expect(split).toHaveTextContent('Doing 2.0d (1.0d blocked) · sub-column not known 3.0d')
+    expect(split).not.toHaveTextContent('Ready')
+    expect(split).not.toHaveTextContent('unrecorded')
+  })
+
   it('says the split is unknown without a record, and gives an unnamed sub-column to no record', () => {
     const unknown = dwellEntries([gated(null, null, 6, [])], new Map())
     const { unmount } = render(<Host pick={{ kind: 'card', uid: 'c3', facts: [], dwell: unknown }} />)

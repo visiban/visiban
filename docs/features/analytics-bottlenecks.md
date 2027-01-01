@@ -140,6 +140,8 @@ One card is open at a time; Escape collapses it and returns focus to its row, an
 
 A card with no sub-column record for its time in the column (history from before the column was split) says so instead of showing zeros, and time with no record is named as such. In a card's own drawer (from an aging dot), **Time per column** shows the same split under each split column.
 
+Before a card's first move between sub-columns, the card's split names the sub-column the move into the column recorded, even if sub-columns have been reordered since. Time reads "sub-column not known" when that sub-column was removed or renamed, or when no name was recorded. Work and wait totals do not change: they follow the sub-column's position.
+
 **Copy link** in the column drawer's header copies a link to this page with the drawer open and the expanded card, if any, plus the period and filters. "Link copied" or "Could not copy the link" shows beside the button. The link has the form `?view=analytics&a_drill=<column>&a_card=<card>`, alongside the other `a_` parameters; nothing else on the URL is copied.
 
 Opening the link waits for the numbers, then opens the drawer:
@@ -153,6 +155,6 @@ The open drawer and the URL stay in step: closing the drawer, or changing a filt
 A card's **transitions** list its moves between columns and between sub-columns together, oldest first, from the same history as the card's Comments and history tab.
 
 - A move between columns reads as an arrow, naming the sub-column it landed in ("Up next → Build · Doing"); when it landed past sub-columns it gives their positions ("via sub-column 1, sub-column 2, no time spent there"). A move recorded without the sub-column's name gives its position too ("Up next → Build · sub-column 2").
-- A move between sub-columns is indented ("sub-column 1 › Review, within Build"), and a reopen reads "Sent back".
+- A move between sub-columns is indented ("sub-column 1 › Review, within Build"), and a reopen reads "Sent back". A change made by editing the column's sub-columns is not a person's move, so it reads as card history words it: "Now in Review in Build (column edited)".
 - A position is the one the sub-column had at the time of the move. Only the sub-column a card entered has a recorded name, so the drawer never names the others from the column as it is today, which may have been reordered or renamed since.
 - Each row names who moved the card. The newest 100 moves are listed, and a note says how many older ones are not.

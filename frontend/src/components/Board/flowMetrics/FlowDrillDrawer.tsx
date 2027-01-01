@@ -21,6 +21,8 @@ export interface DwellSplit {
   wait: number | null;
   unrecorded: number;
   subColumns: { uid: string; isWait: boolean; days: number; blockedDays: number }[];
+  /** The names line, when the record cannot name every part of `subColumns` (#3719). */
+  named?: { uid: string | null; days: number; blockedDays: number }[];
 }
 
 export interface DrillDwell {
@@ -134,7 +136,7 @@ function SplitLine({ split, subNames }: { split: DwellSplit; subNames: Map<strin
   const work = resolve ? known.filter((sub) => !sub.isWait).reduce((t, sub) => t + sub.days, 0) : split.work;
   const wait = resolve ? known.filter((sub) => sub.isWait).reduce((t, sub) => t + sub.days, 0) : split.wait;
   const unrecorded = split.unrecorded + (split.work + split.wait - work - wait);
-  const parts = known.filter((sub) => sub.days > 0 || sub.blockedDays > 0);
+  const parts = (split.named ?? known).filter((sub) => sub.days > 0 || sub.blockedDays > 0);
   return (
     <div className="flex flex-col gap-0.5 text-xs text-fg-tertiary" data-testid="card-split">
       <span>
@@ -143,7 +145,7 @@ function SplitLine({ split, subNames }: { split: DwellSplit; subNames: Map<strin
       </span>
       {parts.length > 0 && (
         <span className="break-words">
-          {parts.map((sub) => `${subNames.get(sub.uid)} ${formatDays(sub.days)}${sub.blockedDays > 0 ? ` (${formatDays(sub.blockedDays)} blocked)` : ""}`).join(" · ")}
+          {parts.map((sub) => `${(sub.uid && subNames.get(sub.uid)) || "sub-column not known"} ${formatDays(sub.days)}${sub.blockedDays > 0 ? ` (${formatDays(sub.blockedDays)} blocked)` : ""}`).join(" · ")}
         </span>
       )}
     </div>
