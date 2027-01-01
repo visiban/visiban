@@ -8,7 +8,7 @@ from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 
-from boards.models import CardGateTransition, CardMovement
+from boards.models import CardBlock, CardGateTransition, CardMovement
 from boards.services import flow_metrics as fm
 from boards.tests.test_flow_sub_columns_2752 import DAY, _GatedBoard
 
@@ -51,6 +51,19 @@ class CardSplitNameTests(_GatedBoard, TestCase):
             self.assertAlmostEqual(after[key], before[key], places=6)
         # The position rule is unchanged: ``sub_columns`` still says position 0.
         self.assertEqual([s["sub_column_uid"] for s in after["sub_columns"]], [self.subs[1].uid])
+
+    def test_blocked_days_follow_the_recorded_sub_column(self):
+        card, entered = self._in_build("blocked reorder")
+        CardBlock.objects.create(
+            card=card, board=self.board, column=self.build, reason="Vendor",
+            blocked_at=entered + DAY, unblocked_at=entered + 3 * DAY,
+        )
+        self._reorder()
+        blocked = [
+            (s["sub_column_uid"], round(s["blocked_days"], 3))
+            for s in self._entry(card)["time_by_sub_column"]
+        ]
+        self.assertEqual(blocked, [(self.subs[0].uid, 2.0)])
 
     def test_only_the_time_before_the_first_gate_is_renamed(self):
         card, entered = self._in_build("gated")

@@ -170,9 +170,9 @@ Two positions have no sub-column on record and are judged by their place in toda
 - a card that entered a column at its first sub-column, until its first gate change
 - history recorded before 1.3, until the visit's first gate change
 
-For a card that entered at the first sub-column, the card's own time split takes the sub-column name its movement recorded, until its first gate change. Totals and column figures still go by position.
-
 For those, an edit that adds, removes or reorders sub-columns after the history was written can move time between work and wait. A gate changed while a card moves to another swimlane inside the column counts from that move, and a restored card picks up in the sub-column it was archived in.
+
+For a card that entered at the first sub-column, the card's own time split takes the sub-column name its movement recorded, until its first gate change. Totals and column figures still go by position. The split reads "sub-column not known" when no current sub-column has the recorded name.
 
 ## Dwell time and archived cards
 

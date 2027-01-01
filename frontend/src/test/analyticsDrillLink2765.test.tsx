@@ -86,6 +86,15 @@ describe('per-card split (#2765)', () => {
     expect(split).not.toHaveTextContent('unrecorded')
   })
 
+  it('names no sub-column when the page passed no board columns (#3719)', () => {
+    const entry = { ...gated(2, 3, 0, [['doing', false, 2, 0]]), time_by_sub_column: [{ sub_column_uid: 'doing', value_days: 2, blocked_days: 0 }] }
+    const selection = { kind: 'card' as const, uid: 'c1', facts: [], dwell: dwellEntries([entry], new Map()) }
+    render(<FlowDrillDrawer boardId={1} selection={selection} cards={cards} onChange={() => {}} onClose={() => {}} />)
+    const split = screen.getByTestId('card-split')
+    expect(split).toHaveTextContent('Work 2.0d · wait 3.0d')
+    expect(split).not.toHaveTextContent('sub-column not known')
+  })
+
   it('says the split is unknown without a record, and gives an unnamed sub-column to no record', () => {
     const unknown = dwellEntries([gated(null, null, 6, [])], new Map())
     const { unmount } = render(<Host pick={{ kind: 'card', uid: 'c3', facts: [], dwell: unknown }} />)
