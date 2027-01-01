@@ -211,6 +211,8 @@ describe('Board API wrappers', () => {
       const result = await getPublicBoard('tok-abc')
       expect(mockClient.get).toHaveBeenCalledWith('/api/share/tok-abc/')
       expect(result).toEqual(boardPublic)
+      await getPublicBoard('../x?y=1')
+      expect(mockClient.get).toHaveBeenLastCalledWith('/api/share/..%2Fx%3Fy%3D1/')
     })
   })
 

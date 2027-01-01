@@ -303,7 +303,7 @@ export const confirmTrelloImport = (
 
 // Share link
 export const getPublicBoard = (token: string) =>
-  client.get<BoardPublic>(`/api/share/${token}/`).then((r) => r.data);
+  client.get<BoardPublic>(`/api/share/${encodeURIComponent(token)}/`).then((r) => r.data);
 
 // expiresInDays = null → never expires; allowed values: 7, 30, 90.
 // The backend rejects anything else with 400 — keep this list in sync.
