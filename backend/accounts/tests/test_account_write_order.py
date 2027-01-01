@@ -13,19 +13,27 @@ import uuid
 from types import SimpleNamespace
 from unittest import mock, skipUnless
 
+from allauth.account.models import EmailAddress
 from django.contrib import admin
 from django.contrib.auth.models import AnonymousUser, Permission
 from django.contrib.auth.models import Group as AuthGroup
 from django.core.exceptions import PermissionDenied
 from django.db import connection
-from django.test import TestCase, TransactionTestCase
+from django.test import Client, TestCase, TransactionTestCase, override_settings
+from django.urls import reverse
+from rest_framework.authtoken.models import Token, TokenProxy
 from rest_framework.test import APIClient
 
 from accounts.admin_views import actor_standing_refusal
 from accounts.models import InviteLink, SiteEmailSetting, SiteSetting, User
+from accounts.tests.test_admin_third_party_restrictions import PLAIN_STATIC
 from boards.models import Board, BoardInviteLink, BoardMembership
 from boards.tests.lock_wait import run_queued_behind
-from visiban.admin_actor import admin_actor_may, require_current_admin_actor
+from visiban.admin_actor import (
+    admin_actor_may,
+    require_current_admin_actor,
+    require_current_superuser_actor,
+)
 
 USERS = "/api/v1/admin/users/"
 INVITES = "/api/v1/admin/invite-links/"
@@ -40,6 +48,30 @@ def _client(user):
 
 def _patch(actor, target, **body):
     return _client(actor).patch(f"{USERS}{target.pk}/", body, format="json")
+
+
+def _refused(write):
+    """True when ``write`` raised ``PermissionDenied``."""
+    try:
+        write()
+    except PermissionDenied:
+        return True
+    return False
+
+
+def _set_password(actor_client, target, password):
+    return actor_client.post(
+        reverse("admin:auth_user_password_change", args=[target.pk]),
+        {"password1": password, "password2": password, "usable_password": "true"},
+    )
+
+
+def _password_staff():
+    staff = User.objects.create_user(username="ao_helpdesk", password="pw", is_staff=True)
+    staff.user_permissions.set(Permission.objects.filter(codename="change_user"))
+    client = Client()
+    client.force_login(staff)
+    return staff, client
 
 
 class _Accounts:
@@ -115,6 +147,74 @@ class QueuedAccountWriteTests(_Accounts, TransactionTestCase):
         self.assertEqual((first.status_code, second), (200, "refused"))
         self.plain.refresh_from_db()
         self.assertFalse(self.plain.is_active)
+
+    def test_password_set_behind_a_change_to_the_acting_account(self):
+        for flag in ("is_active", "is_staff"):
+            with self.subTest(flag):
+                User.objects.filter(username="ao_helpdesk").delete()
+                staff, client = _password_staff()
+                before = User.objects.get(pk=self.plain.pk).password
+
+                def change():
+                    User.objects.select_for_update().get(pk=self.plain.pk)
+                    return User.objects.filter(pk=staff.pk).update(**{flag: False})
+
+                _, second = run_queued_behind(
+                    self, change, lambda: _set_password(client, self.plain, f"Pw-{uuid.uuid4()}"))
+                self.assertEqual(second.status_code, 403)
+                self.plain.refresh_from_db()
+                self.assertEqual(self.plain.password, before)
+                self.assertFalse(self.plain.must_change_password)
+
+    def test_queued_password_set_by_a_current_staff_account_still_applies(self):
+        _, client = _password_staff()
+        password = f"Pw-{uuid.uuid4()}"
+        _, second = run_queued_behind(
+            self,
+            lambda: User.objects.select_for_update().get(pk=self.plain.pk),
+            lambda: _set_password(client, self.plain, password),
+        )
+        self.assertEqual(second.status_code, 302)
+        self.plain.refresh_from_db()
+        self.assertTrue(self.plain.check_password(password))
+
+    def test_superuser_pages_behind_a_change_to_the_acting_account(self):
+        address = EmailAddress.objects.create(user=self.plain, email="ao_p@example.com")
+        group = AuthGroup.objects.create(name="ao_group")
+        token = Token.objects.create(user=self.plain)
+        addresses = admin.site._registry[EmailAddress]
+        groups = admin.site._registry[AuthGroup]
+        tokens = admin.site._registry[TokenProxy]
+
+        def save(request):
+            changed = EmailAddress.objects.get(pk=address.pk)
+            changed.verified = True
+            addresses.save_model(request, changed, None, True)
+
+        rows = EmailAddress.objects.filter(pk=address.pk)
+        writes = (
+            ("save", address, save),
+            ("verify", address, lambda r: addresses.make_verified(r, rows)),
+            ("delete", address, lambda r: addresses.delete_model(r, rows.get())),
+            ("bulk delete", address, lambda r: addresses.delete_queryset(r, rows)),
+            ("group delete", group, lambda r: groups.delete_model(r, group)),
+            ("token delete", token, lambda r: tokens.delete_model(r, TokenProxy.objects.get(key=token.key))),
+        )
+        for flag in ("is_active", "is_staff", "is_superuser"):
+            for label, row, write in writes:
+                with self.subTest(label, flag=flag):
+                    User.objects.filter(pk=self.root.pk).update(is_active=True, is_staff=True, is_superuser=True)
+                    request = SimpleNamespace(user=User.objects.get(pk=self.root.pk))
+
+                    def change():
+                        type(row).objects.select_for_update().get(pk=row.pk)
+                        return User.objects.filter(pk=self.root.pk).update(**{flag: False})
+
+                    _, refused = run_queued_behind(self, change, lambda: _refused(lambda: write(request)))
+                    self.assertTrue(refused)
+                    self.assertFalse(EmailAddress.objects.get(pk=address.pk).verified)
+        self.assertTrue(AuthGroup.objects.filter(pk=group.pk).exists())
+        self.assertTrue(Token.objects.filter(pk=token.pk).exists())
 
     def test_queued_write_by_a_current_administrator_still_applies(self):
         first, second = run_queued_behind(
@@ -214,6 +314,74 @@ class ActingAccountRereadTests(_Accounts, TestCase):
                 self.assertFalse(admin_actor_may(actor if isinstance(actor, User) else None, User, "change"))
                 with self.assertRaises(PermissionDenied):
                     require_current_admin_actor(SimpleNamespace(user=actor), User, "change")
+                with self.assertRaises(PermissionDenied):
+                    require_current_superuser_actor(SimpleNamespace(user=actor), User, "change")
+
+    def test_superuser_helper_needs_the_stored_flag(self):
+        request = SimpleNamespace(user=User.objects.get(pk=self.root.pk))
+        self.assertEqual(require_current_superuser_actor(request, User, "change").pk, self.root.pk)
+        request.user.user_permissions.set(Permission.objects.filter(codename="change_user"))
+        User.objects.filter(pk=self.root.pk).update(is_superuser=False)
+        require_current_admin_actor(request, User, "change")
+        with self.assertRaises(PermissionDenied):
+            require_current_superuser_actor(request, User, "change")
+
+    def test_privilege_fields_need_a_current_superuser(self):
+        """Staff with the change permission, a superuser when the form was opened."""
+        stale = User.objects.get(pk=self.root.pk)
+        stale.user_permissions.set(Permission.objects.filter(codename="change_user"))
+        users = admin.site._registry[User]
+
+        def save(field):
+            obj = User.objects.get(pk=self.plain.pk)
+            if field == "is_staff":
+                obj.is_staff = True
+            form = SimpleNamespace(is_bound=True, changed_data=[field], fields={field: None})
+            return _refused(lambda: users.save_model(SimpleNamespace(user=stale), obj, form, True))
+
+        for field in ("is_staff", "groups", "user_permissions"):
+            with self.subTest(field):
+                User.objects.filter(pk=self.root.pk).update(is_superuser=False)
+                self.assertTrue(save(field))
+                self.plain.refresh_from_db()
+                self.assertFalse(self.plain.is_staff)
+                User.objects.filter(pk=self.root.pk).update(is_superuser=True)
+                self.assertFalse(save(field))
+                User.objects.filter(pk=self.plain.pk).update(is_staff=False)
+
+    def test_user_form_add_needs_the_change_permission_too(self):
+        staff = User.objects.create_user(username="ao_adder", password="pw", is_staff=True)
+        staff.user_permissions.set(Permission.objects.filter(codename="add_user"))
+        new = User(username="ao_added")
+        new.set_password("pw")
+        users = admin.site._registry[User]
+        self.assertTrue(_refused(lambda: users.save_model(SimpleNamespace(user=staff), new, None, False)))
+        self.assertFalse(User.objects.filter(username="ao_added").exists())
+
+    def test_third_party_add_reads_the_stored_account(self):
+        stale = User.objects.get(pk=self.root.pk)
+        User.objects.filter(pk=self.root.pk).update(is_superuser=False)
+        row = EmailAddress(user=self.plain, email="ao_p@example.com")
+        form_admin = admin.site._registry[EmailAddress]
+        self.assertTrue(_refused(lambda: form_admin.save_model(SimpleNamespace(user=stale), row, None, False)))
+        self.assertFalse(EmailAddress.objects.exists())
+
+    @override_settings(STORAGES=PLAIN_STATIC)
+    def test_superuser_marks_verified_and_deletes(self):
+        EmailAddress.objects.create(user=self.plain, email="ao_p@example.com")
+        group = AuthGroup.objects.create(name="ao_group")
+        client = Client()
+        client.force_login(self.root)
+        url = reverse("admin:account_emailaddress_changelist")
+        selected = [EmailAddress.objects.get().pk]
+        response = client.post(
+            url, {"action": "make_verified", "_selected_action": selected}, follow=True)
+        self.assertContains(response, "Marked ao_p@example.com as verified.")
+        self.assertTrue(EmailAddress.objects.get().verified)
+        client.post(url, {"action": "delete_selected", "_selected_action": selected, "post": "yes"})
+        self.assertFalse(EmailAddress.objects.exists())
+        client.post(reverse("admin:auth_group_delete", args=[group.pk]), {"post": "yes"})
+        self.assertFalse(AuthGroup.objects.exists())
 
     def test_user_form_add_reads_the_stored_account(self):
         stale = User.objects.get(pk=self.root.pk)

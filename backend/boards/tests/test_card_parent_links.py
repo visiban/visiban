@@ -255,6 +255,7 @@ class ContainerDeleteLinkTests(_LinkFixture, TestCase):
     def setUp(self):
         self._setup_boards()
         CardParentLink.objects.create(parent=self.parent, child=self.child)
+        type(self.owner).objects.filter(pk=self.owner.pk).update(is_staff=True, is_superuser=True)
         self.request = RequestFactory().post("/")
         self.request.user = self.owner
 

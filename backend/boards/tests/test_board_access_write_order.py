@@ -15,7 +15,7 @@ from unittest import mock, skipUnless
 from django.contrib import admin
 from django.contrib.auth.models import AnonymousUser, Permission
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
-from django.db import connection
+from django.db import connection, transaction
 from django.test import TestCase, TransactionTestCase
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.test import APIClient
@@ -212,6 +212,87 @@ class QueuedBoardAccessWriteTests(_BoardData, TransactionTestCase):
         self.assertIsNone(self.role_of(self.member))
 
 
+    def test_create_in_a_group_behind_a_change_to_the_account(self):
+        group = Group.objects.create(name="G", owner=self.owner)
+        everywhere = User.objects.create_user(username="wo_all", password="pw")
+        for change in ({"can_access_all_content": False}, {"is_active": False}):
+            with self.subTest(**change):
+                User.objects.filter(pk=everywhere.pk).update(can_access_all_content=True, is_active=True)
+
+                def apply():
+                    Group.objects.select_for_update().get(pk=group.pk)
+                    return User.objects.filter(pk=everywhere.pk).update(**change)
+
+                _, second = run_queued_behind(self, apply, lambda: _client(everywhere).post(
+                    "/api/v1/boards/", {"name": "Late", "group": group.pk}, format="json"))
+                self.assertEqual(second.status_code, 400, getattr(second, "data", None))
+                self.assertEqual(list(second.data), ["group"])
+                self.assertFalse(Board.objects.filter(name="Late").exists())
+
+    def test_django_admin_board_add_and_delete_behind_a_change_to_the_account(self):
+        group = Group.objects.create(name="G", owner=self.owner)
+        staff = User.objects.create_user(username="wo_staff", password="pw", is_staff=True)
+        staff.user_permissions.set(Permission.objects.filter(codename__in=["add_board", "delete_board"]))
+        boards = admin.site._registry[Board]
+        rows = Board.objects.filter(pk=self.board.pk)
+        new = Board(name="Late", owner=self.owner, group=group)
+        writes = (
+            ("add", group, lambda r: boards.save_model(r, new, None, False)),
+            ("delete", self.board, lambda r: boards.delete_model(r, rows.get())),
+            ("bulk delete", self.board, lambda r: boards.delete_queryset(r, rows)),
+        )
+        for label, row, write in writes:
+            with self.subTest(label):
+                User.objects.filter(pk=staff.pk).update(is_staff=True)
+                request = SimpleNamespace(user=User.objects.get(pk=staff.pk))
+
+                def change():
+                    type(row).objects.select_for_update().get(pk=row.pk)
+                    return User.objects.filter(pk=staff.pk).update(is_staff=False)
+
+                def attempt():
+                    try:
+                        with transaction.atomic():  # as the admin's change view runs it
+                            write(request)
+                    except DjangoPermissionDenied:
+                        return "refused"
+                    return "saved"
+
+                _, second = run_queued_behind(self, change, attempt)
+                self.assertEqual(second, "refused")
+        self.assertEqual(list(Board.objects.values_list("name", flat=True)), ["Order"])
+
+
+class CreateInGroupRereadTests(_BoardData, TestCase):
+    def test_the_stored_account_decides(self):
+        """The account changes after the serializer's check and before the one under the lock."""
+        from boards.views import boards as board_views
+
+        group = Group.objects.create(name="G", owner=self.owner)
+        everywhere = User.objects.create_user(username="wo_all", password="pw")
+        real = board_views.lock_group_for_board_placement
+        for change, status in (
+            ({"can_access_all_content": False}, 400), ({"is_active": False}, 400), ({}, 201),
+        ):
+            with self.subTest(**change):
+                User.objects.filter(pk=everywhere.pk).update(can_access_all_content=True, is_active=True)
+
+                def then_changed(pk):
+                    if change:
+                        User.objects.filter(pk=everywhere.pk).update(**change)
+                    return real(pk)
+
+                client = _client(everywhere)
+                with mock.patch.object(
+                    board_views, "lock_group_for_board_placement", side_effect=then_changed
+                ) as lock:
+                    response = client.post(
+                        "/api/v1/boards/", {"name": "Late", "group": group.pk}, format="json")
+                lock.assert_called_once()
+                self.assertEqual(response.status_code, status, response.data)
+                self.assertEqual(Board.objects.filter(name="Late").exists(), status == 201)
+
+
 class RequireBoardAdminRereadTests(_BoardData, TestCase):
     def test_returns_the_stored_account_and_role(self):
         account, role = require_board_admin_reread(self.admin, self.board)
@@ -286,7 +367,8 @@ class DjangoAdminActorTests(_BoardData, TestCase):
         self.staff = User.objects.create_user(username="wo_staff", password="pw", is_staff=True)
         self.staff.user_permissions.set(Permission.objects.filter(
             content_type__app_label="boards",
-            codename__in=["add_boardmembership", "change_boardmembership", "delete_boardmembership", "change_board"],
+            codename__in=["add_boardmembership", "change_boardmembership", "delete_boardmembership", "change_board",
+                          "add_board", "delete_board"],
         ))
         self.request = SimpleNamespace(user=User.objects.get(pk=self.staff.pk))
         self.memberships = admin.site._registry[BoardMembership]
@@ -305,6 +387,11 @@ class DjangoAdminActorTests(_BoardData, TestCase):
             ("delete", lambda: self.memberships.delete_model(self.request, self.row)),
             ("bulk delete", lambda: self.memberships.delete_queryset(self.request, rows)),
             ("owner", lambda: self.boards.save_model(self.request, board, None, True)),
+            ("board add", lambda: self.boards.save_model(
+                self.request, Board(name="New", owner=self.owner), None, False)),
+            ("board delete", lambda: self.boards.delete_model(self.request, board)),
+            ("board bulk delete", lambda: self.boards.delete_queryset(
+                self.request, Board.objects.filter(pk=self.board.pk))),
         )
 
     def _assert_all_refused(self):

@@ -1697,6 +1697,10 @@ class BoardAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, admin.ModelAd
 
             if not lock_group_for_board_placement(obj.group_id):
                 raise Http404("The selected group no longer exists.")
+        if not change:
+            # That lock can be waited for, so the acting account is judged
+            # again here too (Rule 35).
+            require_current_admin_actor(request, Board, "add")
         if change:
             # Board row first (#1602; see _lock_board_for_admin_save).
             _lock_board_for_admin_save(obj.pk)
@@ -1878,6 +1882,8 @@ class BoardAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, admin.ModelAd
                 entry_columns=Column.objects.filter(board_id=obj.pk),
                 boards=Board.objects.filter(pk=obj.pk),
             )
+            # The acting account, judged again once the locks are held (Rule 35).
+            require_current_admin_actor(request, Board, "delete")
             _require_present_for_admin(Board.objects.filter(pk=obj.pk))
             # The group the board is in when it is deleted, read from the row
             # the lock above now holds rather than from ``obj``: ``obj`` was
@@ -1929,6 +1935,7 @@ class BoardAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, admin.ModelAd
                 entry_columns=Column.objects.filter(board__in=queryset.values("pk")),
                 boards=Board.objects.filter(pk__in=queryset.values("pk")),
             )
+            require_current_admin_actor(request, Board, "delete")
             # Capture identifiers before delete — post-delete each instance's pk is cleared.
             # Read through a fresh query, not by iterating ``queryset``: the
             # admin action has already evaluated it (to build the confirmation

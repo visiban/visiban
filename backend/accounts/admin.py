@@ -14,8 +14,13 @@ from django.db.models import Q
 from django.http import HttpResponseRedirect
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
-from visiban.admin_actor import admin_actor_may, require_current_admin_actor
+from visiban.admin_actor import (
+    admin_actor_may,
+    require_current_admin_actor,
+    require_current_superuser_actor,
+)
 from visiban.admin_row_version import (
     RowVersionAdminMixin,
     RowVersionField,
@@ -490,14 +495,11 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
             before = _stored_password_hash(target.pk, lock=True)
             # Protection is judged again with the hash row locked: the target
             # may have become a staff, superuser, site-admin or all-content account, or the
-            # actor lost superuser status, since the request started.
-            actor_now = User.objects.filter(pk=request.user.pk).first()
+            # actor lost superuser status, since the request started. The
+            # actor's own standing is read again too (Rule 35).
+            actor_now = require_current_admin_actor(request, User, "change")
             target_now = User.objects.filter(pk=target.pk).first()
-            if (
-                actor_now is not None
-                and not actor_now.is_superuser
-                and _is_protected_other_account(actor_now, target_now)
-            ):
+            if not actor_now.is_superuser and _is_protected_other_account(actor_now, target_now):
                 raise PermissionDenied
             # Only a password the form would go on to store is judged; the form
             # answers a blank or mismatched one, and disabling the password.
@@ -575,7 +577,9 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
                 # Before any row lock or insert (see ``signup_lock``). The form
                 # checked the username before the lock.
                 lock_signup_email(obj.username)
+                # The add page asks for both permissions, so both are read again.
                 require_current_admin_actor(request, User, "add")
+                require_current_admin_actor(request, User, "change")
                 if username_collides_with_email(obj.username):
                     raise UsernameTaken
                 super().save_model(request, obj, form, change)
@@ -692,6 +696,15 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
                 # a superuser grants that (#1830). The field is read-only for
                 # anyone else, but that was chosen from the actor as loaded at
                 # request start.
+                raise PermissionDenied
+            if (
+                getattr(form, "is_bound", False)
+                and set(_SUPERUSER_ONLY_FIELDS) & set(form.changed_data)
+                and not actor_now.is_superuser
+            ):
+                # Staff status, permission groups and permissions are for a
+                # superuser to change too; ``save_related`` writes the last two
+                # in this transaction.
                 raise PermissionDenied
             if stored is not None and obj.is_active and not stored.is_active:
                 # Unchanged fields came from the locked row above; a name
@@ -1318,12 +1331,36 @@ class SiteSettingAdmin(RowVersionAdminMixin, admin.ModelAdmin):
         )
 
 
-# Django's stock Group admin edits permission sets directly, so it is limited to
-# active superusers (#1617).
 # The admin sign-in page counts failed passwords like every other sign-in.
 admin.site.login_form = LimitedAdminAuthenticationForm
 
+# Django's stock Group admin edits permission sets directly, so it is limited to
+# active superusers (#1617).
 admin.site.unregister(AuthGroup)
+
+
+class CurrentSuperuserDeleteMixin:
+    """Deletes that judge the acting account once their rows are locked (Rule 35)."""
+
+    def _lock_then_judge(self, request, rows):
+        list(rows.select_for_update().order_by("pk").values_list("pk", flat=True))
+        require_current_superuser_actor(request, self.model, "delete")
+
+    def delete_model(self, request, obj):
+        # The stored key column: the API token proxy reports its user as ``pk``.
+        key = obj._meta.pk.attname
+        with transaction.atomic():
+            self._lock_then_judge(
+                request, self.model._default_manager.filter(**{key: getattr(obj, key)})
+            )
+            super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        with transaction.atomic():
+            self._lock_then_judge(
+                request, self.model._default_manager.filter(pk__in=queryset.values("pk"))
+            )
+            super().delete_queryset(request, queryset)
 
 
 class GroupAdminForm(RowVersionFormMixin, forms.ModelForm):
@@ -1345,7 +1382,7 @@ class GroupAdminForm(RowVersionFormMixin, forms.ModelForm):
 
 
 @admin.register(AuthGroup)
-class SuperuserOnlyGroupAdmin(RowVersionAdminMixin, GroupAdmin):
+class SuperuserOnlyGroupAdmin(CurrentSuperuserDeleteMixin, RowVersionAdminMixin, GroupAdmin):
     """Django's ``GroupAdmin`` (keeps its permission widgets), superuser-only.
 
     A save writes only the fields the administrator changed (the
@@ -1375,9 +1412,7 @@ class SuperuserOnlyGroupAdmin(RowVersionAdminMixin, GroupAdmin):
                 stored = AuthGroup.objects.select_for_update().filter(pk=obj.pk).first()
             # A group's permissions reach every account in it, so the acting
             # account is judged again once the lock is held (Rule 35).
-            actor = require_current_admin_actor(request, AuthGroup, "change" if change else "add")
-            if not actor.is_superuser:
-                raise PermissionDenied
+            require_current_superuser_actor(request, AuthGroup, "change" if change else "add")
             if change:
                 self.check_row_version(form, stored)
                 self.keep_unchanged_fields(obj, form, stored)
@@ -1445,12 +1480,14 @@ class LockedRowVersionAdminMixin(RowVersionAdminMixin):
     For the third-party admins, whose models cannot carry a version column of
     their own: the form's ``row_version`` digest is computed from the stored
     values (see ``visiban/admin_row_version.py``). ``save_model`` reads the row
-    under a lock, compares the digest, and takes every field the administrator
-    left alone from that locked row.
+    under a lock, judges the acting account again (Rule 35), compares the
+    digest, and takes every field the administrator left alone from that
+    locked row.
     """
 
     def save_model(self, request, obj, form, change):
         with transaction.atomic():
+            stored = None
             if change:
                 # Look the row up by its stored key column: the API token proxy
                 # reports its user as ``pk``, and the form may have changed it.
@@ -1459,6 +1496,8 @@ class LockedRowVersionAdminMixin(RowVersionAdminMixin):
                     type(obj)._default_manager.select_for_update()
                     .filter(**{key: getattr(obj, key)}).first()
                 )
+            require_current_superuser_actor(request, self.model, "change" if change else "add")
+            if change:
                 if stored is None:
                     # The record was removed after the form rendered; saving
                     # would create it again, so the submission is refused.
@@ -1468,13 +1507,45 @@ class LockedRowVersionAdminMixin(RowVersionAdminMixin):
             super().save_model(request, obj, form, change)
 
 
-def _restrict_to_superusers(model):
+class EmailAddressVerifyMixin:
+    """allauth's "mark as verified" action, judged per address under its row lock (Rule 35)."""
+
+    @admin.action(description=_("Mark selected email addresses as verified"))
+    def make_verified(self, request, queryset):
+        from allauth.account import signals
+
+        for pk in list(queryset.filter(verified=False).order_by("pk").values_list("pk", flat=True)):
+            with transaction.atomic():
+                address = self.model._default_manager.select_for_update().filter(pk=pk).first()
+                require_current_superuser_actor(request, self.model, "change")
+                if address is None or address.verified:
+                    continue
+                verified = address.set_verified()
+            # After the commit: the receivers take locks of their own.
+            if verified:
+                signals.email_confirmed.send(
+                    sender=self.model, request=request, email_address=address
+                )
+                self.message_user(
+                    request,
+                    _("Marked {email} as verified.").format(email=address.email),
+                    level=messages.SUCCESS,
+                )
+            else:
+                self.message_user(
+                    request,
+                    _("Failed to mark {email} as verified.").format(email=address.email),
+                    level=messages.ERROR,
+                )
+
+
+def _restrict_to_superusers(model, *mixins):
     """Re-register ``model``'s existing admin with the superuser-only mixin.
 
     The change form also carries the rendered-state check
     (``LockedRowVersionAdminMixin``): a save writes only the fields the
     administrator changed, and a form rendered against an older state of the
-    record is refused (#1642).
+    record is refused (#1642). ``mixins`` go in front of the original admin.
     """
     original = type(admin.site._registry[model])
     admin.site.unregister(model)
@@ -1488,7 +1559,10 @@ def _restrict_to_superusers(model):
     )
     restricted = type(
         original.__name__,
-        (SuperuserOnlyAdminMixin, LockedRowVersionAdminMixin, original),
+        (
+            SuperuserOnlyAdminMixin, CurrentSuperuserDeleteMixin, LockedRowVersionAdminMixin,
+            *mixins, original,
+        ),
         {"__module__": __name__, "form": form},
     )
     admin.site.register(model, restricted)
@@ -1500,7 +1574,8 @@ def _restrict_third_party_admins():
     from django.contrib.sites.models import Site
     from rest_framework.authtoken.models import TokenProxy
 
-    for model in (EmailAddress, SocialAccount, SocialApp, SocialToken, TokenProxy, Site):
+    _restrict_to_superusers(EmailAddress, EmailAddressVerifyMixin)
+    for model in (SocialAccount, SocialApp, SocialToken, TokenProxy, Site):
         _restrict_to_superusers(model)
 
 

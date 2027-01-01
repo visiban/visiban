@@ -33,3 +33,11 @@ def require_current_admin_actor(request, model, action):
     if not admin_actor_may(actor, model, action):
         raise PermissionDenied
     return actor
+
+
+def require_current_superuser_actor(request, model, action):
+    """``require_current_admin_actor`` for the pages that only a superuser may use."""
+    actor = require_current_admin_actor(request, model, action)
+    if not actor.is_superuser:
+        raise PermissionDenied
+    return actor

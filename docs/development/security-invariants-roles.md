@@ -664,7 +664,8 @@ tests, not this scan.
 ## Rule 35: An access write judges the caller under its lock
 
 **Rule.** A write that changes a role, a membership, an owner, an invite, a share link,
-a board's or subgroup's place or an account access flag reads the caller's standing
+a board's or subgroup's place or an account access flag, or that sets another
+account's password or a sign-in record in the Django admin, reads the caller's standing
 again from the database after it holds its row lock and before it writes. A caller who no
 longer has the standing gets `403`, and nothing is written.
 
@@ -696,11 +697,13 @@ granted, because the change it waited for may be the one that took the role away
 | Site settings and email settings changes | `AdminSettingsView.patch`, `AdminEmailSettingsView.patch` | `actor_standing_refusal` under the settings row lock |
 | Clearing a sign-in lockout | `AdminUserClearLockoutView.post` (takes no lock) | `current_site_admin`; the superuser target rule uses the account it returns |
 | Django admin: site settings save | `accounts/admin.py` `SiteSettingAdmin.save_model` | `require_current_admin_actor` under the settings row lock |
-| Django admin: account add, change and delete; board change; board membership add, change and delete | `accounts/admin.py` `VisibanUserAdmin`; `boards/admin.py` `BoardAdmin`, `BoardMembershipAdmin` | `visiban/admin_actor.py` `require_current_admin_actor`, `admin_actor_may`: active, staff and the model permission |
-| Django admin: permission group save | `accounts/admin.py` `SuperuserOnlyGroupAdmin.save_model` | `require_current_admin_actor`, and the account is still a superuser |
+| Django admin: account add, change and delete; board add, change and delete; board membership add, change and delete | `accounts/admin.py` `VisibanUserAdmin`; `boards/admin.py` `BoardAdmin`, `BoardMembershipAdmin` | `visiban/admin_actor.py` `require_current_admin_actor`, `admin_actor_may`: active, staff and the model permission. Staff status, permission groups and permissions also need a current superuser |
+| Django admin: setting or disabling an account's password | `accounts/admin.py` `VisibanUserAdmin.user_change_password` | `require_current_admin_actor` under the target account's row lock. The protected-account rule uses the account it returns |
+| Django admin: permission group save and delete | `accounts/admin.py` `SuperuserOnlyGroupAdmin`, `CurrentSuperuserDeleteMixin` | `require_current_superuser_actor`: `require_current_admin_actor`, and the account is still a superuser |
+| Django admin: email addresses, provider accounts, apps and tokens, API tokens and sites: add, change, delete, and "mark as verified" | `accounts/admin.py` `LockedRowVersionAdminMixin.save_model`, `CurrentSuperuserDeleteMixin`, `EmailAddressVerifyMixin.make_verified` | `require_current_superuser_actor` under the record's row lock; "mark as verified" asks for each address |
 | Joining by invite | `JoinBoardView`, `JoinGroupView` and the registration grants | The person joining needs no role; the sender is judged under the lock (Rule 2) |
 | MCP and WebSocket | No tool or frame writes a role, a membership, an owner, an invite or an account flag | Not applicable |
-| Django admin: board add and delete, permission group delete, and the superuser-only third-party pages | Django admin views | Judged when the request starts. Accepted |
+| Django admin: cards, columns, swimlanes, labels, comments, checklists, attachments and notifications | `boards/admin.py` | Not covered: these pages write none of what this rule lists. Judged when the request starts |
 | Management commands | Operator tools, no request user | Not covered by this rule |
 
 Coverage:

@@ -214,6 +214,7 @@ class BoardHealthHistoryTests(TestCase):
         self.assertFalse(fields & {"health_status", *NEW_FIELDS})
 
     def test_admin_save_records_a_changed_value_only(self):
+        User.objects.filter(pk=self.admin.pk).update(is_staff=True, is_superuser=True)
         request = RequestFactory().post("/admin/")
         request.user = self.admin
         board = Board(name="Admin made", owner=self.admin, health_status="off_track")

@@ -202,6 +202,10 @@ class AddressNoticeTests(TestCase):
 
         model_admin = admin.site._registry[EmailAddress]
         request = RequestFactory().post("/admin/")
+        # The action reads the acting account from the database.
+        request.user, _ = User.objects.get_or_create(
+            username="verify_root", defaults={"is_staff": True, "is_superuser": True},
+        )
         with patch.object(model_admin, "message_user"), self.captureOnCommitCallbacks(
             execute=True
         ):

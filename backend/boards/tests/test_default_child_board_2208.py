@@ -629,6 +629,7 @@ class BoardDeleteTests(AddChildFixture):
         self.assertIsNone(ev.data["default_child_board"])
 
     def _admin_request(self):
+        type(self.admin).objects.filter(pk=self.admin.pk).update(is_staff=True, is_superuser=True)
         request = RequestFactory().post("/")
         request.user = self.admin
         return request

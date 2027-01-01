@@ -309,6 +309,10 @@ class CliAuditTests(AuditBaseTest):
 class DjangoAdminAuditTests(AuditBaseTest):
     """SiteSettingAdmin bypasses the REST serializer entirely."""
 
+    def setUp(self):
+        super().setUp()
+        type(self.admin).objects.filter(pk=self.admin.pk).update(is_staff=True, is_superuser=True)
+
     def _save_via_admin(self, **changes):
         setting = SiteSetting.get()
         for field, value in changes.items():
