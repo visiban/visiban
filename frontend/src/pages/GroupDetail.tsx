@@ -1395,8 +1395,10 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   }, [groupId, writeGroup, refreshHealthListings]);
   const fetchGroupHealthHistory = useCallback(() => getGroupHealthHistory(groupId), [groupId]);
 
+  // #3671: the same rule as transfer-ownership on the server: an active admin with
+  // a direct membership. An inherited row has no membership here and is refused.
   const adminMembers = members.filter(
-    (m) => m.role === "admin" && m.user.id !== user.id
+    (m) => m.role === "admin" && !m.is_inherited && m.is_active !== false && m.user.id !== user.id
   );
   // #3471: a picked owner who has since left or is no longer an admin counts as not picked.
   const newOwnerId = adminMembers.some((m) => m.user.id === transferNewOwnerId) ? transferNewOwnerId : "";
@@ -2282,7 +2284,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               >
                 Transfer ownership
               </Button>
-              <p className="text-xs text-fg-secondary">The new owner must already be a group admin.</p>
+              <p className="text-xs text-fg-secondary">The new owner must already be an active admin added to this group directly. Admin access inherited from a parent group doesn&rsquo;t count.</p>
             </div>
           )}
           {userCanDeleteGroup && (
@@ -2303,7 +2305,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
             <div>
               <label htmlFor="group-transfer-owner" className="text-sm font-medium text-fg-secondary block mb-1">New owner</label>
               {adminMembers.length === 0 ? (
-                <p className="text-fg-secondary text-sm">No other admins found. Promote a member to admin first.</p>
+                <p className="text-fg-secondary text-sm">No one can receive ownership yet. Make another direct member of this group an admin first.</p>
               ) : (
                 <SelectDropdown
                   id="group-transfer-owner"

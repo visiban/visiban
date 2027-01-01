@@ -238,3 +238,90 @@ class TransferOwnershipInLockTests(TestCase):
         self.assertEqual(r.json()["detail"], "Only the group owner can transfer ownership.")
         group.refresh_from_db()
         self.assertEqual(group.owner_id, other.id)
+
+
+class TransferOwnershipSubgroupTests(TestCase):
+    """#3671: on a subgroup, only a direct active admin can receive ownership.
+
+    The owner's picker is built from the members list, so the list has to carry
+    what the transfer rule reads: ``is_inherited``, ``role`` and ``is_active``.
+    """
+
+    def setUp(self):
+        self.owner = User.objects.create_user(username="owner", password="pass")
+        self.direct_admin = User.objects.create_user(username="direct_admin", password="pass")
+        self.inherited_admin = User.objects.create_user(username="inherited_admin", password="pass")
+        self.direct_member = User.objects.create_user(username="direct_member", password="pass")
+        self.outsider = User.objects.create_user(username="outsider", password="pass")
+        self.parent = _make_group(self.owner, "Parent")
+        GroupMembership.objects.create(
+            group=self.parent, user=self.inherited_admin, role=GroupMembership.Role.ADMIN
+        )
+        self.group = Group.objects.create(name="Child", owner=self.owner, parent=self.parent)
+        for user, role in (
+            (self.owner, GroupMembership.Role.ADMIN),
+            (self.direct_admin, GroupMembership.Role.ADMIN),
+            (self.direct_member, GroupMembership.Role.MEMBER),
+        ):
+            GroupMembership.objects.create(group=self.group, user=user, role=role)
+        self.client = APIClient()
+        self.client.force_authenticate(self.owner)
+        self.url = f"/api/v1/groups/{self.group.id}/transfer-ownership/"
+
+    def _transfer(self, user):
+        return self.client.post(self.url, {"new_owner_id": user.id, "confirmation": "Child"})
+
+    def test_direct_admin_accepted(self):
+        self.assertEqual(self._transfer(self.direct_admin).status_code, status.HTTP_200_OK)
+
+    def test_inherited_admin_non_admin_and_outsider_refused(self):
+        for user, detail in (
+            (self.inherited_admin, "New owner must already be a group member."),
+            (self.direct_member, "New owner must be an admin of this group."),
+            (self.outsider, "New owner must already be a group member."),
+        ):
+            with self.subTest(user=user.username):
+                r = self._transfer(user)
+                self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(r.data["detail"], detail)
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.owner_id, self.owner.id)
+        self.assertFalse(
+            GroupMembership.objects.filter(group=self.group, user=self.inherited_admin).exists()
+        )
+
+    def test_inherited_admin_has_no_invite_route_to_a_direct_admin_row(self):
+        """The picker's hint promises no shortcut: no invite grants admin, and a
+        lower-role invite is refused below the inherited admin role (Rule 25)."""
+        links = f"/api/v1/groups/{self.group.id}/invite-links/"
+        r = self.client.post(links, {"role": "admin"})
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        token = self.client.post(links, {"role": "member"}).data["token"]
+        self.client.force_authenticate(self.inherited_admin)
+        r = self.client.post(f"/api/v1/groups/join/{token}/")
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(r.data["code"], "below_inherited_admin")
+
+    def _rows(self, path="members"):
+        data = self.client.get(f"/api/v1/groups/{self.group.id}/{path}/").data
+        rows = data["results"] if path == "members/paged" else data
+        return {row["user"]["username"]: row for row in rows}
+
+    def test_owner_sees_account_state_on_direct_rows_only(self):
+        self.direct_admin.is_active = False
+        self.direct_admin.save(update_fields=["is_active"])
+        for path in ("members", "members/paged"):
+            with self.subTest(path=path):
+                rows = self._rows(path)
+                self.assertIs(rows["direct_admin"]["is_active"], False)
+                self.assertIs(rows["owner"]["is_active"], True)
+                self.assertTrue(rows["inherited_admin"]["is_inherited"])
+                self.assertNotIn("is_active", rows["inherited_admin"])
+
+    def test_other_readers_do_not_see_account_state(self):
+        for reader in (self.direct_admin, self.direct_member, self.inherited_admin):
+            self.client.force_authenticate(reader)
+            for path in ("members", "members/paged"):
+                with self.subTest(reader=reader.username, path=path):
+                    for row in self._rows(path).values():
+                        self.assertNotIn("is_active", row)

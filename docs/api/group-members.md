@@ -23,6 +23,7 @@ List group members. Requires group membership. Returns every direct and inherite
 | `inherited_role` | string / null | *(1.3+)* On a direct row, the role the person would hold from their nearest ancestor membership without this row |
 | `has_all_content_access` | boolean | Whether the member has all-content access, which resolves to full access and overrides `role` |
 | `is_site_admin` | boolean | Whether the member is a site admin |
+| `is_active` | boolean | *(1.3+)* Whether the member's account is active |
 
 **Yes, but:**
 
@@ -35,6 +36,7 @@ List group members. Requires group membership. Returns every direct and inherite
 - **`is_site_admin`:**
     - Only a site admin can change or remove a site admin's membership ([`PATCH`](#patch-apiv1groupsidmembersuser_id) and `DELETE` answer `403` for anyone else), so clients use it to withhold those controls.
     - Present on direct rows (`is_inherited: false`) only when the requesting user is a group admin *(1.3+)*; omitted on inherited rows and for other readers.
+- **`is_active`:** Present on direct rows only when the requesting user is the group owner; a deactivated account can't receive [ownership](#transfer-ownership). Omitted on the role-change response and `member.*` events.
 
 ### `GET /api/v1/groups/{id}/members/paged/`
 
@@ -129,7 +131,7 @@ Transfer group ownership to another user. Requires the **current owner** (not ju
 { "new_owner_id": 42, "confirmation": "Engineering" }
 ```
 
-- `new_owner_id` — the user ID of the new owner; must already be a group **admin**, and *(1.3+)* an active account
+- `new_owner_id` — the user ID of the new owner; must already hold an **admin** membership on this group itself (an admin role inherited from a parent group doesn't count), and *(1.3+)* be an active account
 - `confirmation` — must exactly match the group's name (case-sensitive) to prevent accidental transfers
 
 Since 1.2, a `new_owner_id` that is not an integer, or is beyond the 64-bit integer range, returns `400 Bad Request`. A body that is not a JSON object was already a `400` for the group owner. *(1.3+)* The caller's access is checked first: a caller with no access gets `404` and a non-owner gets `403`, whatever the body.
