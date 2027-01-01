@@ -456,9 +456,9 @@ class BoardFullMembersSchemaTests(TestCase):
         # the Members tab needs it to withhold a role picker that cannot take
         # effect, on rowless (group-inherited, owner) rows as well.
         row_keys = [
-            "has_all_content_access", "id", "is_moderator", "is_site_admin", "joined_at", "role", "user",
+            "has_all_content_access", "id", "is_active", "is_moderator", "is_site_admin", "joined_at", "role", "user",
         ]
-        rowless_keys = ["has_all_content_access", "id", "is_moderator", "joined_at", "role", "user"]
+        rowless_keys = ["has_all_content_access", "id", "is_active", "is_moderator", "joined_at", "role", "user"]
         self.assertEqual(
             {name: (row["id"] is None, row["role"], sorted(row)) for name, row in by_user.items()},
             {
@@ -476,7 +476,7 @@ class BoardFullMembersSchemaTests(TestCase):
         self.assertEqual(body["current_user_role"], "site_admin")
         by_user = {m["user"]["username"]: m for m in body["members"]}
         row_keys = [
-            "has_all_content_access", "id", "is_moderator", "is_site_admin", "joined_at", "role", "user",
+            "has_all_content_access", "id", "is_active", "is_moderator", "is_site_admin", "joined_at", "role", "user",
         ]
         self.assertEqual(
             {name: (row["id"] is None, row["role"], sorted(row)) for name, row in by_user.items()},

@@ -213,7 +213,7 @@ the status filter and the uniform response, not scope.
 **Board member list:**
 
 - `site_admin_roster_visible` covers all-content rows, and `is_site_admin` on rows with no membership, for site-admin readers only. Then `site_admin_field_visible` also gates `is_site_admin`.
-- `has_all_content_access` (#1301) goes on every row when `site_admin_field_visible` or `site_admin_roster_visible` holds.
+- `has_all_content_access` (#1301) goes on every row when `site_admin_field_visible` or `site_admin_roster_visible` holds. So does `is_active`, which the assignee pickers use to leave out deactivated accounts; no other reader gets the key (`boards/tests/test_member_active_flag.py`).
 - The other member-row surfaces (members POST response, `member.*` events, change feed) only ever carry a real membership row.
 
 **Group member list:** `has_all_content_access` (#2075) goes on every row (direct and inherited) for group admin readers only, and the key is absent for other readers.

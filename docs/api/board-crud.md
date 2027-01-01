@@ -459,7 +459,7 @@ curl -s http://localhost:8000/api/v1/boards/1/full/ \
       "id": 1,
       "user": {"id": 1, "username": "maria", "display_name": "", "avatar_url": ""},
       "role": "admin", "joined_at": "2026-12-23T21:52:56.402530Z", "is_moderator": false,
-      "is_site_admin": false, "has_all_content_access": false
+      "is_site_admin": false, "has_all_content_access": false, "is_active": true
     }
   ],
   "custom_field_definitions": [

@@ -7663,6 +7663,12 @@ class EffectiveBoardMemberSerializer(serializers.Serializer):
                   "Present only for a board admin, a site admin (board role "
                   "site_admin) or an instance site admin reader, on every row.",
     )
+    # Not read_only, same reason and same readers as has_all_content_access.
+    is_active = serializers.BooleanField(
+        required=False,
+        help_text="False for a deactivated account, which can't be assigned. "
+                  "Present for the same readers as has_all_content_access, on every row.",
+    )
     joined_at = serializers.DateTimeField(read_only=True)
 
 
@@ -7955,7 +7961,7 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
             site_admin_users = list(
                 User.objects.filter(can_access_all_content=True).only(
                     "id", "username", "display_name", "avatar_url", "is_site_admin",
-                    "can_access_all_content",
+                    "can_access_all_content", "is_active",
                 )
             )
             self.context["_site_admin_users"] = site_admin_users
@@ -8151,7 +8157,7 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
                 site_admin_users = list(
                     _User.objects.filter(can_access_all_content=True).only(
                         "id", "username", "display_name", "avatar_url", "is_site_admin",
-                        "can_access_all_content",
+                        "can_access_all_content", "is_active",
                     )
                 )
                 self.context["_site_admin_users"] = site_admin_users
@@ -8217,6 +8223,10 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
             # and already sees these users listed, so they get it too.
             if site_admin_field_visible(viewer_role) or roster_visible:
                 row["has_all_content_access"] = bool(entry["user"].can_access_all_content)
+                # A deactivated account can't be assigned, so the pickers leave
+                # it out. Account state, so only for the readers above: lower
+                # readers get no key, as for a needs-reassignment reason.
+                row["is_active"] = entry["user"].is_active
             result.append(row)
         return result
 

@@ -503,6 +503,11 @@ export interface EffectiveBoardMember {
    * `role: "site_admin"` has it implicitly.
    */
   has_all_content_access?: boolean;
+  /**
+   * False for a deactivated account, which can't be assigned (since 1.3).
+   * Present for the same readers as `has_all_content_access`.
+   */
+  is_active?: boolean;
   joined_at: string;
 }
 

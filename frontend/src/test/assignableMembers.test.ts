@@ -20,4 +20,10 @@ describe('isAssignableMember', () => {
     expect(isAssignableMember({ role: 'viewer', has_all_content_access: true })).toBe(true)
     expect(isAssignableMember({ role: 'bogus', has_all_content_access: true })).toBe(true)
   })
+
+  it('skips a deactivated account whatever its role', () => {
+    expect(isAssignableMember({ role: 'member', is_active: false })).toBe(false)
+    expect(isAssignableMember({ role: 'viewer', has_all_content_access: true, is_active: false })).toBe(false)
+    expect(isAssignableMember({ role: 'member', is_active: true })).toBe(true)
+  })
 })

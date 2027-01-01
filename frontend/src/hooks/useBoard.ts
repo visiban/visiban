@@ -191,6 +191,8 @@ function mergeMemberRow(prev: EffectiveBoardMember, incoming: BoardMembership, o
   if (prev.has_all_content_access !== undefined) {
     merged = { ...merged, has_all_content_access: prev.has_all_content_access };
   }
+  // And for the account state the assignee pickers read.
+  if (prev.is_active !== undefined) merged = { ...merged, is_active: prev.is_active };
   return merged;
 }
 

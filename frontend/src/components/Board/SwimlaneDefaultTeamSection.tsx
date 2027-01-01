@@ -45,7 +45,7 @@ export default function SwimlaneDefaultTeamSection({ members, value, onChange, i
     onChange(value.filter((v) => v !== id));
   };
   const byId = new Map(members.map((m) => [m.user.id, m.user]));
-  const candidates = assignableMembers(members).filter((m) => !value.includes(m.user.id) && !inactiveIds?.has(m.user.id));
+  const candidates = assignableMembers(members).filter((m) => m.is_active !== false && !value.includes(m.user.id) && !inactiveIds?.has(m.user.id));
   const accessById = new Map((access?.members ?? []).map((m) => [m.id, m]));
   const count = `${value.length} ${value.length === 1 ? "person" : "people"}`;
 

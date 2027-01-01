@@ -91,11 +91,12 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
 
   const assignee = item.assignee;
   const assigneeName = assignee ? userDisplayName(assignee) : null;
-  // A former member keeps the assignment (same rule as a card's assignee);
+  // Someone who can't be assigned any more (left the board, a viewer, or a
+  // deactivated account) keeps the assignment (same rule as a card's assignee);
   // the row says so instead of silently showing them as assignable.
   const notAssignable = assignee != null && !members.some((m) => m.id === assignee.id);
   const assignedText = assigneeName
-    ? `Assigned to ${assigneeName}${notAssignable ? " (no longer a board member)" : ""}`
+    ? `Assigned to ${assigneeName}${notAssignable ? " (can no longer be assigned)" : ""}`
     : null;
   // Lead with the avatar initials the button paints (WCAG 2.5.3, #2467); a photo paints none.
   const assigneeInitials = avatarVisibleText(assignee);
@@ -231,7 +232,7 @@ export default function ChecklistItemControls({ item, members, canEdit, today, o
     { id: null as number | null, name: "Unassigned" },
     ...members.map((m) => ({ id: m.id as number | null, name: userDisplayName(m) })),
     ...(assignee && notAssignable
-      ? [{ id: assignee.id as number | null, name: `${userDisplayName(assignee)} (no longer a board member)` }]
+      ? [{ id: assignee.id as number | null, name: `${userDisplayName(assignee)} (can no longer be assigned)` }]
       : []),
   ];
   const selectedIndex = options.findIndex((o) => o.id === (assignee?.id ?? null));
