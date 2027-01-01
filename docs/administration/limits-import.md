@@ -95,6 +95,9 @@ Also refused: a symlink, encrypted, duplicate or unexpected entry (`archive_unsa
 
 **How it works:** for a body of 1 MB or more, or a chunked one, nginx first asks `GET /api/v1/auth/me/` with the caller's cookie or token. Smaller requests cost no extra call.
 
+- **Backend unavailable:** if the backend can't answer that question, for example during a restart, the large request gets a `500`. Send it again.
+- **Extensions:** an endpoint under `/api/` with its own kind of credentials can't receive a large or chunked body through the bundled nginx. Give its path its own `location`.
+
 **Temporary space:** bodies and large responses in transit share one directory.
 
 - **Compose:** it is in memory, limited by `NGINX_TEMP_SIZE` (default `25%` of the host's RAM). Keep it above 266 MB for each import you expect at the same time. When it is full, uploads fail with a `500` until space is free.

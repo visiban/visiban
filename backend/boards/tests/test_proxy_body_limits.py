@@ -93,6 +93,12 @@ class ProxyBodyLimitTests(SimpleTestCase):
                 )
                 self.assertIn("client_body_timeout 30s;", statements)
 
+    def test_http2_stays_off(self):
+        # An HTTP/2 body needs no length header, so the map could not see it.
+        for name in CONFIGS:
+            with self.subTest(config=name):
+                self.assertFalse([s for s in _statements(name) if re.match(r"(listen|http2|http3)\b.*\b(http2|http3|quic|on)\b", s)])
+
     def test_no_limit_is_keyed_on_the_peer_address(self):
         # Behind another proxy every visitor has the same address.
         for name in CONFIGS:

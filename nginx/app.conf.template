@@ -61,7 +61,8 @@ map $request_uri $visiban_log_path {
 
 # Request bodies that need signed-in credentials before nginx stores them: 1 MB
 # and up, or of undeclared length (chunked). Smaller ones pass without a check.
-# 0 means no check.
+# 0 means no check. HTTP/1.1 only: an HTTP/2 body needs neither header, so
+# turning on http2 here would let it skip the check.
 map "$http_transfer_encoding|$http_content_length" $visiban_body_check {
     default                1;
     "|"                    0;
