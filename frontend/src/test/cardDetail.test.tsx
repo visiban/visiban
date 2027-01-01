@@ -816,6 +816,27 @@ describe('CardDetail', () => {
     expect(screen.getByRole('option', { name: 'Jane Doe' })).toBeInTheDocument()
   })
 
+  it('offers no deactivated member, and still shows one who is assigned', async () => {
+    const gus = { id: 43, username: 'gus', display_name: 'Gus Gone', avatar_url: '' }
+    const board = makeBoard({
+      members: [
+        { id: 1, user: fakeUser, role: 'admin', is_moderator: false, is_active: true, joined_at: '' },
+        { id: 2, user: gus, role: 'member', is_moderator: false, is_active: false, joined_at: '' },
+      ],
+    })
+    const user = userEvent.setup()
+    const { unmount } = render(<CardDetail {...defaultProps()} board={board} />)
+    await user.click(screen.getByRole('combobox'))
+    expect(screen.getByRole('option', { name: 'Jane Doe' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Gus Gone' })).toBeNull()
+    unmount()
+
+    render(<CardDetail {...defaultProps()} board={board} card={makeCard({ assignee: gus })} />)
+    expect(screen.getByRole('combobox')).toHaveTextContent('Gus Gone')
+    await user.click(screen.getByRole('combobox'))
+    expect(screen.getAllByRole('option', { name: 'Gus Gone' })).toHaveLength(1)
+  })
+
   it('does not list a member assignee twice', async () => {
     render(<CardDetail {...defaultProps()} card={makeCard({ assignee: { id: 1, username: 'jdoe', display_name: 'Jane Doe', avatar_url: '' } })} />)
     await userEvent.setup().click(screen.getByRole('combobox'))

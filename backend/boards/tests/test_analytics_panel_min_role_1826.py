@@ -143,12 +143,15 @@ class AnalyticsPanelMinRoleTests(TestCase):
         self._assert_sees(g_member, ["viewer", "collaborator", "member"])
 
     def test_explicit_membership_overrides_a_higher_group_role(self):
-        """The view uses the ladder's precedence, not the highest role found."""
+        """The view uses the ladder's precedence: a board row narrows a group member, never a group admin."""
         group = Group.objects.create(name="Group 1826b", owner=self.owner)
         self.board.group = group
         self.board.save(update_fields=["group"])
-        GroupMembership.objects.create(group=group, user=self.viewer, role=GroupMembership.Role.ADMIN)
+        row = GroupMembership.objects.create(group=group, user=self.viewer, role=GroupMembership.Role.MEMBER)
         self._assert_sees(self.viewer, ["viewer"])
+        row.role = GroupMembership.Role.ADMIN
+        row.save(update_fields=["role"])
+        self._assert_sees(self.viewer, ["viewer", "collaborator", "member", "admin", "unset"])
 
     def test_non_member_gets_404_and_no_panel_runs(self):
         panels = self._ladder_panels()

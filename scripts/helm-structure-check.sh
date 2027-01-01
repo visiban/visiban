@@ -441,7 +441,7 @@ check_env_contract() {
 check_forwarded_proto() {
   section "4b. nginx passes the ingress's X-Forwarded-Proto on (#3347)"
 
-  local conf map total mapped bad=0
+  local conf map total mapped cleared bad=0
   conf="$(doc ConfigMap 'nginx$' | yq '.data."nginx.conf"')"
   map="$(awk '/^map \$http_x_forwarded_proto \$visiban_forwarded_proto/,/^}/' <<< "$conf")"
   grep -qE '^[[:space:]]+default[[:space:]]+\$scheme;' <<< "$map" \
@@ -452,6 +452,11 @@ check_forwarded_proto() {
   mapped="$(grep -cE '^[[:space:]]*proxy_set_header[[:space:]]+X-Forwarded-Proto[[:space:]]+\$visiban_forwarded_proto;' <<< "$conf" || true)"
   if [ "$total" -eq 0 ] || [ "$total" -ne "$mapped" ]; then
     fail "$mapped of $total proxied locations send X-Forwarded-Proto from the map"; bad=1
+  fi
+  # The app is served from the root path, so no location passes a prefix on.
+  cleared="$(grep -cE '^[[:space:]]*proxy_set_header[[:space:]]+Daphne-Root-Path[[:space:]]+"";' <<< "$conf" || true)"
+  if [ "$total" -ne "$cleared" ]; then
+    fail "$cleared of $total proxied locations clear Daphne-Root-Path"; bad=1
   fi
   [ "$bad" -eq 0 ] && pass "all $total proxied locations pass an upstream https on and fall back to nginx's own scheme"
 }
@@ -1029,7 +1034,7 @@ check_manage_commands() {
   section "8. manage.py commands named by the chart exist"
 
   # Django's own; not shipped under backend/*/management/commands/.
-  local builtin="migrate collectstatic makemigrations shell dbshell createsuperuser"
+  local builtin="migrate collectstatic makemigrations shell dbshell createsuperuser clearsessions"
 
   local invoked bad=0 count=0
   # Read from the RENDER, not from the template source. Every other section
@@ -2734,6 +2739,12 @@ check_sweep_webhook_secrets_fallback() {
   if [ "$got" -ne 0 ]; then
     fail "scheduledJobs.enabled=false still renders the sweep_webhook_secrets CronJob"; bad=1
   fi
+  # The expired-session cleanup has the same fallback.
+  rendered="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set scheduledJobs.enabled=true --set scheduledJobs.clearSessions=null 2>&1)" \
+    || { fail "scheduledJobs.clearSessions=null does not render: $(head -c 300 <<< "$rendered")"; return 0; }
+  if ! grep -qw 'clearsessions' <<< "$rendered" || ! grep -qF 'schedule: "30 4 * * *"' <<< "$rendered"; then
+    fail "scheduledJobs.clearSessions=null renders no clearsessions CronJob at 30 4 * * * (the cleanup is silently lost on --reuse-values)"; bad=1
+  fi
   [ "$bad" -eq 0 ] && pass "the sweep CronJob renders with the key missing (0 4 * * *) and is absent when scheduledJobs is off"
 }
 
@@ -3394,6 +3405,7 @@ selftest_define_fixtures() {
     "nginx_upstream|4 nginx upstream|templates/frontend-configmap.yaml|s|http://{{ include \"visiban.fullname\" . }}-backend|http://backend|g"
     # 4 (#2881): an `upstream` block's server lines name a compose-only host.
     "forwarded_proto|4b one location sends nginx's own scheme|templates/frontend-configmap.yaml|/location \/accounts\//,/X-Forwarded-Proto/s/\$visiban_forwarded_proto/\$scheme/"
+    "forwarded_proto|4b one location does not clear Daphne-Root-Path|templates/frontend-configmap.yaml|/location \/ws\//,/Daphne-Root-Path/{/Daphne-Root-Path/d;}"
     "forwarded_proto|4b upstream https dropped from the map|templates/frontend-configmap.yaml|/\"~\*^https/d"
     # 4h: each part of the route-shaped request log goes missing on its own.
     "request_log|4h request log map renamed|templates/frontend-configmap.yaml|/map \$request_uri/s/visiban_log_path/other_log_path/"

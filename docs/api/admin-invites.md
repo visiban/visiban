@@ -90,6 +90,8 @@ links were left out (`false` otherwise).
 
 Create a new invite link.
 
+*Changed in 1.3.* A *scoped* access token needs `read` as well as `write` and `admin`; without it the answer is `403`. Revoking still needs only `write` and `admin`. See [Scopes](auth-tokens.md#scopes).
+
 *(1.3+)* Recorded in the [action log](admin-action-log.md#action-log) as `invite_link.created` (`delivery` `link`).
 
 **Permission:** `IsSiteAdmin`.
@@ -144,6 +146,8 @@ The [group](groups.md#post-apiv1groupsidinvite-links) and [board](boards.md#post
 > **Added in 1.2**
 
 Email a single-use registration invite to one address.
+
+*Changed in 1.3.* A *scoped* access token needs `read` as well as `write` and `admin`; without it the answer is `403`. Revoking still needs only `write` and `admin`. See [Scopes](auth-tokens.md#scopes).
 
 *(1.3+)* Recorded in the [action log](admin-action-log.md#action-log) as `invite_link.created` (`delivery` `email`); the recipient address is not stored. If the email cannot be sent the link is revoked and an `invite_link.revoked` entry with `reason` `email_failed` follows.
 

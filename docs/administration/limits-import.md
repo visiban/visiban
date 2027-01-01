@@ -60,7 +60,7 @@ An [import with files](../features/export-import.md#export-with-files) (a `.zip`
 | Variable | Description | Default | Hard ceiling | Refused with |
 |---|---|---|---|---|
 | **`IMPORT_ARCHIVE_MAX_BYTES`** | Largest `.zip`, in bytes | `268435456` (256 MiB) | 256 MiB | `archive_too_large` |
-| **`IMPORT_ARCHIVE_MAX_ENTRIES`** | Most entries in the zip | `5000` | 5,000 | `archive_too_many_entries` |
+| **`IMPORT_ARCHIVE_MAX_ENTRIES`** | Most entries in the zip. It also bounds the zip's list of entries (its central directory), checked before the zip is opened: 400 bytes per allowed entry, and never less than 64 KiB | `5000` | 5,000 | `archive_too_many_entries` |
 | **`IMPORT_USER_DAILY_BYTES`** | File bytes one user may import in a rolling 24 hours; `0` turns it off | `1073741824` (1 GiB) | — | `import_daily_limit` |
 
 The hard ceiling is in code: a larger value is read as the ceiling. Fixed in code, not settings:

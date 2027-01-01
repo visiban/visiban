@@ -1,0 +1,1 @@
+- Checks that read a request's path always use the path the request is routed on.

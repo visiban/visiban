@@ -188,7 +188,10 @@ class MovePreviewTests(_Tree, TestCase):
         diff = compute_access_diff(self.team, self.backend)
         self.assertNotIn(site_admin.pk, diff.lost_user_ids)
         self.assertEqual(diff.lost_user_ids, frozenset({self.plat.pk}))
-        self.assertEqual(self.preview(self.backend.pk).json()["access"]["lost"], 1)
+        reader = User.objects.create_user(username="reader", password="pw", can_access_all_content=True)
+        self.assertEqual(self.preview(self.backend.pk, user=reader).json()["access"]["lost"], 1)
+        # A group admin who is not a site admin gets the count by listed role.
+        self.assertEqual(self.preview(self.backend.pk).json()["access"]["lost"], 2)
 
     def test_links_revoked_counts_an_old_chain_admins_invite_and_share_links(self):
         import uuid

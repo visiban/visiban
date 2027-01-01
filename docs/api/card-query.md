@@ -340,6 +340,7 @@ Limits and exceptions:
 
 - **`results[].reason`:**
     - `no_access` means the assignee has no access to the board, or their account is deactivated while still holding a board role. `view_only` means the assignee can see the board but not edit.
+    - *(1.3+)* For a board admin who is not a site admin, the reason follows the role listed on the board (owner, board membership or group role): an assignee who isn't listed reads as `no_access`, and one listed as a viewer as `view_only`, even if that account has all-content access. A site admin's queue doesn't flag a user with all-content access.
     - The set may grow; treat an unrecognized value as a generic reason.
 - **`boards`:** counted over the `group` scope but **not** the `board` filter, so the counts stay stable while a board is selected.
 
@@ -413,7 +414,7 @@ The call is **not all-or-nothing**: it answers `200` with a result per card, in 
 |---|---|
 | `not_found` | No such open card, or a board you cannot access |
 | `forbidden` | A board you can see but do not administer |
-| `not_assignable` | The new assignee cannot be assigned on that board (no access, or view-only) |
+| `not_assignable` | You cannot assign that person on that board (see [Who you can assign](card-crud.md#who-you-can-assign)) |
 | `not_flagged` | The card's assignee changed since it was flagged (someone else reassigned it, or access came back), so this request did not overwrite it |
 
 `code` is `null` when `status` is `assigned`.

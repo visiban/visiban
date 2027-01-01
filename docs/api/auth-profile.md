@@ -338,7 +338,7 @@ Email the confirmation link for the authenticated user's pending email change ag
 { "detail": "Confirmation email sent." }
 ```
 
-The link is sent through the same confirmation email as the original request and shares its rate limit: at most one email per address every 3 minutes, counting the email sent by the `PATCH` that started the change. Links already sent keep working.
+The link is sent through the same confirmation email as the original request and shares its rate limit: at most one email per address every 3 minutes and 5 an hour, counting the email sent by the `PATCH` that started the change. *Changed in 1.3:* registrations and sign-ins for the same address have limits of their own and don't count here. Links already sent keep working.
 
 | Status | Reason |
 |---|---|

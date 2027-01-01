@@ -4,8 +4,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 
 from allauth.account.adapter import get_adapter
-from allauth.account.forms import ChangePasswordForm, ResetPasswordForm, ResetPasswordKeyForm, SetPasswordForm, SignupForm
-from allauth.account.internal.userkit import unicode_ci_compare
+from allauth.account.forms import AddEmailForm, ChangePasswordForm, ResetPasswordForm, ResetPasswordKeyForm, SetPasswordForm, SignupForm
 from allauth.account.utils import user_pk_to_url_str
 from dj_rest_auth.forms import AllAuthPasswordResetForm
 
@@ -80,6 +79,32 @@ class VisibanSignupForm(SignupForm):
         return email
 
 
+def same_address(a: str, b: str) -> bool:
+    """Whether two email addresses differ at most in letter case.
+
+    Both case mappings have to agree, because some non-ASCII letters map to an
+    ASCII one in a single direction only and are not the same letter.
+    """
+    a, b = (a or "").strip(), (b or "").strip()
+    return bool(a) and a.lower() == b.lower() and a.upper() == b.upper()
+
+
+class VisibanAddEmailForm(AddEmailForm):
+    """allauth's "Add" form on ``/accounts/email/``.
+
+    Uses the email-change limit (``accounts.confirmation_mail``).
+    """
+
+    def save(self, request):
+        from allauth.account.models import EmailAddress
+
+        from .confirmation_mail import send_email_change_link
+
+        address = EmailAddress.objects.add_email(request, self.user, self.cleaned_data["email"])
+        send_email_change_link(request, address)
+        return address
+
+
 def _has_verified_email(user, email: str) -> bool:
     """Whether ``user`` has proven they own ``email`` (a verified allauth row)."""
     from allauth.account.models import EmailAddress
@@ -88,17 +113,19 @@ def _has_verified_email(user, email: str) -> bool:
 
 
 def _stored_address(user, email: str) -> str | None:
-    """The spelling of *email* that is stored for ``user``, ignoring letter case.
+    """The stored spelling of *email* that a reset mail for ``user`` may go to.
 
-    A reset mail goes here and never to the typed string: two strings that
-    compare equal after Unicode case folding need not be the same mailbox.
+    Only the account's own email (confirmed or not) or an address confirmed on
+    it; ``None`` otherwise. The mail goes to the stored string and never to the
+    typed one: two strings that compare equal after case folding need not be
+    the same mailbox.
     """
     from allauth.account.models import EmailAddress
 
-    if user.email and unicode_ci_compare(user.email, email):
+    if same_address(user.email, email):
         return user.email
-    rows = EmailAddress.objects.filter(user=user, email__iexact=email).order_by("pk")
-    return next((row.email for row in rows if unicode_ci_compare(row.email, email)), None)
+    rows = EmailAddress.objects.filter(user=user, email__iexact=email, verified=True).order_by("pk")
+    return next((row.email for row in rows if same_address(row.email, email)), None)
 
 
 def password_reset_still_allowed(user) -> bool:
@@ -236,7 +263,12 @@ class _ResetLinkGateMixin:
     HTML reset-request page (``VisibanResetPasswordForm``) so the two can never
     apply different rules:
 
-    - An account with a usable password gets the normal reset link.
+    - The requested address has to be the account's own email (``User.email``,
+      confirmed or not, so someone who never confirmed can still reset) or an
+      address confirmed on it. An account that only lists the address, waiting
+      for confirmation, gets no mail at all: nobody has shown yet that the
+      address belongs to its owner.
+    - An account with a usable password then gets the normal reset link.
     - An account with no usable password gets a real set-password link only
       when *the requested address* is verified on it (#1314). This is the
       recovery path for someone who can no longer reach the provider they
@@ -255,12 +287,14 @@ class _ResetLinkGateMixin:
 
         allauth lowercases the typed address and compares it exactly with the
         user table, so it misses an address stored with capitals on an account
-        that has no ``EmailAddress`` row yet.
+        that has no ``EmailAddress`` row yet: one an administrator or
+        ``createsuperuser`` made. ``iexact`` uses ``user_email_upper_idx``;
+        ``same_address`` then drops what only the database calls equal.
         """
         found = {user.pk for user in self.users}
-        matches = get_user_model().objects.filter(email__iexact=email, is_active=True).order_by("pk")
+        matches = get_user_model().objects.filter(is_active=True, email__iexact=email).order_by("pk")
         self.users = list(self.users) + [
-            user for user in matches if user.pk not in found and unicode_ci_compare(user.email, email)
+            user for user in matches if user.pk not in found and same_address(user.email, email)
         ]
 
     def _gate_reset_users(self, request, email):

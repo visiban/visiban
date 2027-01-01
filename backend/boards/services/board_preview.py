@@ -31,7 +31,12 @@ from django.utils import timezone
 
 from ..invites import ROLE_RANK
 from ..models import Board, BoardMembership, BoardPreviewLog
-from ..permissions import SITE_ADMIN, can_modify_others_content, get_board_role
+from ..permissions import (
+    SITE_ADMIN,
+    can_modify_others_content,
+    get_board_role,
+    reads_all_content_access,
+)
 
 #: Layer names, shared with the TS twin and the case table.
 LAYER_BOARD_LOCK = "board_lock"
@@ -42,10 +47,10 @@ LAYER_SITE_DEFAULT = "site_default"
 #: no subject means this, never the caller (#1075 absent-input rule).
 DEFAULT_SUBJECT = "default"
 
-#: Roles that can be previewed. Admins, the owner, site admins and all-content
-#: users cannot: previewing someone at or above your own role shows you
-#: nothing a preview is for, and refusing them keeps a privileged account's
-#: settings out of reach.
+#: Roles that can be previewed. Admins, the owner and site admins cannot:
+#: previewing someone at or above your own role shows you nothing a preview is
+#: for, and refusing them keeps a privileged account's settings out of reach.
+#: All-content users: see ``resolve_subject``.
 PREVIEWABLE_ROLES = frozenset({
     BoardMembership.Role.MEMBER,
     BoardMembership.Role.COLLABORATOR,
@@ -94,7 +99,15 @@ def resolve_subject(board: Board, raw, caller) -> PreviewSubject:
     ``raw`` is the parsed body value. ``None`` (absent) and ``"default"`` are
     the default sentinel. Anything else must be an int user id of an active
     account whose role on this board is in ``PREVIEWABLE_ROLES``, who is not
-    the owner, a site admin or an all-content user, and is not the caller.
+    the owner or a site admin, and is not the caller.
+
+    An all-content account (``can_access_all_content``) depends on the caller.
+    A caller who reads all-content access (``reads_all_content_access``) is
+    refused it. For every other caller it is judged like any account with the
+    same role on the member list: that role decides, and one that is not on the
+    list is refused. The returned ``user`` then has the flag cleared in memory,
+    so nothing built from it reaches further than the listed role.
+
     Every refusal raises the same ``SubjectNotPreviewable``, so the response
     never says whether the id exists, is on the board, or is privileged
     (security-invariants Rule 7).
@@ -111,10 +124,12 @@ def resolve_subject(board: Board, raw, caller) -> PreviewSubject:
         or caller is None
         or user.pk == caller.pk
         or user.is_site_admin
-        or user.can_access_all_content
+        or (user.can_access_all_content and reads_all_content_access(caller))
         or board.owner_id == user.pk
     ):
         raise SubjectNotPreviewable
+    # Never saved. Role and ownership checks from here on see the listed role only.
+    user.can_access_all_content = False
     role = get_board_role(user, board)
     if role not in PREVIEWABLE_ROLES:
         raise SubjectNotPreviewable

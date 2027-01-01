@@ -3679,9 +3679,10 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                           label: userDisplayName(m.user),
                         })),
                       // The member list omits users with all-content access for
-                      // readers who are not site admins (#1714); a card already
+                      // readers who are not site admins (#1714), and the filter
+                      // leaves out viewers and deactivated accounts; a card already
                       // assigned to one still shows that assignee by name.
-                      ...(localCard.assignee && !board.members.some((m) => m.user.id === localCard.assignee?.id)
+                      ...(localCard.assignee && !board.members.some((m) => m.user.id === localCard.assignee?.id && isAssignableMember(m))
                         ? [{ value: String(localCard.assignee.id), label: userDisplayName(localCard.assignee) }]
                         : []),
                     ]}

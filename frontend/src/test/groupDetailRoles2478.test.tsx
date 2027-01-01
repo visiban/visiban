@@ -167,6 +167,36 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
     expect(chip.parentElement).not.toHaveClass('shrink-0')
   })
 
+  it('an admin through a parent group gets every admin tab, whatever lower role their own row stores', async () => {
+    const rows = [
+      ...memberships([[owner, 'admin']]),
+      { id: 7, user: viewer, role: 'viewer', joined_at: '', is_inherited: false, inherited_from: null, inherited_role: 'admin' },
+      { id: 8, user: member, role: 'viewer', joined_at: '', is_inherited: false, inherited_from: null, inherited_role: 'collaborator' },
+    ] as unknown as GroupMembership[]
+    const role = { current_user_role: 'admin', current_user_role_source: { id: 10, name: 'RootOrg' } } as Partial<Group>
+    const { unmount } = renderPage(setup(role, viewer, { members: rows }))
+    await h2('Engineering')
+    const strip = within(screen.getByRole('navigation', { name: 'Group sections' }))
+    expect(strip.getAllByRole('link').map((l) => l.textContent)).toEqual(['Overview', 'Access', 'History', 'Settings'])
+    const row = within(screen.getByTestId('group-members-card')).getByText('Vic').closest('li')!
+    expect(row).toHaveTextContent(/admin/)
+    unmount()
+
+    // Members settings: the role in effect, and the picker keeps the stored one.
+    renderPage(setup(role, viewer, { members: rows }), '/groups/1?tab=settings&section=members')
+    const list = within(await screen.findByRole('list', { name: 'Group members' }))
+    expect(list.getByText('Vic').closest('li')).toHaveTextContent(/admin/)
+    const mia = within(list.getByText('Mia').closest('li')!)
+    expect(mia.getByRole('combobox', { name: 'Viewer, Group role for Mia' })).toBeInTheDocument()
+    expect(mia.getByText('Role in effect:')).toHaveTextContent('Role in effect: collaborator')
+  })
+
+  it('a stored viewer with no higher role sees no admin tab', async () => {
+    renderPage(setup({ current_user_role: 'viewer' }, viewer))
+    await h2('Engineering')
+    expect(screen.queryByRole('navigation', { name: 'Group sections' })).not.toBeInTheDocument()
+  })
+
   it('has exactly one h1 (the group name in the shell breadcrumb) and an h2 page heading', async () => {
     renderPage(setup({ ancestors: [{ id: 10, name: 'RootOrg' }] }, admin))
     await h2('Engineering')

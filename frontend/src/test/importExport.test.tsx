@@ -706,6 +706,19 @@ describe('formatImportSkipped (#119)', () => {
       .toEqual({ files: 1, unsupported: 0, references: 0 })
   })
 
+  it('says files were left out because file uploads are turned off on the site', () => {
+    const off = (skipped: number) => ({
+      ...summaryOf({}),
+      files: { imported: 0, skipped, unsupported: 0, bytes: 0, references_skipped: 0, uploads_disabled: true },
+    })
+    expect(formatImportSkipped(off(1))).toBe(
+      'Board imported. 1 file was not imported because file uploads are turned off on this site; its place shows \u201cFile not included\u201d.',
+    )
+    expect(formatImportSkipped(off(3))).toBe(
+      'Board imported. 3 files were not imported because file uploads are turned off on this site; their places show \u201cFile not included\u201d.',
+    )
+  })
+
   it('reports unmatched assignees in their own sentence, ahead of the skipped list (#2198)', () => {
     expect(formatImportSkipped(summaryOf({ assignees: 1 }))).toBe(
       "Board imported. 1 assignee didn't match a user and was left unassigned.",

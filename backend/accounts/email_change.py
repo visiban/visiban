@@ -139,9 +139,9 @@ def withdraw_unconfirmed_addresses(user) -> None:
     Run by the password follow-ups in ``accounts.credentials``: a new password
     ends what was started under the old one. The pending email change goes
     first, then any other address that was added but never confirmed (for
-    example on allauth's /accounts/email/ page), because password reset looks
-    addresses up in ``EmailAddress`` whether or not they are verified. A
-    confirmed address stays, and so does the row for the account email itself,
+    example on allauth's /accounts/email/ page), because its link may still be
+    opened, and password reset accepts a confirmed address. An address already
+    confirmed stays, and so does the row for the account email itself,
     which can be unverified and non-primary on ``optional``/``none`` installs.
 
     The email is read from the locked row, not from *user*, which the caller
@@ -276,17 +276,15 @@ def resend_email_change(request, user) -> bool | None:
     """Send the confirmation link for ``user``'s pending email change again (#1293).
 
     Returns None when no change is pending, True when a new email was sent,
-    and False when allauth's ``confirm_email`` rate limit (one per address per
-    ``ACCOUNT_EMAIL_CONFIRMATION_COOLDOWN``, 3 minutes by default) skipped it.
-    This goes through allauth's own send, not a separate mailer, so the
-    cooldown is shared with the send that ``request_email_change`` made: a
+    and False when the limit on email-change links skipped it (one per address
+    per ``ACCOUNT_EMAIL_CONFIRMATION_COOLDOWN``, 3 minutes by default, and five
+    an hour; ``confirmation_mail.send_email_change_link``). The limit is
+    shared with the send that ``request_email_change`` made: a
     resend cannot be used to mail an address more often than a change
     request could. The earlier link keeps working either way — HMAC keys are
     not invalidated by a resend.
     """
-    from allauth.account.internal.flows.email_verification import (
-        send_verification_email_to_address,
-    )
+    from .confirmation_mail import send_email_change_link
 
     # Under the same lock as a change request, so a resend cannot mail a row
     # that a concurrent request is replacing (#1303). The mail itself goes out
@@ -296,7 +294,7 @@ def resend_email_change(request, user) -> bool | None:
         row = _tracked_row(user)
     if row is None:
         return None
-    return bool(send_verification_email_to_address(request, row))
+    return send_email_change_link(request, row)
 
 
 def request_email_change(request, user, new_email: str) -> bool:
@@ -325,11 +323,9 @@ def request_email_change(request, user, new_email: str) -> bool:
     that "no signal about whether an address is taken" (see ``validate_email``
     above) was written to hide.
     """
-    from allauth.account.internal.flows.email_verification import (
-        send_verification_email_to_address,
-    )
     from allauth.account.models import EmailAddress
 
+    from .confirmation_mail import send_email_change_link
     from .signup_lock import lock_signup_email
     from .validators import EMAIL_TAKEN_MESSAGE, email_collides_with_identifier
 
@@ -383,15 +379,15 @@ def request_email_change(request, user, new_email: str) -> bool:
     # link in the email can be followed, a slow mail server must not hold a
     # lock or connection, and a rolled-back change sends nothing. Outside any
     # transaction ``on_commit`` runs the send immediately. The callback
-    # captures plain values and re-reads the row. allauth's own confirm_email
-    # rate limit applies here and silently skips a resend that exceeds it —
-    # the link in the earlier email still works.
+    # captures plain values and re-reads the row. The limit on email-change
+    # links applies here and silently skips a mail that exceeds it — the link
+    # in the earlier email still works.
     pending_pk = existing.pk
 
     def _send():
         row = EmailAddress.objects.filter(pk=pending_pk, verified=False).first()
         if row is not None:
-            send_verification_email_to_address(request, row)
+            send_email_change_link(request, row)
 
     transaction.on_commit(_send)
     return False

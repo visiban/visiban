@@ -522,8 +522,9 @@ Every link and file write that changes something broadcasts [`card.updated`](web
     - Responses add `assignee` (a nested user object, or `null`) and `due_date`
       (`YYYY-MM-DD`, or `null`).
     - Write the assignee with `assignee_id` (a user id, or `null` to unassign) on
-      `POST` and `PATCH`. It must be an assignable member of the board (admin,
-      member or collaborator; never a viewer), otherwise the request answers `400`.
+      `POST` and `PATCH`. It must be someone you may assign (see
+      [Who you can assign](card-crud.md#who-you-can-assign)) or the item's current
+      assignee, otherwise the request answers `400`.
     - Assigning and dating are edits, so the creator-only rule below applies: a
       collaborator or member may change them only on items they created.
     - An assignee who later leaves the board stays assigned, as on cards.

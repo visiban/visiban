@@ -1,0 +1,1 @@
+- **Email change links have a limit of their own:** one every 3 minutes and 5 an hour for each address. This also covers addresses added on `/accounts/email/`.

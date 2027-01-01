@@ -1,0 +1,1 @@
+- **Expired sessions are cleaned up:** the opt-in scheduler (Compose `scheduler` profile, Helm `scheduledJobs.enabled`) now runs Django's `clearsessions` daily at 04:30 UTC, so the `django_session` table stops growing. Change the time or turn it off with `SCHEDULE_CLEAR_SESSIONS` or `scheduledJobs.clearSessions`. Without the scheduler, run `manage.py clearsessions` from cron.

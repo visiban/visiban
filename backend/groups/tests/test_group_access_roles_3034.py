@@ -8,7 +8,7 @@
 - The members rows carry ``inherited_from_group`` and ``inherited_role`` on
   both REST lists and the inherited ``member.updated`` frame, with one key set.
 - ``GroupSerializer.custom_direct_count`` counts only direct rows that raise a
-  person above what they inherit from the nearest ancestor membership.
+  person above the highest role they inherit from an ancestor membership.
 """
 
 import ast
@@ -82,7 +82,8 @@ class RoleBelowInheritedAdminTests(_Tree):
         self.assertEqual(response.status_code, 400, response.content)
 
     def test_lowering_below_a_non_admin_inherited_role_is_allowed(self):
-        # Nearest-wins lowering stays possible below member, collaborator or viewer.
+        # A row under an inherited member, collaborator or viewer role can be
+        # lowered (the highest role still applies); only an inherited admin refuses.
         GroupMembership.objects.create(group=self.root, user=self.bob, role=Role.MEMBER)
         GroupMembership.objects.create(group=self.team, user=self.bob, role=Role.MEMBER)
         response = self._patch(self.team, self.bob, Role.VIEWER)
@@ -187,7 +188,7 @@ class MemberRowSourceFieldTests(_Tree):
         # Alice: viewer on Engineering, direct member on Platform (raised here).
         GroupMembership.objects.create(group=self.eng, user=self.alice, role=Role.VIEWER)
         GroupMembership.objects.create(group=self.team, user=self.alice, role=Role.MEMBER)
-        # Bob: member on Engineering, direct viewer on Platform (lowered here).
+        # Bob: member on Engineering, direct viewer on Platform (below it).
         GroupMembership.objects.create(group=self.eng, user=self.bob, role=Role.MEMBER)
         GroupMembership.objects.create(group=self.team, user=self.bob, role=Role.VIEWER)
 
@@ -324,12 +325,14 @@ class CustomDirectCountTests(_Tree):
         self.assertEqual(counts[self.eng.pk], 2)
         self.assertEqual(counts[self.team.pk], 0)
 
-    def test_nearest_ancestor_decides(self):
+    def test_the_highest_ancestor_role_decides(self):
         # Grandparent admin, parent viewer: a direct member on the leaf raises
-        # over the nearest (viewer) membership, which is what boards inherit.
+        # nobody, since admin is what boards inherit.
         GroupMembership.objects.create(group=self.root, user=self.alice, role=Role.ADMIN)
         GroupMembership.objects.create(group=self.eng, user=self.alice, role=Role.VIEWER)
         GroupMembership.objects.create(group=self.team, user=self.alice, role=Role.MEMBER)
+        self.assertEqual(self._counts()[self.team.pk], 0)
+        GroupMembership.objects.filter(group=self.root, user=self.alice).update(role=Role.COLLABORATOR)
         self.assertEqual(self._counts()[self.team.pk], 1)
 
     def test_retrieve_and_fallback_agree(self):
@@ -374,7 +377,7 @@ class DescendantDirectRowBroadcastTests(_Tree):
         team_frame = frames[self.team.pk]
         self.assertFalse(team_frame["is_inherited"])
         self.assertEqual(team_frame["role"], Role.ADMIN)
-        # The nearest ancestor holding a row is Engineering's (member), unchanged by the root's change.
+        # The highest ancestor role is Engineering's (member), unchanged by the root's change.
         self.assertEqual(team_frame["inherited_role"], Role.MEMBER)
         self.assertEqual(frames[self.eng.pk]["inherited_role"], Role.VIEWER)
 

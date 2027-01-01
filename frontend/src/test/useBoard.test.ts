@@ -1493,6 +1493,18 @@ describe('useBoard', () => {
     expect(result.current.board!.members[0]).toMatchObject({ role: 'member', has_all_content_access: true })
   })
 
+  it('updateMember keeps the known is_active, which a frame never carries', async () => {
+    const gus = { id: 3, username: 'gus', display_name: 'Gus', avatar_url: '' }
+    mockGetBoardFull.mockResolvedValue({
+      ...makeBoard(),
+      members: [{ id: 30, user: gus, role: 'viewer', is_moderator: false, is_active: false, joined_at: '' }],
+    })
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+    act(() => { result.current.updateMember({ id: 30, user: gus, role: 'member', joined_at: '' }) })
+    expect(result.current.board!.members[0]).toMatchObject({ role: 'member', is_active: false })
+  })
+
   // #1290 — a member.* frame can arrive without is_site_admin (sent to admin
   // subscribers only); the known value must survive the row replacement.
   it('updateMember / addMember keep the known is_site_admin when a frame omits it', async () => {

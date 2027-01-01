@@ -116,6 +116,7 @@ Send the `.zip` from [`?format=zip`](board-export-json.md#get-apiv1boardsidexpor
 
 - `name`, `group_id` and `options` work as for JSON, the same permission and the `board_import` rate limit apply, and the board is created atomically from `board.json`.
 - Card files are stored through the same checks as an attachment upload.
+- With file uploads turned off in [Site admin](admin-settings.md), no file is stored, for site admins too. The board is still imported: `import_summary.files.skipped` counts the files and `import_summary.files.uploads_disabled` is `true`. The key is absent otherwise. The file type and per-card limits are not applied to files that are not stored.
 - An entry whose `source` is `description` or `comment` also gets the [inline image handling](cards.md#attachments) of an upload: the stored bytes, `size` and `content_sha256` are those of the cleaned image.
 - If it cannot be an inline image, or is past the [limit on inline images per import](../administration/limits-import.md#import-with-files), it is imported with its bytes unchanged and `source` `upload`, an `attachment:<id>` image of it becomes `attachment:missing`, and `import_summary.warnings` gives the count. The import does not fail for it.
 - Every byte is verified against the manifest and its SHA-256 name before anything is written.
@@ -127,7 +128,7 @@ A refusal returns `{"detail": "...", "code": "<code>"}`. `400` unless noted.
 | `code` | When |
 |---|---|
 | `archive_too_large` | The archive is over `IMPORT_ARCHIVE_MAX_BYTES` (ceiling 256 MiB). |
-| `archive_too_many_entries` | More entries than `IMPORT_ARCHIVE_MAX_ENTRIES` (ceiling 5,000). |
+| `archive_too_many_entries` | More entries than `IMPORT_ARCHIVE_MAX_ENTRIES` (ceiling 5,000), or a list of entries too large for that limit: over 400 bytes per allowed entry (2,000,000 bytes at 5,000), and never less than 64 KiB. |
 | `archive_file_too_large` | One file is over `MAX_UPLOAD_SIZE_BYTES`. |
 | `archive_uncompressed_too_large` | The members add up to more than 1 GiB uncompressed. |
 | `archive_compression_ratio` | A member is compressed more than 100:1. |

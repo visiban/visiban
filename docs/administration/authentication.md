@@ -49,8 +49,10 @@ Creating an account with `createsuperuser` and a password, or through the admin 
 Users with a password-based account can reset their own password from the login page, with no administrator needed.
 
 1. The user clicks **Forgot password?** on the login page and enters their email address.
-2. Visiban sends a reset link to the address. The link expires after 3 days (Django's default `PASSWORD_RESET_TIMEOUT`).
+2. Visiban sends a reset link to the address, if it is the account's own email address or another confirmed address on the account. The link expires after 3 days (Django's default `PASSWORD_RESET_TIMEOUT`).
 3. The user clicks the link, sets a new password (minimum 12 characters), and is redirected to the login page.
+
+**Addresses waiting for confirmation** (*changed in 1.3*): an address a user has added, or is changing to, gets no reset mail until it is confirmed. Until then the user enters the account's current email address, which works even if it was never confirmed. Letter case doesn't matter.
 
 **OAuth-only accounts** — if the email belongs to an account that has never set a password (signed up via Google, GitHub, GitLab, or OIDC and never used "Change password"):
 
@@ -67,7 +69,7 @@ Users with a password-based account can reset their own password from the login 
 - *Changed in 1.3.* Also mounted: `reauthenticate/code/` and its confirm page, `reauthenticate/code/confirm/` (both answer `403 Forbidden` to a signed-in user and redirect a signed-out visitor to `/accounts/login/`), and, when generic OIDC is configured, `oidc/<provider_id>/logout/`, `oidc/<provider_id>/logout/callback/` and `oidc/<provider_id>/logout/backchannel/`.
 - *Changed in 1.3.* Provider sign-in and callback URLs, and the pages allauth's own views render under `/accounts/`, accept `GET`, `HEAD` and `POST`. Other methods get `405 Method Not Allowed` with `Allow: GET, HEAD, POST`. Pages that only redirect are unchanged. A CORS preflight is answered as before. The generic OIDC logout routes differ: `GET` on `oidc/<provider_id>/logout/` gets `405` with `Allow: POST`, `POST` on `oidc/<provider_id>/logout/callback/` gets `405` with `Allow: GET, HEAD, OPTIONS`, and `oidc/<provider_id>/logout/backchannel/` answers `400 Bad Request` to `GET`, `HEAD` and `POST`.
 
-- *Changed in 1.3.* The login page and invite links no longer use `/accounts/<provider>/login/`: they start the sign-in through the API and go straight to the provider. A link to that address still works and shows a **Continue** page first.
+- *Changed in 1.3.* The login page and invite links no longer use `/accounts/<provider>/login/`: they start the sign-in through the API and go straight to the provider. A link to that address still works and shows a **Continue** page first. Pressing **Continue** counts toward the same limit as the app's provider buttons: 20 starts a minute for each client address. Above it the page says "Too many attempts" (`429`, with `Retry-After`).
 
 Nothing changes for SSO sign-in or the reset email sent from the app.
 
@@ -170,7 +172,7 @@ With email confirmation required (the [site admin setting](#require-email-confir
 | Google, GitHub, GitLab and generic OIDC | Yes, unless the provider reports that address as verified |
 | Django admin (`/admin/login/`) | No. Staff can still sign in there |
 
-When the password or the provider is right but the address isn't confirmed, Visiban emails a confirmation link to the account's email address. For sign-ins it sends at most one link every 3 minutes and 5 an hour per address. The person opens the link and signs in again. Links sent earlier keep working.
+When the password or the provider is right but the address isn't confirmed, Visiban emails a confirmation link to the account's email address. For sign-ins it sends at most one link every 3 minutes and 5 an hour per address. Links for an email change, and mail that anyone can ask for (a resent link, or a registration with an address in use), each have a limit of the same size. The person opens the link and signs in again. Links sent earlier keep working.
 
 The page then has **Send a new link**, which can be used again after 3 minutes. The page of an expired link has it too, as does **Check your email** after finishing a provider sign-up (after a reload of that page, it asks for the address). The answer is the same for every address, so it never tells whether an account exists.
 

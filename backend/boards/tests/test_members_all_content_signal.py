@@ -2,9 +2,8 @@
 
 A user with ``can_access_all_content`` resolves to full access ahead of any
 explicit membership, so a row can store ``viewer`` while the user still has
-full access. The roster must say so to the readers who render the Members
-controls (board admins and site admins), on every row, and to nobody below
-admin. The synthesized roster rows stay limited to site-admin readers (#1714).
+full access. The roster says so to site admins, on every row, and to nobody
+else, board admins included, like the synthesized roster rows (#1714).
 """
 from django.test import TestCase
 from rest_framework.test import APIClient
@@ -56,17 +55,15 @@ class HasAllContentAccessTests(TestCase):
         self.assertIs(rows[self.plain.pk]["has_all_content_access"], False)
         self.assertIs(rows[self.owner.pk]["has_all_content_access"], False)
 
-    def test_board_admin_gets_flag_on_every_row_but_not_the_synthesized_roster(self):
-        # The owner is a board admin and not a site admin (#1301 owner ruling).
+    def test_board_admin_gets_the_listed_roles_and_no_flag(self):
+        # The owner is a board admin and not a site admin.
         rows = self._members(self.owner)
+        self.assertEqual([pk for pk, row in rows.items() if "has_all_content_access" in row], [])
         # Auditor case: all-content, not is_site_admin, explicit viewer row.
-        self.assertIs(rows[self.allcontent.pk]["has_all_content_access"], True)
         self.assertEqual(rows[self.allcontent.pk]["role"], "viewer")
         # Group-inherited row (id null).
         self.assertIsNone(rows[self.inherited.pk]["id"])
-        self.assertIs(rows[self.inherited.pk]["has_all_content_access"], True)
-        self.assertIs(rows[self.plain.pk]["has_all_content_access"], False)
-        self.assertIs(rows[self.owner.pk]["has_all_content_access"], False)
+        self.assertEqual(rows[self.inherited.pk]["role"], "member")
         # Who else has instance-wide access is still not listed (#1714).
         self.assertNotIn(self.ghost.pk, rows)
 
@@ -105,16 +102,18 @@ class StoredRoleSurvivesRevocationTests(TestCase):
 
     def setUp(self):
         self.owner = User.objects.create_user(username="owner1301b", password="pass")
+        self.reader = User.objects.create_user(username="reader1301b", password="pass", is_site_admin=True)
         self.user = User.objects.create_user(
             username="dormant1301", password="pass", can_access_all_content=True
         )
         self.board = Board.objects.create(name="B1301b", owner=self.owner)
         BoardMembership.objects.create(board=self.board, user=self.owner, role="admin")
         BoardMembership.objects.create(board=self.board, user=self.user, role="viewer")
+        BoardMembership.objects.create(board=self.board, user=self.reader, role="member")
 
     def _row(self):
         client = APIClient()
-        client.force_authenticate(self.owner)
+        client.force_authenticate(self.reader)
         resp = client.get(f"/api/v1/boards/{self.board.pk}/full/")
         self.assertEqual(resp.status_code, 200)
         return next(m for m in resp.json()["members"] if m["user"]["id"] == self.user.pk)

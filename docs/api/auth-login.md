@@ -66,7 +66,7 @@ Starts a sign-in with a provider and returns the provider's URL. Navigate the br
 | `400 Bad Request` | `invite_token` is not a string or is too long (the error is keyed `invite_token`), or the body is not a JSON object (`detail`) |
 | `403 Forbidden` | The CSRF token is missing or wrong, the origin isn't trusted, or the site is a read-only demo (`code: "demo_read_only"`) |
 | `404 Not Found` | The provider is unknown, or isn't configured on this instance: `{"detail": "That sign-in provider isn't available."}` |
-| `429 Too Many Requests` | More than 20 starts in a minute from this address (`provider_sign_in` scope) |
+| `429 Too Many Requests` | More than 20 starts in a minute from this address (`provider_sign_in` scope). Starts at `/accounts/<provider>/login/`, Google token sign-ins at `/accounts/google/login/token/` and sign-outs at `/accounts/oidc/<provider_id>/logout/` count too |
 | `502 Bad Gateway` | The sign-in couldn't be started, for example because the OIDC discovery document couldn't be fetched or is missing an endpoint: `{"detail": "Couldn't start signing in with that provider. Please try again."}` |
 
 **Yes, but:**
@@ -147,7 +147,7 @@ Request a password reset email. **No authentication required.**
 ```
 
 - The response is always `200 OK` regardless of whether the email matches a registered account — this prevents user enumeration.
-- *(1.3+)* The address is matched ignoring letter case, including one stored with capitals. The mail goes to the address as it is stored, not as typed.
+- *(1.3+)* The address is matched ignoring letter case, including one stored with capitals. Mail is sent only when it is the account's own email address (confirmed or not) or another address that has been confirmed on the account, and it goes to the address as it is stored, not as typed. An address that was added to an account, or that an email change is waiting on, gets no reset mail until it is confirmed.
 - If the email belongs to an account with a usable password, a reset link is emailed. The link points to the frontend route `/reset-password/{uid}/{token}`.
 - If the email belongs to an **OAuth-only** account (no password set) and the address is verified on that account, the same reset link is emailed; confirming it sets the account's first password. *Changed in 1.2.*
 - For an OAuth-only account, the link is valid only while **the address it was sent to** is still verified on the account. *Changed in 1.2.*

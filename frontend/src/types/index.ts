@@ -498,11 +498,17 @@ export interface EffectiveBoardMember {
   /**
    * Whether the member has all-content access (#1301), which always resolves
    * to full access and overrides `role` (the stored board role when a
-   * membership exists). Present only for a board admin or site admin reader
-   * (or an instance site admin); a row with
-   * `role: "site_admin"` has it implicitly.
+   * membership exists). Present only for a site admin reader (board role
+   * `site_admin`, or an instance site admin). Any other reader, a board admin
+   * included, gets no key: absent means "not told", and the row is handled by
+   * its `role` alone. A row with `role: "site_admin"` has it implicitly.
    */
   has_all_content_access?: boolean;
+  /**
+   * False for a deactivated account, which can't be assigned (since 1.3).
+   * Present for board admin and site admin readers.
+   */
+  is_active?: boolean;
   joined_at: string;
 }
 
@@ -2821,7 +2827,7 @@ export interface Group {
    */
   can_place_boards: boolean;
   /**
-   * #3029: the caller's role here, from the nearest membership in this group
+   * #3029: the caller's role here, the highest membership in this group
    * or its ancestors (what boards in it inherit); "site_admin" for
    * can_access_all_content; null with no membership or on a navigation-only
    * group. Display only. Optional for older servers.
@@ -2896,13 +2902,13 @@ export interface GroupMembership {
    */
   inherited_from_group?: { id: number; name: string } | null;
   /**
-   * #3034: on a direct row, the role the person would hold from their nearest
-   * ancestor membership without it (null when they inherit nothing). Higher
-   * `role` = "raised here", lower = "lowered here". Null on an inherited row.
+   * #3034: on a direct row, the highest role the person inherits from an
+   * ancestor group (null when they inherit nothing). The role in effect is the
+   * higher of `role` and this one. Null on an inherited row.
    */
   inherited_role?: BoardRole | null;
-  // Present only for a group admin reader (the members list is otherwise
-  // unchanged). All-content access resolves to full access ahead of `role`,
+  // Present only for a group admin reader who is a site admin; absent means
+  // "not told", and the row is handled by `role`. All-content access resolves to full access ahead of `role`,
   // so a row with this set is shown as "Full access" with no role picker (#2075).
   has_all_content_access?: boolean;
   // Present on direct rows for a group admin reader (#2164). The server refuses
@@ -3701,6 +3707,9 @@ export interface ImportFilesSummary {
   bytes: number;
   /** References left out: a URL that is not http or https, or over the per-card limit. */
   references_skipped: number;
+  /** Present and true when `skipped` files were left out because file uploads are turned off in
+   *  Site admin. */
+  uploads_disabled?: boolean;
 }
 
 /** `POST /api/v1/boards/import/` response: the board plus an additive summary.

@@ -3922,6 +3922,28 @@ class CardBlockSerializer(serializers.ModelSerializer):
         return max(0, int((end - obj.blocked_at).total_seconds()))
 
 
+def _context_assignable_ids(context, board):
+    """The ids a write may assign, from the caller's ``_assignable_member_ids``.
+
+    A caller that passes none gets the narrowest pool (#1075): the people
+    whose listed role on the board is assignable.
+    """
+    from .utils import _get_assignable_member_ids
+
+    ids = context.get("_assignable_member_ids")
+    return set(_get_assignable_member_ids(board, site_admin_ids=()) if ids is None else ids)
+
+
+def _current_ids(instance, attr):
+    """``{id}`` of the person *instance* already names in *attr*, else an empty set.
+
+    Sending back the person a card or item already has is not an assignment, so
+    a form that saves every field keeps working whoever that person is.
+    """
+    current = getattr(instance, attr, None)
+    return set() if current is None else {current}
+
+
 class CardChecklistSerializer(serializers.ModelSerializer):
     # allow_null=True (#1139): created_by is a SET_NULL FK with null=True, and
     # rows predating its migration carry null outright — the view layer reads
@@ -3948,9 +3970,9 @@ class CardChecklistSerializer(serializers.ModelSerializer):
         super().__init__(*args, **kwargs)
         board = self.context.get("board")
         if board is not None and "assignee_id" in self.fields:
-            from .utils import _get_assignable_member_ids
             self.fields["assignee_id"].queryset = User.objects.filter(
-                pk__in=_get_assignable_member_ids(board), is_active=True,
+                Q(pk__in=_context_assignable_ids(self.context, board), is_active=True)
+                | Q(pk__in=_current_ids(self.instance, "assignee_id"))
             )
 
     def validate(self, attrs):
@@ -4929,9 +4951,10 @@ class DimensionPlanWriteSerializer(serializers.Serializer):
         super().__init__(*args, **kwargs)
         board = self.context.get("board")
         if board is not None:
-            from .utils import _get_assignable_member_ids
+            current = self.context.get("_current_owner_id")
             self.fields["owner_id"].queryset = User.objects.filter(
-                pk__in=_get_assignable_member_ids(board), is_active=True,
+                Q(pk__in=_context_assignable_ids(self.context, board), is_active=True)
+                | Q(pk__in=set() if current is None else {current})
             )
 
     def validate_next_action(self, value):
@@ -6130,13 +6153,12 @@ class CardSerializer(serializers.ModelSerializer):
         if board:
             labels_qs = self.context.get("_board_labels_qs") or Label.objects.filter(board=board)
             self.fields["label_ids"].child_relation.queryset = labels_qs
-            from .utils import _get_assignable_member_ids
-            # Use _assignable_member_ids if pre-computed (viewers excluded); fall
-            # back to computing it now.  _member_ids is NOT used here because it
+            # _assignable_member_ids is what the caller may assign
+            # (``assignable_ids_for``).  _member_ids is NOT used here because it
             # includes viewer-role users who must not appear as assignee options.
-            assignable_ids = self.context.get("_assignable_member_ids") or _get_assignable_member_ids(board)
             self.fields["assignee_id"].queryset = User.objects.filter(
-                pk__in=assignable_ids
+                Q(pk__in=_context_assignable_ids(self.context, board), is_active=True)
+                | Q(pk__in=_current_ids(self.instance, "assignee_id"))
             )
             self.fields["column"].queryset = Column.objects.filter(board=board)
             self.fields["swimlane"].queryset = Swimlane.objects.filter(board=board)
@@ -7683,11 +7705,19 @@ class EffectiveBoardMemberSerializer(serializers.Serializer):
                   "on rows backed by a membership on this board (id not null).",
     )
     # Not read_only, same reason as is_site_admin: get_members() omits it for
-    # readers below board admin who are not site admins either (#1301).
+    # readers who are not site admins, board admins included (#1301).
     has_all_content_access = serializers.BooleanField(
         required=False,
         help_text="Whether the member has all-content access, which always "
                   "resolves to full access and overrides this row's role. "
+                  "Present only for a site admin reader (board role "
+                  "site_admin, or an instance site admin), on every row.",
+    )
+    # Not read_only, same reason as is_site_admin. Readers: board admins and
+    # site admins.
+    is_active = serializers.BooleanField(
+        required=False,
+        help_text="False for a deactivated account, which can't be assigned. "
                   "Present only for a board admin, a site admin (board role "
                   "site_admin) or an instance site admin reader, on every row.",
     )
@@ -7983,7 +8013,7 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
             site_admin_users = list(
                 User.objects.filter(can_access_all_content=True).only(
                     "id", "username", "display_name", "avatar_url", "is_site_admin",
-                    "can_access_all_content",
+                    "can_access_all_content", "is_active",
                 )
             )
             self.context["_site_admin_users"] = site_admin_users
@@ -8036,7 +8066,8 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
         """Return the effective member list for @mention autocomplete and the members panel.
 
         Combines four sources, in precedence order (first writer wins per user):
-          1. Direct BoardMembership rows — authoritative; override any group role.
+          1. Direct BoardMembership rows — decide before any group role. An admin
+             of the board's groups is listed as admin even on a lower row.
           2. Group-inherited memberships — walk the group ancestor chain (capped at
              6 levels) and include each user not already seen from step 1.
           3. Board owner — always included as admin even without an explicit row.
@@ -8104,21 +8135,32 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
                         .filter(group_id__in=ancestor_ids)
                         .select_related("user")
                     )
-                # Same rule as get_board_role: the nearest ancestor group the
-                # user belongs to decides the role, and a stored group role
-                # outside the enum is skipped. A user with any explicit board
-                # row (even an out-of-enum one, listed so admins can remove it)
-                # is already in ``seen`` and keeps that row.
-                from groups.models import GroupMembership as _GMRole
-                rank = {gid: i for i, gid in enumerate(ancestor_ids)}
-                nearest = {}
+                # Same rule as get_board_role: the highest role in the group
+                # chain, and a stored group role outside the enum is skipped. A
+                # user with any explicit board row (even an out-of-enum one,
+                # listed so admins can remove it) is already in ``seen`` and
+                # keeps that row; its role reads admin for a group admin. The
+                # row keeps its id, so an admin can still remove it, as for an
+                # owner below (#1905).
+                from groups.roles import highest_group_role
+
+                from .permissions import explicit_board_role
+                by_user = {}
                 for gm in cached_gms:
-                    if gm.user_id in seen or gm.role not in _GMRole.Role.values:
+                    by_user.setdefault(gm.user_id, {})[gm.group_id] = gm
+                for uid, by_group in by_user.items():
+                    role, source_id = highest_group_role(
+                        ancestor_ids, {gid: gm.role for gid, gm in by_group.items()},
+                    )
+                    if role is None:
                         continue
-                    cur = nearest.get(gm.user_id)
-                    if cur is None or rank.get(gm.group_id, len(rank)) < rank.get(cur.group_id, len(rank)):
-                        nearest[gm.user_id] = gm
-                for uid, gm in nearest.items():
+                    if uid in seen:
+                        # An out-of-enum row stays as stored: it grants nothing.
+                        listed = explicit_board_role(seen[uid]["role"], role)
+                        if listed is not None:
+                            seen[uid] = {**seen[uid], "role": listed}
+                        continue
+                    gm = by_group[source_id]
                     seen[uid] = {"id": None, "user": gm.user, "role": gm.role, "is_moderator": False, "joined_at": gm.joined_at}
 
         # Include the board owner if not already present
@@ -8167,7 +8209,7 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
                 site_admin_users = list(
                     _User.objects.filter(can_access_all_content=True).only(
                         "id", "username", "display_name", "avatar_url", "is_site_admin",
-                        "can_access_all_content",
+                        "can_access_all_content", "is_active",
                     )
                 )
                 self.context["_site_admin_users"] = site_admin_users
@@ -8220,19 +8262,18 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
             # "viewer" can still be a full-access user. ``role`` cannot say so
             # (it is the stored role whenever a membership exists), and the
             # flag itself is deliberately kept off the nested user.
-            # Sent to the readers who render the Members controls, board
-            # admins and site admins (``site_admin_field_visible``), on every
-            # row: a board admin who is not a site admin would otherwise get
-            # a role picker on an all-content row (group-inherited, or the
-            # #1717 auditor case), and a role set there changes nothing. It
-            # is one boolean per member the admin can already see, and it
-            # does not reveal who else holds instance-wide access: the
-            # synthesized roster rows stay limited to roster-visible readers
-            # (#1714). Readers below admin get no key.
-            # An instance site admin on a lower board role is roster-visible
-            # and already sees these users listed, so they get it too.
-            if site_admin_field_visible(viewer_role) or roster_visible:
+            # An instance fact, so it follows the roster rule (#1714): site
+            # admins get it on every row, and everyone else, board admins
+            # included, gets no key. What another reader may assign is judged
+            # by the listed role alone (``assignable_ids_for``), so no answer
+            # differs between such a row and an ordinary one.
+            if roster_visible:
                 row["has_all_content_access"] = bool(entry["user"].can_access_all_content)
+            # A deactivated account can't be assigned, so the pickers leave it
+            # out. Board admins read it as well as site admins; lower readers
+            # get no key, as for a needs-reassignment reason.
+            if site_admin_field_visible(viewer_role) or roster_visible:
+                row["is_active"] = entry["user"].is_active
             result.append(row)
         return result
 

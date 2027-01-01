@@ -27,6 +27,8 @@ Requires group admin, exactly as the bare list does. The bare `invite-links/` re
 ### `POST /api/v1/groups/{id}/invite-links/`
 Create a new invite link. Requires group admin.
 
+*Changed in 1.3.* A *scoped* access token needs `read` as well as `write`; without it the answer is `403`. Revoking still needs only `write`. See [Scopes](auth-tokens.md#scopes).
+
 **Request**
 ```json
 { "name": "Team link", "role": "member", "expiry_days": 7, "single_use": false }
@@ -133,6 +135,8 @@ Limits and exceptions:
 > **Added in 1.2**
 
 Email a single-use invite link to one address. Requires group admin.
+
+*Changed in 1.3.* A *scoped* access token needs `read` as well as `write`; without it the answer is `403`. Revoking still needs only `write`. See [Scopes](auth-tokens.md#scopes).
 
 **Request**
 ```json

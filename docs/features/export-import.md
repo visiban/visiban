@@ -215,10 +215,11 @@ The import atomically creates a new board with its structure (columns, swimlanes
 - Each file gets a new name on this server, and is recorded under your name with the original uploader kept as text ("imported, originally alice"), like comments. Inline images in descriptions and comments point at the new files.
 - A file that the archive marks as added to a description or comment gets the same type check and metadata handling as an upload there, so photo location and camera details are removed.
 - If such a file cannot be an inline image (not a PNG, JPEG, WebP or GIF, unreadable, over 40 megapixels, or past the [limit on inline images per import](../administration/limits-import.md#import-with-files)), it is imported as an ordinary attachment with its bytes unchanged, an image of it in a comment or a description shows "File not included", and the import summary's warnings give the count. The rest of the import is not affected.
+- If file uploads are [turned off](feature-toggles.md) on the site, the board is imported without any of the files, and the notice says why. This applies to site admins too.
 - A file the archive lists but does not carry is skipped, and an inline image of it in a comment or a description shows "File not included".
 - A file whose name does not map to a type the site accepts (no extension, or an unknown one) is left out the same way.
 
-The notice after the import counts each kind in its own sentence: "3 files were not in this export; their places show “File not included”." and "1 file had a type that cannot be imported; its place shows “File not included”."
+The notice after the import counts each kind in its own sentence: "3 files were not in this export; their places show “File not included”." and "1 file had a type that cannot be imported; its place shows “File not included”." With file uploads off, the first sentence reads "3 files were not imported because file uploads are turned off on this site; their places show “File not included”." instead.
 
 A JSON import (no files) keeps references and shows "File not included" for every inline image in a comment or a description. A reference whose address is not an `http` or `https` link, or that is over the per-card limit, is left out and counted in the notice. Archive imports run inside the request with fixed limits; see [Import limits](../administration/limits-import.md#import-with-files).
 

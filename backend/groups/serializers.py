@@ -54,13 +54,13 @@ def direct_member_frame(membership):
     the same ``member_row_source_fields`` builder, so another admin's open
     Access tab merges the frame without a stale "raised here" note.
     """
-    from .services import nearest_inherited_role
+    from .services import highest_inherited_role
 
     return {
         **GroupMembershipSerializer(membership).data,
         **member_row_source_fields(
             source=None,
-            inherited_role=nearest_inherited_role(membership.group_id, membership.user_id),
+            inherited_role=highest_inherited_role(membership.group_id, membership.user_id),
         ),
     }
 
@@ -739,28 +739,27 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
     )
     current_user_role = serializers.SerializerMethodField(
         help_text=(
-            "The requesting user's role on this group (#3029): the role of the "
-            "nearest membership in it or its ancestors within the capped walk, "
+            "The requesting user's role on this group (#3029): the highest role "
+            "they hold on it or its ancestors within the capped walk, "
             "which boards in the group inherit; \"site_admin\" for "
             "can_access_all_content; null with no membership and on a "
-            "navigation-only group. It is the nearest role, not admin "
-            "eligibility: an admin role further up the chain can still make "
-            "can_place_boards true when this value is a lower role. Display only."
+            "navigation-only group. Display only."
         ),
     )
     current_user_role_source = serializers.SerializerMethodField(
         help_text=(
             "The ancestor group ({id, name}) holding the membership behind "
-            "current_user_role; null when that membership is on this group, "
+            "current_user_role (the nearest one, for equal roles); null when "
+            "that membership is on this group, "
             "for site_admin, and when there is none."
         ),
     )
     custom_direct_count = serializers.SerializerMethodField(
         help_text=(
             "How many direct memberships on this group raise a person above the "
-            "role they inherit from the nearest ancestor membership (#3034). "
+            "highest role they inherit from an ancestor (#3034). "
             "0 means the group inherits its access; a direct row that repeats "
-            "or lowers an inherited role does not count. 0 on a "
+            "or is below an inherited role does not count. 0 on a "
             "navigation-only group."
         ),
     )
@@ -1005,7 +1004,7 @@ class GroupSerializer(HealthStatusFieldsMixin, serializers.ModelSerializer):
         choices=[*GroupMembership.Role.values, "site_admin"], allow_null=True,
     ))
     def get_current_user_role(self, obj):
-        """The viewer's role from the nearest membership in the chain, ``site_admin``, or null."""
+        """The viewer's highest role in the chain, ``site_admin``, or null."""
         return self._current_user_role(obj)[0]
 
     @extend_schema_field(GroupRoleSourceSerializer(allow_null=True))
@@ -1230,10 +1229,10 @@ class GroupMembershipSerializer(serializers.ModelSerializer):
     )
     inherited_role = serializers.ChoiceField(
         choices=GroupMembership.Role.choices, required=False, allow_null=True,
-        help_text="On a direct row, the role the person would hold from their "
-                  "nearest ancestor membership without this row (null when they "
-                  "inherit nothing); compare it with role to tell a raised from a "
-                  "lowered row. Null on an inherited row.",
+        help_text="On a direct row, the highest role the person inherits from an "
+                  "ancestor group (null when they inherit nothing). The role in "
+                  "effect is the higher of role and inherited_role. Null on an "
+                  "inherited row.",
     )
     # An inherited row (see is_inherited above) has no real membership behind
     # it, so the members action sets id=None for those entries (#1294). The
@@ -1241,17 +1240,19 @@ class GroupMembershipSerializer(serializers.ModelSerializer):
     # understate the real response — declared here for the same
     # schema-accuracy reason as is_inherited/inherited_from above.
     id = serializers.IntegerField(read_only=True, allow_null=True)
-    # Not a model field; set by the members action for group admin readers only.
+    # Not a model field; set by the members action for group admins who are site
+    # admins only.
     # Not read_only: drf-spectacular lists every read-only field in the
     # response component's `required` list, but the members action omits the
-    # key for readers who are not group admins (#2075), so the schema must
+    # key for every other reader (#2075), so the schema must
     # not promise it. Same reason as the board member row's
     # has_all_content_access (#1301).
     has_all_content_access = serializers.BooleanField(
         required=False,
         help_text="Whether the member has all-content access, which always "
                   "resolves to full access and overrides this row's role. "
-                  "Present only for a group admin reader, on every row.",
+                  "Present only for a group admin reader who is a site admin, "
+                  "on every row.",
     )
     # Not a model field; set by the members actions on direct rows for the group
     # owner only (#3671). Not read_only, as for has_all_content_access above.
@@ -1261,8 +1262,8 @@ class GroupMembershipSerializer(serializers.ModelSerializer):
                   "cannot receive ownership. Present only on direct rows, and only "
                   "for the group owner.",
     )
-    # Not a model field; set by the members action on direct rows, for the same
-    # group admin readers as has_all_content_access (#2164). The server refuses
+    # Not a model field; set by the members action on direct rows, for every
+    # group admin reader (#2164). The server refuses
     # to change or remove a site admin's membership unless the caller is a site
     # admin too, so the Members panel uses this to withhold those controls
     # instead of offering an action that ends in a 403. Not read_only, for the

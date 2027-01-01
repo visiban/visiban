@@ -70,7 +70,7 @@ A successful call has `isError: false` and its payload in `structuredContent.res
 - **`validation_error`, NUL:** an `assignee`, `labels`, `label` or `priority` argument that contains a NUL (0x00) character is refused before any lookup.
 - **`validation_error`, surrogates:** so is any string argument of any tool that contains an unpaired UTF-16 surrogate such as `"\ud800"` (valid JSON that PostgreSQL cannot store). It is refused before the tool runs, with `errors` keyed by the argument.
 - **`validation_error`, legacy transport:** a surrogate escape written directly in the request body is refused earlier by the MCP SDK, as a JSON-RPC parse error (`-32700`, HTTP 400).
-- **`validation_error`, `assignee`:** every unresolved `assignee` returns the same message, whether the username does not exist, belongs to someone with no role on the board, or belongs to a `viewer` (who cannot be assigned).
+- **`validation_error`, `assignee`:** every unresolved `assignee` returns the same message, whether the username does not exist, belongs to someone with no role on the board, or belongs to a `viewer` (who cannot be assigned) or to someone the caller [may not assign](card-crud.md#who-you-can-assign) *(1.3+)*. The card's current assignee is always accepted.
 - **`wip_limit_exceeded`**, **`wip_hard_blocked`:** returned by `move_card` and, since 1.2, `create_card`. Neither tool overrides either code; there is no `force` option over MCP.
 - **Limit and entry requirement codes, taking back a move:** a `move_card` that [takes back your own last move](card-moves.md#taking-back-a-move) returns none of them. *Added in 1.3.*
 - **`entry_requirements_unmet`:** carries `column_name`, `mode`, `unmet` and `also`, as on REST. *Added in 1.3.*

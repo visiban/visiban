@@ -206,7 +206,7 @@ ANONYMOUS_POST_REASONS = {
     "accounts.views.ThrottledPasswordResetConfirmView": "Sets the password only; the person signs in next.",
     "accounts.views.VerifyEmailView": "Confirms an address only; no sign-in.",
     "accounts.views.ResendConfirmationView": "Sends mail only; no sign-in.",
-    "dj_rest_auth.views.LogoutView": "Ends a session, never starts one.",
+    "accounts.views.LogoutView": "Ends a session, never starts one.",
     "visiban.urls.ApiNotFoundView": "Always 404.",
 }
 

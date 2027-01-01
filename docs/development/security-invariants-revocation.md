@@ -75,8 +75,9 @@ re-checks.
 - Bulk assign re-reads the caller's role and everyone's access once per board, after the board and card locks are held.
 - It compares each card's flagged assignee under its lock (`_assign_on_board`).
 - Every view that serves a reason passes the caller's role per board (`reader_roles`).
+- A board admin reads the reason the board's member list implies, and `no_access` for a deactivated account. A site admin reads the full reason for everyone (`reader_role_for`). Bulk assign and the daily digest use the same view.
 - `AccessSnapshot.reason_for_reader()` gives any reader who is not a board admin or site admin, or whose role is unknown, only the reason the board's member list implies: deactivation and instance-wide access never change it (`boards/tests/test_reassignment_reader_reasons.py`).
-- The group move preview count, over-cap count and stored keep-and-flag count follow the same rule (`groups/tests/test_group_move_reader_count_3271.py`). Numbers that report cards actually unassigned or restored are the count of writes.
+- The group move preview count, over-cap count and stored keep-and-flag count follow the same rule (`groups/tests/test_group_move_reader_count_3271.py`). "Unassign now" takes the same cards, by the actor's view of each assignee. Numbers that report cards actually unassigned or restored are the count of writes.
 - The flag itself is derived from current membership (`boards/services/reassignment.py`), never stored, so a removal or demotion is reflected at once (`boards/tests/test_reassignment_3033.py`).
 
 **Personal access tokens and DRF auth token:**
@@ -122,6 +123,7 @@ re-checks.
 - A channel that gets no frame and falls past the `ACCESS_RECHECK_FANOUT_MAX` (500) cap is covered by the periodic re-check.
 - The previews authorize exactly like the move (`_require_group_admin`, then `GroupSerializer.validate_parent`) before computing.
 - "See who" lists only people on the moved group's roster and the two chains the actor administers.
+- For a reader who is not a site admin, the people, the counts and the link estimate go by the roles the member lists show, and so do the counts stored in History (`AccessDiff.listed_access`).
 
 **Site invite links:**
 
@@ -515,12 +517,12 @@ access described in Rule 2.
 - The superuser-only `EmailAddress` admin add and change forms can save an address as verified without `email_confirmed`, so they send no notice. That's a deliberate exception for a trusted operator surface, and only the verify action notifies.
 - The notice is `accounts/no_password_notices.py` `notify_primary_of_address_change`, deferred with `on_commit`. It is skipped when the confirmation moved `User.email`, since the previous-address notice below reaches that mailbox.
 - It applies in every `EMAIL_VERIFICATION` mode (`accounts/tests/test_no_password_account_notices.py`).
-- The reset gate (`accounts/forms.py` `_ResetLinkGateMixin`) is deliberately unchanged so `EMAIL_VERIFICATION=none` installs keep password reset (`accounts/tests/test_email_change_reauth.py`).
+- The reset gate (`accounts/forms.py` `_ResetLinkGateMixin`) is the same in every `EMAIL_VERIFICATION` mode: reset mail goes only to `User.email`, confirmed or not, or to an address confirmed on the account, compared without regard to letter case. `EMAIL_VERIFICATION=none` installs therefore keep password reset (`accounts/tests/test_email_change_reauth.py`, `accounts/tests/test_password_reset_addresses.py`).
 
 **Account email change:** the `/accounts/email/` page.
 
 - `/accounts/email/` (`accounts/views.py` `VisibanEmailView`) is a Django view behind allauth's `login_required` and accepts sessions only.
-- For an account with a usable password, its "Add" and "Make Primary" actions require a recent reauthentication, since an added address is one password reset looks accounts up by.
+- For an account with a usable password, its "Add" and "Make Primary" actions require a recent reauthentication, since an added address is one password reset accepts once it is confirmed.
 - `VisibanEmailView.post` checks `accounts/credentials.py` `session_recently_authenticated` and otherwise raises allauth's `ReauthenticationRequired`, which `AccountMiddleware` turns into a redirect to `/accounts/reauthenticate/`.
 - That page confirms the password only: `ACCOUNT_REAUTHENTICATION_METHODS` leaves allauth's emailed code out, so `/accounts/reauthenticate/code/` and its confirm page answer 403 to a signed-in user (`accounts/tests/test_recent_authentication_3599.py`).
 - For an account with no usable password, which has nothing to confirm on that page, the same two actions need the recent provider sign-in above (`session_recently_signed_in_by_provider`).
@@ -687,10 +689,10 @@ access described in Rule 2.
 
 - Deactivation (`accounts/admin_views.py` `AdminUserDeactivateView._revoke_invite_links`, so the deactivate endpoint, `AdminUserDetailView.patch` and `VisibanUserAdmin.save_model` through `apply_access_loss_revocations`).
 - Loss of `is_site_admin` or `can_access_all_content` (`apply_access_loss_revocations`, also reached from the superuser-status signal; `set_site_admin --revoke`).
-- A board role change, removal or direct add, since a direct membership outranks a group-derived role: `BoardViewSet.members` POST for an update or a create, `remove_member`; `boards/admin.py` `BoardMembershipAdmin.save_model` on change and add, `delete_model`, `delete_queryset`.
+- A board role change or removal, and a direct add as a check only, since adding a row never takes an admin below admin: `BoardViewSet.members` POST for an update or a create, `remove_member`; `boards/admin.py` `BoardMembershipAdmin.save_model` on change and add, `delete_model`, `delete_queryset`.
 - A board owner or group change (`BoardAdmin.save_model`, `BoardViewSet.move_group`, `BoardViewSet.perform_update` when `group` changes).
 - A group role change or removal (`groups/views.py` `GroupViewSet.update_member` PATCH and DELETE).
-- Joining a group, since the nearest group role wins, so a lower role nearer the board lowers it: `JoinGroupView.post` and `groups/invite_registration.py` `_grant_membership` when a membership is created. Board invites never lower a role (`boards/invites.py` `_would_create_membership`).
+- Joining a group, as a check only, since a new membership never lowers a role: `JoinGroupView.post` and `groups/invite_registration.py` `_grant_membership` when a membership is created. Board invites never lower a role (`boards/invites.py` `_would_create_membership`).
 - A group re-parent or delete, for the boards of the subtree (`groups/moves.py` `reparent_group` through `_revoke_lapsed_subtree_share_links`, `GroupViewSet.destroy`).
 - User deletion clears the links the user enabled (`boards/models.py` `clear_share_links_of_deleted_enabler`, a `pre_delete` receiver, since `SET_NULL` alone would leave a link with no recorded enabler).
 

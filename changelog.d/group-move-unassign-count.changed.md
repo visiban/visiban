@@ -1,0 +1,1 @@
+- **Moving a group:** "Unassign now" unassigns exactly the cards the confirmation counted for you.

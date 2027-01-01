@@ -2,20 +2,20 @@ import { SectionLabel } from "../../Page/parts";
 
 /**
  * The Access tab's three rule cards (#3034, artboard 8). The copy follows the
- * owner's role rule rather than the artboard's "never lower it": on boards the
- * nearest role wins, so a direct role can lower an inherited one, but never
- * below an inherited admin role. `subgroupCount` counts every descendant, since
+ * role rule: the highest role a person has on a group and the groups above it
+ * is the one in effect, so a direct role can raise an inherited one and never
+ * lowers it. `subgroupCount` counts every descendant, since
  * an inherited role reaches all of them, not only the direct children.
  */
 export default function AccessRuleCards({ subgroupCount }: { subgroupCount: number }) {
   const cards = [
     {
       title: "How access works",
-      body: <>Everyone in a parent group is in its subgroups. On boards, their <strong>effective role</strong> is the nearest one: a direct role here wins over an inherited role.</>,
+      body: <>Everyone in a parent group is in its subgroups. On boards, their <strong>effective role</strong> is the highest one they have on this group or on a group above it.</>,
     },
     {
       title: "Direct = custom",
-      body: <>A <strong>direct</strong> role is set on this group. It can raise or lower what someone inherits, but never below an inherited admin role. Remove it and they fall back to inherited.</>,
+      body: <>A <strong>direct</strong> role is set on this group. It can raise what someone inherits, and never lowers it. Remove it and they fall back to inherited.</>,
     },
     {
       title: "Flows down",

@@ -3711,6 +3711,16 @@ def _record_dimension_plan_changes(*, card, field, actor, previous, owner, next_
 UNCHANGED = object()
 
 
+def dimension_plan_owner_id(card_id, field):
+    """The owner *card_id*'s plan for *field* has now, or None: sending them back is not an assignment."""
+    try:
+        return CardDimensionPlan.objects.filter(
+            card_id=card_id, field_definition=field,
+        ).values_list("owner_id", flat=True).first()
+    except (TypeError, ValueError):
+        return None
+
+
 def set_dimension_plan(*, actor, board, card_id, field, owner, next_action, target_date, render, role=None):
     """Write a card's plan for one dimension (#1922).
 

@@ -74,6 +74,7 @@ This is the most important thing to know about them, and it is deliberate:
     - A token that reads the admin API needs both `admin` **and** `read`.
     - A token that writes a card needs `write`.
     - A client that opens a WebSocket needs both `read` and `write` *(1.3+)*.
+    - A script that creates or emails invites needs both `read` and `write` *(1.3+)*, and `admin` for site invites. Revoking an invite doesn't need `read`.
     - An agent that reads boards over MCP needs `mcp:read`; being able to read them over REST isn't enough.
 
 **Why it's non-hierarchical:** a hierarchy would quietly turn a narrow credential back into a broad one. If `admin` implied `write`, a token issued only to read the settings page could modify every board on the instance. Listing each grant explicitly keeps the token's authority exactly what you see on the token list, with nothing inherited.

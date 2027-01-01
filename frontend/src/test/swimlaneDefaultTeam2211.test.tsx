@@ -79,6 +79,14 @@ describe('Swimlane default team (#2211)', () => {
     expect(mockUpdate).toHaveBeenCalledWith(1, 1, expect.objectContaining({ default_team: [MIA.user.id, DAN.user.id] }))
   })
 
+  it('does not offer a deactivated member', async () => {
+    const user = userEvent.setup()
+    renderModal(lane(), [MIA, { ...DAN, is_active: false }])
+    await user.click(screen.getByRole('button', { name: /Add a member/ }))
+    expect(screen.getByText('Mia Reyes')).toBeInTheDocument()
+    expect(screen.queryByText('Dan Kovacs')).toBeNull()
+  })
+
   it('does not send the team when it was not edited', async () => {
     const user = userEvent.setup()
     mockUpdate.mockResolvedValue(lane())

@@ -93,11 +93,18 @@ class DimensionPlanPatchTests(_Base):
         self.assertEqual(self.client.put(self.url(), body, format="json").data["version"], before[0] + 1)
 
     def test_a_text_change_keeps_an_owner_who_is_no_longer_assignable(self):
-        """The stored owner is not submitted, so it is neither refused nor cleared."""
+        """An owner who is not submitted is neither refused nor cleared, and may be sent back.
+
+        Once the plan names someone else, they can't be made its owner again.
+        """
         BoardMembership.objects.filter(board=self.board, user=self.owner).update(role=BoardMembership.Role.VIEWER)
         self.assertEqual(self.patch({"next_action": "Go"}).status_code, 200)
         self.assertEqual(self.plan()[0], self.owner)
+        self.assertEqual(self.patch({"owner_id": self.owner.pk}).status_code, 200)
+        self.assertEqual(self.plan()[0], self.owner)
+        self.assertEqual(self.patch({"owner_id": self.admin.pk}).status_code, 200)
         self.assertEqual(self.patch({"owner_id": self.owner.pk}).status_code, 400)
+        self.assertEqual(self.plan()[0], self.admin)
 
     def test_a_refused_part_changes_nothing(self):
         outsider = User.objects.create_user(username="out3479", password="pass")

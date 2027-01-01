@@ -16,8 +16,20 @@ describe('isAssignableMember', () => {
     expect(isAssignableMember({ role: 'bogus', has_all_content_access: false })).toBe(false)
   })
 
+  it('judges a row without the all-content flag by its listed role', () => {
+    // What a reader who is not a site admin gets, board admins included.
+    expect(isAssignableMember({ role: 'viewer', is_active: true })).toBe(false)
+    expect(isAssignableMember({ role: 'member', is_active: true })).toBe(true)
+  })
+
   it('offers an all-content row whatever it stores', () => {
     expect(isAssignableMember({ role: 'viewer', has_all_content_access: true })).toBe(true)
     expect(isAssignableMember({ role: 'bogus', has_all_content_access: true })).toBe(true)
+  })
+
+  it('skips a deactivated account whatever its role', () => {
+    expect(isAssignableMember({ role: 'member', is_active: false })).toBe(false)
+    expect(isAssignableMember({ role: 'viewer', has_all_content_access: true, is_active: false })).toBe(false)
+    expect(isAssignableMember({ role: 'member', is_active: true })).toBe(true)
   })
 })

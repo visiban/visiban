@@ -23,6 +23,14 @@ describe('shared card choice lists (#2103)', () => {
     expect(out[0]).toMatchObject({ label: 'Unassign', italic: true })
   })
 
+  it('assignChoices omits a deactivated member', () => {
+    const members = [
+      { id: 1, user: user(10, 'ann'), role: 'member', is_active: true, joined_at: '' },
+      { id: 2, user: user(11, 'gus'), role: 'member', is_active: false, joined_at: '' },
+    ] as unknown as BoardFull['members']
+    expect(assignChoices(members).map((c) => c.value)).toEqual([null, 10])
+  })
+
   it('priorityChoices lists low to urgent with capitalized labels and colors', () => {
     const out = priorityChoices()
     expect(out.map((c) => c.value)).toEqual(['low', 'medium', 'high', 'urgent'])

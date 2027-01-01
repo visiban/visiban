@@ -16,7 +16,8 @@ rulings on #2887. The rules, and why each exists:
   (1 GiB), compression ratio (100:1 per member) and ``board.json`` (64 MiB).
   The archive size and entry count come from env vars whose hard ceilings
   (256 MiB, 5,000 entries) are in this module, so an env value cannot raise
-  them.
+  them. The directory's size is checked from the end record before the archive
+  is opened.
 * Every file's SHA-256 is recomputed and must match its member name and the
   manifest. A file row only ever points at bytes this request supplied:
   identical files share one stored copy within one archive, never with
@@ -39,6 +40,7 @@ import os
 import re
 import secrets
 import stat
+import struct
 import tempfile
 import threading
 import zipfile
@@ -65,6 +67,13 @@ ARCHIVE_MAX_ENTRIES_CEILING = 5000
 ARCHIVE_MAX_UNCOMPRESSED_BYTES = 1 * GiB
 ARCHIVE_MAX_COMPRESSION_RATIO = 100
 ARCHIVE_BOARD_JSON_MAX_BYTES = 64 * MiB
+# A central directory entry is 46 bytes plus its name, extra field and comment.
+# The longest name an export writes is ``files/<sha256>`` (70 bytes), 116 bytes
+# in all; the rest is room for what other zip tools add. At 5,000 entries this
+# is 2,000,000 bytes.
+ARCHIVE_DIRECTORY_BYTES_PER_ENTRY = 400
+# So that a small entry limit still reports an entry count, not a directory size.
+ARCHIVE_DIRECTORY_MIN_BYTES = 64 * 1024
 # 5,000 entries at about 100 bytes each fit with a wide margin.
 ARCHIVE_MANIFEST_MAX_BYTES = 4 * MiB
 MAX_CONCURRENT_ARCHIVE_IMPORTS = 2
@@ -124,6 +133,10 @@ def archive_max_entries() -> int:
     return _bounded_setting("IMPORT_ARCHIVE_MAX_ENTRIES", ARCHIVE_MAX_ENTRIES_CEILING)
 
 
+def archive_max_directory_bytes() -> int:
+    return max(ARCHIVE_DIRECTORY_MIN_BYTES, archive_max_entries() * ARCHIVE_DIRECTORY_BYTES_PER_ENTRY)
+
+
 def archive_max_file_bytes() -> int:
     # Same per-file cap as an upload: an archive cannot bring a file the
     # attachment endpoint would refuse.
@@ -149,6 +162,29 @@ def format_bytes(n: int) -> str:
     if n >= MiB:
         return f"{n / MiB:.0f} MiB" if n % MiB == 0 else f"{n / MiB:.1f} MiB"
     return f"{n} bytes"
+
+
+def _check_directory(upload) -> None:
+    """Refuse an archive whose central directory is over the size limit, before it is opened.
+
+    The size checked is the one ``ZipFile`` uses.
+    """
+    unreadable = ArchiveRefusal(ImportErrorCode.ARCHIVE_INVALID, "The file is not a readable zip archive.")
+    try:
+        record = zipfile._EndRecData(upload)
+    except (zipfile.BadZipFile, OSError, ValueError, EOFError, struct.error):
+        raise unreadable from None
+    if not record:
+        raise unreadable
+    size = record[zipfile._ECD_SIZE]
+    if size > archive_max_directory_bytes():
+        raise ArchiveRefusal(
+            ImportErrorCode.ARCHIVE_TOO_MANY_ENTRIES,
+            f"The archive's list of entries is too large for the limit of {archive_max_entries()} entries.",
+        )
+    # The directory ends before its end record, inside the file.
+    if size + record[zipfile._ECD_OFFSET] > record[zipfile._ECD_LOCATION]:
+        raise unreadable
 
 
 def _is_symlink(info: zipfile.ZipInfo) -> bool:
@@ -186,6 +222,7 @@ class ImportArchive:
             raise ArchiveRefusal(
                 ImportErrorCode.ARCHIVE_TOO_LARGE, f"The archive is larger than the {format_bytes(limit)} limit.",
             )
+        _check_directory(self.upload)
         try:
             self.upload.seek(0)
             self._zip = zipfile.ZipFile(self.upload)

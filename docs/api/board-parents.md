@@ -311,7 +311,7 @@ Limits and exceptions:
 
 ## Default team access warning (since 1.3)
 
-`GET /api/v1/boards/{board_id}/swimlanes/{id}/default-team-access/`: default team members who can't be assigned on a child board this lane feeds, for the Edit Swimlane warning. **Minimum role:** admin (`403` below it; `404` without access to the board). Read-only.
+`GET /api/v1/boards/{board_id}/swimlanes/{id}/default-team-access/`: default team members you can't assign on a child board this lane feeds (see [Who you can assign](card-crud.md#who-you-can-assign)), for the Edit Swimlane warning. **Minimum role:** admin (`403` below it; `404` without access to the board). Read-only.
 
 ```json
 {"members": [{"id": 12, "boards": [{"id": 7, "name": "Delivery"}], "hidden_count": 0}]}

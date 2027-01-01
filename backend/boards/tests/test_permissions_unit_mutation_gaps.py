@@ -118,13 +118,13 @@ class GroupInheritanceTests(TestCase):
             perms.GROUP_ANCESTOR_SELECT_RELATED
         ).get(pk=board.pk)
 
-    def test_nearest_ancestor_wins(self):
+    def test_highest_ancestor_role_wins(self):
         leaf, mid, root = self._chain(3)
         GroupMembership.objects.create(group=root, user=self.user, role="admin")
         GroupMembership.objects.create(group=mid, user=self.user, role="viewer")
         board = self._board(leaf)
         self.assertEqual(perms._group_ancestor_ids(board), [leaf.pk, mid.pk, root.pk])
-        self.assertEqual(get_board_role(self.user, board), "viewer")
+        self.assertEqual(get_board_role(self.user, board), "admin")
 
     def test_roles_bulk_matches_single_resolver_for_group_roles(self):
         leaf, mid, root = self._chain(3)
@@ -200,7 +200,7 @@ class GetBoardRolesTests(TestCase):
 
     def test_explicit_membership_beats_group_role(self):
         group = Group.objects.create(name="G", owner=self.owner)
-        GroupMembership.objects.create(group=group, user=self.user, role="admin")
+        GroupMembership.objects.create(group=group, user=self.user, role="member")
         self.b2.group = group
         self.b2.save(update_fields=["group"])
         board = type(self.b2).objects.select_related(

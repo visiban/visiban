@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import type { Group, GroupMembership } from "../types";
 
 import GroupAccessTab from "../components/Group/Access/GroupAccessTab";
-import { directRoleChange, roleChangeErrorText } from "../components/Group/Access/accessRoles";
+import { directRoleChange, effectiveGroupRole, roleChangeErrorText } from "../components/Group/Access/accessRoles";
 import GroupPageTabs from "../components/Group/GroupPageTabs";
 import { pickOption } from "./pickOption";
 import { filledAlert, filledAlerts } from "./findAlert";
@@ -48,20 +48,30 @@ function renderTab(over: Partial<Parameters<typeof GroupAccessTab>[0]> = {}) {
 describe("GroupAccessTab (#3034)", () => {
   beforeEach(() => { outcome = null; calls.length = 0; });
 
-  it("classifies raised and lowered direct rows", () => {
+  it("classifies direct rows above and below the inherited role", () => {
     expect(directRoleChange(members[0])).toBeNull();
     expect(directRoleChange(members[1])).toBe("raised");
-    expect(directRoleChange(members[2])).toBe("lowered");
+    expect(directRoleChange(members[2])).toBe("below");
     expect(directRoleChange(members[4])).toBeNull();
+  });
+
+  it("shows the higher of the direct and the inherited role as the effective one", () => {
+    expect(members.map((r) => effectiveGroupRole(r))).toEqual(["admin", "admin", "member", "member", "member", "viewer"]);
+    renderTab();
+    const priya = screen.getByText("Priya Desai").closest("tr")!;
+    expect(within(priya).getByText("Member")).toBeInTheDocument();
+    // Change role still edits the stored direct role.
+    fireEvent.click(within(priya).getByRole("button", { name: "Change role for Priya Desai" }));
+    expect(screen.getByRole("combobox", { name: /, Role for Priya Desai$/ })).toHaveTextContent("Viewer");
   });
 
   it("shows source, notes and the custom chip", () => {
     renderTab();
     expect(screen.getByText("Custom access · 2 direct")).toBeInTheDocument();
     expect(screen.getByText("Raised here from Member")).toBeInTheDocument();
-    expect(screen.getByText("Lowered here from Member")).toBeInTheDocument();
+    expect(screen.getByText("Direct role here: Viewer")).toBeInTheDocument();
     expect(screen.getByText("Direct · raises inherited role")).toBeInTheDocument();
-    expect(screen.getByText("Direct · lowers inherited role")).toBeInTheDocument();
+    expect(screen.getByText("Direct · below inherited role")).toBeInTheDocument();
     expect(screen.getByText("Inherited from Engineering")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Change on Engineering" })).toHaveAttribute("href", "/groups/10?tab=access");
     expect(screen.getByText("Ask an admin of Acme Corp")).toBeInTheDocument();

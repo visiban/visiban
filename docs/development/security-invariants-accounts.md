@@ -41,7 +41,8 @@ write the same data over MCP, a socket, an invite link or an import.
 - Each permission class delegates to its shared gate (`visiban.authorization.PENDING_PASSWORD_CHANGE`, `PENDING_USERNAME_CHANGE`).
 - Documented exceptions declare their own `permission_classes` so a forced-change user can reach them: `CurrentUserView`, `ChangePasswordView`, `ChooseUsernameView`, `/auth/user/` and `/auth/password/change/` (`visiban/urls.py`).
 - Every `/api/v1/auth/` route is registered explicitly and anchored in `visiban/urls.py`, matching both slash forms.
-- So each resolves to an explicitly chosen view: the project's override, or a deliberately kept stock view (logout).
+- So each resolves to the project's own view, never a stock dj-rest-auth one.
+- Logout (`accounts/views.py` `LogoutView`) is open to anyone and ends the caller's own session and login token. It refuses a personal access token with `403` and deletes nothing, whatever the token's scopes (`accounts/tests/test_logout_credentials.py`).
 - dj-rest-auth's urlconfs aren't included (`accounts/tests/test_auth_routes.py`).
 - The OpenAPI schema views (`visiban/urls.py`) declare `IsAuthenticated, TokenHasScope`.
 - `boards/views/boards.py` `BoardViewSet` and `accounts/views.py` `WSTicketView` declare an explicit list that includes both gates.
@@ -145,7 +146,7 @@ write the same data over MCP, a socket, an invite link or an import.
 - The SPA starts a sign-in with `accounts/views.py` `ProviderSignInStartView` (`POST /api/v1/auth/providers/<provider>/login/`, #3655, [ADR 0041](../adr/0041-provider-sign-in-via-api.md)):
     - public, with no `authentication_classes`, so `initial` calls `SessionAuthentication().enforce_csrf` itself
     - configured providers only, and nothing is read from the query string
-    - the pending invite follows the sign-in that is starting (`accounts/adapter.py` `set_pending_invite`): a start without an invite token leaves none pending. allauth's own `POST /accounts/<provider>/login/` does the same through `accounts/middleware.py` `OAuthInviteTokenMiddleware`
+    - the pending invite follows the sign-in that is starting (`accounts/adapter.py` `set_pending_invite`): a start without an invite token leaves none pending. allauth's own `POST /accounts/<provider>/login/` and `POST /accounts/google/login/token/` do the same through `accounts/middleware.py` `OAuthInviteTokenMiddleware`; the token sign-in once its double-submit cookie matches
 - The SPA starts a connect with `accounts/views.py` `ConnectedAccountStartView` (`POST /api/v1/auth/me/connected-accounts/<provider>/connect/`, #2233):
     - authenticated, CSRF-checked, interactive session only (`request_is_interactive_session`)
     - refused for a forced change pending by the default permission classes
@@ -362,8 +363,14 @@ bounds how long a leaked link is useful.
 
 **Changing an existing link:** the group routes are `GET`/`POST` `invite-links/` and `DELETE` `invite-links/{link_id}/`, and the board routes are the same; `PATCH` and `PUT` answer `405`. Neither model is registered in the Django admin.
 
+**Creating an invite with a scoped access token:**
+
+- Creating or emailing a board, group or site invite needs `read` on top of the `write` (site: and `admin`) the route already asks for.
+- The six `POST` routes declare `required_scopes = INVITE_CREATE_SCOPES` (`accounts/permissions.py`), enforced by `TokenHasScope`. A new route that creates an invite must declare it too.
+- Revoking an invite needs no `read`. Sessions, the login API token and tokens without scopes are unchanged (`accounts/tests/test_invite_create_scopes.py`).
+
 Site invite links (`accounts/admin_views.py` `InviteLinkCreateSerializer`) are
-not covered: they grant no board or group role, only registration, and only a
+not covered by the role and expiry rules: they grant no board or group role, only registration, and only a
 site admin creates them.
 
 Coverage:
@@ -448,9 +455,10 @@ endpoints and read the API token from the response.
 | REST registration, invites included | `accounts/views.py` `InviteRegisterView` | `SessionStartOriginMixin` |
 | Welcome step of a provider sign-up | `accounts/views.py` `SocialSignupView` | The CSRF token on every write (`_enforce_csrf`) |
 | Provider sign-in start (#3655) | `accounts/views.py` `ProviderSignInStartView` | The CSRF token, checked in `initial` before the throttle and the session; signs nobody in (`accounts/tests/test_provider_sign_in_start_3655.py`) |
+| Provider sign-in start at allauth's own URL, and OIDC logout there | `POST /accounts/<provider>/login/`, `POST /accounts/oidc/<provider_id>/logout/` | Django's `CsrfViewMiddleware`, then the API start's per-address limit (`accounts/middleware.py` `ProviderStartLimitMiddleware`; `accounts/tests/test_provider_start_limit.py`) |
 | allauth's pages and the Django admin's sign-in | `/accounts/`, `/admin/login/` | Django's `CsrfViewMiddleware` |
 | Provider sign-in callback | allauth's OAuth and OIDC callbacks | The `state` value kept in the session that started the sign-in |
-| Google one-tap callback | allauth's `LoginByTokenView` | Google posts it from its own origin; the view compares the `g_csrf_token` cookie and field |
+| Google one-tap callback | allauth's `LoginByTokenView` | Google posts it from its own origin; the view compares the `g_csrf_token` cookie and field. Counted by `ProviderStartLimitMiddleware` |
 | Password reset, address confirmation | `ThrottledPasswordResetConfirmView`, `VerifyEmailView` | Start no session |
 | MCP, WebSocket, personal access tokens | `mcp_server/auth.py`, `accounts/ws_auth.py` | Start no session |
 
@@ -516,8 +524,12 @@ credentials were accepted, and a mail failure doesn't change the answer.
 **Sending and confirming** (#3647):
 
 - `accounts/confirmation_mail.py` holds the limits per address. A sign-in link has
-  an allowance only accepted credentials spend. What anyone can ask for (the resend
-  endpoint, a registration for an address in use) shares another. A signed-in site
+  an allowance only accepted credentials spend. A link for an email change, or for an
+  address added on `/accounts/email/`, has one only a signed-in person spends
+  (`send_email_change_link`). What anyone can ask for (the resend
+  endpoint, a registration for an address in use) shares a third. Each is one mail every
+  3 minutes and 5 an hour, and the three together are the most an address gets, apart from
+  the one mail a new account gets (`accounts/tests/test_email_change_link_limit.py`). A signed-in site
   admin asking for a link to their own address (`claim_admin_link`) counts as a sign-in. Don't send a
   link for one under the other's claim.
 - `ResendConfirmationView` answers before it looks the address up, so every valid

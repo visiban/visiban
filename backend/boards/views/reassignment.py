@@ -49,10 +49,10 @@ from ..permissions import (
 from ..services import cards as card_services
 from ..services.errors import CardNotFound
 from ..services.reassignment import (
-    ALL_READERS_UNREDACTED,
     AccessSnapshot,
     cards_needing_reassignment,
     flagged_assignees,
+    reader_role_for,
     flagged_card_window,
 )
 from ._helpers import board_access_q, render_card_payloads
@@ -116,7 +116,7 @@ def administered_boards(user, *, board_id=None, group_id=None):
             raise PermissionDenied("Only board admins can see cards that need reassignment.")
     administered = [b for b in boards if roles.get(b.pk) in _ADMIN_ROLES]
     for b in administered:
-        b.reader_role = roles[b.pk]
+        b.reader_role = reader_role_for(user, roles[b.pk])
     if group_id is not None:
         from ..permissions import _group_ancestor_ids
 
@@ -374,11 +374,14 @@ def bulk_assign(request, card_ids, assignee_id):
     )
     roles = get_board_roles(user, boards)
     administered = [b for b in boards if roles.get(b.pk) in _ADMIN_ROLES]
+    # The same view of who is flagged and who is assignable as the caller's
+    # queue, so a card listed there can be reassigned from it.
+    readers = {b.pk: reader_role_for(user, roles[b.pk]) for b in administered}
     flagged = {
         f.card_id: f
         for f in cards_needing_reassignment(
             administered, card_ids=[pk for pk, c in cards.items() if c.board_id in {b.pk for b in administered}],
-            reader_roles=ALL_READERS_UNREDACTED,
+            reader_roles=readers,
         )
     }
     snapshot = (
@@ -399,7 +402,8 @@ def bulk_assign(request, card_ids, assignee_id):
         elif role not in _ADMIN_ROLES:
             codes[card_id] = "forbidden"
         elif not assignee_active or (
-            snapshot is not None and snapshot.reason(card.board_id, assignee_id) is not None
+            snapshot is not None
+            and snapshot.reason_for_reader(card.board_id, assignee_id, readers[card.board_id]) is not None
         ):
             codes[card_id] = "not_assignable"
         elif card_id not in flagged:
@@ -449,6 +453,7 @@ def _assign_on_board(request, board_id, flagged_assignees_by_card, assignee_id):
         # new assignee lost access in between.
         board = Board.objects.select_related(GROUP_ANCESTOR_SELECT_RELATED).get(pk=board_id)
         role = get_board_roles(request.user, [board]).get(board_id)
+        reader = reader_role_for(request.user, role)
         people = {c.assignee_id for c in locked} | {assignee_id}
         people.discard(None)
         snapshot = AccessSnapshot([board], user_ids=people)
@@ -460,9 +465,9 @@ def _assign_on_board(request, board_id, flagged_assignees_by_card, assignee_id):
                 codes[card.pk] = "not_flagged"
             elif role not in _ADMIN_ROLES:
                 codes[card.pk] = "forbidden"
-            elif snapshot.reason(board_id, card.assignee_id) is None:
+            elif snapshot.reason_for_reader(board_id, card.assignee_id, reader) is None:
                 codes[card.pk] = "not_flagged"
-            elif assignee_id is not None and snapshot.reason(board_id, assignee_id) is not None:
+            elif assignee_id is not None and snapshot.reason_for_reader(board_id, assignee_id, reader) is not None:
                 codes[card.pk] = "not_assignable"
             else:
                 # The instances already loaded, so update_card reads neither per card.

@@ -62,13 +62,16 @@ Since 1.2, a request body that is not a JSON object returns `400 Bad Request`. A
 
 - *(1.3+)* The members endpoints refuse to remove or demote the owner's membership (see below), so such a row can only be raised back to `admin`.
 - A row whose stored role is not one of `admin`, `member`, `collaborator` or `viewer` is listed as stored, so an admin can find and remove it; it grants no access, and the server refuses that user as a card assignee.
-- A client building an assignee picker should offer only rows with `role` `admin`, `member`, `collaborator` or `site_admin`, plus any row with `has_all_content_access: true`. The Visiban web app does this in every assignee picker since 1.3. What the server enforces is unchanged.
+- A client building an assignee picker should offer only rows with `role` `admin`, `member`, `collaborator` or `site_admin`, plus, for a site admin, any row with `has_all_content_access: true`, and leave out rows with `is_active: false`. The Visiban web app does this in every assignee picker since 1.3. For what the server accepts from each caller, see [Who you can assign](card-crud.md#who-you-can-assign).
+- *(1.3+)* `role` reflects the highest role the person holds in the board's group and its parent groups. A board membership normally decides over it, but an admin of any of those groups is listed (and acts) as `admin` even with a lower stored role; that row keeps its membership `id`.
 
-**`has_all_content_access` on member rows (since 1.3):** for a board `admin` or `site_admin` requester (board role `site_admin`, or an instance site admin on any board role), each row in the `members` array of `GET /api/v1/boards/{id}/full/` carries a boolean `has_all_content_access`.
+**`has_all_content_access` on member rows (since 1.3):** for a site admin requester (board role `site_admin`, or an instance site admin on any board role), each row in the `members` array of `GET /api/v1/boards/{id}/full/` carries a boolean `has_all_content_access`.
 
 - It is `true` when the member has `can_access_all_content`, which always resolves to full access ahead of any explicit membership. A row can therefore carry a stored `role` such as `viewer` while the member still has full access; use this field, not `role`, to tell.
-- It is present on every row the requester receives (direct, group-inherited and owner rows), and rows with `role: "site_admin"` are always `true`. Requesters below `admin` omit the key.
+- It is present on every row the requester receives (direct, group-inherited and owner rows), and rows with `role: "site_admin"` are always `true`. Every other requester, a board `admin` included, gets no key: treat an absent key as "not told", and go by `role`.
 - It does not widen who is listed: the all-content users with no role on the board still appear only for a site-admin requester. It is never added to the nested `user` object.
+
+**`is_active` on member rows (since 1.3):** `false` when the member's account is deactivated, so they can't be assigned. Every row carries it for board `admin` and site admin requesters; others don't get the key. `member.*` events never carry it.
 
 **`is_site_admin` on member rows (since 1.2):** each row in the `members` array of `GET /api/v1/boards/{id}/full/` carries a boolean `is_site_admin`, the member's instance-level site-admin flag, the same flag this endpoint and `DELETE` below check.
 
@@ -174,6 +177,8 @@ The second invite was sent by an account that has since been deleted, so it list
 ### `POST /api/v1/boards/{id}/invite-links/`
 Create a **shareable invite link** (`delivery: "link"`). Requires board admin, with the list's permission matrix: `403` for a caller who can see the board but is not a board admin, `404` for a missing board or no access, `401` unauthenticated.
 
+*Changed in 1.3.* A *scoped* access token needs `read` as well as `write`; without it the answer is `403`. Revoking still needs only `write`. See [Scopes](auth-tokens.md#scopes).
+
 **Request** `{ "role": "viewer", "expiry_days": 7, "single_use": false, "name": "Contractors" }`
 
 | Field | Required | Description |
@@ -265,6 +270,8 @@ A multi-use link increments `use_count` once per person who redeems it and never
 ### `POST /api/v1/boards/{id}/invite-links/send/`
 Email one invite. Requires board admin. Same contract as the [group send endpoint](groups.md): the response is identical whether the address belongs to a member, another user, or nobody, and the email is always sent.
 
+*Changed in 1.3.* A *scoped* access token needs `read` as well as `write`; without it the answer is `403`. Revoking still needs only `write`. See [Scopes](auth-tokens.md#scopes).
+
 **Request** `{ "email": "sam@example.com", "role": "collaborator", "expiry_days": 30 }`
 
 | Field | Required | Description |
@@ -346,7 +353,7 @@ Redeem an invite as the signed-in user. Returns `{ "board_id", "board_name", "ro
 - **`403 Forbidden`, effect:** nothing is written and the invite is not consumed. The response never names the invited address.
 - **`403 Forbidden`, not checked:** shareable links and emailed invites sent before upgrading to 1.2 are not checked. A consumed invite followed again by the person who redeemed it is not checked either.
 
-Redeeming depends on the access you already have, because an explicit board membership **replaces** any role inherited from the board's group rather than adding to it:
+Redeeming depends on the access you already have, because an explicit board membership **replaces** any role inherited from the board's group rather than adding to it (*1.3+:* except for a group admin, who stays a board admin):
 
 - **No access** → you become a board member with the invite's role (`created: true`).
 - **Only a group-inherited role ranked below the invite's** (for example a group viewer redeeming a member invite) → an explicit membership with the invite's role is created (`created: true`).
@@ -393,9 +400,8 @@ Omitting it or sending `null` creates a link that never expires; this API defaul
 The token and its expiry are cleared when any of these happens:
 
 - the account is deactivated or deleted;
-- it is demoted below board admin (including by being added to the board directly with a lower role, which takes precedence over a group role);
+- it is demoted below board admin;
 - it is removed from the board or from the group that made it an admin;
-- it loses that group role because it joined a nearer group with a lower role;
 - the board's group is changed (`PATCH`/`PUT` with `group`, or move-group);
 - a group is moved or deleted;
 - the account loses all-content access.

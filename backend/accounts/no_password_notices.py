@@ -152,8 +152,8 @@ def notify_on_email_added(sender, request, user, email_address, **kwargs):
     makes it usable, and it can happen without an add notice (a pending change
     under ``EMAIL_VERIFICATION=mandatory``, or an address that was already on
     the account). The two are separate requests, at most minutes apart, and
-    both are bounded by allauth's ``manage_email`` and ``confirm_email`` rate
-    limits. Never raises: allauth sends its signals with a plain ``send()``.
+    both are bounded by allauth's ``manage_email`` rate limit and the limit on
+    email-change links (``confirmation_mail``). Never raises: allauth sends its signals with a plain ``send()``.
     """
     try:
         notify_primary_of_address_change(_account_for(email_address, request), email_address.email)

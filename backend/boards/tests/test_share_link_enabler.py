@@ -446,8 +446,7 @@ class GroupRoleChangeTests(_ShareFixtures):
     def test_joining_a_nearer_group_below_an_inherited_admin_is_refused_and_keeps_the_link(self, bc):
         """Rule 25 (#3034): the join cannot lower an inherited admin, so the enabler keeps standing.
 
-        This route used to lower the role (the nearest group role wins) and clear the link; the
-        refusal means the enabler is still a board admin, so the link must survive.
+        The refusal means the enabler is still a board admin, so the link must survive.
         """
         token = self.enable(user=self.group_admin)
         r = self._join_child_group_as_member()
