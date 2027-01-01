@@ -9,7 +9,7 @@ from django.db import IntegrityError, transaction
 from django.conf import settings as django_settings
 from django.contrib.auth import get_user_model
 from django.http import HttpResponseRedirect
-from django.urls import reverse
+from django.urls import get_script_prefix, reverse
 from rest_framework.exceptions import PermissionDenied
 
 from visiban.authorization import (
@@ -298,7 +298,9 @@ class RegistrationAdapter(DefaultAccountAdapter):
         request without a user gets no message.
         """
         user = getattr(request, "user", None)
-        if user is None or not user.is_authenticated or request.path != reverse("account_email"):
+        # reverse() includes the script prefix, which always ends in "/"; path_info does not.
+        email_page = "/" + reverse("account_email").removeprefix(get_script_prefix())
+        if user is None or not user.is_authenticated or request.path_info != email_page:
             return
         super().add_message(
             request,

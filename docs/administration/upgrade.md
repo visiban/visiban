@@ -13,7 +13,7 @@ Upgrade a self-hosted Visiban instance between releases with zero downtime, usin
 | 1.0.x | 1.0.x (patch) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). |
 | 1.0.x | 1.1.x (minor) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). Check the [release-specific notes](#release-specific-upgrade-notes) for any migration-window exceptions. |
 | 1.2.0 | 1.2.1 (patch) | Yes, with a new request log format | Compose installs must also re-render and recreate nginx. A data migration cleans up out-of-date email addresses. Granting all-content access needs a superuser, and moving a board out of its group needs group admin. Read [Upgrading to 1.2.1](#upgrading-to-121) first. |
-| 1.2.1 | 1.2.2 (patch) | Yes — zero-downtime | Moving or deleting a subgroup, moving boards out of one, and lowering the role of a group admin follow stricter rules. Each user may upload 120 attachments an hour; scripts that upload more get `429`. Scripts that create invites need a token with `read` and `write`. Read [Upgrading to 1.2.2](#upgrading-to-122) first. |
+| 1.2.1 | 1.2.2 (patch) | Yes — zero-downtime | Compose installs must also re-render and recreate nginx. Moving or deleting a subgroup, moving boards out of one, and lowering the role of a group admin follow stricter rules. Each user may upload 120 attachments an hour; scripts that upload more get `429`. Scripts that create invites need a token with `read` and `write`. Read [Upgrading to 1.2.2](#upgrading-to-122) first. |
 | 1.1.x | 1.2.x (minor) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). See [Upgrading to 1.2.x](#upgrading-to-12x) — most changes are additive and need no operator action, but read the `!!!` callouts (Compose `ALLOWED_HOSTS`/`DOMAIN`, Helm `NUM_PROXIES` is now 2 behind the chart's Ingress (can change `/admin/` access if only the ingress range was allowlisted), Helm `ALLOWED_HOSTS` no longer includes `localhost`, Helm catch-all/loopback `allowedHosts` entries fail the render (**this one can stop `helm upgrade`**; opt out with `backend.settings.allowUnsafeHosts=true`), Helm values-schema validation, PAT scopes and the MCP server). |
 
 Skipping minor versions (e.g. 1.0 → 1.2 directly) is supported — run all intermediate migrations in sequence. The standard upgrade command (`manage.py migrate`) handles this automatically. The standard path is: pull the new image, run database migrations, restart. The sections below cover what makes each step safe and what to watch out for in more complex deployments.
@@ -360,6 +360,12 @@ The Deployment is named `<fullname>-backend`; `<fullname>` is the release name (
 ### Upgrading to 1.2.2
 
 These notes also apply when you upgrade straight from 1.2.0 or earlier to 1.2.2.
+
+!!! note "Compose installs re-render and recreate nginx"
+    The bundled nginx configurations changed in 1.2.2. On Compose, re-render and recreate nginx to get the updated configuration: after you update your checkout and `APP_VERSION`, run `./init-prod.sh`, then `docker compose -f docker-compose.prod.yml up -d --force-recreate nginx`. The backend change works without it.
+
+    - **Helm.** `helm upgrade` to the 1.2.2 images applies it. If you pin an older `frontend.image.tag`, run `kubectl rollout restart` on the frontend Deployment.
+    - **Your own nginx config or reverse proxy.** The backend change works as it is. To match the bundled files, add `proxy_set_header Daphne-Root-Path "";` to every location that proxies to the backend.
 
 !!! note "Admins above a subgroup decide whether it, or its boards, leave"
     Since 1.2.2 the admins of the groups above a subgroup decide about it (#3605). Nothing changes in the data.

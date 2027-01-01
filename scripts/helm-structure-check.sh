@@ -2237,7 +2237,7 @@ run_all_checks() {
 check_forwarded_proto() {
   section "17. X-Forwarded-Proto and HSTS follow backend.settings.secureHstsSeconds (#3347)"
 
-  local value rendered conf map total mapped hsts note want_https want_note bad=0
+  local value rendered conf map total mapped cleared hsts note want_https want_note bad=0
   for value in null 0 31536000; do
     if ! rendered="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" \
       --set "backend.settings.secureHstsSeconds=$value" 2>&1)"; then
@@ -2251,6 +2251,11 @@ check_forwarded_proto() {
     mapped="$(grep -cE '^[[:space:]]*proxy_set_header[[:space:]]+X-Forwarded-Proto[[:space:]]+\$visiban_forwarded_proto;' <<< "$conf" || true)"
     if [ "$total" -eq 0 ] || [ "$total" -ne "$mapped" ]; then
       fail "secureHstsSeconds=$value: $mapped of $total proxied locations send X-Forwarded-Proto from the map"; bad=1
+    fi
+    # The app is served from the root path, so no location passes a prefix on.
+    cleared="$(grep -cE '^[[:space:]]*proxy_set_header[[:space:]]+Daphne-Root-Path[[:space:]]+"";' <<< "$conf" || true)"
+    if [ "$total" -ne "$cleared" ]; then
+      fail "secureHstsSeconds=$value: $cleared of $total proxied locations clear Daphne-Root-Path"; bad=1
     fi
 
     want_https=1; want_note=1; [ "$value" = null ] && { want_https=0; want_note=0; }
@@ -2405,6 +2410,7 @@ self_test() {
     # 17 (#3347): one location, the opt-in entry, the opt-in condition (both
     # ways) and the restart annotation.
     "17 one location sends nginx's own scheme|templates/frontend-configmap.yaml|/location \/accounts\//,/X-Forwarded-Proto/s/\$visiban_forwarded_proto/\$scheme/"
+    "17 one location does not clear Daphne-Root-Path|templates/frontend-configmap.yaml|/location \/ws\//,/Daphne-Root-Path/{/Daphne-Root-Path/d;}"
     "17 upstream https dropped from the map|templates/frontend-configmap.yaml|/\"~\*^https/d"
     "17 upstream https passed on without the opt-in|templates/_helpers.tpl|s/{{- if not (kindIs \"invalid\" .Values.backend.settings.secureHstsSeconds) -}}/{{- if true -}}/"
     "17 secureHstsSeconds 0 read as unset|templates/_helpers.tpl|s/{{- if not (kindIs \"invalid\" .Values.backend.settings.secureHstsSeconds) -}}/{{- if .Values.backend.settings.secureHstsSeconds -}}/"

@@ -123,6 +123,8 @@ data:
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
             proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
+            # The app is served from the root path, so no location passes a prefix on.
+            proxy_set_header Daphne-Root-Path "";
         }
 
         # django-allauth browser-based OAuth callbacks (e.g. /accounts/google/login/callback/)
@@ -132,6 +134,7 @@ data:
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
             proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
+            proxy_set_header Daphne-Root-Path "";
         }
 
         # Attachment downloads — proxied through Django for auth and
@@ -145,6 +148,7 @@ data:
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
             proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
+            proxy_set_header Daphne-Root-Path "";
             # Disable Nginx buffering so attachment downloads stream rather
             # than spool to disk first.
             proxy_buffering off;
@@ -172,6 +176,7 @@ data:
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
             proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
+            proxy_set_header Daphne-Root-Path "";
         }
 
         # WebSocket (Django Channels)
@@ -188,6 +193,7 @@ data:
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
             proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
+            proxy_set_header Daphne-Root-Path "";
             proxy_set_header Connection "";
             proxy_buffering off;
             proxy_cache off;
@@ -203,6 +209,7 @@ data:
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
             proxy_set_header X-Forwarded-Proto $visiban_forwarded_proto;
+            proxy_set_header Daphne-Root-Path "";
             proxy_read_timeout 86400s;
         }
 

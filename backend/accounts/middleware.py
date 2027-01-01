@@ -25,7 +25,7 @@ class OAuthInviteTokenMiddleware:
         return self.get_response(request)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
-        if request.method == "POST" and self._is_oauth_login_path(request.path):
+        if request.method == "POST" and self._is_oauth_login_path(request.path_info):
             set_pending_invite(request, request.GET.get("invite_token"))
         return None
 
