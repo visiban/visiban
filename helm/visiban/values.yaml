@@ -452,6 +452,11 @@ frontend:
       cpu: 200m
       memory: 128Mi
 
+  # Most disk nginx may use for uploads and responses in transit. Kubernetes
+  # replaces a pod that goes over it, instead of letting the node fill up.
+  # Each board import can take 266 MB. "" = no limit.
+  cacheSizeLimit: 4Gi
+
   # Pod- and container-level securityContext for the frontend (nginx)
   # Deployment (#1224), matching the hardening in templates/valkey.yaml
   # (#1200) and backend.securityContext / postgresql.securityContext (#1210).

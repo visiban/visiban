@@ -1,0 +1,1 @@
+- The bundled nginx configs and the Helm chart check credentials before they accept a request body of 1 MB or more, and limit the temporary space that bodies in transit can use (`NGINX_TEMP_SIZE`, `frontend.cacheSizeLimit`). Signed-in uploads and imports keep their size limits. Compose: re-run `./init-prod.sh` and recreate `nginx`.
