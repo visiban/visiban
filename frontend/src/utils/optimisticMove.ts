@@ -22,8 +22,14 @@ const UNCONFIRMED = Symbol("unconfirmed");
 type Place = Pick<Card, "column" | "swimlane" | "position" | "column_entered_at" | "is_stale" | "gates_passed">;
 
 interface Unconfirmed {
-  /** Set on a card drawn where a move put it: the latest such move, and the place the server last confirmed. */
-  pending?: { move: number; confirmed: Place };
+  /**
+   * Set on a card drawn where a move put it: the latest such move, the place the
+   * server last confirmed, and `at`, the version of the copy that place came from.
+   * The card's own version can be newer: a sub-column edit raises it without
+   * saying where the card is. An older server sends no version, and a comparison
+   * with a missing `at` is false, so every answer then confirms its place.
+   */
+  pending?: { move: number; confirmed: Place; at: Card["version"] };
   /** The unanswered reorders of other cards that moved this one down a slot, one entry per slot. */
   shiftedBy: readonly { cardId: number; move: number }[];
 }
@@ -123,9 +129,12 @@ export function reorderWithinCellOptimistically(cards: Card[], cardId: number, p
 export function markMove(cards: Card[], drawn: Card[], cardId: number, move: number): Card[] {
   return drawn.map((c, i) => {
     const before = cards[i];
-    if (c.id === cardId) return withMark(c, { pending: { move, confirmed: confirmedPlace(before) }, shiftedBy: [] });
-    if (c.position === before.position) return c;
     const mark = markOf(before);
+    if (c.id === cardId) {
+      const at = mark?.pending ? mark.pending.at : before.version;
+      return withMark(c, { pending: { move, confirmed: confirmedPlace(before), at }, shiftedBy: [] });
+    }
+    if (c.position === before.position) return c;
     return withMark(c, { ...mark, shiftedBy: [...(mark?.shiftedBy ?? []), { cardId, move }] });
   });
 }
@@ -184,6 +193,9 @@ export function failMove(cards: Card[], cardId: number, move: number): Card[] {
  * and only its confirmed slot goes up. Otherwise the move's own frame came first
  * and set every slot the server changed: what other moves drew on top of it is
  * undone, and slots only this move drew stand.
+ *
+ * An answer no newer than the place a later move started from says nothing new
+ * about where the card is: only this move's claim on the slots it drew ends.
  */
 export function landMove(cards: Card[], answer: Card, move: number, replace: (cards: Card[]) => Card[]): Card[] {
   const stored = cards.find((c) => c.id === answer.id);
@@ -202,6 +214,19 @@ export function landMove(cards: Card[], answer: Card, move: number, replace: (ca
       return withMark(c, { ...mark, pending: { ...mark.pending, confirmed: { ...known, position: known.position + 1 } } });
     });
   }
+  const pending = markOf(stored)?.pending;
+  const olderThanStored = isStaleCard(answer, stored);
+  if (pending && olderThanStored && answer.version <= pending.at) {
+    let changed = false;
+    const out = cards.map((c) => {
+      const mark = markOf(c);
+      const shiftedBy = mark?.shiftedBy.filter((s) => s.cardId !== answer.id || s.move !== move);
+      if (!mark || !shiftedBy || shiftedBy.length === mark.shiftedBy.length) return c;
+      changed = true;
+      return withMark(c, { ...mark, shiftedBy });
+    });
+    return changed ? out : cards;
+  }
   const shifts = cards.flatMap((c) => markOf(c)?.shiftedBy.filter((s) => s.cardId === answer.id) ?? []);
   const settled = shifts.length === 0 ? cards : cards.map((c) => {
     const mark = markOf(c);
@@ -209,16 +234,16 @@ export function landMove(cards: Card[], answer: Card, move: number, replace: (ca
     return withMark(c, { ...mark, shiftedBy: mark.shiftedBy.filter((s) => s.cardId !== answer.id) });
   });
   const landed = replace(settled);
-  const pending = markOf(stored)?.pending;
-  if (!pending || !isStaleCard(answer, stored)) return landed;
-  // Only a sub-column edit made the stored copy newer (a full copy has no mark),
-  // so the answer's place is confirmed, with the sub-column the edit gave it.
+  if (!pending || !olderThanStored) return landed;
+  // The answer is newer than the confirmed place, so only a sub-column edit made
+  // the stored copy newer still: the answer's place is confirmed, with the
+  // sub-column the edit gave it.
   const confirmed = { ...placeOf(answer), gates_passed: from.gates_passed };
   return landed.map((c) => {
     if (c.id !== answer.id) return c;
     return pending.move === move
       ? withMark({ ...c, ...confirmed }, undefined)
-      : withMark(c, { shiftedBy: [], ...markOf(c), pending: { ...pending, confirmed } });
+      : withMark(c, { shiftedBy: [], ...markOf(c), pending: { ...pending, confirmed, at: answer.version } });
   });
 }
 

@@ -2735,6 +2735,86 @@ describe('useBoard — stale card versions (#1969)', () => {
         expect(result.current.board!.cards.map((c) => c.id)).toEqual([101])
       })
 
+      // The first move's answer is slow: its frame, and a teammate's move of the same card, come first.
+      it('a late answer older than the place the next move started from does not become the place a refusal restores', async () => {
+        const { result } = await renderCards([stored(1, home)])
+        const first = start(result, (r) => r.moveCard(100, 11, 20, 0))
+        act(() => { result.current.updateCard(stored(2, { column: 11, position: 0 }), [], 1) })
+        act(() => { result.current.updateCard(stored(3, { column: 13, position: 7 }), [], 2) })
+        const second = start(result, (r) => r.moveCard(100, 12, 20, 0))
+        await first.succeed(stored(2, { column: 11, position: 0 }))
+        expect(at(result)).toMatchObject({ column: 12, position: 0, version: 3 })
+        await second.fail()
+        expect(at(result)).toMatchObject({ column: 13, position: 7, version: 3 })
+      })
+
+      it('two forced moves answered newest first do not change where a refused third one goes back to', async () => {
+        const { result } = await renderCards([stored(1, home)])
+        const first = start(result, (r) => r.forceMoveCardTo(100, 11, 20, 1))
+        const second = start(result, (r) => r.forceMoveCardTo(100, 12, 20, 3))
+        await second.succeed(stored(3, { column: 12, position: 3 }))
+        const third = start(result, (r) => r.forceMoveCardTo(100, 13, 20, 0))
+        await first.succeed(stored(2, { column: 11, position: 1 }))
+        expect(at(result).column).toBe(13)
+        await third.fail()
+        expect(at(result)).toMatchObject({ column: 12, position: 3, version: 3 })
+      })
+
+      it('a late older answer leaves the slots a pending reorder drew', async () => {
+        const { result } = await renderCards([stored(1, home), lane(2, 0, { column: 13 }), lane(3, 1, { column: 13 })])
+        const slots = () => [100, 2, 3].map((id) => at(result, id).position)
+        const first = start(result, (r) => r.moveCard(100, 11, 20, 0))
+        act(() => { result.current.updateCard(stored(2, { column: 11, position: 0 }), [], 1) })
+        act(() => { result.current.updateCard(stored(3, { column: 13, position: 2 }), [], 2) })
+        const second = start(result, (r) => r.moveCard(100, 13, 20, 0))
+        expect(slots()).toEqual([0, 1, 2])
+        await first.succeed(stored(2, { column: 11, position: 0 }))
+        expect(slots()).toEqual([0, 1, 2])
+        await second.fail()
+        expect(slots()).toEqual([2, 0, 1])
+      })
+
+      it('a late older answer to a reorder keeps the slots that reorder drew when a later move is refused', async () => {
+        const { result } = await renderCards([lane(1, 0), lane(100, 1), lane(3, 2)])
+        const first = start(result, (r) => r.moveCard(100, 10, 20, 0))
+        // An older server's frames: no sibling positions.
+        act(() => { result.current.updateCard(stored(2, { position: 0 })) })
+        act(() => { result.current.updateCard(stored(3, { position: 0 })) })
+        const second = start(result, (r) => r.moveCard(100, 12, 20, 0))
+        await first.succeed(stored(2, { position: 0 }))
+        await second.fail()
+        expect(order(result)).toEqual([[100, 0], [1, 1], [3, 3]])
+      })
+
+      it('a refused move into a column leaves the slots a later reorder there drew', async () => {
+        const { result } = await renderCards([stored(1, home), lane(2, 0, { column: 11 }), lane(3, 1, { column: 11 })])
+        const slots = () => [100, 2, 3].map((id) => [at(result, id).column, at(result, id).position])
+        const first = start(result, (r) => r.moveCard(100, 11, 20, 2))
+        const second = start(result, (r) => r.moveCard(100, 11, 20, 0))
+        await first.fail()
+        expect(slots()).toEqual([[11, 0], [11, 1], [11, 2]])
+        await second.fail()
+        expect(slots()).toEqual([[10, 4], [11, 0], [11, 1]])
+      })
+
+      it('the answer to a move into another column leaves that column\'s slots for the frame', async () => {
+        const { result } = await renderCards([stored(1, home), lane(2, 0, { column: 11 })])
+        await start(result, (r) => r.moveCard(100, 11, 20, 0)).succeed(stored(2, { column: 11, position: 0 }))
+        expect(at(result, 2).position).toBe(0)
+        act(() => { result.current.updateCard(stored(2, { column: 11, position: 0 }), [{ id: 2, position: 1, version: 1 }], 1) })
+        expect(at(result, 2).position).toBe(1)
+      })
+
+      it('an out-of-order frame of a card with a pending move keeps the newer confirmed slot, not the drawn one', async () => {
+        const { result } = await renderCards([stored(1, home), other(1)])
+        const move = start(result, (r) => r.moveCard(100, 11, 20, 1))
+        act(() => { result.current.updateCard(other(2), [{ id: 100, position: 5, version: 1 }], 8) })
+        act(() => { result.current.updateCard(stored(2, { column: 10, position: 3 }), [], 7) })
+        expect(at(result)).toMatchObject({ column: 10, position: 5, version: 2 })
+        await move.fail()
+        expect(at(result)).toMatchObject({ column: 10, position: 5, version: 2 })
+      })
+
       it('a /full/ read that lands between the two moves\' answers is kept', async () => {
         const { result } = await renderCards([stored(1, home)])
         const first = start(result, (r) => r.moveCard(100, 11, 20, 1))
@@ -2989,6 +3069,28 @@ describe('useBoard — stale card versions (#1969)', () => {
             expect(at(result)).toMatchObject({ column: 10, swimlane: 21, position: 1, gates_passed: 1, version: 3 })
           })
         }
+
+        it('of two answers older than the edit, the newer one is confirmed whichever comes first', async () => {
+          const { result } = await renderCards([stored(1, home)])
+          const first = start(result, (r) => r.forceMoveCardTo(100, 10, 21, 1))
+          const second = start(result, (r) => r.forceMoveCardTo(100, 10, 22, 2))
+          const third = start(result, (r) => r.forceMoveCardTo(100, 12, 20, 3))
+          act(() => { result.current.updateColumn(edited([{ id: 100, gates_passed: 1, version: 4 }])) })
+          await second.succeed(stored(3, { swimlane: 22, position: 2 }))
+          await first.succeed(stored(2, { swimlane: 21, position: 1 }))
+          await third.fail()
+          expect(at(result)).toMatchObject({ column: 10, swimlane: 22, position: 2, gates_passed: 1, version: 4 })
+        })
+
+        it('with no version on the copy the move started from, an answer older than the edit confirms its place', async () => {
+          const { result } = await renderCards([stored(1, { ...home, version: undefined })])
+          const first = start(result, (r) => r.moveCard(100, 10, 21, 1))
+          act(() => { result.current.updateColumn(edited([{ id: 100, gates_passed: 1, version: 3 }])) })
+          const second = start(result, (r) => r.moveCard(100, 12, 20, 3))
+          await first.succeed(stored(2, { swimlane: 21, position: 1 }))
+          await second.fail()
+          expect(at(result)).toMatchObject({ column: 10, swimlane: 21, position: 1, gates_passed: 1, version: 3 })
+        })
 
         it('a full newer copy after the edit is still kept', async () => {
           const { result } = await renderCards([stored(1, home)])
