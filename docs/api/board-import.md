@@ -208,7 +208,7 @@ Board structure (name, columns, swimlanes) is always imported. Every option is a
 
 - **`cards`:**
     - JSON: cards come with their assignees, due dates, weights, and MR/PR links, plus the "weight changed" activity entry for a non-default weight when `history` is on.
-    - CSV: title, description, priority, weight, due date, and assignee, with no MR/PR link.
+    - CSV: title, description, priority, weight, due date, assignee, and (1.3+) [whether the card is archived](#archived-cards-in-a-csv-import), with no MR/PR link.
     - The CSV assignee is the `Assignee` username, matched case-insensitively; blank or unknown usernames import unassigned.
 - **`checklist`:**
     - It includes the "checklist item added" activity entries the importer records for the items.
@@ -442,7 +442,7 @@ Only written cells are checked: `cards: false` skips `Title`, `Description`, `As
 | `Title` | At most 500 characters |
 | `Column`, `Swimlane` | At most 255 characters |
 | `Labels` | Each comma-separated label at most 50 characters |
-| `Weight` | An integer from -2147483648 to 2147483647 (a non-numeric value still imports as `1`) |
+| `Weight` | An integer from -2147483648 to 2147483647 (a non-numeric value still imports as `1`; since 1.3 a negative one imports as `0`, with a warning) |
 | `Due Date` | A real calendar date; `2020-02-30` is refused like any other invalid date |
 | `Title`, `Description`, `Assignee`, `Column`, `Swimlane`, `Labels` | No NUL (`\x00`) bytes (`Custom:` cells keep the drop-with-warning rule above) |
 | `name` form field | At most 255 characters and no NUL bytes, as for a JSON import |

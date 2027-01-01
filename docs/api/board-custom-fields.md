@@ -670,7 +670,9 @@ none: the line never shows a set's name.
 `DELETE .../field-sets/{set_id}/?dry_run=true` (board admin) deletes nothing and returns
 `200` with `affected_requirements`, the requirements on the set's fields that would then
 apply in every swimlane, and `removed_requirements`, the set's own `set_complete`
-requirements, which are deleted with it.
+requirements, which are deleted with it. Items in both lists have the
+`requirement_uid`, `column_uid`, `column_name`, `operator`, `field_uid`, `field_name` and
+`field_set_name` keys; `field_uid` and `field_name` are `null` on a `set_complete` item.
 
 ### `POST /api/v1/boards/{id}/field-sets/reorder/`
 Requires board admin. **Request** `{ "order": [3, 1, 2] }`.
