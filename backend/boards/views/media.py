@@ -54,9 +54,9 @@ class ServeMediaView(APIView):
     ]
 
     def finalize_response(self, request, response, *args, **kwargs):
-        # Attachments are per-user content behind a static-looking URL, so no
-        # cache (shared or browser) may keep any answer from this view. nginx
-        # passes Cache-Control through an X-Accel-Redirect; it drops Vary.
+        # Attachments are per-user content: no cache, shared or browser, keeps
+        # any answer from this view. nginx passes Cache-Control through an
+        # X-Accel-Redirect.
         response = super().finalize_response(request, response, *args, **kwargs)
         response["Cache-Control"] = "private, no-store"
         return response
