@@ -76,6 +76,11 @@ STAGE_EXPECTATIONS = {
     ],
 }
 
+# Every field type a sample can show. Not `person` (#1392): a file names people by
+# username, and an installation that loads a sample has none of the demo accounts,
+# so the field would always arrive empty.
+SAMPLE_FIELD_TYPES = {t.value for t in CustomFieldDefinition.FieldType} - {"person"}
+
 
 class SampleBoardIntegrityTests(SimpleTestCase):
     def test_templates_found(self):
@@ -223,7 +228,7 @@ class SampleBoardFeatureCoverageTests(SimpleTestCase):
             data = _load(path)
             field_types |= {f["field_type"] for f in data["custom_fields"] + data["swimlane_custom_fields"]}
             event_types |= {a["event_type"] for c in data["cards"] for a in c["activities"]}
-        self.assertEqual(field_types, {t.value for t in CustomFieldDefinition.FieldType})
+        self.assertEqual(field_types, SAMPLE_FIELD_TYPES)
         self.assertEqual(event_types, CARRIED_EVENT_TYPES)
 
     def test_block_history_is_consistent_with_the_block_activities(self):
@@ -284,7 +289,7 @@ class SampleBoardFeatureCoverageTests(SimpleTestCase):
         data = _load(SAMPLE_DIR / "sales_overlay.json")
         self.assertEqual(
             {f["field_type"] for f in data["custom_fields"]},
-            {t.value for t in CustomFieldDefinition.FieldType},
+            SAMPLE_FIELD_TYPES,
         )
         lane_fields = data["swimlane_custom_fields"]
         # 15 was the per-board maximum until #2438 raised it to 30; the board stays at 15.

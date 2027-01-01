@@ -2,6 +2,7 @@
 import csv
 import io
 import json
+from unittest.mock import patch
 
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -12,7 +13,7 @@ from boards.models import (
     SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue,
 )
 from boards.tests.test_person_field_1392 import PersonFieldBase
-from unittest.mock import patch
+from boards.views.import_export import _PersonNames
 
 IMPORT_URL = "/api/v1/boards/import/"
 ET = CardActivity.EventType
@@ -133,6 +134,22 @@ class PersonFieldExportTests(PersonFieldFileBase):
         before = count()
         add([self.viewer, self.owner, self.left, self.gone, self.stranger])
         self.assertEqual(count(), before)
+
+
+class PersonNamesTests(PersonFieldFileBase):
+    def test_a_value_written_while_the_export_runs_is_still_named(self):
+        self.set(self.card_url, self.card_field, self.member.pk)
+        names = _PersonNames(self.board)
+        self.assertEqual(names(str(self.member.pk)), self.member.username)
+        self.set(self.card_url, self.card_field, self.viewer.pk)
+        for queries in (1, 0):
+            with self.assertNumQueries(queries):
+                self.assertEqual(names(str(self.viewer.pk)), self.viewer.username)
+
+    def test_a_stored_value_that_is_no_id_is_never_written_out(self):
+        names = _PersonNames(self.board)
+        with self.assertNumQueries(0):
+            self.assertEqual([names(""), names("x@mail.test"), names("-1")], ["", "Former member", "Former member"])
 
 
 class PersonFieldImportTests(PersonFieldFileBase):
