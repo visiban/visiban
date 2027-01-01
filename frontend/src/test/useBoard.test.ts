@@ -2901,6 +2901,27 @@ describe('useBoard — stale card versions (#1969)', () => {
         })
       })
 
+      // The reorder that lands is applied to confirmed slots, not to the drawn ones another
+      // pending move shifted.
+      it('a reorder that lands while another card\'s reorder is pending shifts no sibling twice', async () => {
+        const { result } = await renderCards([lane(1, 0), lane(100, 1), lane(2, 2), lane(3, 3)])
+        const first = start(result, (r) => r.moveCard(100, 10, 20, 4))
+        const second = start(result, (r) => r.moveCard(2, 10, 20, 3))
+        await first.succeed(stored(2, { position: 4 }))
+        await second.fail()
+        act(() => { result.current.updateCard(stored(2, { position: 4 }), [], 9) })
+        expect(order(result)).toEqual([[1, 0], [2, 2], [3, 3], [100, 4]])
+      })
+
+      it('a reorder that lands also moves the confirmed slot of a card with a pending move', async () => {
+        const { result } = await renderCards([lane(1, 0), lane(2, 1), lane(100, 2), lane(3, 3)])
+        const first = start(result, (r) => r.moveCard(100, 10, 20, 1))
+        const second = start(result, (r) => r.moveCard(2, 11, 20, 0))
+        await first.succeed(stored(2, { position: 1 }))
+        await second.fail()
+        expect(order(result)).toEqual([[1, 0], [100, 1], [2, 2], [3, 4]])
+      })
+
       // #3716: a stage edit sends only the card's new sub-column and version, so
       // it is not a full copy and does not say the move is settled.
       describe('a sub-column edit during the move (#3716)', () => {

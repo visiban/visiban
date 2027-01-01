@@ -178,8 +178,10 @@ export function failMove(cards: Card[], cardId: number, move: number): Card[] {
  * `replace` puts the answer on the board unless a newer copy is there (#1969).
  *
  * The siblings take the slots the server gave them. When the answer is news,
- * that is this move applied to the confirmed order, without what any other
- * unanswered move of the card drew. Otherwise the move's own frame came first
+ * that is this move applied to the confirmed order: a sibling whose confirmed
+ * slot is at or above the answer's goes up one, without what any unanswered
+ * move drew. A sibling with its own move pending stays where that move drew it,
+ * and only its confirmed slot goes up. Otherwise the move's own frame came first
  * and set every slot the server changed: what other moves drew on top of it is
  * undone, and slots only this move drew stand.
  */
@@ -190,8 +192,15 @@ export function landMove(cards: Card[], answer: Card, move: number, replace: (ca
   if (isStaleCard(stored, answer)) {
     const landed = replace(cards.map((c) => unshifted(c, answer.id)));
     if (!sameCell(from, answer)) return landed;
-    // The answer's own position stands, even where this tab would clamp it.
-    return reorderWithinCellOptimistically(landed, answer.id, answer.position).map((c, i) => (c.id === answer.id ? landed[i] : c));
+    return landed.map((c) => {
+      if (c.id === answer.id) return c;
+      // By confirmed slot: a drawn one includes what other unanswered moves added.
+      const known = confirmedPlace(c);
+      if (!sameCell(known, answer) || known.position < answer.position) return c;
+      const mark = markOf(c);
+      if (!mark?.pending) return { ...c, position: c.position + 1 };
+      return withMark(c, { ...mark, pending: { ...mark.pending, confirmed: { ...known, position: known.position + 1 } } });
+    });
   }
   const shifts = cards.flatMap((c) => markOf(c)?.shiftedBy.filter((s) => s.cardId === answer.id) ?? []);
   const settled = shifts.length === 0 ? cards : cards.map((c) => {
