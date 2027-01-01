@@ -21,6 +21,7 @@ from accounts import credentials
 from accounts.models import PersonalAccessToken, User
 from accounts.tests.email_change_helpers import reauthenticate
 from accounts.tests.test_password_reset import _redeem_via_allauth_html_page
+from accounts.tokens import AddressBoundTokenGenerator, link_went_to_account_email
 
 RESET_URL = "/api/v1/auth/password/reset/"
 CONFIRM_URL = "/api/v1/auth/password/reset/confirm/"
@@ -230,6 +231,14 @@ class ResetThroughUnconfirmedAccountEmailTests(TestCase):
         self.assertFalse(default_token_generator.check_token(user, None))
         self.assertFalse(default_token_generator.check_token(user, ""))
         self.assertFalse(default_token_generator.check_token(None, "token"))
+
+    def test_an_unrecognized_token_counts_as_the_account_email(self):
+        user = self._account()
+        other = AddressBoundTokenGenerator(SECOND).make_token(user)
+        self.assertFalse(link_went_to_account_email(user, other))
+        for token in (default_token_generator.make_token(user), None, "", "not-a-token"):
+            with self.subTest(token=token):
+                self.assertTrue(link_went_to_account_email(user, token))
 
     def test_an_administrator_or_operator_password_keeps_them(self):
         """Neither says who holds the account email, so those routes are unchanged."""
