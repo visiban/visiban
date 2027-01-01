@@ -64,6 +64,9 @@ REGISTRY = {
     "boards/tests/test_load_test_fixtures_3620.py": [(JOB, ("scripts/nightly_load_test.py",))],
     "boards/tests/test_metrics_listener_1467.py": [(JOB, ("nginx/**/*", _CONFIGMAP))],
     "boards/tests/test_pg_activity_watch_2536.py": [(JOB, ("scripts/pg-activity-watch.py",))],
+    "boards/tests/test_proxy_body_limits.py": [(JOB, (
+        *_NGINX, _CONFIGMAP, "frontend/nginx.default.conf", "docker-compose.prod.yml",
+    ))],
     "boards/tests/test_recipe_boards_2978.py": [(JOB, ("docs/getting-started/sample-boards.md",))],
     "boards/tests/test_repo_file_triggers_3540.py": [(JOB, (".gitlab-ci.yml",))],
     "boards/tests/test_request_log_nginx.py": [(JOB, (*_NGINX, _CONFIGMAP, "frontend/nginx.default.conf"))],
