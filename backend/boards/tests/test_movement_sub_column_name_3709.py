@@ -7,6 +7,7 @@ carry it) stays NULL: its position is never looked up in today's sub-columns.
 import json
 from unittest.mock import patch
 
+from asgiref.sync import async_to_sync
 from django.test import TestCase
 
 from boards.management.commands._seed_history import record_creation
@@ -118,6 +119,19 @@ class FillEnteredSubColumnTests(_StageBase):
             CardMovement.objects.bulk_create(rows)
         self.assertEqual(reads.call_count, 1)
         self.assertEqual([r.to_sub_column_name for r in rows], ["Doing", "Review", "Ready to pull", None])
+
+    def test_every_bulk_create_entry_point_fills_it(self):
+        # Not only ``objects.bulk_create``: the queryset and async forms skip ``save()`` too.
+        writers = {
+            "filter": CardMovement.objects.filter(board=self.board).bulk_create,
+            "using": CardMovement.objects.using("default").bulk_create,
+            "abulk_create": async_to_sync(CardMovement.objects.abulk_create),
+        }
+        for name, bulk_create in writers.items():
+            with self.subTest(name):
+                row = self._row()
+                bulk_create([row])
+                self.assertEqual(CardMovement.objects.get(pk=row.pk).to_sub_column_name, "Review")
 
     def test_rows_that_need_no_lookup_read_nothing(self):
         rows = [

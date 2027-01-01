@@ -379,13 +379,20 @@ class ImportJsonValidationTests(ImportBase):
                 self.assert_400(self.post(_minimal(cards=[_card("A"), bad])), detail)
 
     def test_weight_and_position_must_be_non_negative_ints(self):
-        for field in ("weight", "position"):
-            for bad in (-1, True, "3", 1.5):
+        # A negative weight is not refused: it is stored as 0 with a warning (#3673).
+        for field, bad_values in (("weight", (True, "3", 1.5)), ("position", (-1, True, "3", 1.5))):
+            for bad in bad_values:
                 with self.subTest(field=field, bad=bad):
                     self.assert_400(
                         self.post(_minimal(cards=[_card("A"), _card(**{field: bad})])),
                         f"Card at index 1: {field} must be a non-negative integer",
                     )
+
+    def test_negative_weight_is_stored_as_zero_with_a_warning(self):
+        resp = self.post(_minimal(cards=[_card(weight=-1)]))
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(Card.objects.get().weight, 0)
+        self.assertIn("Negative card weights imported as 0: 1.", resp.json()["import_summary"]["warnings"])
 
     def test_zero_weight_and_position_are_accepted(self):
         resp = self.post(_minimal(cards=[_card(weight=0, position=0)]))

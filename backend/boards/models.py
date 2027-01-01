@@ -1471,8 +1471,12 @@ def sub_column_name_at(names, index):
     return names[index] if 0 <= index < len(names) else None
 
 
-class CardMovementManager(models.Manager):
-    """``bulk_create`` skips ``save()``, so it fills the sub-column names itself (#3709)."""
+class CardMovementQuerySet(models.QuerySet):
+    """``bulk_create`` skips ``save()``, so it fills the sub-column names itself (#3709).
+
+    On the queryset, not only the manager, so ``filter().bulk_create()``,
+    ``using().bulk_create()`` and ``abulk_create()`` cannot skip it.
+    """
 
     def bulk_create(self, objs, *args, **kwargs):
         objs = list(objs)
@@ -1687,7 +1691,7 @@ class CardMovement(models.Model):
         default=None,
     )
 
-    objects = CardMovementManager()
+    objects = models.Manager.from_queryset(CardMovementQuerySet)()
 
     class Meta:
         db_table = "card_movements"
