@@ -118,7 +118,7 @@ describe('MoveBlockedToast: two actions on the entry refusal (#2571)', () => {
   it('Hard: Fill in and move only, with the no-override hint', () => {
     show({ kind: 'admin' }, { onFillIn: vi.fn(), mode: 'hard' })
     expect(labels()).toEqual(['Fill in and move'])
-    expect(screen.getByText("No one can override this column's requirements. Only a board admin can change them.")).toBeInTheDocument()
+    expect(screen.getByText("No one can override this column's requirements. Change them in Column settings.")).toBeInTheDocument()
   })
 
   it('Fill in and move takes the toast down without dismissing the refusal (#2571 item 1)', async () => {
@@ -336,7 +336,8 @@ describe('EntryResolveDialog (#2571)', () => {
 
   it.each<[string, 'block' | 'hard', OverrideEligibility, string | null]>([
     ['Block, no override', 'block', { kind: 'none' }, 'A board admin can move it anyway.'],
-    ['Hard, admin', 'hard', { kind: 'admin' }, "No one can override this column's requirements. Only a board admin can change them."],
+    ['Hard, admin', 'hard', { kind: 'admin' }, "No one can override this column's requirements. Change them in Column settings."],
+    ['Hard, member', 'hard', { kind: 'none' }, "No one can override this column's requirements. Only a board admin can change them."],
     ['Block, self-assigned', 'block', { kind: 'self_assigned' }, 'You assigned this card to yourself, so a board admin needs to move it anyway.'],
     ['Block, other member', 'block', { kind: 'other_member', assigneeName: 'Bo' }, "Ask Bo (the card's assignee) or a board admin to move it anyway."],
     ['Block, admin', 'block', { kind: 'admin' }, null],

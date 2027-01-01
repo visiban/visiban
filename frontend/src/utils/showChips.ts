@@ -79,24 +79,27 @@ export function showChipWords(active: ShowChipActive): string {
 }
 
 /**
- * Which chip a card belongs to, by the same precedence the card face uses for
- * its one status line: overdue, then due soon, then stale. Stale is ignored in
- * a done column (finished, not idle), and so are overdue and due soon (#2313).
- * A card on track belongs to no chip. A planned child's date is inactive (#2371).
+ * Every chip that keeps a card (#3672). A chip means all of its kind, so a card can be under two:
+ * stale is independent of the date chips (an overdue or due-soon card that is also stale is under
+ * Stale too), which keeps the Stale count equal to the column headers' and Home's. Overdue and Due
+ * soon exclude each other. A done column takes a card out of all three (#2313), and a planned
+ * child's date is inactive (#2371). The card face still shows one status line, by precedence.
  */
-export function cardShowChip(
+export function cardShowChips(
   card: Pick<Card, "due_date" | "is_stale"> & CardPlannedFields,
   inDoneColumn: boolean,
   now: number = Date.now(),
-): Exclude<ShowChipKey, "all"> | null {
+): ShowChipFilter[] {
   const kind = classifyCardUrgency(
-    { due_date: activeDueDate(card), closed: inDoneColumn, is_stale: card.is_stale && !inDoneColumn, last_moved_at: null },
+    { due_date: activeDueDate(card), closed: inDoneColumn, is_stale: false, last_moved_at: null },
     now,
   )?.kind;
-  if (kind === "overdue") return "overdue";
-  if (kind === "due-soon") return "due_soon";
-  if (kind === "stale") return "stale";
-  return null;
+  const chips: ShowChipFilter[] = [];
+  if (kind === "overdue") chips.push("overdue");
+  // Server `is_stale`, the same read as the column header counts (`staleCountsByColumn`).
+  if (card.is_stale && !inDoneColumn) chips.push("stale");
+  if (kind === "due-soon") chips.push("due_soon");
+  return chips;
 }
 
 function doneColumnIds(columns: Pick<Column, "id" | "is_done">[]): Set<number> {
@@ -114,16 +117,15 @@ export function showChipCounts(
   for (const card of cards) {
     if (card.archived_at) continue;
     counts.all += 1;
-    const chip = cardShowChip(card, done.has(card.column), now);
-    if (chip) counts[chip] += 1;
+    for (const chip of cardShowChips(card, done.has(card.column), now)) counts[chip] += 1;
   }
   return counts;
 }
 
 /**
- * Ids of the cards the chips that are on keep. Several chips keep the union (#2934): a card
- * belongs to at most one chip (`cardShowChip`), so Overdue and Stale together keep every card
- * that is either, and the kept count is the sum of the two chip counts.
+ * Ids of the cards the chips that are on keep. Several chips keep the union (#2934): a card under
+ * two chips is kept once, so the kept count can be less than the sum of the chip counts (#3672).
+ * Read the drawn count from this set; never add `showChipCounts` values together.
  */
 export function showChipCardIds(
   cards: (Pick<Card, "id" | "column" | "due_date" | "is_stale"> & CardPlannedFields)[],
@@ -133,10 +135,9 @@ export function showChipCardIds(
 ): Set<number> {
   const done = doneColumnIds(columns);
   const on = new Set<string>(showChipList(chip));
-  return new Set(cards.filter((c) => {
-    const k = cardShowChip(c, done.has(c.column), now);
-    return k !== null && on.has(k);
-  }).map((c) => c.id));
+  return new Set(cards
+    .filter((c) => cardShowChips(c, done.has(c.column), now).some((k) => on.has(k)))
+    .map((c) => c.id));
 }
 
 /**

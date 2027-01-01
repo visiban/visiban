@@ -2635,7 +2635,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [view, selectedCard]);
   const [selectedCardIds, setSelectedCardIds] = useState<Set<number>>(new Set());
   const [hoveredSepIndex, setHoveredSepIndex] = useState<number | null>(null);
+  // The lane under the pointer, which `c` collapses or expands (#3658).
   const lastHoveredSwimlaneId = useRef<number | null>(null);
+  const handleLaneHoverEnter = useCallback((id: number) => { lastHoveredSwimlaneId.current = id; }, []);
+  // A leave that arrives after the next lane's enter must not clear the new lane.
+  const handleLaneHoverLeave = useCallback((id: number) => {
+    if (lastHoveredSwimlaneId.current === id) lastHoveredSwimlaneId.current = null;
+  }, []);
+  // Filled below, once the lane toggle exists; the key listener is registered once.
+  const toggleShownSwimlaneRef = useRef<(id: number) => void>(() => {});
   const searchRef = useRef<HTMLInputElement>(null);
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
   useBoardPan(scrollEl);
@@ -2734,7 +2742,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [tourCardId, setTourCardId] = useState<number | null>(null);
   const tourCardIdRef = useRef<number | null>(null);
   const openTourCard = useCallback((cardId: number): boolean => {
-    // A card the user already has open (a deep link, a click before step 3) is reused, not swapped away: it only
+    // A card the user already has open (a restart by hand over it, #3676) is reused, not swapped away: it only
     // switches to Comments and history, and stays open when the tour ends.
     if (selectedCardIdRef.current != null) {
       setTabRequest((r) => ({ tab: "comments", n: (r?.n ?? 0) + 1 }));
@@ -3331,7 +3339,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       } else if (e.key === "c") {
         e.preventDefault();
         const id = lastHoveredSwimlaneId.current;
-        if (id !== null) toggleCollapsedSwimlane(id);
+        // The same toggle as the lane's collapse button, so a lane a column filter holds open closes too.
+        if (id !== null) toggleShownSwimlaneRef.current(id);
       } else if (e.key === "/") {
         // The Lens filter row has no search box.
         if (viewRef.current !== "board") return;
@@ -3389,6 +3398,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // the local user's has_completed_tour flag so the tour re-arms. Shared by
   // the Shortcuts overlay "Restart tour" button (the overflow menu no longer
   // carries a replay item); Settings has its own reset path.
+  // A restart asked for by hand starts at once, even over an open card: only the first-visit tour waits (#3676).
+  const [tourReplayed, setTourReplayed] = useState(false);
   const replayTour = useCallback(async () => {
     if (!currentUser) return;
     try {
@@ -3396,6 +3407,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     } catch {
       // Best-effort — proceed even if the API call fails so the tour restarts locally.
     }
+    setTourReplayed(true);
     if (onUserUpdated) {
       onUserUpdated({ ...currentUser, has_completed_tour: false });
     }
@@ -4009,6 +4021,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       setFilterClosedLaneIds((prev) => new Set([...prev].filter((x) => x !== id)));
     } else toggleCollapsedSwimlane(id);
   }, [filterOpenedLaneIds, focusedSwimlaneId, filterClosedLaneIds, columnFilterLaneIds, toggleCollapsedSwimlane]);
+  toggleShownSwimlaneRef.current = toggleShownSwimlane;
   // #3174: stale cards per column. "3 stale cards, 1 shown" counts what is on screen, so it reads the same set
   // the grid draws (`filteredCardIds`, the column quick filter included), not the Show chips' set before it.
   const staleCounts = useMemo(() => staleCountsByColumn(board.cards, board.columns, filteredCardIds), [board.cards, board.columns, filteredCardIds]);
@@ -7205,6 +7218,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       // #2701 — lanes collapse to their headers during a lane drag, so a long board fits on screen.
                       collapsed={shownCollapsedSwimlaneIds.has(swimlane.id) || activeSwimlane !== null}
                       onToggleCollapse={() => toggleShownSwimlane(swimlane.id)}
+                      onHoverEnter={handleLaneHoverEnter}
+                      onHoverLeave={handleLaneHoverLeave}
                       onFocus={enterFocus}
                       onExitFocus={exitFocus}
                       childrenAction={childrenModeAvailable ? { inProgress: childrenLaneCounts.get(swimlane.id) ?? null, onOpen: () => openChildrenLane(swimlane.id) } : undefined}
@@ -7564,6 +7579,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
       {currentUser && !currentUser.has_completed_tour && (
         <OnboardingTour
+          // #3676: a card in the address counts before the effect above has opened it, so the tour never flashes first.
+          // A missing or archived card clears the address and opens nothing, so the tour then starts.
+          waitForCard={!tourReplayed && (selectedCard != null || peekCard != null || (isRouteBoard && Boolean(Number(searchParams.get("card")))))}
           canMoveCards={roleCanEditCards(board.current_user_role)}
           // #975: the column menu's copy is role-specific; Children and Matrix mode leave out what they do not draw, and
           // Add a card is left out where no cell takes a card (the same predicate as BoardCell and PhoneBoard).

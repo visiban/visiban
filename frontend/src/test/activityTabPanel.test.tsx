@@ -568,6 +568,24 @@ describe("ActivityTabPanel", () => {
 });
 
 // #1149
+describe("ActivityTabPanel — archive and restore rows", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it.each([
+    ["archived", "Archived", ["text-fg-tertiary", "italic"], "bg-surface-active"],
+    ["unarchived", "Restored", ["text-accent-violet"], "bg-activity-reactivated"],
+    ["move", "To Do → In Progress", ["text-fg-secondary"], "bg-primary-emphasis"],
+  ])("styles a %s movement row by its kind", async (type, word, classes, dot) => {
+    const entry = makeMoveEntry();
+    entry.data = { ...entry.data, movement_type: type };
+    mockGetTimeline.mockResolvedValue(makeTimelinePage([entry]));
+    render(<ActivityTabPanel boardId={1} cardId={1} />);
+    const text = await screen.findByText(word);
+    expect(text).toHaveClass(...classes);
+    expect(text.closest("li")!.firstElementChild).toHaveClass(dot);
+  });
+});
+
 describe("ActivityTabPanel — manual block entries", () => {
   beforeEach(() => {
     vi.clearAllMocks();

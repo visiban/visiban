@@ -66,16 +66,19 @@ The tour names no keyboard keys on a touch screen or a phone: the C, F, Tab and 
 ## How it behaves
 
 - **When it shows:** whenever the user's `has_completed_tour` flag is `false`, on any board they open. There's no minimum swimlane or card count.
+- <span class="vb-version" title="Changed in 1.3">1.3+</span> **It waits for an open card.** If a card is open (for example from a card link you followed before signing in), the tour starts after you close it. Leaving without closing the card does not mark the tour as seen. A [restart from the keyboard shortcuts list](#resetting-the-tour) starts at once.
 - **Missing targets are skipped.** Each step points at a specific element (a swimlane, a card, and so on). Steps a device or view never draws are left out of the count up front (see above). If the board still lacks a step's element when the step comes up (for example a board with no cards yet), the tour skips to the next step, or completes immediately if no later step has a visible target either.
 - **Moving through it:** **Next** advances a step. **Done** on the last step completes the tour. Clicking the highlighted card or comment box does the same as the step's button, and a click on the dimmed board does not open a card, so nothing on the board changes and no comment is sent during the tour.
 - **Dismissing it:** **Skip tour** at any step, or one press of **Escape**, dismisses the tour immediately, including while the tour has a card open.
-- **The card it opens:** the tour closes the card it opened when you leave the **Add a comment** step, skip, or press Escape. If you already had a card open (for example from a link), the tour switches that card to **Comments and history** instead and leaves it open. Either way, the card tab Visiban remembers for your next card is unchanged, and anything you typed in the comment box is kept as a draft.
+- **The card it opens:** the tour closes the card it opened when you leave the **Add a comment** step, skip, or press Escape. If you already had a card open (you restarted the tour over it), the tour switches that card to **Comments and history** instead and leaves it open. Either way, the card tab Visiban remembers for your next card is unchanged, and anything you typed in the comment box is kept as a draft.
 - **Tips wait for it:** short-lived tips on the board (such as the "Moved here" notes, shown on two visits and then gone) do not show while the tour is on screen; they show once it is gone.
 - **It never comes back on its own.** Any dismissal (skip, complete, or Escape) sends `PATCH /api/v1/auth/me/` with `has_completed_tour: true`.
 
 <a id="resetting-the-tour"></a>
 
 ## Replay the tour
+
+**Any user, from a board:** open the keyboard shortcuts list (press <kbd>?</kbd>) and select **Restart tour**. The tour starts right away.
 
 **Any user, for themselves:** patch your own profile and the tour shows on your next board visit:
 

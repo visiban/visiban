@@ -4486,16 +4486,10 @@ describe('BoardView', () => {
   })
 
   describe('swimlane collapse keyboard shortcut ("c")', () => {
-    it('pressing "c" when a swimlane is hovered calls toggleCollapsedSwimlane via useViewPrefs', async () => {
-      // The SwimlaneRow mock does not fire onHoverEnter/onHoverLeave, so we test
-      // the keydown handler indirectly by checking useViewPrefs state via the
-      // collapsed strip that appears when a lane is collapsed.
-      // Instead, verify that pressing "c" with no hovered lane does nothing
-      // (no crash, no strip appears).
+    it('pressing "c" with no hovered lane does nothing', async () => {
+      // The hovered-lane case runs on the real rows in boardViewCollapseKey3658.test.tsx.
       render(<BoardView {...defaultProps()} />)
-      expect(screen.queryByText(/lane.*collapsed/i)).not.toBeInTheDocument()
       await userEvent.setup().keyboard('c')
-      // With no hovered lane, nothing should happen.
       expect(screen.queryByText(/lane.*collapsed/i)).not.toBeInTheDocument()
     })
 

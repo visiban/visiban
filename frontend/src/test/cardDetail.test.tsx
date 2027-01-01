@@ -4446,7 +4446,7 @@ describe('CardDetail', () => {
       it('Hard entry refusal: no override, the Hard hint, Fill in still offered (#2571)', async () => {
         await setup({ moveResult: { ok: false, error: axiosFailure(409, entryBody('hard')) }, boardExtra: { custom_field_definitions: [amountDef] } })
         expect(screen.queryByRole('button', { name: overrideName })).not.toBeInTheDocument()
-        expect(screen.getByText("No one can override this column's requirements. Only a board admin can change them.")).toBeInTheDocument()
+        expect(screen.getByText("No one can override this column's requirements. Change them in Column settings.")).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Fill in' })).toBeInTheDocument()
       })
 
@@ -4455,7 +4455,7 @@ describe('CardDetail', () => {
         expect(screen.getByText('Move a card out of "In Progress" first, or ask a board admin to move it anyway.')).toBeInTheDocument()
         unmount()
         await setup({ moveResult: { ok: false, error: axiosFailure(409, hardBody) } })
-        expect(screen.getByText('To unblock, move a card out of "In Progress", or ask an admin to raise the WIP limit.')).toBeInTheDocument()
+        expect(screen.getByText('To unblock, move a card out of "In Progress", or raise the limit in Column settings.')).toBeInTheDocument()
       })
 
       it('self-assigned: a hint instead of an override (#1923)', async () => {

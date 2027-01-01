@@ -25,7 +25,7 @@ Set who can create an account. Changes take effect within about 60 seconds, with
 | Mode | Who can create an account |
 |---|---|
 | **Open** | Anyone — no restriction |
-| **Invite-only** | Only users with a valid invite link can register — a site invite link, or *(1.2+)* a group invite a site admin emailed (see [Groups](../features/group-invites.md#new-users-on-invite-only-instances)) |
+| **Invite-only** | Only users with a valid invite link can register — a site invite link, or *(1.2+)* a group or board invite a site admin emailed (see [Restricting registration](site-admins.md#restricting-registration)) |
 | **Closed** | Nobody — all self-registration disabled |
 
 **Yes, but:** only new sign-ups are gated. Existing user sessions and OAuth-linked accounts are never affected.
@@ -265,7 +265,16 @@ Creates a local account directly.
 | Force password reset | On by default — the user must choose a new password on first login |
 
 !!! warning
-    Copy the temporary password before closing the dialog — it is not shown again. The user needs it to log in and trigger the password-reset prompt. If you lose it, deactivate the account and create a new one.
+    Copy the temporary password before closing the dialog — it is not shown again. The user needs it to log in and trigger the password-reset prompt.
+
+<a id="lost-temporary-password"></a>
+
+**If you lose the temporary password**, don't create the account again: its username and email stay in use, even while it is deactivated. Recover the account one of these ways:
+
+- **Forgot password** (needs [email](email.md) set up): the user selects **Forgot password?** on the login page, enters the account's email address, and chooses their own password from the link they receive. The account must be active.
+- **Django admin**: a superuser opens the account's **Password** form at `/admin/accounts/user/<id>/password/` and saves a new temporary password, which the user must change the next time they sign in. By default, `/admin/` only accepts connections from the server itself. See [Django admin](django-admin.md#passwords).
+
+**Force password reset** in the user list doesn't help here, because it doesn't set a new password.
 
 #### Deactivate / Reactivate
 

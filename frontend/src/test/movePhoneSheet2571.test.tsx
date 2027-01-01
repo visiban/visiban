@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
+import { sendFromMoveForm, takeMoveOrigin } from '../utils/refusalOrigin'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
@@ -137,7 +138,7 @@ describe('phone move summary sheet (#2571)', () => {
     const sheet = screen.getByRole('dialog')
     expect(within(sheet).getByRole('heading', { name: "Can't move to Proposal" })).toHaveTextContent("Can't move to Proposal")
     expect(within(sheet).getByRole('heading', { name: "Can't move to Proposal" }).querySelector('[data-status-icon="blocked"]')).not.toBeNull()
-    expect(within(sheet).getByText("No one can override this column's requirements. Only a board admin can change them.")).toBeInTheDocument()
+    expect(within(sheet).getByText("No one can override this column's requirements. Change them in Column settings.")).toBeInTheDocument()
     expect(within(sheet).queryByRole('button', { name: /Move anyway/ })).not.toBeInTheDocument()
   })
 
@@ -149,19 +150,11 @@ describe('phone move summary sheet (#2571)', () => {
     expect(within(sheet).getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
   })
 
-  it.each(['card sheet Move popover', 'peek Move form'])('does not open over a refusal the %s already reports inline', (surface) => {
-    const inline = document.createElement('div')
-    inline.setAttribute('data-move-popover', '')
-    inline.setAttribute('aria-label', surface)
-    document.body.appendChild(inline)
-    try {
-      const { onForce } = setup()
-      expect(screen.queryByTestId('move-blocked-sheet')).not.toBeInTheDocument()
-      expect(screen.queryByTestId('move-blocked-toast')).not.toBeInTheDocument()
-      expect(onForce).not.toHaveBeenCalled()
-    } finally {
-      inline.remove()
-    }
+  it('does not open over a refusal a Move form already reports inline', () => {
+    const { onForce } = setup({ error: sendFromMoveForm(() => true, takeMoveOrigin)(entryError('block')) })
+    expect(screen.queryByTestId('move-blocked-sheet')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('move-blocked-toast')).not.toBeInTheDocument()
+    expect(onForce).not.toHaveBeenCalled()
   })
 
   it('the reason step is a bottom sheet too', async () => {

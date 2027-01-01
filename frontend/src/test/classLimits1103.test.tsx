@@ -149,7 +149,8 @@ describe('class refusal copy (#1103)', () => {
     expect(limitNextStep(soft, undefined, true)).toBe(`M${move} first, or raise the limit in Column settings.`)
     expect(limitNextStep(soft, { kind: 'none' })).toBe(`M${move} first, or ask a board admin to move it anyway.`)
     expect(limitNextStep(soft, { kind: 'admin' })).toBeNull()
-    expect(limitNextStep(hard, { kind: 'admin' })).toBe(`To unblock, m${move}, or ask an admin to raise the class limit.`)
+    expect(limitNextStep(hard, { kind: 'admin' })).toBe(`To unblock, m${move}, or raise the limit in Column settings.`)
+    expect(limitNextStep(hard, { kind: 'none' })).toBe(`To unblock, m${move}, or ask an admin to raise the class limit.`)
     expect(limitNextStep(hard, undefined, true)).toBe(`To unblock, m${move}, or raise the limit in Column settings.`)
   })
   it('names it for create, restore, bulk moves and the server\'s `also`', () => {

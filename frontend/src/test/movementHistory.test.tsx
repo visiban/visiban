@@ -140,13 +140,13 @@ describe('MovementHistoryView', () => {
     expect(await screen.findByText('Archived')).toBeInTheDocument()
   })
 
-  it('renders unarchived event with Reactivated label', async () => {
+  it('renders unarchived event with Restored label', async () => {
     mockGetBoardMovements.mockResolvedValue({
       count: 1, offset: 0, page_size: 50,
       results: [makeMv({ movement_type: 'unarchived', id: 3 })],
     })
     renderHistory()
-    expect(await screen.findByText('Reactivated')).toBeInTheDocument()
+    expect(await screen.findByText('Restored')).toBeInTheDocument()
   })
 
   it('clicking a row opens the slide-in panel', async () => {

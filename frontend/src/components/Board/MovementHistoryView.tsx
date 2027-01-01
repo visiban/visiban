@@ -10,6 +10,7 @@ import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import { movementGateNote } from "../../utils/stages";
+import { movementKind, movementWording } from "../../utils/movementText";
 import { movementEntryNote } from "../../utils/cardTimelineLabels";
 import { importedNote } from "../../utils/importedHistory";
 import type { UserDatePrefs } from "../../utils/date";
@@ -127,6 +128,8 @@ function SlideInPanel({ movement, relatedMovements, onClose, user }: SlideInPane
   const panelRef = useRef<HTMLDivElement>(null);
   useFocusTrap(panelRef, isPhone);
 
+  const { kind, from, to, text } = movementWording(movement);
+
   return (
     <div
       ref={panelRef}
@@ -169,22 +172,28 @@ function SlideInPanel({ movement, relatedMovements, onClose, user }: SlideInPane
           {movement.moved_by ? userDisplayName(movement.moved_by) : <span className="text-fg-muted italic">Unknown</span>}
           <ImportedNoteText importedFrom={movement.imported_from_username} className="text-fg-muted" prefix=" · " />
         </p>
-        <div className="text-xs text-fg-secondary space-y-0.5">
-          <p>
-            <span className="text-fg-muted">From </span>
-            <span className="text-fg">{movement.from_column_name ?? "—"}</span>
-            {movement.from_swimlane_name && (
-              <span className="text-fg-muted"> · {movement.from_swimlane_name}</span>
-            )}
-          </p>
-          <p>
-            <span className="text-fg-muted">To </span>
-            <span className="text-fg">{movement.to_column_name ?? "—"}</span>
-            {movement.to_swimlane_name && (
-              <span className="text-fg-muted"> · {movement.to_swimlane_name}</span>
-            )}
-          </p>
-        </div>
+        {/* #3674: an archive or restore row names one column at both ends, so it gets the
+            table's wording instead of a From and To pair. */}
+        {kind === "archived" || kind === "restored" ? (
+          <p className={`text-xs ${kind === "archived" ? "text-fg-tertiary italic" : "text-accent-violet"}`}>{text}</p>
+        ) : (
+          <div className="text-xs text-fg-secondary space-y-0.5">
+            <p>
+              <span className="text-fg-muted">From </span>
+              <span className="text-fg">{kind === "created" ? "—" : from}</span>
+              {movement.from_swimlane_name && (
+                <span className="text-fg-muted"> · {movement.from_swimlane_name}</span>
+              )}
+            </p>
+            <p>
+              <span className="text-fg-muted">To </span>
+              <span className="text-fg">{to}</span>
+              {movement.to_swimlane_name && (
+                <span className="text-fg-muted"> · {movement.to_swimlane_name}</span>
+              )}
+            </p>
+          </div>
+        )}
         {movement.notes && (
           <p className="text-xs text-fg-tertiary italic mt-1">{movement.notes}</p>
         )}
@@ -203,7 +212,13 @@ function SlideInPanel({ movement, relatedMovements, onClose, user }: SlideInPane
                 <li key={m.id} className="text-xs text-fg-tertiary space-y-0.5">
                   <p className="text-fg-muted tabular-nums">{formatTs(m.moved_at)}</p>
                   <p>
-                    <span className="text-fg">{m.to_column_name ?? "—"}</span>
+                    {movementKind(m) === "archived" ? (
+                      <span className="italic">{movementWording(m).text}</span>
+                    ) : movementKind(m) === "restored" ? (
+                      <span className="text-accent-violet">{movementWording(m).text}</span>
+                    ) : (
+                      <span className="text-fg">{movementWording(m).to}</span>
+                    )}
                     {m.to_swimlane_name && (
                       <span className="text-fg-muted"> · {m.to_swimlane_name}</span>
                     )}
@@ -565,6 +580,7 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
                   {data.results.map((m, idx) => {
                     const isFocused = focusedIndex === idx;
                     const isSelected = selectedMovement?.id === m.id;
+                    const { kind, from, to, text } = movementWording(m);
                     return (
                       <tr
                         key={m.id}
@@ -603,17 +619,21 @@ export default function MovementHistoryView({ board, currentUser }: Props) {
                         </td>
                         <td className="px-4 py-2 text-xs text-fg-tertiary align-top">
                           <div className="min-w-[5rem] sm:min-w-[9rem] [overflow-wrap:anywhere]">
-                          {m.movement_type === 'archived' ? (
-                            <span className="text-fg-tertiary italic">Archived</span>
-                          ) : m.movement_type === 'unarchived' ? (
-                            <span className="text-accent-violet">Reactivated</span>
+                          {kind === 'archived' ? (
+                            <span className="text-fg-tertiary italic">{text}</span>
+                          ) : kind === 'restored' ? (
+                            <span className="text-accent-violet">{text}</span>
                           ) : (
                             <>
-                              {m.from_column_name && (
-                                <span className="text-fg-muted">{m.from_column_name} → </span>
+                              {kind === 'move' ? (
+                                <>
+                                  <span className="text-fg-muted">{from} → </span>
+                                  <span className="text-fg">{to}</span>
+                                </>
+                              ) : (
+                                <span className="text-fg">{text}</span>
                               )}
-                              <span className="text-fg">{m.to_column_name ?? "—"}</span>
-                              {m.to_swimlane_name && m.to_swimlane_name !== m.from_swimlane_name && (
+                              {kind !== 'lane' && m.to_swimlane_name && m.to_swimlane_name !== m.from_swimlane_name && (
                                 <span className="text-fg-muted"> · {m.to_swimlane_name}</span>
                               )}
                               {/* #1102: the gate position recorded on the move (warn and record only). */}

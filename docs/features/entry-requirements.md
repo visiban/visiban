@@ -84,7 +84,8 @@ Moving anyway asks for a reason (required, at most 500 characters), which is
 visible to everyone on the board and saved to the card's history. One reason
 covers every limit the move trips, entry requirements and WIP together.
 **Hard** columns offer no override to anyone. The notice says so, and adds that
-only a board admin can change the column's requirements.
+only a board admin can change the column's requirements. A board admin is told
+to change them in **Column settings** instead.
 
 When you create or add a child card into a column that refuses it, or move one
 with a child card's **Move**, the message lists what it needs and says that only

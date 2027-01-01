@@ -10,7 +10,7 @@ import { ADMIN_OVERRIDE, NO_OVERRIDE, type OverrideEligibility } from '../utils/
 import type { MoveBlockedError } from '../hooks/useBoard'
 import type { EntryUnmetItem } from '../types'
 import {
-  alsoSentences, ENTRY_NEXT_STEP_BLOCK, ENTRY_NEXT_STEP_HARD, ENTRY_NEXT_STEP_INLINE, entryNeedsLine, entryNextStep, entryRefusal, limitBlockedMessage, toastBody, toastTitle, unmetRequirementLabel,
+  alsoSentences, ENTRY_NEXT_STEP_BLOCK, ENTRY_NEXT_STEP_HARD, ENTRY_NEXT_STEP_HARD_ADMIN, ENTRY_NEXT_STEP_INLINE, entryNeedsLine, entryNextStep, entryRefusal, limitBlockedMessage, toastBody, toastTitle, unmetRequirementLabel,
 } from '../components/Board/moveBlockedMessages'
 import { LIMIT_CODES, failureReason, isLimitFailure } from '../utils/moveFailure'
 
@@ -91,7 +91,7 @@ describe('entry requirement copy', () => {
   it('says who can clear an entry refusal, by mode and eligibility (#3626)', () => {
     const kinds: OverrideEligibility[] = [ADMIN_OVERRIDE, { kind: 'assignee' }, { kind: 'self_assigned' }, { kind: 'other_member', assigneeName: 'Sam' }, NO_OVERRIDE]
     for (const e of kinds) {
-      expect(entryNextStep('hard', e)).toBe(ENTRY_NEXT_STEP_HARD)
+      expect(entryNextStep('hard', e)).toBe(e.kind === 'admin' ? ENTRY_NEXT_STEP_HARD_ADMIN : ENTRY_NEXT_STEP_HARD)
       expect(entryNextStep('block', e)).toBe(e.kind === 'none' ? ENTRY_NEXT_STEP_BLOCK : null)
     }
     expect(entryNextStep('block')).toBe(ENTRY_NEXT_STEP_INLINE)
@@ -132,7 +132,7 @@ describe('MoveBlockedToast for entry requirements', () => {
   it('offers no override on Hard and says so', () => {
     render(wrap(<MoveBlockedToast error={entryError('hard', [amount], ['"Proposal" is at its limit of 3 cards (3 active).'])} eligibility={ADMIN_OVERRIDE} onForce={vi.fn()} onDismiss={vi.fn()} />))
     expect(toast().queryByRole('button', { name: /Move anyway/ })).not.toBeInTheDocument()
-    expect(toast().getByText("No one can override this column's requirements. Only a board admin can change them.")).toBeInTheDocument()
+    expect(toast().getByText("No one can override this column's requirements. Change them in Column settings.")).toBeInTheDocument()
     expect(toast().getByText(/Also: "Proposal" is at its limit/)).toBeInTheDocument()
   })
 
