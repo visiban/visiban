@@ -524,8 +524,12 @@ credentials were accepted, and a mail failure doesn't change the answer.
 **Sending and confirming** (#3647):
 
 - `accounts/confirmation_mail.py` holds the limits per address. A sign-in link has
-  an allowance only accepted credentials spend. What anyone can ask for (the resend
-  endpoint, a registration for an address in use) shares another. A signed-in site
+  an allowance only accepted credentials spend. A link for an email change, or for an
+  address added on `/accounts/email/`, has one only a signed-in person spends
+  (`send_email_change_link`). What anyone can ask for (the resend
+  endpoint, a registration for an address in use) shares a third. Each is one mail every
+  3 minutes and 5 an hour, and the three together are the most an address gets, apart from
+  the one mail a new account gets (`accounts/tests/test_email_change_link_limit.py`). A signed-in site
   admin asking for a link to their own address (`claim_admin_link`) counts as a sign-in. Don't send a
   link for one under the other's claim.
 - `ResendConfirmationView` answers before it looks the address up, so every valid

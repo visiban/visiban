@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 
 from allauth.account.adapter import get_adapter
-from allauth.account.forms import ChangePasswordForm, ResetPasswordForm, ResetPasswordKeyForm, SetPasswordForm, SignupForm
+from allauth.account.forms import AddEmailForm, ChangePasswordForm, ResetPasswordForm, ResetPasswordKeyForm, SetPasswordForm, SignupForm
 from allauth.account.utils import user_pk_to_url_str
 from dj_rest_auth.forms import AllAuthPasswordResetForm
 
@@ -87,6 +87,22 @@ def same_address(a: str, b: str) -> bool:
     """
     a, b = (a or "").strip(), (b or "").strip()
     return bool(a) and a.lower() == b.lower() and a.upper() == b.upper()
+
+
+class VisibanAddEmailForm(AddEmailForm):
+    """allauth's "Add" form on ``/accounts/email/``.
+
+    Uses the email-change limit (``accounts.confirmation_mail``).
+    """
+
+    def save(self, request):
+        from allauth.account.models import EmailAddress
+
+        from .confirmation_mail import send_email_change_link
+
+        address = EmailAddress.objects.add_email(request, self.user, self.cleaned_data["email"])
+        send_email_change_link(request, address)
+        return address
 
 
 def _has_verified_email(user, email: str) -> bool:

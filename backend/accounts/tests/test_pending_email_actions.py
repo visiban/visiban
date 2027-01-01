@@ -139,12 +139,9 @@ class ResendPendingEmailTests(PendingEmailActionTestBase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.email, "erin@new.example")
 
-    def test_resend_uses_allauths_verification_send(self):
+    def test_resend_uses_the_email_change_send(self):
         self._request_change()
-        with patch(
-            "allauth.account.internal.flows.email_verification.send_verification_email_to_address",
-            return_value=True,
-        ) as send:
+        with patch("accounts.confirmation_mail.send_email_change_link", return_value=True) as send:
             self.client.post(RESEND_URL)
         send.assert_called_once()
         self.assertEqual(send.call_args.args[1].email, "erin@new.example")

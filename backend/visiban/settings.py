@@ -1312,6 +1312,7 @@ SOCIALACCOUNT_ADAPTER = "accounts.adapter.SocialRegistrationAdapter"
 # accounts.forms.password_reset_still_allowed.
 ACCOUNT_FORMS = {
     "signup": "accounts.forms.VisibanSignupForm",
+    "add_email": "accounts.forms.VisibanAddEmailForm",
     "reset_password": "accounts.forms.VisibanResetPasswordForm",
     "reset_password_from_key": "accounts.forms.VisibanResetPasswordKeyForm",
     # Set the password and apply accounts.credentials' follow-up in one

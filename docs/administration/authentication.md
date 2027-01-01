@@ -172,7 +172,7 @@ With email confirmation required (the [site admin setting](#require-email-confir
 | Google, GitHub, GitLab and generic OIDC | Yes, unless the provider reports that address as verified |
 | Django admin (`/admin/login/`) | No. Staff can still sign in there |
 
-When the password or the provider is right but the address isn't confirmed, Visiban emails a confirmation link to the account's email address. For sign-ins it sends at most one link every 3 minutes and 5 an hour per address. The person opens the link and signs in again. Links sent earlier keep working.
+When the password or the provider is right but the address isn't confirmed, Visiban emails a confirmation link to the account's email address. For sign-ins it sends at most one link every 3 minutes and 5 an hour per address. Links for an email change, and mail that anyone can ask for (a resent link, or a registration with an address in use), each have a limit of the same size. The person opens the link and signs in again. Links sent earlier keep working.
 
 The page then has **Send a new link**, which can be used again after 3 minutes. The page of an expired link has it too, as does **Check your email** after finishing a provider sign-up (after a reload of that page, it asks for the address). The answer is the same for every address, so it never tells whether an account exists.
 

@@ -688,8 +688,8 @@ class PendingEmailView(APIView):
 class PendingEmailResendView(APIView):
     """Send the confirmation link for the requesting user's pending email change again (#1293).
 
-    ``POST /auth/me/pending-email/resend/``. Sends through allauth's own
-    verification mail and its ``confirm_email`` rate limit (see
+    ``POST /auth/me/pending-email/resend/``. Sends allauth's own verification
+    mail within the limit on email-change links (see
     ``email_change.resend_email_change``); a send skipped by that limit is a
     429 rather than a silent 200, so the UI can say so instead of claiming it
     sent something. The address is never taken from the request — only the
@@ -2778,8 +2778,8 @@ class VisibanEmailView(AllauthEmailView):
         """Adding an address or making one primary needs a recent password check.
 
         Both actions decide where account mail goes: "Make Primary" writes
-        ``User.email``, and an added address, even unverified, is one that
-        password reset looks accounts up by. So they get the same rule as
+        ``User.email``, and an added address is one that password reset accepts
+        once it is confirmed. So they get the same rule as
         ``PATCH /api/v1/auth/me/`` (``accounts.credentials.
         email_change_requires_current_password``): an account with a usable
         password re-enters it first. allauth's reauthentication flow does the
@@ -2812,6 +2812,16 @@ class VisibanEmailView(AllauthEmailView):
                 )
                 return HttpResponseRedirect(self.get_success_url())
         return super().post(request, *args, **kwargs)
+
+    def _action_send(self, request, *args, **kwargs):
+        """Send the link for one of the person's addresses again, within the email-change limit."""
+        from .confirmation_mail import send_email_change_link
+
+        email_address = self._get_email_address(request)
+        self._did_send_verification_email = bool(
+            email_address and send_email_change_link(request, email_address)
+        )
+        return None
 
     def _action_primary(self, request, *args, **kwargs):
         """Inlines allauth's ``_action_primary`` body (rather than pre-checking
