@@ -146,7 +146,7 @@ write the same data over MCP, a socket, an invite link or an import.
 - The SPA starts a sign-in with `accounts/views.py` `ProviderSignInStartView` (`POST /api/v1/auth/providers/<provider>/login/`, #3655, [ADR 0041](../adr/0041-provider-sign-in-via-api.md)):
     - public, with no `authentication_classes`, so `initial` calls `SessionAuthentication().enforce_csrf` itself
     - configured providers only, and nothing is read from the query string
-    - the pending invite follows the sign-in that is starting (`accounts/adapter.py` `set_pending_invite`): a start without an invite token leaves none pending. allauth's own `POST /accounts/<provider>/login/` does the same through `accounts/middleware.py` `OAuthInviteTokenMiddleware`
+    - the pending invite follows the sign-in that is starting (`accounts/adapter.py` `set_pending_invite`): a start without an invite token leaves none pending. allauth's own `POST /accounts/<provider>/login/` and `POST /accounts/google/login/token/` do the same through `accounts/middleware.py` `OAuthInviteTokenMiddleware`; the token sign-in once its double-submit cookie matches
 - The SPA starts a connect with `accounts/views.py` `ConnectedAccountStartView` (`POST /api/v1/auth/me/connected-accounts/<provider>/connect/`, #2233):
     - authenticated, CSRF-checked, interactive session only (`request_is_interactive_session`)
     - refused for a forced change pending by the default permission classes

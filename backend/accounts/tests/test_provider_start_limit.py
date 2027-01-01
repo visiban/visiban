@@ -122,6 +122,17 @@ class ProviderStartLimitTests(TestCase):
             self.assertEqual(self.post(f"{GITHUB}?invite_token=vbnl_second", client=self.client).status_code, 429)
             self.assertEqual(dict(self.client.session.items()), before)
 
+    def test_a_refused_token_sign_in_leaves_the_pending_invite_alone(self):
+        with rate("1/min"):
+            self.assertStarted(self.post(f"{GITHUB}?invite_token=vbnl_first", client=self.client))
+            before = dict(self.client.session.items())
+            self.client.cookies["g_csrf_token"] = "double-submit"
+            refused = self.client.post(
+                "/accounts/google/login/token/?invite_token=vbnl_second", {"g_csrf_token": "double-submit"}
+            )
+            self.assertEqual(refused.status_code, 429)
+            self.assertEqual(dict(self.client.session.items()), before)
+
     def test_a_signed_out_admin_can_start_during_maintenance(self):
         setting = SiteSetting.get()
         setting.maintenance_mode = True

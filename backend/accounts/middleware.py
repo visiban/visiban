@@ -2,6 +2,8 @@
 
 import math
 
+from django.core.exceptions import PermissionDenied
+
 from .adapter import set_pending_invite
 
 
@@ -73,19 +75,38 @@ class ProviderStartLimitMiddleware:
         return response
 
 
+def _passes_token_sign_in_check(request) -> bool:
+    """Return True if a token sign-in passes Google's double-submit check.
+
+    That view is ``csrf_exempt``, so this check, made by the view itself, is
+    what accepts the start.
+    """
+    # Imported here: it loads models.
+    from allauth.socialaccount.providers.google.views import LoginByTokenView
+
+    try:
+        LoginByTokenView().check_csrf(request)
+    except PermissionDenied:
+        return False
+    return True
+
+
 class OAuthInviteTokenMiddleware:
     """Carry an invite token into a provider sign-in started at allauth's own URL.
 
     ``POST /accounts/<provider>/login/?invite_token=vbnl_xxx`` (or vbng_xxx /
-    vbnb_xxx) starts the sign-in, and the pending invite follows it
-    (``set_pending_invite``): it survives the round trip through the IdP, and
+    vbnb_xxx) starts the sign-in, and so does
+    ``POST /accounts/google/login/token/``. The pending invite follows either
+    one (``set_pending_invite``): it survives the round trip through the IdP, and
     the SocialRegistrationAdapter reads it on the callback to decide whether
     signup is permitted in invite-only mode.
 
     A ``process_view`` hook, on POST only, because that request is the start:
     it runs once the URL has resolved and the middleware listed before this
-    one has accepted the request. A GET shows allauth's Continue page, whose
-    form posts back to the same address with the query string intact.
+    one has accepted the request. A token sign-in is accepted by Google's
+    double-submit cookie, checked here too. A GET shows allauth's Continue
+    page, whose form posts back to the same address with the query string
+    intact.
     """
 
     def __init__(self, get_response):
@@ -95,7 +116,11 @@ class OAuthInviteTokenMiddleware:
         return self.get_response(request)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
-        if request.method == "POST" and is_provider_login_path(request.path_info):
+        path = request.path_info
+        if request.method == "POST" and (
+            is_provider_login_path(path)
+            or (is_provider_token_login_path(path) and _passes_token_sign_in_check(request))
+        ):
             set_pending_invite(request, request.GET.get("invite_token"))
         return None
 
