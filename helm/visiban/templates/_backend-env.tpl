@@ -61,6 +61,25 @@ In-pod callers (probes, helm tests) send an explicit Host instead; see the
 {{- end }}
 - name: USE_X_ACCEL_REDIRECT
   value: "false"
+{{- /*
+  Object storage (#1466). Non-secret settings only: the access key is added to
+  the backend app container alone (backend-deployment.yaml). `default dict`:
+  --reuse-values from an older release has no objectStorage key. Renders nothing
+  without a bucket, so the default render is unchanged.
+*/}}
+{{- $objectStorage := $ctx.Values.backend.objectStorage | default dict }}
+{{- if $objectStorage.enabled }}
+- name: MEDIA_STORAGE
+  value: "s3"
+{{- end }}
+{{- with $objectStorage.bucket }}
+- name: MEDIA_S3_BUCKET
+  value: {{ . | quote }}
+- name: MEDIA_S3_REGION
+  value: {{ $objectStorage.region | default "" | quote }}
+- name: MEDIA_S3_ENDPOINT_URL
+  value: {{ $objectStorage.endpointUrl | default "" | quote }}
+{{- end }}
 - name: REDIS_URL
   {{- /*
   The bundled Valkey's Service is named off $.Release.Name directly

@@ -71,6 +71,9 @@
 #                         postgresql.auth.existingSecret); exported as PGPASSWORD
 #   MEDIA_DIR             media root to archive (default /app/media)
 #   BACKUP_SKIP_MEDIA=1   back up the database only (no media volume to read)
+#   MEDIA_STORAGE=s3      (both modes) database only: attachments are in the
+#                         bucket, which this script does not back up (#1466).
+#                         Host mode reads the Compose .env, else the shell.
 set -eu
 # pipefail is what makes a failed pg_dump fail the run instead of producing a
 # short archive. busybox ash (the Compose image) and bash have it; an older
@@ -151,11 +154,23 @@ if [ "$MODE" = host ]; then
     compose run --rm --no-deps -T --entrypoint tar backend -czf - -C /app/media .
   }
   SKIP_MEDIA=0
+  # With object storage the volume is not where attachments are (#1466). The
+  # backend reads the Compose .env, so a line there wins; else the shell.
+  media_storage="${MEDIA_STORAGE:-}"
+  if [ -f .env ]; then
+    env_line="$(sed -n -E 's/^[[:space:]]*(export[[:space:]]+)?MEDIA_STORAGE[[:space:]]*=[[:space:]]*/=/p' .env | tail -n 1)"
+    if [ -n "$env_line" ]; then
+      media_storage="$(printf '%s' "${env_line#=}" | sed -E -e 's/[[:space:]]+#.*$//' -e 's/[[:space:]]+$//' -e "s/^[\"']//" -e "s/[\"']$//")"
+    fi
+  fi
+  if [ "$media_storage" = s3 ]; then SKIP_MEDIA=1; fi
 else
   [ -n "$OUTPUT_DIR" ] || OUTPUT_DIR="/backups"
   mkdir -p "$OUTPUT_DIR"
   MEDIA_DIR="${MEDIA_DIR:-/app/media}"
   SKIP_MEDIA="${BACKUP_SKIP_MEDIA:-0}"
+  media_storage="${MEDIA_STORAGE:-}"
+  if [ "$media_storage" = s3 ]; then SKIP_MEDIA=1; fi
   if [ -n "${DATABASE_URL_PASSWORD:-}" ] && [ -z "${PGPASSWORD:-}" ]; then
     PGPASSWORD="$DATABASE_URL_PASSWORD"
     export PGPASSWORD
@@ -234,7 +249,9 @@ run_backup() {
     cleanup_partial; return 1
   fi
 
-  if [ "$SKIP_MEDIA" = 1 ]; then
+  if [ "$media_storage" = s3 ]; then
+    log "MEDIA_STORAGE=s3: database only. Attachments are in the bucket, which Visiban does not back up"
+  elif [ "$SKIP_MEDIA" = 1 ]; then
     log "BACKUP_SKIP_MEDIA=1: database only, no media archive"
   else
     log "archiving media to $final/media.tar.gz"

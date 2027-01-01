@@ -67,13 +67,11 @@ A request that matches no real, permitted attachment gets `404` (never `403`), s
 
 ---
 
-## External object storage (S3, GCS, Azure Blob)
+## External object storage (S3-compatible)
 
-Visiban stores attachments on the local filesystem (`MEDIA_ROOT`) by default. There is no `django-storages` (or equivalent) dependency in the shipped image, and `STORAGES` in `backend/visiban/settings.py` is hardcoded to `FileSystemStorage`.
+Visiban stores attachments on the local filesystem (`MEDIA_ROOT`) by default. Since 1.3 you can keep them in an S3-compatible bucket with `MEDIA_STORAGE=s3` (see [Configuration](configuration-env-vars.md)). It is **not yet verified on a live service**, and no provider is listed as supported.
 
-**Yes, but:** object storage is not built in, tested or supported. See [Scaling → Attachment storage](../architecture/scaling.md#attachment-storage).
-
-The rest of this section is general bucket hardening, for reference only.
+Files still download through `/media/` with the same access check, and Visiban never gives out a bucket address or a presigned link. Protect the bucket too. Use one bucket per install: two installs on one bucket, a restored copy included, delete each other's files.
 
 ### Block public access
 

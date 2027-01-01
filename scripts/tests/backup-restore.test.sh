@@ -124,6 +124,41 @@ else
   bad "BACKUP_SKIP_MEDIA=1 did not write a set"
 fi
 
+echo "backup: MEDIA_STORAGE=s3 writes a database-only set and records it (#1466)"
+OUT="$WORK/out-s3"
+if STUB_DUMP=good MEDIA_STORAGE=s3 sh "$BACKUP" --output-dir "$OUT" 2>"$WORK/log" && [ "$(sets "$OUT")" = 1 ]; then
+  ok "a set is written"
+else
+  bad "MEDIA_STORAGE=s3 did not write a set: $(cat "$WORK/log")"
+fi
+s3set="$(find "$OUT" -mindepth 1 -maxdepth 1 -name 'visiban-*' -type d | sed -n '1p')"
+[ ! -e "$s3set/media.tar.gz" ] && grep -qx 'media_included=no' "$s3set/MANIFEST" && ok "no media archive, media_included=no" || bad "an s3 set claims or holds media"
+grep -q 'MEDIA_STORAGE=s3: database only' "$WORK/log" && ok "the log says why" || bad "the log does not say why: $(cat "$WORK/log")"
+
+echo "backup (host mode): MEDIA_STORAGE comes from the Compose .env, else the shell (#1466)"
+HOSTDIR="$WORK/host-s3"; mkdir -p "$HOSTDIR/bin"; : > "$HOSTDIR/compose.yml"
+cat > "$HOSTDIR/bin/docker" <<'EOF'
+#!/bin/sh
+case " $* " in
+  *" pg_dump "*) exec pg_dump ;;
+  *" tar "*) tar -cf - -C "$MEDIA_DIR" . | gzip -c ;;  # bsdtar pads a -z stream
+esac
+EOF
+chmod +x "$HOSTDIR/bin/docker"
+host_case() { # host_case <label> <.env content> <shell value> <expected media_included>
+  local out="$HOSTDIR/out-$1" set_dir
+  printf '%b' "$2" > "$HOSTDIR/.env"
+  PATH="$HOSTDIR/bin:$PATH" STUB_DUMP=good MEDIA_STORAGE="$3" VISIBAN_BACKUP_MODE=host \
+    sh "$BACKUP" --compose-file "$HOSTDIR/compose.yml" --output-dir "$out" 2>"$WORK/log"
+  set_dir="$(find "$out" -mindepth 1 -maxdepth 1 -name 'visiban-*' -type d | sed -n '1p')"
+  grep -qx "media_included=$4" "$set_dir/MANIFEST" 2>/dev/null && ok "$1: media_included=$4" || bad "$1: expected media_included=$4: $(cat "$WORK/log")"
+}
+host_case env-file 'MEDIA_STORAGE=s3\n' '' no
+host_case env-file-quoted 'export MEDIA_STORAGE="s3" # bucket\r\n' '' no
+host_case env-file-local 'MEDIA_STORAGE=local\n' s3 yes
+host_case env-file-commented '# MEDIA_STORAGE=s3\n' '' yes
+host_case shell 'DOMAIN=x\n' s3 no
+
 echo "backup: retention prunes old complete sets only, and never after a failure"
 OUT="$WORK/out-retention"
 mkdir -p "$OUT/visiban-20200101T000000Z" "$OUT/unrelated-dir" "$OUT/visiban-notes"

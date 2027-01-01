@@ -170,6 +170,7 @@ manage the Secret in that case and cannot inspect its contents.
 {{- include "visiban.externalRedisGuards" . }}
 {{- include "visiban.demoGuards" . }}
 {{- include "visiban.outboundCAGuards" . }}
+{{- include "visiban.objectStorageGuards" . }}
 {{- /* Opt-in DB connection pool (#1958). psycopg_pool refuses min_size > max_size at startup; fail at render instead of crash-looping every pod. default dict: --reuse-values from 1.2 has no dbPool key. */ -}}
 {{- $dbPool := .Values.backend.settings.dbPool | default dict }}
 {{- if $dbPool.enabled }}
@@ -438,3 +439,22 @@ nothing and crash-loop every backend-image pod at settings import.
 {{- fail "\n\nVisiban: backend.outboundTls.extraCA.key is empty or not a valid ConfigMap/Secret key (letters, digits, '-', '_' and '.'). Set it to the key that holds the PEM bundle (default ca-bundle.pem).\n" -}}
 {{- end -}}
 {{- end }}
+
+{{/*
+Object storage (#1466). The backend refuses these at startup; fail at render
+instead of crash-looping every pod. default dict: --reuse-values from an older
+release has no objectStorage key. A demo install resets its database on a
+schedule and never empties a bucket, so the two are refused together.
+*/}}
+{{- define "visiban.objectStorageGuards" -}}
+{{- $os := .Values.backend.objectStorage | default dict -}}
+{{- if and $os.enabled (not $os.bucket) -}}
+{{- fail "\n\nVisiban: backend.objectStorage.enabled is true but backend.objectStorage.bucket is empty.\n\nSet the bucket name:\n    --set backend.objectStorage.bucket=<bucket>\n" -}}
+{{- end -}}
+{{- if and $os.bucket (not $os.region) (not $os.endpointUrl) -}}
+{{- fail "\n\nVisiban: backend.objectStorage.bucket is set with neither a region nor an endpoint URL.\n\nFor AWS:\n    --set backend.objectStorage.region=us-east-1\nFor another S3-compatible store:\n    --set backend.objectStorage.endpointUrl=https://s3.example.internal:9000\n" -}}
+{{- end -}}
+{{- if and $os.enabled (include "visiban.demoEnabled" .) -}}
+{{- fail "\n\nVisiban: backend.objectStorage.enabled cannot be used with demo.enabled.\nA demo reset rebuilds the database and would leave every visitor's files in the bucket.\n\n    --set backend.objectStorage.enabled=false\n" -}}
+{{- end -}}
+{{- end -}}
