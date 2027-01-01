@@ -13,6 +13,7 @@ whichever form a client sends. These tests pin that:
 - the project behavior is observable on the no-slash form too.
 """
 
+from django.core.cache import cache
 from django.test import SimpleTestCase
 from django.urls import URLPattern, URLResolver, get_resolver, resolve
 from django.urls.resolvers import RegexPattern
@@ -120,6 +121,8 @@ class NoSlashFormAppliesProjectBehaviorTests(APITestCase):
     """The project's side effects and gates hold on the no-slash form."""
 
     def setUp(self):
+        # Rate-limit counts live in the shared cache and outlast a test.
+        cache.clear()
         self.client = APIClient()
         self.user = User.objects.create_user(username="noslash", password="NoSlashPass123!")
 
