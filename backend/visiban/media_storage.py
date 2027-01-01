@@ -230,6 +230,10 @@ class S3MediaStorage(Storage):
     def size(self, name):
         return self._head(name)["ContentLength"]
 
+    def etag(self, name):
+        """The object's ETag without quotes: the MD5 of its bytes for a plain put on most stores."""
+        return str(self._head(name).get("ETag", "")).strip('"')
+
     def get_modified_time(self, name):
         return self._head(name)["LastModified"]
 

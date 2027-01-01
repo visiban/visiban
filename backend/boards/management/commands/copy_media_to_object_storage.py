@@ -8,8 +8,10 @@ first), and once more after it for files uploaded in between. See ADR 0035.
   check for the bucket, the keys and the permissions.
 - **Dry run by default.** Without ``--yes`` it copies no attachment.
 - **Only files a card attachment names**, under the same key, so no database row
-  changes. A file already in the bucket with the same size is skipped, so an
-  interrupted copy can be run again.
+  changes. A file already in the bucket with the same contents is skipped, so an
+  interrupted copy can be run again. Same size is not enough: a local name can be
+  reused after a delete, by a file on another board. Where a store's ETag is not
+  the MD5 of the bytes, the file is copied again.
 - **Local files are never deleted.**
 - **No paths by default.** File names can carry a user's original upload name,
   so they are printed only at ``--verbosity 2``.
@@ -20,6 +22,7 @@ Usage::
     python manage.py copy_media_to_object_storage --yes
 """
 
+import hashlib
 import secrets
 
 from django.conf import settings
@@ -62,7 +65,9 @@ class Command(BaseCommand):
             try:
                 stored_size = self._size(target, name)
                 local_size = self._size(source, name)
-                if stored_size is not None and local_size in (None, stored_size):
+                if stored_size is not None and (
+                    local_size is None or (local_size == stored_size and self._same(source, target, name))
+                ):
                     present += 1
                     continue
                 if local_size is None:
@@ -98,6 +103,14 @@ class Command(BaseCommand):
     def _detail(self, options, verb, name):
         if options["verbosity"] >= 2:
             self.stdout.write(f"{verb} {name}")
+
+    @staticmethod
+    def _same(source, target, name):
+        digest = hashlib.md5(usedforsecurity=False)
+        with source.open(name, "rb") as fh:
+            for chunk in fh.chunks():
+                digest.update(chunk)
+        return target.etag(name) == digest.hexdigest()
 
     @staticmethod
     def _size(storage, name):

@@ -2807,8 +2807,9 @@ check_dispatcher_egress_policy() {
 # and the backup CronJob records the run as database only.
 check_object_storage() {
   section "27. Object storage: off leaves no trace, keys in the backend app container only, bad values refused (#1466)"
-  local bad=0 out got
-  if grep -qE 'MEDIA_STORAGE|MEDIA_S3_|serviceAccountName' "$RENDERED"; then
+  local bad=0 out got cj
+  # Env entries and the pod key, not any mention: the backup ConfigMap carries backup.sh.
+  if grep -qE 'name: MEDIA_STORAGE|name: MEDIA_S3_|serviceAccountName:' "$RENDERED"; then
     fail "the default render mentions object storage or a ServiceAccount — it must be unchanged"; bad=1
   fi
   local on=(--set backend.objectStorage.enabled=true --set backend.objectStorage.bucket=drill
@@ -2817,11 +2818,12 @@ check_object_storage() {
   if out="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" "${on[@]}" 2>&1)"; then
     got="$(yq -N '.. | select(tag == "!!map" and has("env") and has("name")) | select([.env[] | select(.name == "MEDIA_S3_ACCESS_KEY_ID" or .name == "MEDIA_S3_SECRET_ACCESS_KEY")] | length > 0) | .name' <<< "$out" | tr '\n' ' ')"
     [ "$got" = "backend " ] || { fail "the object-storage keys must reach the backend app container only (got '$got')"; bad=1; }
-    got="$(yq -N '.. | select(tag == "!!map" and has("env")) | select([.env[] | select(.name == "DJANGO_SECRET_KEY")] | length > 0) | [.env[] | select(.name == "MEDIA_STORAGE") | .value] | join(",")' <<< "$out" | sort -u)"
-    [ "$got" = "s3" ] || { fail "every container that loads settings needs MEDIA_STORAGE=s3 (got '$(tr '\n' ';' <<< "$got")')"; bad=1; }
+    got="$(yq -N '.. | select(tag == "!!map" and has("env")) | select([.env[] | select(.name == "DJANGO_SECRET_KEY")] | length > 0) | "secret=" + ([.env[] | select(.name == "DJANGO_SECRET_KEY")] | length | tostring) + " v=" + ([.env[] | select(.name == "MEDIA_STORAGE") | .value] | join(","))' <<< "$out" | grep '^secret=1' | sort -u)" || true
+    [ "$got" = "secret=1 v=s3" ] || { fail "every container that loads settings needs MEDIA_STORAGE=s3 (got '$(tr '\n' ';' <<< "$got")')"; bad=1; }
     got="$(yq -N 'select(.kind == "Deployment" and .spec.template.spec.serviceAccountName == "drill-sa") | .metadata.name' <<< "$out")"
     [[ "$got" == *-backend && "$got" != *$'\n'* ]] || { fail "serviceAccountName must be set on the backend Deployment only (got '$got')"; bad=1; }
-    got="$(yq -N 'select(.kind == "CronJob" and (.metadata.name | test("-backup$"))) | .spec.jobTemplate.spec.template.spec | ([.volumes[] | select(.name == "media")] | length | tostring) + " " + ([.containers[0].env[] | select(.name == "BACKUP_SKIP_MEDIA") | .value] | join(""))' <<< "$out")"
+    cj="$(yq 'select(.kind == "CronJob" and (.metadata.name | test("-backup$")))' <<< "$out")"
+    got="$(yq '.spec.jobTemplate.spec.template.spec | ([.volumes[] | select(.name == "media")] | length | tostring) + " " + ([.containers[0].env[] | select(.name == "BACKUP_SKIP_MEDIA") | .value] | join(""))' <<< "$cj")"
     [ "$got" = "0 1" ] || { fail "with object storage the backup must mount no media volume and skip media (got '$got')"; bad=1; }
   else
     fail "backend.objectStorage does not render: $(first_line <<< "$out")"; bad=1

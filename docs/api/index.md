@@ -372,9 +372,9 @@ used, a request that needs a file answers `503 Service Unavailable`:
 ```
 
 - **Which requests:** uploading or downloading an attachment, exporting a board with files, and importing one.
-- **Nothing is half done:** a refused upload or import stores nothing, and a refused export sends no archive.
+- **Nothing is half done:** a refused upload adds no attachment, a refused import creates no board, and a refused export sends no archive.
 - **If the bucket fails after an export started,** the download fails; it never ends as if it were complete.
-- **Deleting** a card or an attachment still works. The file stays in the bucket until the operator runs the cleanup command.
+- **Deleting** a card or an attachment still works. The file stays in the bucket until the operator runs `purge_orphaned_attachments --yes`.
 
 Match on the `storage_unavailable` code, not on the `503` status alone. A file that is missing from the bucket is a `404`, not a `503`.
 

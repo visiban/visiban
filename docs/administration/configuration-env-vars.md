@@ -142,13 +142,15 @@ Only the first three are required. The rest default to safe local values, but pr
 - **`MEDIA_S3_BUCKET` and the other `MEDIA_S3_*` variables:**
     - They are checked at startup whenever a bucket is set, even with `MEDIA_STORAGE=local`, so you can copy files before you switch. Without a bucket, and with `local`, they are ignored.
     - A bad value stops startup. The message names the variable and never repeats the value.
+    - Use `https://` for `MEDIA_S3_ENDPOINT_URL` unless the network is private: with `http://`, files cross it unencrypted.
+    - Each download is read into memory whole, so memory use grows with `MAX_UPLOAD_SIZE_BYTES` and with downloads at the same time.
     - `MEDIA_S3_ENDPOINT_URL` can't hold a user name, password, query or fragment.
     - With no keys, the AWS default credential chain is used (a role for the service account or the machine, for example).
     - The keys need `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on `attachments/*`, and `s3:ListBucket` on the bucket. Without `ListBucket`, a missing file looks like an outage.
     - Extra root CAs from `OUTBOUND_TLS_EXTRA_CA_FILE` apply.
 - **Copying existing files to the bucket:** run `manage.py copy_media_to_object_storage`. It first writes, reads and deletes one small test file, so it also checks your settings.
-    - It then reports what it would copy. Add `--yes` to copy. It can be run again, and never deletes a local file.
-    - Order: set the `MEDIA_S3_*` variables and copy, set `MEDIA_STORAGE=s3` and restart, then copy once more for files uploaded in between.
+    - It then reports what it would copy. Add `--yes` to copy. It can be run again, skips files already in the bucket with the same contents, and never deletes a local file.
+    - Order: set the `MEDIA_S3_*` variables and copy, set `MEDIA_STORAGE=s3` and restart, then copy once more for files uploaded in between. Last, run [`purge_orphaned_attachments`](media-security.md#removing-orphaned-attachment-files) to remove objects for files deleted during the move.
 - **`COMMENT_MAX_PER_CARD`, `CHECKLIST_MAX_ITEMS_PER_CARD`:** `0` turns a cap off. See [Comment and checklist limits](limits.md#comment-and-checklist-limits).
 - **`BOARD_EVENT_RETENTION_DAYS`:**
     - Nothing expires on its own: schedule `manage.py prune_board_events` (see [Scheduled Jobs](scheduled-jobs.md)) or the `board_events` table grows without bound.

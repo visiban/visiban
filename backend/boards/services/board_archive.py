@@ -426,7 +426,12 @@ class ImportArchive:
         self.written.append(name)
         spool = self.files[sha][1]
         spool.seek(0)
-        saved = default_storage.save(name, File(spool, name=name))
+        if settings.MEDIA_STORAGE == "s3":
+            # save() would pick its own key, and a put that stores the object and
+            # then fails would leave one that ``written`` does not name (#1466).
+            saved = default_storage.write_exact(name, File(spool, name=name))
+        else:
+            saved = default_storage.save(name, File(spool, name=name))
         if saved != name:
             self.written.append(saved)
         self.stored[sha] = saved

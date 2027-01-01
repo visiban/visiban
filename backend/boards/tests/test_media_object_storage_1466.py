@@ -326,6 +326,27 @@ class AttachmentApiTests(_S3Mixin, _BoardMixin, TestCase):
         self.assertEqual(self.keys(), before)
         self.assertEqual(Board.objects.count(), 1)
 
+    def test_an_import_put_that_stores_then_fails_leaves_no_object(self):
+        self.upload()
+        before = self.keys()
+        archive = b"".join(
+            self.client.get(f"/api/v1/boards/{self.board.pk}/export/?format=zip").streaming_content
+        )
+        write = S3MediaStorage.write_exact
+
+        def store_then_time_out(storage, name, content):
+            write(storage, name, content)
+            raise MediaStorageUnavailable("test")
+
+        with mock.patch.object(S3MediaStorage, "write_exact", store_then_time_out):
+            failed = self.client.post(
+                "/api/v1/boards/import/",
+                {"file": SimpleUploadedFile("board.zip", archive, content_type="application/zip")},
+                format="multipart",
+            )
+        self.assertEqual(failed.status_code, 503)
+        self.assertEqual(self.keys(), before)
+
     def test_purge_removes_only_orphans(self):
         self.upload()
         kept = CardAttachment.objects.get().file.name
@@ -411,6 +432,13 @@ class CopyCommandTests(_S3Mixin, _BoardMixin, TestCase):
     def test_a_half_written_copy_is_replaced(self):
         self.local()
         self.s3.put_object(Bucket=BUCKET, Key=NAME, Body=b"d")
+        self.assertIn("1 copied", self.run_copy("--yes"))
+        self.assertEqual(S3MediaStorage().open(NAME).read(), b"data")
+
+    def test_a_different_file_of_the_same_size_is_copied_again(self):
+        # A local name can be reused after a delete, by another board's file.
+        self.local()
+        self.s3.put_object(Bucket=BUCKET, Key=NAME, Body=b"atad")
         self.assertIn("1 copied", self.run_copy("--yes"))
         self.assertEqual(S3MediaStorage().open(NAME).read(), b"data")
 
