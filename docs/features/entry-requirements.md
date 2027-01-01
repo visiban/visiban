@@ -146,6 +146,36 @@ couldn't. Over MCP no override is possible (see above).
 Board import and the demo seed commands restore boards as exported and are
 not checked.
 
+## Changing or deleting a field a column requires
+
+Board settings tells you which columns use a field before you change it.
+
+- **Deleting a field** also deletes every entry requirement that names it. The
+  **Delete field?** dialog lists those columns: "This also removes the entry
+  requirements that use it on Proposal, Commit (off)." *(off)* marks a column that
+  keeps its requirements but doesn't check them. Cards no longer need the field to enter.
+- **Removing a choice** from a dropdown, multi-select or check asks before
+  **Save field** saves, and names every column that uses the field.
+- **A change that leaves a requirement no card can meet** asks the same way and says why:
+    - a column needs at least 3 choices and the field will have 1,
+    - no choice of a check will count as done, or
+    - the condition doesn't work with the field's new type.
+
+The save is never refused, and Visiban never rewrites the requirement for you. Until
+you change it in **Entry requirements**, a **Hard** column refuses every card that
+isn't already filled in. A condition no card can meet shows a warning
+under it there ("Tags has only 1 choice, so no card can meet this."), also when you
+type a number higher than the field's choices.
+
+Renaming a choice in the field editor, adding one, or reordering them doesn't ask.
+
+Deleting a [field set](swimlane-fields.md#field-sets) names the columns that lose a
+**Whole field set complete** requirement. Deleting a field that is only *in* such a
+set isn't listed: the column still requires the set, without that field.
+
+API callers get the same lists; see
+[Entry requirements a change touches](../api/board-custom-fields.md#entry-requirements-a-change-touches-since-13).
+
 ## Export and import
 
 A board export carries each column's requirements and mode, naming fields and

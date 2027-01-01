@@ -495,9 +495,10 @@ class ImportJsonMessageTests(TestCase):
             "Card at index 0: invalid timestamp for 'archived_at': 'nope'",
         )
         self.check(_base(due_date="not-a-date"), "Card at index 0: invalid due_date: 'not-a-date'")
-        for bad in (-1, 1.5, "3", True):
+        for bad in (1.5, "3", True):
             with self.subTest(weight=bad):
                 self.check(_base(weight=bad), "Card at index 0: weight must be a non-negative integer")
+        for bad in (-1, 1.5, "3", True):
             with self.subTest(position=bad):
                 self.check(_base(position=bad), "Card at index 0: position must be a non-negative integer")
         self.check(

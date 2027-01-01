@@ -224,7 +224,7 @@ That covers due dates, date custom fields, card creation, comments (including wh
 
 Each template's `.csv` file uses the same layout as **Export → CSV**. Use it to look at the data in a spreadsheet, or to try the CSV importer.
 
-**What CSV import restores:** each card's title, description, column, swimlane, priority, labels, due date, and weight. It also reads the `Custom:` and `Swimlane Custom:` columns, restoring card and swimlane custom field values as **text** fields. A CSV carries no field type, so import the JSON file to keep field types and choices.
+**What CSV import restores:** each card's title, description, column, swimlane, priority, labels, due date, weight, and whether it is archived (the `Archived` column). It also reads the `Custom:` and `Swimlane Custom:` columns, restoring card and swimlane custom field values as **text** fields. A CSV carries no field type, so import the JSON file to keep field types and choices.
 
 **Yes, but:** CSV import doesn't restore movement history, comments, checklists, block history, or card relations.
 

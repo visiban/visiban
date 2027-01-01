@@ -416,6 +416,11 @@ def board_access_q(user):
     )
 
 
+def is_dry_run(request):
+    """Whether a write asked for its effects only (``?dry_run=true``, #1923, #3675)."""
+    return str(request.query_params.get("dry_run", "")).lower() in ("1", "true")
+
+
 def get_board_for_user(board_id, user, *, slim=False, with_archived_card_count=False):
     """Return (board, role) for board_id if user has access; raise 404 otherwise.
 

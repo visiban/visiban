@@ -26,7 +26,7 @@ Payloads exceeding these limits return `400 Bad Request` with code `limit_exceed
 
 Since 1.3 a CSV import is also held to the 50,000-row limit and the 1,000-label limit below (`400` with code `limit_exceeded`).
 
-- **Header width:** the header line may have at most 100 columns, counting unnamed ones (a trailing comma adds one), or the import is refused with `400` and code `limit_exceeded` before any row is read. A board's own CSV export has at most 77. A CSV from another tool with a wider header is refused too, even if it imported before; remove the columns you do not need and import again.
+- **Header width:** the header line may have at most 100 columns, counting unnamed ones (a trailing comma adds one), or the import is refused with `400` and code `limit_exceeded` before any row is read. A board's own CSV export has at most 78. A CSV from another tool with a wider header is refused too, even if it imported before; remove the columns you do not need and import again.
 - **Rows:** a file with more than 5,000 rows is refused without the rest being read, so the message says "more than 5000 rows" rather than the exact count.
 - **Assignees:** since 1.3 the `Assignee` cells may name at most 1,000 distinct usernames (capitalization ignored; `400` `limit_exceeded` over it), as in a JSON import. An `Assignee` longer than 150 characters cannot match an account and imports the card unassigned.
 
@@ -75,7 +75,7 @@ The whole-import limit is counted from the file before anything is written, what
 
 **Malformed values in a JSON file** return `400 Bad Request` naming the item and key, and nothing is created. Since 1.2 this covers:
 
-- Column and swimlane `position`, card `weight` and `position`, and column `wip_limit` and `weight_limit` must be integers from 0 to 2,147,483,647. Only `wip_limit` and `weight_limit` may be `null`. *(1.3+)* A column `wip_limit` of `0` is accepted and stored as `null` (no limit).
+- Column and swimlane `position`, card `weight` and `position`, and column `wip_limit` and `weight_limit` must be integers from 0 to 2,147,483,647. Only `wip_limit` and `weight_limit` may be `null`. *(1.3+)* The one exception is a negative card `weight`, which older exports can hold: JSON and CSV imports store it as `0` and say how many in `import_summary.warnings`. *(1.3+)* A column `wip_limit` of `0` is accepted and stored as `null` (no limit).
 - Card positions are renumbered `0` to `n-1` inside each column and swimlane cell in `position` order, with ties broken by file order, so a file's absolute `position` values and any gaps between them are not preserved. A CSV import does the same in row order.
 - Column positions must be unique. A column with no `position` takes its index in the list, so an explicit position can collide with another column's default. Swimlane positions may repeat.
 - Text values must not be `null`, a list, or an object, and must not contain NUL characters. This covers column, swimlane, and label `color`; swimlane `contact_email` and `notes`; board and card `description`; card `next_action`; comment `body`; checklist `text`; movement `notes`; activity `from_value` and `to_value`.
@@ -208,7 +208,7 @@ Board structure (name, columns, swimlanes) is always imported. Every option is a
 
 - **`cards`:**
     - JSON: cards come with their assignees, due dates, weights, and MR/PR links, plus the "weight changed" activity entry for a non-default weight when `history` is on.
-    - CSV: title, description, priority, weight, due date, and assignee, with no MR/PR link.
+    - CSV: title, description, priority, weight, due date, assignee, and (1.3+) [whether the card is archived](#archived-cards-in-a-csv-import), with no MR/PR link.
     - The CSV assignee is the `Assignee` username, matched case-insensitively; blank or unknown usernames import unassigned.
 - **`checklist`:**
     - It includes the "checklist item added" activity entries the importer records for the items.
@@ -349,6 +349,12 @@ Card values follow the `cards` option; swimlane values are structure and always 
 - Each swimlane's `custom_field_order` is a list of swimlane field names, or `null`. A value that is not a list of non-empty names, repeats a name, or has more than 30 entries returns `400 Bad Request`.
 - A name the file does not define is dropped. Orders are ignored unless `per_swimlane_field_order` is `true`.
 
+### Archived cards in a CSV import
+
+> **Added in 1.3**
+
+An optional `Archived` column (any case) says which cards are archived. `true`, `yes` or `1`, in any case, imports the card archived, dated at the time of the import. `false`, `no`, `0`, a blank cell or no column imports it live. Any other value also imports the card live and adds a message to `import_summary.warnings`. An archived card still counts toward the per-import card and row limits. The column is not read when the `cards` option is off.
+
 ### Custom fields in a CSV import
 
 > **Added in 1.2**
@@ -436,7 +442,7 @@ Only written cells are checked: `cards: false` skips `Title`, `Description`, `As
 | `Title` | At most 500 characters |
 | `Column`, `Swimlane` | At most 255 characters |
 | `Labels` | Each comma-separated label at most 50 characters |
-| `Weight` | An integer from -2147483648 to 2147483647 (a non-numeric value still imports as `1`) |
+| `Weight` | An integer from -2147483648 to 2147483647 (a non-numeric value still imports as `1`; since 1.3 a negative one imports as `0`, with a warning) |
 | `Due Date` | A real calendar date; `2020-02-30` is refused like any other invalid date |
 | `Title`, `Description`, `Assignee`, `Column`, `Swimlane`, `Labels` | No NUL (`\x00`) bytes (`Custom:` cells keep the drop-with-warning rule above) |
 | `name` form field | At most 255 characters and no NUL bytes, as for a JSON import |

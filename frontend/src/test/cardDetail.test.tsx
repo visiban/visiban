@@ -1038,6 +1038,43 @@ describe('CardDetail', () => {
     expect(screen.queryByText("Couldn't save")).not.toBeInTheDocument()
   })
 
+  it('steps a stored negative weight up to 1, never to another negative (#3673)', async () => {
+    const props = { ...defaultProps(), card: makeCard({ weight: -4 }) }
+    render(<CardDetail {...props} />)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Increase weight' }))
+    await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledWith(1, 1, { weight: 1 }))
+  })
+
+  it.each([1, 0, -4])('minus does nothing at a weight of %i and says it is unavailable (#3673)', async (weight) => {
+    render(<CardDetail {...defaultProps()} card={makeCard({ weight })} />)
+    const minus = screen.getByRole('button', { name: 'Decrease weight' })
+    expect(minus).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.setup().click(minus)
+    expect(screen.getByRole('button', { name: 'Increase weight' }).previousElementSibling).toHaveTextContent(String(weight))
+    expect(screen.queryByText('Saving…')).not.toBeInTheDocument()
+    expect(mockUpdateCard).not.toHaveBeenCalled()
+  })
+
+  it('minus steps down from 2 (#3673)', async () => {
+    render(<CardDetail {...defaultProps()} card={makeCard({ weight: 2 })} />)
+    const minus = screen.getByRole('button', { name: 'Decrease weight' })
+    expect(minus).not.toHaveAttribute('aria-disabled')
+    await userEvent.setup().click(minus)
+    await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledWith(1, 1, { weight: 1 }))
+  })
+
+  it('the Set weight hint counts a stored negative weight as 0 (#3673)', async () => {
+    const base = makeBoard({ enforce_weight_limits: true, cards: [] })
+    const props = { ...defaultProps(), board: { ...base, columns: [{ ...base.columns[0], weight_limit: 4 }] } }
+    const view = render(<CardDetail {...props} card={makeCard({ weight: 0 })} />)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Set weight' }))
+    expect(screen.getByTestId('card-weight-prompt')).toHaveTextContent('0 of 4')
+    // Another session's read brings a row stored before negative weights were refused.
+    view.rerender(<CardDetail {...props} card={makeCard({ weight: -4, version: 2 })} />)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Increase weight' }).previousElementSibling).toHaveTextContent('-4'))
+    expect(screen.getByTestId('card-weight-prompt')).toHaveTextContent('0 of 4')
+  })
+
   describe('a refused weight raise offers its override (#3663)', () => {
     const refusal = { response: { status: 409, data: { code: 'weight_limit_exceeded', column_name: 'To Do', current_weight: 3, weight_limit: 4, card_weight: 2 } } }
     const me = { id: 7, username: 'sam', display_name: 'Sam', avatar_url: '' }

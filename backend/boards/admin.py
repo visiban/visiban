@@ -27,7 +27,7 @@ from .services import setting_changes
 from visiban.colors import ColorAdminFormMixin
 from visiban.admin_row_version import RowVersionAdminMixin, RowVersionField, RowVersionFormMixin
 from .services.cards import (
-    enforce_column_limits, lock_board_for_card_write, lock_card_cell_entry,
+    counted_weight, enforce_column_limits, lock_board_for_card_write, lock_card_cell_entry,
     lock_card_for_write, lock_card_row, lock_cards_for_cascade, require_swimlane_exists,
 )
 from .services.card_links import (
@@ -244,6 +244,14 @@ class CardAdminForm(forms.ModelForm):
         model = Card
         fields = "__all__"
 
+    def clean_weight(self):
+        # Only a changed value (#3673): a stored negative must not stop the
+        # rest of the card being edited. ``self.initial`` is the stored value.
+        weight = self.cleaned_data["weight"]
+        if weight < 0 and weight != self.initial.get("weight"):
+            raise ValidationError("Weight must be 0 or more.")
+        return weight
+
     def clean(self):
         cleaned = super().clean()
         if self.errors:
@@ -311,7 +319,7 @@ class CardAdminForm(forms.ModelForm):
         entering_row = entering or current.swimlane_id != swimlane_id
         # Growth in place, per container: in the same column (column weight
         # limit) and in the same cell (row weight limit as well).
-        weight_up = not entering and weight > current.weight
+        weight_up = not entering and counted_weight(weight) > counted_weight(current.weight)
         enforce = archived_at is None and (entering_row or weight_up)
 
         if cell_entry or enforce:

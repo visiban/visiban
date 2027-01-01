@@ -121,22 +121,40 @@ const columns = [
 describe('drawer moves (#2753)', () => {
   it('names a move into a split stage, and the sub-columns it skipped', () => {
     const move = { from_column: 1, from_column_name: 'Up next', to_column: 2, to_column_name: 'Build', movement_type: 'move', to_gates_passed: 0 }
-    expect(moveText(move, columns)).toBe('Up next → Build · Doing')
+    // No recorded name: the position, never today's name there (#3709).
+    expect(moveText(move)).toBe('Up next → Build · sub-column 1')
     expect(skippedText(move, columns)).toBeNull()
-    expect(moveText({ ...move, to_gates_passed: 2 }, columns)).toBe('Up next → Build · Ready')
-    expect(skippedText({ ...move, to_gates_passed: 2 }, columns)).toBe('via Doing, Review, no time spent there')
-    // Without the board's columns, or before 1.3, the move names columns only.
-    expect(moveText({ ...move, to_gates_passed: 2 })).toBe('Up next → Build')
-    expect(moveText({ ...move, to_gates_passed: null }, columns)).toBe('Up next → Build')
+    expect(moveText({ ...move, to_gates_passed: 2 })).toBe('Up next → Build · sub-column 3')
+    expect(skippedText({ ...move, to_gates_passed: 2 }, columns)).toBe('via sub-column 1, sub-column 2, no time spent there')
+    // A move outside a split stage, or before 1.3, names columns only.
+    expect(moveText({ ...move, to_gates_passed: null })).toBe('Up next → Build')
     expect(skippedText({ ...move, to_gates_passed: null }, columns)).toBeNull()
-    expect(moveText({ ...move, from_column_name: '' }, columns)).toBe('Created in Build · Doing')
-    expect(moveText({ ...move, movement_type: 'archived' }, columns)).toBe('Archived in Build')
+    expect(moveText({ ...move, from_column_name: '' })).toBe('Created in Build · sub-column 1')
+    expect(moveText({ ...move, movement_type: 'archived' })).toBe('Archived in Build')
     expect(skippedText({ ...move, movement_type: 'unarchived', to_gates_passed: 2 }, columns)).toBeNull()
     // A swimlane change inside a split stage records its gate too, but skipped nothing.
     const lane = { ...move, from_column: 2, from_column_name: 'Build', to_gates_passed: 2 }
-    expect(moveText(lane, columns)).toBe('Changed swimlane in Build')
+    expect(moveText(lane)).toBe('Changed swimlane in Build')
     expect(skippedText(lane, columns)).toBeNull()
-    expect(moveText({ ...move, to_column_name: '' })).toBe('Up next → a deleted column')
+    expect(moveText({ ...move, to_column_name: '' })).toBe('Up next → a deleted column · sub-column 1')
+  })
+
+  it('names the sub-column the move recorded, whatever the column holds now (#3709)', () => {
+    const move = { from_column: 1, from_column_name: 'Up next', to_column: 2, to_column_name: 'Build', movement_type: 'move', to_gates_passed: 2, to_sub_column_name: 'Ready' }
+    expect(moveText(move)).toBe('Up next → Build · Ready')
+    expect(skippedText(move, columns)).toBe('via Doing, Review, no time spent there')
+    const renamed = { ...move, to_sub_column_name: 'Sign-off' }
+    expect(moveText(renamed)).toBe('Up next → Build · Sign-off')
+    // The list has changed since, so the sub-columns before it may not be the ones skipped.
+    expect(skippedText(renamed, columns)).toBeNull()
+  })
+
+  it('never names an older move from a reordered column (#3709)', () => {
+    const move = { from_column: 1, from_column_name: 'Up next', to_column: 2, to_column_name: 'Build', movement_type: 'move', to_gates_passed: 2, to_sub_column_name: null }
+    const [doing, review, ready] = columns[1].sub_columns
+    const reordered = [columns[0], { id: 2, sub_columns: [ready, review, doing] }]
+    expect(moveText(move)).toBe('Up next → Build · sub-column 3')
+    expect(skippedText(move, reordered)).toBe('via sub-column 1, sub-column 2, no time spent there')
   })
 
   it('names a gate move and a reopen as sent back', () => {
@@ -169,7 +187,7 @@ describe('drawer moves (#2753)', () => {
     const list = await screen.findByRole('list', { name: 'Transitions' })
     const items = within(list).getAllByRole('listitem')
     expect(items).toHaveLength(2)
-    expect(items[0]).toHaveTextContent('Up next → Build · Doing')
+    expect(items[0]).toHaveTextContent('Up next → Build · sub-column 1')
     expect(items[0]).toHaveAttribute('data-kind', 'move')
     expect(items[1]).toHaveTextContent('Doing › Review, within Build')
     expect(items[1]).toHaveTextContent('Priya')

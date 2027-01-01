@@ -58,6 +58,7 @@ On a move within one column the body has no `movement` key. Leaving a column wit
 - Column: `sub_columns` (`[{id, uid, position, name}]`, `[]` on a plain column) and `tracks` (`[{id, field_id, field_uid, name, position}]`). Both are read-only on the column endpoints and are included on the public share view.
 - Swimlane: `not_applicable_field_ids` (integer list; not on the public share view).
 - Movement: `from_gates_passed`, `from_gates_open`, `to_gates_passed` (integer or null; null where that end's column has no sub-columns). "Left with gates open" is `from_gates_open > 0`. A card's creation movement in a column with sub-columns has `to_gates_passed: 0` (*changed in 1.3*); one recorded before the change keeps `null`, as history is not rewritten.
+- Movement: `to_sub_column_name` (string or null, read-only), the name of the sub-column at `to_gates_passed` when the move was written. It does not change when the sub-column is renamed, moved or deleted. `null` where the destination has no sub-columns, and on a movement recorded or imported without it. For those rows show the position (`to_gates_passed` + 1) and do not look it up in the column's `sub_columns`, which may have changed.
 - Movement: `entry_unmet`, the [Warn record](card-moves.md#entry-requirements-since-13), a list of unmet items (`requirement_uid`, `operator`, `operand`, `field_uid`, `field_name`, `field_set_uid`, `field_set_name`) or `null`. Read-only; never a card's value.
 
 ### `PUT /api/v1/boards/{board_id}/columns/{column_id}/configuration/`

@@ -201,6 +201,7 @@ describe("FieldSetBlocks", () => {
 const board = {
   id: 1, swimlanes: [{ id: 7, name: "Enterprise" }], custom_field_definitions: defs,
   custom_field_sets: [fset(1, "MEDDIC", [1, 2]), fset(2, "Money", [4])],
+  columns: [],
 } as unknown as BoardFull;
 
 describe("BoardSettingsFieldSetsSection", () => {

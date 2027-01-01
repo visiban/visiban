@@ -305,16 +305,19 @@ export function subColumnNeighbors(card: Pick<Card, "column" | "gates_passed">, 
 /**
  * The sub-column note on a column-move history row (#1102): "left 2
  * sub-columns early" when the card left a split stage before its last
- * sub-column, "entered at sub-column 2" when it arrived past the first.
- * Recorded, never enforced. Null for none. The row carries only counts, not
- * the sub-column names (those may since have been renamed).
+ * sub-column, "entered at Review" when it arrived past the first. The name is
+ * the one the row recorded (#3709); a row without one says "entered at
+ * sub-column 2", since today's sub-column at that position may be another one.
+ * Recorded, never enforced. Null for none.
  */
-export function movementGateNote(m: { from_gates_open?: number | null; to_gates_passed?: number | null }): string | null {
+export function movementGateNote(
+  m: { from_gates_open?: number | null; to_gates_passed?: number | null; to_sub_column_name?: string | null },
+): string | null {
   const parts: string[] = [];
   const open = m.from_gates_open ?? 0;
   if (open > 0) parts.push(`left ${open} ${open === 1 ? "sub-column" : "sub-columns"} early`);
   const passed = m.to_gates_passed ?? 0;
-  if (passed > 0) parts.push(`entered at sub-column ${passed + 1}`);
+  if (passed > 0) parts.push(`entered at ${m.to_sub_column_name || `sub-column ${passed + 1}`}`);
   return parts.length > 0 ? parts.join(", ") : null;
 }
 

@@ -2710,6 +2710,43 @@ class CustomFieldDefinitionSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class EntryRequirementWarningSerializer(serializers.Serializer):
+    """One entry requirement a field change touches, or that no card can meet (#3675).
+
+    Schema only: the rows are built by ``boards.services.entry_requirements``.
+    """
+
+    requirement_uid = serializers.CharField(read_only=True)
+    column_uid = serializers.CharField(read_only=True)
+    column_name = serializers.CharField(read_only=True)
+    operator = serializers.ChoiceField(choices=ColumnEntryRequirement.Operator.choices, read_only=True)
+    field_uid = serializers.CharField(read_only=True, allow_null=True)
+    field_name = serializers.CharField(read_only=True, allow_null=True)
+    field_set_name = serializers.CharField(read_only=True, allow_null=True)
+    operand = serializers.CharField(read_only=True, allow_null=True)
+    entry_enforcement = serializers.ChoiceField(
+        choices=Column.EntryEnforcement.choices, read_only=True, allow_null=True,
+        help_text="The column's mode. Null means its requirements are off.",
+    )
+    problem = serializers.ChoiceField(
+        choices=["field_type", "too_few_choices", "no_done_choice"], read_only=True, allow_null=True,
+        help_text="Why no card can meet the requirement, or null when one still can.",
+    )
+
+
+class CustomFieldDefinitionSavedSerializer(CustomFieldDefinitionSerializer):
+    """The update response: the definition plus its impossible requirements (#3675).
+
+    Schema only. The key stays off ``CustomFieldDefinitionSerializer``, which
+    also renders the board read and the socket events.
+    """
+
+    entry_requirement_warnings = EntryRequirementWarningSerializer(many=True, read_only=True)
+
+    class Meta(CustomFieldDefinitionSerializer.Meta):
+        fields = [*CustomFieldDefinitionSerializer.Meta.fields, "entry_requirement_warnings"]
+
+
 class ChoiceUsageSerializer(serializers.Serializer):
     """How many cards hold one choice of a dropdown field (#3489)."""
 
@@ -3646,6 +3683,9 @@ class CardMovementSerializer(serializers.ModelSerializer):
             # Additive (#1102): gate position at each end, null where that
             # column is not a gated stage. Left with gates open = from_gates_open > 0.
             "from_gates_passed", "from_gates_open", "to_gates_passed",
+            # Additive (#3709): the entered sub-column's name as of the move,
+            # null outside a gated stage and on rows written before it.
+            "to_sub_column_name",
             # Additive (#2655): the Warn record of a move, create or restore
             # into a ``warn`` column with unmet entry requirements (#1923);
             # null on every other row. Ids, operators and names, never values.
@@ -3657,7 +3697,7 @@ class CardMovementSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = [
             "imported_from_username", "from_gates_passed", "from_gates_open", "to_gates_passed",
-            "entry_unmet", "card_deleted",
+            "to_sub_column_name", "entry_unmet", "card_deleted",
         ]
 
 
@@ -6290,6 +6330,16 @@ class CardSerializer(serializers.ModelSerializer):
             errors = description_body_errors(value, card)
             if errors:
                 raise serializers.ValidationError(errors)
+        return value
+
+    def validate_weight(self, value):
+        """Refuse a negative weight, unless it is the card's stored one (#3673).
+
+        A card saved before negatives were refused can still be sent back whole
+        (PUT, or a PATCH that echoes it) while another field is edited.
+        """
+        if value < 0 and (self.instance is None or value != self.instance.weight):
+            raise serializers.ValidationError("Weight must be 0 or more.")
         return value
 
     def validate_notify_assignee(self, value):

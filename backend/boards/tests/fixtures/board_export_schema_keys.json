@@ -96,6 +96,7 @@
     "cards[].movements[].notes",
     "cards[].movements[].to_column",
     "cards[].movements[].to_gates_passed",
+    "cards[].movements[].to_sub_column",
     "cards[].movements[].to_swimlane",
     "cards[].next_action",
     "cards[].position",

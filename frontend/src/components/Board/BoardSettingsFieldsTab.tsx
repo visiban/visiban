@@ -38,6 +38,9 @@ import { isImeComposing } from "../../utils/imeComposition";
 import { ownResolution } from "../../utils/choiceResolution";
 import { choiceRenames } from "../../utils/choiceRenames";
 import { mergeRead } from "./mergeRead";
+import { InlineConfirm } from "../Page";
+import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { FIELD_SAVE_CONFIRM_ESCAPE_PRIORITY, deleteFieldImpact, saveFieldImpact } from "../../utils/fieldRequirementImpact";
 
 interface Props {
   board: BoardFull;
@@ -222,6 +225,11 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
   const [deleteTarget, setDeleteTarget] = useState<CustomFieldDefinition | null>(null);
   const [deleteInput, setDeleteInput] = useState("");
   const [saving, setSaving] = useState(false);
+  /** #3675: Save is asking about the entry requirements this edit touches. */
+  const [confirmSave, setConfirmSave] = useState(false);
+  /** The confirm replaces the editor's buttons, so Save takes the focus back once they are on screen again. */
+  const [focusSave, setFocusSave] = useState(false);
+  const saveRef = useRef<HTMLButtonElement>(null);
   // Keeps DndContext's default keyboard reordering; adds touch press-and-hold (#1287).
   const dragSensors = useDragSensors({ keyboard: true, sortable: true });
   const fieldDrag = useSortableFieldDrag(fields);
@@ -248,6 +256,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
   };
 
   const startAdd = () => {
+    setConfirmSave(false);
     setEditingId("new");
     setForm(emptyForm());
     setFormError(null);
@@ -261,6 +270,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
     board.cards.some((c) => c.custom_field_values.some((v) => v.field_definition === id && v.value !== ""));
 
   const startEdit = (def: CustomFieldDefinition) => {
+    setConfirmSave(false);
     setEditingId(def.id);
     setForm(formFromDefinition(def));
     setFormError(null);
@@ -286,6 +296,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
   };
 
   const cancelEdit = () => {
+    setConfirmSave(false);
     setEditingId(null);
     setPendingTypeChange(null);
     setPasteListOpen(false);
@@ -468,7 +479,39 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
   };
   const applyPastedChoices = () => { takePastedChoices(); };
 
-  const handleSave = async () => {
+  /** #3675: what saving this draft with `choices` does to the entry requirements on the field, or null. */
+  const requirementImpact = (choices: string[]): string | null => {
+    const before = form.started_from;
+    if (editingId === "new" || before === null) return null;
+    const names = hasChoices(form.field_type) ? choices.map((c) => c.trim()).filter((c) => c !== "") : [];
+    // A row that kept its origin was renamed, not removed; a blanked row is dropped by the save.
+    const kept = new Set<string>(names);
+    form.choice_origins.forEach((origin, i) => { if (origin !== null && choices[i]?.trim()) kept.add(origin); });
+    const dropped = before.choices.some((c) => !hasChoices(form.field_type) || !kept.has(c));
+    return saveFieldImpact(board.columns, before.uid, before, {
+      field_type: form.field_type,
+      choices: names,
+      is_dimension: isDimensionDraft,
+      choice_resolutions: isDimensionDraft ? resolutionsPayload(choices, form.choice_states) : {},
+    }, dropped);
+  };
+  const saveImpact = confirmSave ? requirementImpact(form.choices) : null;
+  useEffect(() => {
+    // An edit behind the open confirm undid what it asked about, so the next Save starts over.
+    if (confirmSave && saveImpact === null) setConfirmSave(false);
+  }, [confirmSave, saveImpact]);
+  useEffect(() => {
+    if (!focusSave) return;
+    saveRef.current?.focus();
+    setFocusSave(false);
+  }, [focusSave]);
+  const cancelSaveConfirm = () => { setConfirmSave(false); setFocusSave(true); };
+  useEscapeStack(() => {
+    if (saveImpact === null) return false;
+    if (!saving) cancelSaveConfirm();
+  }, FIELD_SAVE_CONFIRM_ESCAPE_PRIORITY);
+
+  const handleSave = async (confirmed = false) => {
     const choices = takePastedChoices();
     const name = form.name.trim();
     if (!name) { setFormError("Name is required."); return; }
@@ -496,6 +539,8 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
     // #1122: same rule for an invalid Thresholds block.
     const thresholds = thresholdPayload(form.field_type, form.thresholds);
     if (!thresholds) return;
+
+    if (!confirmed && requirementImpact(choices) !== null) { setFormError(null); setConfirmSave(true); return; }
 
     const isDimension = form.field_type === "dropdown" && form.is_dimension;
     // Rows the save itself pasted have no state yet: absent from the map, so they read as open.
@@ -593,6 +638,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
       // tab), so the server's `field_type` rejection stays the source of
       // truth. Explain it rather than showing the generic failure.
       const data = (err as { response?: { data?: Record<string, unknown> } })?.response?.data;
+      if (confirmed) cancelSaveConfirm();
       setFormError(dimensionRefusal(data) ?? (data?.field_type ? TYPE_LOCKED_MESSAGE : "Couldn't save this field. Check the values and try again."));
     } finally {
       setSaving(false);
@@ -652,6 +698,8 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
     }
   };
 
+  // #3675: the columns that lose an entry requirement with the field.
+  const deleteImpact = deleteTarget ? deleteFieldImpact(board.columns, deleteTarget) : null;
   const setNameOfField = new Map((board.custom_field_sets ?? []).flatMap((s) => s.field_ids.map((id) => [id, s.name] as const)));
 
   if (!isAdmin) {
@@ -756,6 +804,18 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
                     )}
                     formError={formError}
                     saving={saving}
+                    saveRef={saveRef}
+                    saveConfirm={saveImpact !== null && (
+                      <InlineConfirm
+                        message={`Save ${form.name.trim()}? ${saveImpact}`}
+                        actionLabel="Save field"
+                        tone="warning"
+                        busy={saving}
+                        busyLabel="Saving…"
+                        onCancel={cancelSaveConfirm}
+                        onConfirm={() => void handleSave(true)}
+                      />
+                    )}
                     onSave={() => void handleSave()}
                     onCancel={cancelEdit}
                     onDelete={() => setDeleteTarget(def)}
@@ -820,7 +880,10 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
       )}
 
       {deleteTarget && (
-        <ModalWrapper open onClose={() => { setDeleteTarget(null); setDeleteInput(""); }} title="Delete field?" maxWidth="max-w-sm" restoreFocusTo={deleteFocusFallback}>
+        <ModalWrapper open onClose={() => { setDeleteTarget(null); setDeleteInput(""); }} title="Delete field?" maxWidth="max-w-sm" restoreFocusTo={deleteFocusFallback} noPadding
+          // A landscape phone is shorter than the dialog: cap the panel, scroll the body, pin the buttons (#3460).
+          panelClassName="max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]">
+          <div className="px-6 pt-0.5 pb-4 relative min-h-0 overflow-y-auto" data-testid="delete-field-body">
           <p className="text-fg-tertiary text-sm mb-1 break-words">
             <span className="text-fg font-medium">{deleteTarget.name}</span> will be permanently deleted.
           </p>
@@ -830,13 +893,15 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
               ? "This removes the field and any values and check plans stored on cards for it."
               : "This removes the field and any values stored on cards for it."}
           </p>
+          {deleteImpact && <p id="delete-field-requirements" className="text-danger text-sm mb-1 break-words">{deleteImpact}</p>}
           <p className="text-fg-muted text-sm mb-5">This cannot be undone.</p>
-          <div className="mb-5">
+          <div>
             <label htmlFor="delete-field-confirm-input" className="block text-xs text-fg-muted mb-1 break-words">
               Type <span className="text-fg-secondary font-mono">{deleteTarget.name}</span> to confirm deletion.
             </label>
             <input
               id="delete-field-confirm-input"
+              aria-describedby={deleteImpact ? "delete-field-requirements" : undefined}
               type="text"
               autoFocus
               value={deleteInput}
@@ -848,7 +913,8 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
               className="w-full bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-danger-emphasis focus:border-transparent placeholder-fg-muted"
             />
           </div>
-          <div className="flex items-center justify-end gap-3">
+          </div>
+          <div className="flex items-center justify-end gap-3 px-6 pt-1 pb-6">
             <button
               onClick={() => { setDeleteTarget(null); setDeleteInput(""); }}
               className="text-fg-secondary hover:text-fg hover:bg-surface-hover px-3 py-1.5 rounded text-sm focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
@@ -1034,6 +1100,9 @@ interface FieldEditPanelProps {
   renameOffer?: ReactNode;
   formError: string | null;
   saving: boolean;
+  /** #3675: the entry requirements confirm; it takes the place of the buttons while it is open. */
+  saveConfirm?: ReactNode;
+  saveRef?: React.Ref<HTMLButtonElement>;
   onSave: () => void;
   onCancel: () => void;
   /** Present only when editing an existing field (admin-only tab): opens the type-the-name delete confirmation. */
@@ -1045,7 +1114,7 @@ function FieldEditPanel({
   addChoice, removeChoice, updateChoice, moveChoice,
   pasteListOpen, setPasteListOpen, pasteListText, setPasteListText, applyPastedChoices,
   pinnedCount, typeLocked, isNew, formError, saving, onSave, onCancel, onDelete,
-  savedDimension, onDimensionChange, dimensionLock, pinChecked, pinLocked, pinNotice, renameOffer,
+  savedDimension, onDimensionChange, dimensionLock, pinChecked, pinLocked, pinNotice, renameOffer, saveConfirm, saveRef,
 }: FieldEditPanelProps) {
   const isDimension = form.field_type === "dropdown" && form.is_dimension;
   // Only a dropdown can be a dimension, so the other types wait until it is off.
@@ -1253,7 +1322,7 @@ function FieldEditPanel({
         {formError && <span className="text-danger">{formError}</span>}
       </p>
 
-      <div className="flex flex-wrap items-center justify-end gap-3 mt-1">
+      {saveConfirm || <div className="flex flex-wrap items-center justify-end gap-3 mt-1">
         {/* #2194: Delete lives in the editor too, since the row's ✕ is easy to
             miss. DOM-first so it sits at the far left, apart from Save, and so
             Tab reaches Delete -> Cancel -> Save (Cancel always sits between
@@ -1276,13 +1345,14 @@ function FieldEditPanel({
           Cancel
         </button>
         <button
+          ref={saveRef}
           onClick={onSave}
           disabled={saving}
           className="bg-button-primary hover:bg-button-primary-hover text-on-primary font-medium px-3 py-1.5 rounded text-sm disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
           Save field
         </button>
-      </div>
+      </div>}
     </div>
   );
 }

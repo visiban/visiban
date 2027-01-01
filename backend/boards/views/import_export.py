@@ -66,7 +66,7 @@ from ..card_signals import signal_today, waiting_until_range
 from ..column_policy import PolicyError, normalize_policy
 from ..custom_field_types import parse_multi_select
 from ..services.card_links import links_left_out_for_viewer
-from ..services.cards import active_wip_limit
+from ..services.cards import active_wip_limit, counted_weight
 from ..services.class_limits import active_class_limits
 from ..services.date_shift import shift_board_dates
 from ..services.json_limits import exceeds_json_limits, exceeds_text_limit
@@ -473,6 +473,9 @@ def _movement_export_entry(mv):
         "from_gates_passed": mv.from_gates_passed,
         "from_gates_open": mv.from_gates_open,
         "to_gates_passed": mv.to_gates_passed,
+        # Additive (#3709): the entered sub-column's name as of the move, not
+        # its current one; null on rows recorded before it.
+        "to_sub_column": mv.to_sub_column_name,
         # Additive (#2655): the Warn record (#1923), null unless the card
         # entered a ``warn`` column with unmet requirements. Informational:
         # its uids name the source board's requirements, so import ignores it.
@@ -1727,6 +1730,9 @@ def _import_field_values(raw, definitions_by_name, hook_name):
 _CSV_CARD_FIELD_PREFIX = "Custom: "
 _CSV_LANE_FIELD_PREFIX = "Swimlane Custom: "
 _CSV_WARNINGS_SHOWN = 20
+# What the ``Archived`` column accepts, lowercased (#3670). A blank cell is false.
+_CSV_TRUE_CELLS = ("true", "yes", "1")
+_CSV_FALSE_CELLS = ("false", "no", "0")
 
 
 def _csv_custom_columns(fieldnames):
@@ -2208,7 +2214,7 @@ _IMPORT_MAX_COLUMNS = 50
 _IMPORT_MAX_SWIMLANES = 100
 # Columns in a CSV import's header line, unnamed ones included. A wider header
 # is refused before any row is read.
-# The CSV export writes at most 17 fixed columns plus one per card and per
+# The CSV export writes at most 18 fixed columns plus one per card and per
 # swimlane custom field (30 each), so a board's own export always fits.
 _IMPORT_MAX_CSV_COLUMNS = 100
 # Entries in ``deleted_card_history`` (#1796). Rows are bounded by the caps
@@ -2332,6 +2338,21 @@ def _int_error(value, *, nullable=False):
     if value > _IMPORT_INT_MAX:
         return f"must be at most {_IMPORT_INT_MAX}"
     return None
+
+
+def _card_weight_error(value):
+    """``_int_error`` for a card's weight, which also lets a negative through.
+
+    Files exported before #3673 can hold one, and must stay importable: it is
+    imported as 0 with a warning instead of refusing the file.
+    """
+    if not isinstance(value, bool) and isinstance(value, int) and value < 0:
+        return None
+    return _int_error(value)
+
+
+def _negative_weights_warning(count):
+    return f"Negative card weights imported as 0: {count}."
 
 
 def _gate_index_error(value):
@@ -2459,7 +2480,7 @@ _nullable_int_error = functools.partial(_int_error, nullable=True)
 # Checkers whose keys get _coerce_text first. _optional_name_error is not one:
 # movement column/swimlane names must already be strings (#1451).
 _TEXT_CHECKS = (_text_error,)
-_UNQUOTED_CHECKS = (_int_error, _nullable_int_error)
+_UNQUOTED_CHECKS = (_int_error, _nullable_int_error, _card_weight_error)
 
 
 def _text(max_length=None):
@@ -2756,7 +2777,7 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, 
     card_specs = (
         ("title", _text(_field_max_length(Card, "title"))),
         ("description", _text()),
-        ("weight", _int_error),
+        ("weight", _card_weight_error),
         ("position", _int_error),
         ("blocked_reason", _text(_field_max_length(Card, "blocked_reason"))),
         ("next_action", _text(_field_max_length(Card, "next_action"))),
@@ -2796,6 +2817,10 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, 
             ("from_gates_passed", _nullable_gate_index_error),
             ("from_gates_open", _nullable_gate_index_error),
             ("to_gates_passed", _nullable_gate_index_error),
+            # #3709: null (or absent, as in older files) keeps the position.
+            ("to_sub_column", functools.partial(
+                _optional_name_error, max_length=_field_max_length(CardMovement, "to_sub_column_name"),
+            )),
         )),
         "activities": ("activity", (
             ("from_value", _text()), ("to_value", _text()),
@@ -4780,6 +4805,11 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
 
     # ``cards`` off imports structure (and labels) only; everything
     # below hangs off a card, so it is skipped with it (#119).
+    negative_weights = sum(
+        1 for c in (data.get("cards", []) if options["cards"] else []) if c.get("weight", 1) < 0
+    )
+    if negative_weights:
+        import_warnings.append(_negative_weights_warning(negative_weights))
     for card_data in (data.get("cards", []) if options["cards"] else []):
         # Validated above: every card's column/swimlane names a
         # definition in this payload, and the maps are keyed by exactly
@@ -4811,7 +4841,7 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
             priority=priority,
             assignee=assignee,
             due_date=card_data.get("due_date") or None,
-            weight=card_data.get("weight", 1),
+            weight=counted_weight(card_data.get("weight", 1)),
             position=card_data.get("position", 0),
             # Range-checked against the column's sub-columns (#1102).
             gates_passed=card_data.get("gates_passed", 0),
@@ -5010,6 +5040,13 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
             from_gates_passed=mv_data.get("from_gates_passed"),
             from_gates_open=mv_data.get("from_gates_open"),
             to_gates_passed=mv_data.get("to_gates_passed"),
+            # #3709: the file's own word, never looked up by position. Kept
+            # only beside a gate position, where History shows it, so a file
+            # cannot park text on other rows.
+            to_sub_column_name=(
+                (mv_data.get("to_sub_column") or None)
+                if mv_data.get("to_gates_passed") is not None else None
+            ),
         )
 
     def _imported_activity(act_data, event_type, **identity):
@@ -6522,7 +6559,10 @@ class BoardImportExportMixin:
 
         Required headers: Title, Column, Swimlane.
         Optional headers: Description, Priority, Weight, Labels (comma-separated),
-                          Assignee (username), Due Date (YYYY-MM-DD).
+                          Assignee (username), Due Date (YYYY-MM-DD),
+                          Archived (true/yes/1 imports the card archived;
+                          false/no/0 or blank imports it live, and so does
+                          anything else, with a warning).
                           An Assignee that matches no user on this instance, or a
                           blank cell, imports the card unassigned.
 
@@ -6545,6 +6585,7 @@ class BoardImportExportMixin:
         # headers are preserved as-is and simply ignored during card creation.
         _HEADER_MAP = {
             "title": "Title",
+            "archived": "Archived",
             "column": "Column",
             "swimlane": "Swimlane",
             "description": "Description",
@@ -6938,11 +6979,15 @@ class BoardImportExportMixin:
             # 5,000-card CSV (the cap since #3164) with weight/label metadata.
             cards_to_create = []
             valid_rows = []
+            negative_weights = 0
             # The export writes the assignee's username; resolve with the same
             # rule as the JSON importer so a CSV round trip keeps assignees (#1442).
             csv_user_map = _resolve_import_users(
                 csv_assignees, request.user, group,
             ) if options["cards"] else {}
+            # A CSV carries no archive date, so an archived card is archived as
+            # of the import (#3670).
+            imported_at = django_timezone.now()
             # ``cards`` off imports structure (and labels) only (#119).
             for row in (rows if options["cards"] else []):
                 # Every row's Column/Swimlane is non-empty (validated above) and
@@ -6965,6 +7010,18 @@ class BoardImportExportMixin:
                     weight = int(weight_str)
                 except (ValueError, TypeError):
                     weight = 1
+                if weight < 0:
+                    negative_weights += 1
+                    weight = 0
+
+                archived_cell = _cell(row, "Archived")
+                archived = archived_cell.lower() in _CSV_TRUE_CELLS
+                if archived_cell and not archived and archived_cell.lower() not in _CSV_FALSE_CELLS:
+                    csv_warnings.append(
+                        f"Card {_bounded_text(_cell(row, 'Title'))!r}: Archived value "
+                        f"{_bounded_text(archived_cell)!r} is not recognized, so the card "
+                        "was imported as not archived."
+                    )
 
                 cards_to_create.append(Card(
                     board=board,
@@ -6981,8 +7038,12 @@ class BoardImportExportMixin:
                     weight=weight,
                     position=0,
                     created_by=request.user,
+                    archived_at=imported_at if archived else None,
                 ))
                 valid_rows.append(row)
+
+            if negative_weights:
+                csv_warnings.append(_negative_weights_warning(negative_weights))
 
             _assign_cell_positions(cards_to_create)  # rows carry no position: row order (#2577)
             created_cards = Card.objects.bulk_create(cards_to_create)
@@ -7349,6 +7410,9 @@ class BoardImportExportMixin:
             # column moves. The CSV importer ignores it like "Sub-column": CSV
             # stays a spreadsheet view, and JSON or the archive carries them.
             "References",
+            # Last again, for the same reason (#3670). Unlike the two above, the
+            # importer reads it, so a round trip keeps archived cards archived.
+            "Archived",
         ]
 
         # One query for the whole export, not one per card. A card's sub-column
@@ -7443,6 +7507,7 @@ class BoardImportExportMixin:
                 *swimlane_cells,
                 _sub_column_cell(card),
                 _references_cell(card),
+                "true" if card.archived_at else "false",
             ]
 
         emitted = [0]

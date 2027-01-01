@@ -725,6 +725,9 @@ def _serialize_movement(movement):
         "to_column_uid": movement.to_column_uid or None,
         "from_swimlane_uid": movement.from_swimlane_uid or None,
         "to_swimlane_uid": movement.to_swimlane_uid or None,
+        # The sub-column entered, named as of the move (#3709); null where the
+        # column had none and on movements recorded before it.
+        "to_sub_column": movement.to_sub_column_name,
         "moved_at": movement.moved_at.isoformat(),
         "moved_by": _serialize_user(movement.moved_by) if movement.moved_by_id else None,
         # Same as the REST field (#1675): the source file's username on a row

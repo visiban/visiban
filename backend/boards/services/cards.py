@@ -69,7 +69,7 @@ from .. import hooks
 from ..models import (
     Board, BoardMembership, Card, CardActivity, CardBlock, CardDimensionPlan, CardGateTransition,
     CardMovement, CardOverride, CustomFieldDefinition, CustomFieldValue, CardRelation, Column, Notification, SubColumn,
-    Swimlane,
+    Swimlane, sub_column_name_at,
 )
 from ..permissions import SITE_ADMIN, can_modify_others_content, get_board_role
 from ..serializers import _card_labels
@@ -639,6 +639,21 @@ _HARD = "hard"
 _BLOCK = "block"
 
 
+def counted_weight(weight):
+    """What a card's ``weight`` adds to a total: never below 0 (#3673).
+
+    Negative weights are refused on every write, but rows stored before that
+    remain. They are left as stored and count as 0, so one cannot lower a total
+    and make room under a weight limit.
+    """
+    return max(weight, 0)
+
+
+def weight_total(cards):
+    """The summed :func:`counted_weight` of a card queryset."""
+    return cards.aggregate(total=Sum("weight", filter=Q(weight__gt=0)))["total"] or 0
+
+
 # Limits on a number of cards; every other measured kind is a total weight.
 _COUNTED_KINDS = ("wip", "class_wip")
 
@@ -676,12 +691,12 @@ class PlacementConstraint:
     def measure(self):
         if self.kind in _COUNTED_KINDS:
             return self.cards.count()
-        return self.cards.aggregate(total=Sum("weight"))["total"] or 0
+        return weight_total(self.cards)
 
     def is_exceeded(self, measured, card_weight):
         if self.kind in _COUNTED_KINDS:
             return measured >= self.limit
-        return measured + card_weight > self.limit
+        return measured + counted_weight(card_weight) > self.limit
 
 
 def active_wip_limit(value):
@@ -783,7 +798,7 @@ def _column_constraints(board, column, card, *, check_wip, check_weight):
             scope_uid=column.uid,
             error=lambda w: WeightLimitExceeded(
                 column_name=column.name, current_weight=w,
-                weight_limit=column.weight_limit, card_weight=card.weight,
+                weight_limit=column.weight_limit, card_weight=counted_weight(card.weight),
             ),
         ))
     return constraints
@@ -849,7 +864,7 @@ def _swimlane_constraints(board, swimlane, column, card, *, check_wip, check_wei
             scope="swimlane", scope_uid=swimlane.uid,
             error=lambda w: SwimlaneWeightLimitExceeded(
                 swimlane_name=swimlane.name, column_name=column.name, current_weight=w,
-                weight_limit=swimlane.weight_limit, card_weight=card.weight,
+                weight_limit=swimlane.weight_limit, card_weight=counted_weight(card.weight),
             ),
         ))
     return constraints
@@ -1264,6 +1279,9 @@ def create_card(
             swimlane=swimlane, actor=actor, override_reason=override_reason,
             check_entry=True,
         )
+        sub_names = list(
+            SubColumn.objects.filter(column=column).order_by("position", "id").values_list("name", flat=True)
+        )
         movement = CardMovement(
             card=card,
             from_column=None,
@@ -1287,7 +1305,8 @@ def create_card(
             # 2026-11-29). ``gates_passed`` is read-only on create, so this is
             # the first sub-column. NULL in a column with no sub-columns, as a
             # move writes it. Not backfilled: history is append-only.
-            to_gates_passed=card.gates_passed if SubColumn.objects.filter(column=column).exists() else None,
+            to_gates_passed=card.gates_passed if sub_names else None,
+            to_sub_column_name=sub_column_name_at(sub_names, card.gates_passed),
         )
         # A create that sends the "assigned" notification must not also send
         # the creation "moved to <column>" one: one notification, not two.
@@ -1736,7 +1755,7 @@ def update_card(
             card.assigned_by_id = getattr(actor, "pk", None) if card.assignee_id else None
             assigned_by_update = {"assigned_by_id": card.assigned_by_id}
         outcome = None
-        weight_rose = card.weight > old_weight
+        weight_rose = counted_weight(card.weight) > counted_weight(old_weight)
         class_changed = may_change_class and card_class(board, card) != old_class
         if weight_rose or class_changed:
             # One call for both, so one ``force`` covers both.
@@ -2850,6 +2869,8 @@ def _move_card_attempt(
                     if source_subs and column_changed else None
                 ),
                 to_gates_passed=to_gates if target_subs else None,
+                # From the rows already read under the column lock (#3709).
+                to_sub_column_name=sub_column_name_at([sub.name for sub in target_subs], to_gates),
                 entry_unmet=_warn_record(outcome),
                 notes=MOVE_BACK_NOTE if is_move_back else "",
             )
@@ -3021,7 +3042,7 @@ def _counts_for_more_since(moment, *, board, card):
     )
     if weight_before is not None:
         try:
-            if card.weight > int(weight_before):
+            if counted_weight(card.weight) > counted_weight(int(weight_before)):
                 return True
         except ValueError:
             # A text column a board import also writes: unreadable is no proof.

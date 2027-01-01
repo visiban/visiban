@@ -40,7 +40,7 @@ In addition to the FK and name fields, each record includes:
 - `card_uid`, `card_title`, `from_column_uid`, `to_column_uid`, `from_swimlane_uid` and `to_swimlane_uid`.
 - `imported_from_username`, since 1.2 (see the activities table below).
 - `entry_unmet`, since 1.3: the [Warn record](card-moves.md#entry-requirements-since-13) list, or `null` on a movement that recorded none.
-- `from_gates_passed`, `from_gates_open` and `to_gates_passed`, since 1.3 (see [New read fields](card-stages.md#new-read-fields)).
+- `from_gates_passed`, `from_gates_open`, `to_gates_passed` and `to_sub_column_name`, since 1.3 (see [New read fields](card-stages.md#new-read-fields)).
 - `card_deleted`, since 1.3: a boolean, never null, `true` when the card was hard-deleted.
 
 When `card_deleted` is `true`, `card_uid` and `card_title` are the snapshot stored on the movement (the title as of that move), and the card endpoints answer `404` for that uid, so do not link to it. On a live card it is `false`. The field is additive and covered by the 1.0 compatibility promise.
@@ -267,7 +267,7 @@ Those rows are `kind: "gate"` entries:
 - `reason` on a `gate_reopened` entry is the move's [`gate_reason`](card-stages.md#move-gate_reason), `""` when none was given.
 - `cause` is `move` for a move between sub-columns, `stage_edited` when a stage-settings change moved the card (its sub-column was removed), or `import`.
 
-A gate crossed as part of a column or lane move is **not** a separate entry: that move's entry carries it in `data.from_gates_passed`, `data.from_gates_open` and `data.to_gates_passed` (also added in 1.3; `null` when neither column has sub-columns). It does not carry a `gate_reason`.
+A gate crossed as part of a column or lane move is **not** a separate entry: that move's entry carries it in `data.from_gates_passed`, `data.from_gates_open`, `data.to_gates_passed` and `data.to_sub_column_name` (also added in 1.3; `null` when neither column has sub-columns). It does not carry a `gate_reason`.
 
 A card's creation entry in a column with sub-columns carries `to_gates_passed: 0` (*changed in 1.3*; creations recorded before the change keep `null`). So one move never shows as several entries.
 
@@ -310,6 +310,7 @@ A client that names its groups (any list without `gate`) gets the same entries a
         "from_gates_passed": null,
         "from_gates_open": null,
         "to_gates_passed": null,
+        "to_sub_column_name": null,
         "entry_unmet": null
       }
     },
@@ -405,7 +406,7 @@ Limits and exceptions:
 - **`event_type`:** for `kind: "move"` entries this is the `movement_type` value (e.g. `"move"`, `"archived"`, `"unarchived"`).
 - **`imported_from_username`:** `null` unless the record came from a board import with history.
 - **`data`:** its shape differs by `kind`; see examples above.
-- **`data`, `move` entries:** include column/swimlane FK IDs, names, timestamp, type, notes and, since 1.3, the gate position (`from_gates_passed`, `from_gates_open`, `to_gates_passed`) and the Warn record `entry_unmet` (`null` when nothing was unmet).
+- **`data`, `move` entries:** include column/swimlane FK IDs, names, timestamp, type, notes and, since 1.3, the gate position (`from_gates_passed`, `from_gates_open`, `to_gates_passed`), the entered sub-column's name (`to_sub_column_name`) and the Warn record `entry_unmet` (`null` when nothing was unmet).
 - **`data`, `gate` entries:** carry the gate transition's REST shape (see [Gate entries](#timeline-gate-entries)).
 - **`data`, `activity` entries:** include `event_type`, `from_value`, and `to_value`.
 - **`data`, `item_text`:** since 1.3, `checklist_item_assigned`, `checklist_item_due_changed` and `custom_field_changed` entries also carry `item_text` (the activity's `item_text`). It is the field's name on `custom_field_changed` and the dimension's name on the dimension plan entries; `null` on entries recorded before 1.3.

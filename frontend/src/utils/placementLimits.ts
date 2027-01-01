@@ -22,6 +22,7 @@
 import { entryMode, isForwardMove, unmetRequirements, type EntryContext } from "./entryRequirements";
 import type { Card, Column, Swimlane } from "../types";
 import { activeWipLimit } from "./wipLimit";
+import { countedWeight, sumWeight } from "./weight";
 import { activeClassLimits, cardClass } from "./classLimits";
 
 export interface LimitFlags {
@@ -101,7 +102,7 @@ export function laneUsage(lane: Swimlane, columns: Column[], cards: Card[], excl
   for (const c of cards) {
     if (c.swimlane !== lane.id || c.archived_at || c.id === excludeCardId || !counted.has(c.column)) continue;
     count += 1;
-    weight += c.weight;
+    weight += countedWeight(c.weight);
   }
   return { count, weight };
 }
@@ -195,9 +196,9 @@ export function placementVerdict({ flags, columns, cards, card, column, lane, en
     if (modes.wip && columnWip !== null && inColumn.length >= columnWip) {
       tripped.push({ scope: "column", kind: "wip", mode: modes.wip, name: column.name, current: inColumn.length, limit: columnWip, cardWeight: card.weight });
     }
-    const weight = inColumn.reduce((sum, c) => sum + c.weight, 0);
-    if (modes.weight && column.weight_limit !== null && weight + card.weight > column.weight_limit) {
-      tripped.push({ scope: "column", kind: "weight", mode: modes.weight, name: column.name, current: weight, limit: column.weight_limit, cardWeight: card.weight });
+    const weight = sumWeight(inColumn);
+    if (modes.weight && column.weight_limit !== null && weight + countedWeight(card.weight) > column.weight_limit) {
+      tripped.push({ scope: "column", kind: "weight", mode: modes.weight, name: column.name, current: weight, limit: column.weight_limit, cardWeight: countedWeight(card.weight) });
     }
   }
 
@@ -211,8 +212,8 @@ export function placementVerdict({ flags, columns, cards, card, column, lane, en
     if (modes.wip && wipLimit !== null && usage.count >= wipLimit) {
       tripped.push({ scope: "swimlane", kind: "wip", mode: modes.wip, name: lane.name, current: usage.count, limit: wipLimit, cardWeight: card.weight });
     }
-    if (modes.weight && weightLimit !== null && usage.weight + card.weight > weightLimit) {
-      tripped.push({ scope: "swimlane", kind: "weight", mode: modes.weight, name: lane.name, current: usage.weight, limit: weightLimit, cardWeight: card.weight });
+    if (modes.weight && weightLimit !== null && usage.weight + countedWeight(card.weight) > weightLimit) {
+      tripped.push({ scope: "swimlane", kind: "weight", mode: modes.weight, name: lane.name, current: usage.weight, limit: weightLimit, cardWeight: countedWeight(card.weight) });
     }
   }
 

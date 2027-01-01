@@ -78,6 +78,7 @@ Apply this consistently in `ActivityTabPanel` and `MovementHistoryView`:
 | Restored | `bg-activity-reactivated` | `border-l-2 border-activity-reactivated` |
 
 - System event label text (`text-fg-tertiary italic` for "Archived", `text-accent-violet` for "Restored") is visually distinct from column-move text (`text-fg-secondary font-medium`)
+- Name the sub-column a move entered by the recorded `to_sub_column_name` (#3709), through `movementGateNote`. A row without one shows its number, "entered at sub-column 2": never look the name up by position in the column's current sub-columns.
 - Word every movement row through `utils/movementText.ts` ("Archived" / "Restored" / "Created in X" / "Moved to {swimlane}" / a deleted column), never from the raw `from_*` / `to_*` fields (#3674). The one exception is `utils/flowMetrics/drillMoves.ts` (the flow metrics drill list), which words its own rows
 - Do not collapse system events by default — Jordan's audit trail use case requires them visible
 
