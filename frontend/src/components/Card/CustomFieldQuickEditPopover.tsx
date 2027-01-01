@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { POPOVER_VIEWPORT_MARGIN, useAnchoredPlacement, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import { useOverflowFade } from "../../hooks/useOverflowFade";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
@@ -73,11 +73,18 @@ export default function CustomFieldQuickEditPopover({ anchorRect, choices, selec
   // A scroll or resize is not a choice: focus goes back only if it was in here, never away from where it is.
   const dismissByLayout = () => (ref.current?.contains(document.activeElement) ? dismissAndReturn() : onDismiss());
   const pick = (value: string) => { onSelect(value); dismissAndReturn(); };
+  // A menu the editor portaled to document.body (the person picker, #1392) is part of this panel: scrolling its
+  // list is not a scroll outside. It is ours when the trigger that labels it is in here.
+  const isOwnMenu = useCallback((target: Element) => {
+    const labelledBy = target.closest('[role="menu"]')?.getAttribute("aria-labelledby");
+    return !!labelledBy && !!ref.current?.querySelector(`[id="${labelledBy}"]`);
+  }, []);
   const top = useAnchoredPlacement(ref, {
     anchor: { top: anchorRect.top, bottom: anchorRect.bottom },
     deps: [rows.length, editor?.notice ? 1 : 0],
     onResize: dismissByLayout,
     onOutsideScroll: dismissByLayout,
+    ignoreScrollFrom: isOwnMenu,
   });
   const { moreBelow, onScroll } = useOverflowFade(listRef, [rows.length]);
 

@@ -12,8 +12,8 @@ const ASSIGNABLE_ROLES: ReadonlySet<string> = new Set(["admin", "member", "colla
  * only reader who gets the flag, such a row is assignable whatever it stores.
  * Without the flag the listed role decides, as it does on the server.
  *
- * A deactivated account is never offered. `is_active` reaches board admins and
- * site admins; for anyone else the server refuses the assignment. */
+ * A deactivated account is never offered. Every reader gets `is_active` from
+ * `/full/` (#1392); a row added by a member frame has no key until the next load. */
 export function isAssignableMember(m: { role: string; has_all_content_access?: boolean; is_active?: boolean }): boolean {
   if (m.is_active === false) return false;
   return m.has_all_content_access === true || ASSIGNABLE_ROLES.has(m.role);

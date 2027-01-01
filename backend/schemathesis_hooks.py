@@ -275,6 +275,7 @@ def _query_real_ids():
 
     _mint_public_tokens(board, ids)
     _seed_lens_connection(board)
+    _seed_person_fields(board, card, swimlane, member.user_id if member is not None else board.owner_id)
     _seed_webhook_fixture(board, member.user_id if member is not None else None, ids)
 
     # The fuzz job's own PAT (provisioned by provision_fuzz_token for the same
@@ -378,6 +379,39 @@ def _mint_public_tokens(board, ids):
         # recorded: record the owner so the fixture link resolves (#1939).
         Board.objects.filter(pk=board.pk, share_enabled_by__isnull=True).update(share_enabled_by=owner)
     ids["share_token"] = str(board.share_token) if board.share_token else None
+
+
+def _seed_person_fields(board, card, swimlane, user_id):
+    """Give the demo board a person field on cards and swimlanes, with values (#1392).
+
+    The OpenAPI enum lets the fuzzer create the type, but a random value is
+    never the id of a board member, so without a stored one no response carries
+    a person value or a ``value_type: "person"`` history row. Seeded here, not
+    in ``seed_demo_data``, so the demo boards and sample files don't change.
+    """
+    from boards.models import (
+        CardActivity, CustomFieldDefinition, CustomFieldValue, SwimlaneCustomFieldDefinition,
+        SwimlaneCustomFieldValue,
+    )
+
+    if card is None or swimlane is None:
+        return
+    person, value = CustomFieldDefinition.FieldType.PERSON, str(user_id)
+    shared = {"board": board, "name": "Fuzz person"}
+    defaults = {"field_type": person, "position": 99}
+    field, created = CustomFieldDefinition.objects.get_or_create(**shared, defaults=defaults)
+    CustomFieldValue.objects.get_or_create(card=card, field_definition=field, defaults={"value": value})
+    lane_field, _ = SwimlaneCustomFieldDefinition.objects.get_or_create(
+        **shared, defaults={**defaults, "is_admin_only": False},
+    )
+    SwimlaneCustomFieldValue.objects.get_or_create(
+        swimlane=swimlane, field_definition=lane_field, defaults={"value": value},
+    )
+    if created:
+        CardActivity.objects.create(
+            card=card, event_type=CardActivity.EventType.CUSTOM_FIELD_CHANGED,
+            to_value=value, item_text=field.name, value_type=person,
+        )
 
 
 def _seed_lens_connection(board):

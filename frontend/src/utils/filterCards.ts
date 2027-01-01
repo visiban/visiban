@@ -5,6 +5,7 @@ import { isCustomFieldFilterActive } from "../components/Board/FilterBar";
 import { formatCustomFieldValue, isValidForType, parseMultiSelect } from "./customFieldValue";
 import type { CustomFieldDefinition } from "../types";
 import { isOverdue } from "./cardUrgency";
+import { personFor, personName, type PeopleDirectory } from "./people";
 import { isCardBlocked } from "./blockedState";
 import { matchesStageFilters, type StageFilterContext } from "./stageFilter";
 import { hasChoiceOperator, matchesCustomFieldFilter } from "./customFieldFilter";
@@ -172,6 +173,8 @@ export function cardMatchesSearch(card: Card, search: string): boolean {
 export interface CustomFieldSearchContext {
   definitions: ReadonlyArray<CustomFieldDefinition>;
   userDateFormat: string;
+  /** #1392 — so a person field is matched by name; absent, it matches nothing. */
+  people?: PeopleDirectory;
 }
 
 /** The id -> definition map `cardMatchesCustomFieldSearch` looks fields up in (#1849). */
@@ -203,7 +206,10 @@ export function cardMatchesCustomFieldSearch(
     const def = byId.get(row.field_definition);
     if (!def || def.field_type === "checkbox" || row.value === "") continue;
     const texts: string[] =
-      def.field_type === "multi_select"
+      def.field_type === "person"
+        // The name only: never the stored id, nor the "Former member" fallback.
+        ? (personFor(ctx.people, row.value) ? [personName(ctx.people, row.value)] : [])
+        : def.field_type === "multi_select"
         ? parseMultiSelect(row.value)
         : isValidForType(def, row.value)
           ? [row.value, formatCustomFieldValue(def, row.value, ctx.userDateFormat)]
@@ -284,6 +290,8 @@ export function filterCards(
   // matches a flagged card; omitted (not a board admin) means -2 is ignored, so a shared link or
   // saved filter that carries it never empties a non-admin's board.
   needsReassignment?: ReadonlyMap<number, unknown> | null,
+  // #1392 — resolves a person filter's "Me" and "Former member". Omitted means neither matches.
+  people?: PeopleDirectory,
 ): number[] {
   const todayStr = todayOverride ?? getTodayStr();
   const nextWeekStr = getNextWeekStr(todayStr);
@@ -362,6 +370,8 @@ export function filterCards(
   // it, only the "is empty" / "is none of" / "has none of" operators (#1847,
   // utils/customFieldFilter.ts). Exception (#1848): a checkbox field treats a
   // missing row as "false", since unchecking deletes the row.
+  // #1392 — only a person field is given the directory, so a dropdown choice named "me" stays a choice.
+  const personFieldIds = new Set((customFieldDefs ?? []).filter((d) => d.field_type === "person").map((d) => d.id));
   for (const [idStr, cf] of Object.entries(filters.customFields)) {
     if (!isCustomFieldFilterActive(cf)) continue;
     const fieldId = Number(idStr);
@@ -378,7 +388,7 @@ export function filterCards(
         const exactMatch = cardValue !== undefined && cf.values.includes(cardValue);
         return matchesDimensionFilter(card, fieldId, cf, exactMatch, dimensionContext);
       }
-      return matchesCustomFieldFilter(cf, cardValue, todayStr);
+      return matchesCustomFieldFilter(cf, cardValue, todayStr, personFieldIds.has(fieldId) ? people : undefined);
     });
   }
 

@@ -24,7 +24,7 @@ Other filters are documented with their features: [Blocked](blocked-cards.md#sho
 
 **Search** (yes, but):
 
-- Custom-field values (1.3+) match text and URL as written, a dropdown choice by its text, each multi-select entry on its own, a number as formatted (for example `$33,000`) or as stored, and a date in your date format or as stored (`2026-03-07`). Checkbox fields are not searched, and a value whose field has been deleted never matches. These are matched in your browser from loaded cards, so a card found only by a field value appears alongside the server matches.
+- Custom-field values (1.3+) match text and URL as written, a dropdown choice by its text, each multi-select entry on its own, a person by name, a number as formatted (for example `$33,000`) or as stored, and a date in your date format or as stored (`2026-03-07`). Checkbox fields are not searched, and a value whose field has been deleted never matches. These are matched in your browser from loaded cards, so a card found only by a field value appears alongside the server matches.
 - Text search runs on the server and fetches every match in pages of 200 (up to 5,000). Beyond that, a notice says "Showing the first N of M matches", so cards are never hidden silently. The same notice appears if a later page fails to load (for example, rate limiting), showing the matches so far.
 
 **Custom range** (yes, but):

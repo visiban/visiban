@@ -12,6 +12,7 @@ import type { Card, Column, ComputedValueDefinition, ComputedValueResult, Custom
 import { activeWipLimit } from "./wipLimit";
 import { healthLabel } from "../constants/healthStatus";
 import { formatCustomFieldValue, parseMultiSelect } from "./customFieldValue";
+import { personName, type PeopleDirectory } from "./people";
 import { laneUsage } from "./placementLimits";
 import { compareExact, formatGroupedExact, negateExact, parseExact, parseFiniteExact, sumExact, toPlainExact, type Exact } from "./exactNumber";
 
@@ -81,7 +82,7 @@ export function newLaneSort(key: LaneSortKey): LaneSort {
   return { key, reverse: false, thenBy: null, emptyFirst: false, pins: [], keepSorted: true };
 }
 
-type Kind = "text" | "number" | "date" | "dropdown" | "multi_select" | "checkbox" | "health" | "count" | "wip" | "sum";
+type Kind = "text" | "number" | "date" | "dropdown" | "multi_select" | "checkbox" | "person" | "health" | "count" | "wip" | "sum";
 
 export interface LaneSortOption {
   key: LaneSortKey;
@@ -105,7 +106,7 @@ const TEXT_DIRS: [string, string] = ["A → Z", "Z → A"];
 
 function directionsFor(kind: Kind, choices: string[]): [string, string] {
   switch (kind) {
-    case "text": return TEXT_DIRS;
+    case "text": case "person": return TEXT_DIRS;
     case "number": return ["Highest first", "Lowest first"];
     case "date": return ["Newest first", "Oldest first"];
     case "dropdown": {
@@ -123,7 +124,7 @@ function directionsFor(kind: Kind, choices: string[]): [string, string] {
 }
 
 function kindForLaneField(t: string): Kind {
-  if (t === "number" || t === "date" || t === "dropdown" || t === "multi_select" || t === "checkbox") return t;
+  if (t === "number" || t === "date" || t === "dropdown" || t === "multi_select" || t === "checkbox" || t === "person") return t;
   // text, url and any type a newer server sends: sort as text.
   return "text";
 }
@@ -171,6 +172,8 @@ export interface LaneSortContext {
   serverValues?: ReadonlyMap<string, ReadonlyMap<number, number | null>>;
   /** Sort keys whose server number comes from a whole-lane value, so it is not "of shown" under a card filter. */
   serverWholeLane?: ReadonlySet<string>;
+  /** #1392 — a person field sorts by the shown name. */
+  people?: PeopleDirectory;
 }
 
 /** The sort key a swimlane value's number answers: a Card count or a Sum of one number field. */
@@ -281,6 +284,7 @@ function rankOf(lane: Swimlane, opt: LaneSortOption, ctx: LaneSortContext): Rank
   if (v === null) return null;
   switch (opt.kind) {
     case "text": return String(v);
+    case "person": return personName(ctx.people, String(v));
     case "health": return HEALTH_RANK[v as HealthStatus] ?? null;
     // Biggest on top by default: negate so ascending puts it first.
     case "count": case "wip": return -(v as number);
@@ -351,7 +355,7 @@ export function sortLanes(lanes: readonly Swimlane[], sort: LaneSort, options: r
 
 /** Summary direction: text fields show A→Z / Z→A; everything else ↓ (default) or ↑. */
 function summaryDirection(opt: LaneSortOption, reverse: boolean): string {
-  if (opt.kind === "text") return reverse ? "Z→A" : "A→Z";
+  if (opt.kind === "text" || opt.kind === "person") return reverse ? "Z→A" : "A→Z";
   return reverse ? "↑" : "↓";
 }
 
@@ -476,7 +480,7 @@ export function laneSortBandValue(lane: Swimlane, opt: LaneSortOption | undefine
     const raw = laneFieldRaw(lane, id);
     if (raw === null) return null;
     const def = band.fieldDefs?.find((d) => d.id === id);
-    return `${opt.label}: ${def ? formatCustomFieldValue(def, raw, band.userDateFormat ?? "") : raw}`;
+    return `${opt.label}: ${def ? formatCustomFieldValue(def, raw, band.userDateFormat ?? "", ctx.people) : raw}`;
   }
   return null;
 }

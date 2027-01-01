@@ -505,8 +505,10 @@ export interface EffectiveBoardMember {
    */
   has_all_content_access?: boolean;
   /**
-   * False for a deactivated account, which can't be assigned (since 1.3).
-   * Present for board admin and site admin readers.
+   * False for a deactivated account, which can't be assigned or named in a
+   * person field (since 1.3). `/full/` sends it on every row to every reader
+   * (#1392, ADR 0037). A `member.*` frame and the `/members/` response never
+   * carry it, so absent means "not read yet", not deactivated.
    */
   is_active?: boolean;
   joined_at: string;
@@ -865,7 +867,11 @@ export type CustomFieldType =
   // #1391. Several of `choices` at once. Still a string on the wire: a
   // canonical JSON array string (`'["a","b"]'`), parsed with
   // `parseMultiSelect` in utils/customFieldValue.ts.
-  | "multi_select";
+  | "multi_select"
+  // #1392 (ADR 0037). One user's id in decimal digits, as a string. Resolve it
+  // against `BoardFull.members`: a row with a board role (not `site_admin`)
+  // and `is_active` not false gives the name; anything else is "Former member".
+  | "person";
 
 /** How many cards hold one choice of a dropdown field (#3489). Mirrors `ChoiceUsageSerializer`. */
 export interface ChoiceUsage {
@@ -2196,6 +2202,13 @@ export interface CardActivity {
    * `override_used` entries' `data`. Optional so older fixtures still type.
    */
   column_name?: string | null;
+  /**
+   * `"person"` on a `custom_field_changed` row whose `from_value` and
+   * `to_value` are user ids (#1392); null when they are plain text. On the
+   * timeline it is sent only in `custom_field_changed` entries' `data`.
+   * Optional so older fixtures still type.
+   */
+  value_type?: string | null;
 }
 
 export interface CardTimelineEntry {
@@ -3672,6 +3685,8 @@ export interface ImportSkippedCounts {
   team_members?: number;
   /** Board settings naming a column or field the file lacks, left unset (#2761); absent from older servers. */
   board_settings?: number;
+  /** Person field values whose username matched no user, left unset (#1392); absent from older servers. */
+  person_values?: number;
 }
 
 export interface ImportSummary {

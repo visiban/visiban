@@ -142,6 +142,7 @@ the status filter and the uniform response, not scope.
 
 - `_resolve_import_users` covers assignee, checklist assignee and, since #2704, dimension plan owner and, since #2761, swimlane `default_team`.
 - Unmatched `default_team` names are dropped and counted in `skipped.team_members`.
+- Since #1392 it also covers person custom field values and the names in person history rows. An unmatched value is left unset and counted in `skipped.person_values`; a history row with an unmatched name stays plain text. A file can't name a person by id (`boards/tests/test_person_field_export_import_1392.py`).
 - `_imported_plan_owner_names` feeds the resolver and `_imported_dimension_plans` reads only its `user_map`, so an unmatched owner imports the plan Unassigned.
 - History rows (movements, activities, blocks and, since #1102, gate transitions), since #1796 the retained `deleted_card_history` movements and activities (and, since #2413, its blocks and gate transitions), and comments use the importer plus `_imported_from_username`.
 - Since #1441, with `import_members` only, `members` entries also go through `_resolve_import_users` and become board memberships (`_import_members`, roles capped at `member`, each person told with `board_invite` via `trello_import._notify_added_members`; pinned by `boards/tests/test_member_export_import_1441.py`).
@@ -202,13 +203,22 @@ the status filter and the uniform response, not scope.
 - A `PATCH` without `owner_id` keeps the stored owner without checking it again (#3479). A submitted `owner_id` is always checked, whatever the method, even when it repeats the stored one.
 - Pinned by `boards/tests/test_dimension_plans_1922.py` (`DimensionPlanWriteTests`) and `boards/tests/test_dimension_plan_patch_3479.py`.
 
+**Person custom field (#1392):** `_normalize_custom_field_value` checks a card or swimlane person value with `boards/services/person_fields.py` `PersonPool`.
+
+- The pool is the active accounts in the board's own member list, viewers included. Access to all content alone never counts, so the pool is the same for every caller and equals the rows every reader of `/full/` gets.
+- Every refusal has one message, so it does not say whether an id exists, is deactivated or has all-content access.
+- The value already stored on that card or swimlane passes without a check, since repeating it names nobody new. Without a pool (no board), only that value passes.
+- A `CUSTOM_FIELD_VALIDATORS` or `SWIMLANE_CUSTOM_FIELD_VALIDATORS` replacement is checked against the same pool.
+- MCP has no custom field write tool.
+- Pinned by `boards/tests/test_person_field_1392.py`.
+
 **Card assignee (MCP):** the username is matched case-insensitively, and anything outside the pool gets the uniform assignee error. Pinned through `update_card` by `mcp_server/tests/test_mcp_crud.py`.
 
 **Board member list:**
 
 - `site_admin_roster_visible` covers all-content rows, and `is_site_admin` on rows with no membership, for site-admin readers only. Then `site_admin_field_visible` also gates `is_site_admin`.
 - `has_all_content_access` (#1301) goes on every row when `site_admin_roster_visible` holds, and no other reader gets the key (`boards/tests/test_all_content_site_admins_only.py`).
-- `is_active`, which the assignee pickers use to leave out deactivated accounts, goes on every row for board admins as well (`site_admin_field_visible` or `site_admin_roster_visible`), and no other reader gets that key (`boards/tests/test_member_active_flag.py`).
+- `is_active`, which the assignee pickers use to leave out deactivated accounts, goes on every row for every board reader since #1392 ([ADR 0037](../adr/0037-person-custom-field.md), owner ruling 2027-01-01; `boards/tests/test_member_active_flag.py`). Why a card needs reassignment still goes to board admins only.
 - The other member-row surfaces (members POST response, `member.*` events, change feed) only ever carry a real membership row.
 
 **Group member list:** `has_all_content_access` (#2075) goes on every row (direct and inherited) for group admins who are site admins, and the key is absent for other readers. `is_site_admin` goes on direct rows for every group admin. For the group owner only, `is_active` goes on direct rows and inherited admin rows (#3671, #3712).

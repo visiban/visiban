@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import SelectDropdown from "../Common/SelectDropdown";
 import type { ReactNode } from "react";
-import { ChevronDownIcon, PencilIcon } from "../Layout/shellIcons";
+import { ChevronDownIcon, PencilIcon, UserIcon } from "../Layout/shellIcons";
 import { DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -100,14 +100,15 @@ const FIELD_TYPE_OPTIONS: { value: CustomFieldType; label: string; glyph: ReactN
   { value: "checkbox", label: "Checkbox", glyph: "☑" },
   { value: "url", label: "URL", glyph: "↗" },
   { value: "multi_select", label: "Multi-select", glyph: "☰" },
+  { value: "person", label: "Person", glyph: <UserIcon /> },
 ];
 
 const TYPE_LABEL: Record<CustomFieldType, string> = {
-  text: "Text", number: "Number", date: "Date", dropdown: "Dropdown", checkbox: "Checkbox", url: "URL", multi_select: "Multi-select",
+  text: "Text", number: "Number", date: "Date", dropdown: "Dropdown", checkbox: "Checkbox", url: "URL", multi_select: "Multi-select", person: "Person",
 };
 
 const TYPE_GLYPH: Record<CustomFieldType, ReactNode> = {
-  text: "Aa", number: "#", date: "📅", dropdown: <ChevronDownIcon className="w-3.5 h-3.5 inline" />, checkbox: "☑", url: "↗", multi_select: "☰",
+  text: "Aa", number: "#", date: "📅", dropdown: <ChevronDownIcon className="w-3.5 h-3.5 inline" />, checkbox: "☑", url: "↗", multi_select: "☰", person: <UserIcon className="w-4 h-4 inline" />,
 };
 
 /** Types whose definition carries a `choices` list (#1391: dropdown, multi-select). */
@@ -1009,6 +1010,10 @@ function FieldEditPanel({
         })}
       </div>
 
+      {form.field_type === "person" && (
+        <p className="text-xs text-fg-muted mb-3 max-w-prose">Pick someone on this board. Naming a person doesn't assign or notify them.</p>
+      )}
+
       {typeLocked && (
         <p id="swimlane-field-type-lock" className="text-xs text-fg-muted mb-3 max-w-prose">
           {typeLockedMessage("swimlanes")}
@@ -1114,7 +1119,13 @@ function FieldEditPanel({
           label="Admin only"
           description="Only board admins see this field's values. Members and viewers won't see it on the board."
           labelSize="xs"
+          aria-describedby={form.field_type === "person" && form.is_admin_only ? "swimlane-field-person-admin-note" : undefined}
         />
+        {form.field_type === "person" && form.is_admin_only && (
+          <p id="swimlane-field-person-admin-note" className="text-xs text-fg-secondary mt-1 max-w-prose">
+            Only board admins can see who is named or filter by it. A named person who isn't a board admin can't use this field to find their lanes.
+          </p>
+        )}
         <p className="text-xs h-4 mt-1">
           {!form.is_admin_only && (
             <span className="text-warning">Everyone on this board will see this field's values.</span>

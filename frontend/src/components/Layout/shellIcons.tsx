@@ -68,3 +68,12 @@ export function LogoTile({ className = "w-[26px] h-[26px]" }: { className?: stri
     />
   );
 }
+
+export function UserIcon({ className }: { className?: string }) {
+  return (
+    <Icon className={className}>
+      <circle cx="8" cy="5" r="2.75" />
+      <path d="M2.75 13.5c.5-2.6 2.6-4 5.25-4s4.75 1.4 5.25 4" />
+    </Icon>
+  );
+}

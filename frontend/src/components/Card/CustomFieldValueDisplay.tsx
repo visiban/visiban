@@ -1,4 +1,8 @@
 import type { ReactNode } from "react";
+import Avatar from "../Common/Avatar";
+import { usePeople } from "../../contexts/PeopleContext";
+import { personFor } from "../../utils/people";
+import type { BoardUser } from "../../types";
 import type { FieldDefinitionShape } from "../../types";
 import { chipValueText, explicitChoiceColor, formatCustomFieldValue, isValidForType, parseMultiSelect, laneThreshold } from "../../utils/customFieldValue";
 import AdminOnlyFieldGlyph from "../Common/AdminOnlyFieldGlyph";
@@ -70,11 +74,12 @@ interface Props {
  *      placeholder chip); this component never invents a placeholder.
  */
 export default function CustomFieldValueDisplay({ definition, value, variant, adminOnly, hideName, userDateFormat = "MM/DD/YYYY", userTimezone = "", className, singleLine, full }: Props) {
+  const people = usePeople();
   if (variant === "grid-value") return <GridValue definition={definition} value={value} userDateFormat={userDateFormat} userTimezone={userTimezone} className={className} />;
   if (value === undefined) return null;
 
   const valid = isValidForType(definition, value);
-  const displayText = valid ? formatCustomFieldValue(definition, value, userDateFormat) : value;
+  const displayText = valid ? formatCustomFieldValue(definition, value, userDateFormat, people) : value;
   // #1390: a URL value renders through the one shared link component, which
   // itself falls back to plain text for anything that is not an http(s) URL.
   const isUrl = definition.field_type === "url" && value !== "";
@@ -91,6 +96,7 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
   const colorKey = isDropdown ? explicitChoiceColor(definition, value) : null;
 
   if (variant === "detail") {
+    if (definition.field_type === "person" && valid && value !== "") return <PersonDetail name={displayText} user={personFor(people, value)} className={className} />;
     if (isUrl) return <CustomFieldLink value={value} variant="full" className={className} />;
     if (colorKey) {
       return (
@@ -209,6 +215,16 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
   );
 }
 
+/** The card sheet's read-only person (#1392): the one surface besides the picker that draws an avatar. */
+function PersonDetail({ name, user, className }: { name: string; user: BoardUser | null; className?: string }) {
+  return (
+    <span className={`inline-flex items-center gap-2 min-w-0 max-w-full text-sm text-fg-secondary ${className ?? ""}`}>
+      <span aria-hidden="true" className="shrink-0"><Avatar user={user} size="xs" /></span>
+      <span className="min-w-0 break-words">{name}</span>
+    </span>
+  );
+}
+
 /** The "—" + sr-only "Not set" treatment, shared with the band slots (#2356). */
 export function NotSetValue({ className }: { className?: string }) {
   return (
@@ -220,9 +236,10 @@ export function NotSetValue({ className }: { className?: string }) {
 }
 
 function GridValue({ definition, value, userDateFormat, userTimezone, className }: { definition: FieldDefinitionShape; value: string | undefined; userDateFormat: string; userTimezone: string; className?: string }) {
+  const people = usePeople();
   if (value === undefined || value === "") return <NotSetValue className={className} />;
   const valid = isValidForType(definition, value);
-  const displayText = valid ? formatCustomFieldValue(definition, value, userDateFormat) : value;
+  const displayText = valid ? formatCustomFieldValue(definition, value, userDateFormat, people) : value;
   if (definition.field_type === "url") return <span className="min-w-0" title={value}><CustomFieldLink value={value} variant="full" className={className} stopPropagation /></span>;
   const multiEntries = valid && definition.field_type === "multi_select" ? parseMultiSelect(value) : null;
   if (multiEntries !== null) {

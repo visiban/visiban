@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { usePeople } from "../../contexts/PeopleContext";
 import { getBoardTimeline } from "../../api/boards";
 import type { BoardFull, BoardTimelineEntry, BoardUser, CardGateTransition, CardMovement, User } from "../../types";
 import { userDisplayName } from "../../types";
@@ -52,8 +53,9 @@ const SMALL_BUTTON = `px-3 py-1 ${TOUCH} text-xs rounded bg-surface border borde
 
 /** Line 2 of a row: what happened to the card. */
 function EntryText({ entry, dateFormat }: { entry: BoardTimelineEntry; dateFormat?: string }) {
+  const people = usePeople();
   if (entry.kind === "gate") return <>{gateTransitionLabel(entry.data as unknown as CardGateTransition)}</>;
-  if (entry.kind !== "move") return <>{activityLabel(entry.event_type, entry.data, dateFormat)}</>;
+  if (entry.kind !== "move") return <>{activityLabel(entry.event_type, entry.data, dateFormat, people)}</>;
   const m = entry.data as unknown as CardMovement;
   const { kind, from, to, text } = movementWording(m);
   if (kind === "archived") return <span className="text-fg-tertiary italic">{text}</span>;

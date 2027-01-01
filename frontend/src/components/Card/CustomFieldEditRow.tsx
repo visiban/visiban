@@ -62,7 +62,7 @@ export default function CustomFieldEditRow({ definition, value, disabled, onSave
       const saving = onSave(v).catch((err: unknown) => { setLimitReason(limitBlockedMessage(err, undefined, true, isAdmin)); throw err; });
       void runSave(saving);
       // Handed back for a dropdown, as for a multi-select: the editor shows the saved choice again (#1103).
-      return definition.field_type === "dropdown" ? saving : undefined;
+      return definition.field_type === "dropdown" || definition.field_type === "person" ? saving : undefined;
     }
     setUrlServerError(null);
     void runSave(

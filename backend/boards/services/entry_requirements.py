@@ -46,6 +46,9 @@ OPERATORS_BY_TYPE = {
     _FT.URL: frozenset({_Op.FILLED}),
     _FT.DATE: frozenset({_Op.FILLED}),
     _FT.DROPDOWN: frozenset({_Op.FILLED}),
+    # A stored person counts as filled after they leave the board (#1392): the
+    # field still says who it was.
+    _FT.PERSON: frozenset({_Op.FILLED}),
     _FT.NUMBER: frozenset({_Op.FILLED, _Op.GT, _Op.GTE, _Op.LT, _Op.LTE}),
     _FT.MULTI_SELECT: frozenset({_Op.FILLED, _Op.MIN_COUNT}),
     _FT.CHECKBOX: frozenset(),

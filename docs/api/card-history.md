@@ -148,6 +148,7 @@ Since 1.3, an edit to a [card extension's section](card-relations.md#patch-apiv1
 | `item_text` | string \| `null` | *Since 1.3.* A snapshot of the text or name the entry is about |
 | `assigned_by` | object \| `null` | The user who assigned the card when the override was made, on an `override_used` entry (*since 1.3*) |
 | `column_name` | string \| `null` | The name of the column the override applied to, on an `override_used` entry (*since 1.3*) |
+| `value_type` | string \| `null` | `"person"` when `from_value` and `to_value` are user ids (*since 1.3*) |
 
 **Yes, but:**
 
@@ -163,6 +164,7 @@ Since 1.3, an edit to a [card extension's section](card-relations.md#patch-apiv1
 - **`assigned_by`:**
     - Set when the entry's `from_value` is `assignee`, in the same shape as `actor`. It is a snapshot, so a later reassignment does not change it.
     - `null` on every other entry, on admin overrides, on imported entries and once that user is deleted. Read-only.
+- **`value_type`:** set on `custom_field_changed` entries of a [person field](board-custom-fields.md#person-fields-since-13), and kept after the field is renamed or deleted. Look the ids up in the board's `members`. `null` means plain text.
 - **`column_name`:**
     - For a move it is the destination; for a create, a restore or a weight edit, the column the card is in. It is snapshotted when the override was made, so a later rename does not change it.
     - `null` on every other entry and on entries recorded before it existed. Read-only.
@@ -179,7 +181,8 @@ Since 1.3, an edit to a [card extension's section](card-relations.md#patch-apiv1
     "imported_from_username": null,
     "item_text": null,
     "assigned_by": null,
-    "column_name": null
+    "column_name": null,
+    "value_type": null
   }
 ]
 ```
@@ -410,6 +413,7 @@ Limits and exceptions:
 - **`data`, `gate` entries:** carry the gate transition's REST shape (see [Gate entries](#timeline-gate-entries)).
 - **`data`, `activity` entries:** include `event_type`, `from_value`, and `to_value`.
 - **`data`, `item_text`:** since 1.3, `checklist_item_assigned`, `checklist_item_due_changed` and `custom_field_changed` entries also carry `item_text` (the activity's `item_text`). It is the field's name on `custom_field_changed` and the dimension's name on the dimension plan entries; `null` on entries recorded before 1.3.
+- **`data`, `value_type`:** since 1.3, `custom_field_changed` entries also carry the activity's `value_type`.
 - **`data`, `override_used`:** since 1.3 these entries carry `item_text` (the reason), `assigned_by` (the activity's `assigned_by` user object, `null` when there is none), and `column_name`.
 - **`data`, `column_name`:** the name of the column the override applied to, `null` on entries recorded before it existed.
 - **`data`, links and files:** since 1.3 the [link and file entries](card-content.md#link-and-file-history) also carry `item_text` (the link's or file's title).

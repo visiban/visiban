@@ -230,7 +230,7 @@ Each template's `.csv` file uses the same layout as **Export → CSV**. Use it t
 
 ## What each template includes
 
-- **Typed custom fields on cards.** Up to 13 per template; Simple Kanban has none. Together the templates use every field type: number (with `$`, `%`, or unit formatting), dropdown and multi-select (with choice colors), date, URL, checkbox, and text.
+- **Typed custom fields on cards.** Up to 13 per template; Simple Kanban has none. Together the templates use every field type except person: number (with `$`, `%`, or unit formatting), dropdown and multi-select (with choice colors), date, URL, checkbox, and text.
 
     Sales Territory (Overlay) uses all of them on one board. At most two per template are pinned to the card face.
 - **Swimlane fields.** (Not on Platform Program or Simple Kanban.) Owner, budget, tier, and similar facts about each row. The swimlane band shows the first two by field order, and the rest are one click away. Some are admin-only and hidden from non-admin members.

@@ -2,13 +2,19 @@
 
 | | |
 |---|---|
-| **Status** | Proposed: the owner has not ruled. Nothing is built until this record is accepted. |
+| **Status** | Accepted 2027-01-01 (owner sign-off, #1392), as written. The owner's ruling is recorded as a dated note under this record. |
 | **Date** | 2026-12-26 |
 | **Issues** | #1392 (related: #1391, #1390, #1309, #2211) |
 
 **The question:** fields such as AE, SA and property manager are text today, so they can't be filtered by "me" and they drift from real user names. Should card and swimlane custom fields gain a `person` type that references a user, and how should it behave? #1392 asks for a record before any code. No real user report is cited there.
 
-Until this is accepted there is no `person` type, and these fields stay text.
+**Ruling (2027-01-01):** the owner accepted every recommendation below as written. That includes the one open point: every board reader gets `is_active` on every board member entry, not admins only. Why a card needs reassignment still goes to board admins only, as ruled on 2026-12-16.
+
+**Notes from building it:**
+
+- **Who counts as listed:** the member rows with a board role. An owner, member or group member who also has all-content access has such a row for every reader, so nothing new says who has that access. Someone with all-content access alone is listed for site admins only, with role `site_admin`, can't be named in a field, and reads "Former member" if they left the board.
+- **Export `schema_version` stays 2.** A new type is additive, as `url` and `multi_select` were. An older release refuses a file that defines a `person` field whatever the version says, because the version only logs a warning there. A higher number would change nothing for it.
+- **A deleted account** has no username, so its value is exported as the text `Former member`, which no username can match.
 
 ## What the code does today
 
@@ -25,7 +31,7 @@ All of this was read from the code; nothing was run.
 
 ## Decision
 
-Every point below is a **recommendation**, not a ruling.
+Every point below was written as a **recommendation** and accepted on 2027-01-01.
 
 ### Storage and referential integrity
 
@@ -44,7 +50,7 @@ No new event and no change to existing keys. `card.updated` and `swimlane.update
 
 The client resolves ids against the board's `members`. That list doesn't say whether an account is deactivated, so add an `is_active` boolean to each member entry (additive). Deactivation sends no member event today, so open boards update on their next load.
 
-**Owner to decide:** this tells every board reader that an account is deactivated. A 2026-12-16 ruling keeps the needs-reassignment reason to board admins for that reason, though a swimlane's `default_team_members` already sends `is_active` to all readers. The alternative is to send `is_active` to admins only; everyone else then sees "Former member" only for people who left the member list.
+**Decided 2027-01-01: every reader gets it.** This tells every board reader that an account is deactivated. A 2026-12-16 ruling keeps the needs-reassignment reason to board admins for that reason, though a swimlane's `default_team_members` already sends `is_active` to all readers. The alternative is to send `is_active` to admins only; everyone else then sees "Former member" only for people who left the member list.
 
 An older client shows the raw value as #1392 asks, which is a number, not a name.
 
@@ -77,6 +83,7 @@ Files carry the **username**, never the id, because ids differ between instances
 - Import resolves names with `_resolve_import_users`, as for assignees.
 - An unmatched name in a card or swimlane value leaves the field unset and is counted in the import's `skipped` report.
 - A matched person who isn't a member of the new board is stored and shows as "Former member" until added.
+- Export writes the username of a named person who has left the board or been deactivated, where the app shows "Former member"; only a deleted account exports as `Former member`. Accepted, so that an import can match them again.
 - CSV export writes the username. CSV import doesn't create `person` fields by type inference ([ADR 0018](0018-csv-custom-field-type-inference.md)).
 - An older release can't read the new type, so the implementer decides whether the export `schema_version` must rise. Every earlier version must stay importable.
 

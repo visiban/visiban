@@ -4,6 +4,7 @@ import { colorForPriority, readableTextOn } from "../../constants/colors";
 import { formatDueDate, formatRelativeTime } from "../../utils/date";
 import { colorChipStyle } from "../../utils/colorContrast";
 import { formatCustomFieldValue, isValidForType, thresholdLevel, thresholdPhrase } from "../../utils/customFieldValue";
+import { usePeople } from "../../contexts/PeopleContext";
 import ThresholdMark from "./ThresholdMark";
 import { PROVIDER_LABELS } from "../../utils/externalRef";
 import { peekDimensions } from "../../utils/dimensionPanel";
@@ -52,6 +53,7 @@ const POPOVER_GAP = 8;
 
 export default function CardPeekPopover({ card, anchorRect, minTop = null, onMouseEnter, onMouseLeave, customFieldDefinitions: allFieldDefinitions = [], userDateFormat = "MM/DD/YYYY", userTimezone = "", laneNotApplicableIds, stalenessDays = 14, signals = [], waitingOn = null, onEdit }: CardPeekPopoverProps) {
   const popoverRef = useRef<HTMLDivElement>(null);
+  const people = usePeople();
   // The Dimensions row counts dimension fields; the field and threshold rows never list them again (#3510).
   const customFieldDefinitions = allFieldDefinitions.filter((d) => !isDimensionField(d));
   // Top-aligned with the card, sliding up only as far as its measured height
@@ -299,7 +301,7 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
           .map((d) => {
             const v = card.custom_field_values.find((cv) => cv.field_definition === d.id);
             if (!v || v.value === "") return null;
-            const raw = isValidForType(d, v.value) ? formatCustomFieldValue(d, v.value, userDateFormat) : v.value;
+            const raw = isValidForType(d, v.value) ? formatCustomFieldValue(d, v.value, userDateFormat, people) : v.value;
             return { id: d.id, text: `${d.name}: ${raw}` };
           })
           .filter((p): p is NonNullable<typeof p> => p !== null);
@@ -318,7 +320,7 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
           .map((d) => {
             const v = card.custom_field_values.find((cv) => cv.field_definition === d.id);
             if (!v || v.value === "") return null;
-            const raw = isValidForType(d, v.value) ? formatCustomFieldValue(d, v.value, userDateFormat) : v.value;
+            const raw = isValidForType(d, v.value) ? formatCustomFieldValue(d, v.value, userDateFormat, people) : v.value;
             // #1122: a crossed threshold is spelled out in words here.
             const phrase = thresholdPhrase(d, thresholdLevel(d, v.value, new Date(), userTimezone));
             const text = phrase ? `${raw} (${phrase})` : raw;

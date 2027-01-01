@@ -197,6 +197,10 @@ def build_entries(movements, gates, activities, viewer):
             # due-date entries and custom_field_changed (#1921, the field
             # name); null on rows written before 1.3.
             data["item_text"] = a.item_text
+        if a.event_type == CardActivity.EventType.CUSTOM_FIELD_CHANGED:
+            # Additive key (#1392): "person" when from/to are user ids, which
+            # the client resolves against the board's members; else null.
+            data["value_type"] = a.value_type
         if a.event_type == CardActivity.EventType.OVERRIDE_USED:
             # Additive key (#2594), present only on override_used entries:
             # who assigned the card on an assignee override, in the slim

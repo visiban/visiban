@@ -263,6 +263,8 @@ import { staleCountsByColumn } from "../../utils/columnStaleCount";
 import ColumnFilterChip from "./ColumnFilterChip";
 import type { ColumnFilterKind, ColumnQuickFilter } from "../../utils/columnQuickFilter";
 import { NeedsReassignmentContext, withoutNeedsReassignment } from "./needsReassignment";
+import { PeopleContext } from "../../contexts/PeopleContext";
+import { buildPeople } from "../../utils/people";
 import { singleKeyShortcutBlocked, useSingleKeyShortcuts } from "../../utils/singleKeyShortcuts";
 
 interface Props {
@@ -766,7 +768,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // A membership frame never carries `is_active` or `has_all_content_access`
   // (#1301), so an admin reader re-reads `/full/` for any subject whose values
   // are not yet in state, even when the frame carries `is_site_admin`. `/full/`
-  // sends `is_active` to board admins and site admins, and sends the
+  // sends `is_active` to every reader (#1392), and sends the
   // all-content flag with it to site admins only, so `is_active` is the one that
   // says whether the row has been read: waiting for the other would make a
   // board admin re-read on every frame.
@@ -911,6 +913,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #3203 — the Needs reassignment cue: fetched only for a board admin, from its own endpoint
   // (never a card payload). null for everyone else, which hides the cue and the filter option.
   const needsReassignment = useBoardNeedsReassignment(board, isAdmin);
+  // #1392: the directory every person custom field value is named from.
+  const people = useMemo(() => buildPeople(board?.members, currentUser?.id ?? null), [board?.members, currentUser?.id]);
   // #3174: View › Show column rules (board lock, then the person's own switch); admins always see the rules.
   const columnRulesAll = useColumnRulesSwitch({ isAdmin, boardLock: board.always_show_column_rules, currentUser, demoMode, onUserUpdated });
   // #3289: the switch is offered only once a column has a rule of its own; the stored choice is kept either way.
@@ -3616,8 +3620,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // mode decides which one is expanded. The focused lane always shows, even when it fails
   // the rules, so it is dropped from the hidden set (and from the "N lanes hidden" count).
   const laneRuleRejectedIds = useMemo(
-    () => laneIdsHiddenByFilter(board.swimlanes, effectiveFilters.laneFilter, laneFields),
-    [board.swimlanes, effectiveFilters.laneFilter, laneFields],
+    () => laneIdsHiddenByFilter(board.swimlanes, effectiveFilters.laneFilter, laneFields, people),
+    [board.swimlanes, effectiveFilters.laneFilter, laneFields, people],
   );
   const focusedLaneFailsRules = focusedSwimlaneId !== null && laneRuleRejectedIds.has(focusedSwimlaneId);
   const laneFilterHiddenIds = useMemo(() => {
@@ -3949,13 +3953,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (!clientFiltersActive && searchMatchIds === null) return null;
     // #1849 — the server search sees title and description only; custom-field value
     // matches are added client-side, from the cards already loaded.
-    const cfCtx = { definitions: board.custom_field_definitions, userDateFormat };
+    const cfCtx = { definitions: board.custom_field_definitions, userDateFormat, people };
     const searchIds = unionSearchIds(searchMatchIds, board.cards, filters.search, cfCtx);
     // Only server search is active — use its result directly as a Set.
     if (!clientFiltersActive && searchIds !== null) return searchIds;
     // filterCards handles the server search intersection via its searchResults param.
-    return new Set(filterCards(board.cards, filters, searchIds ? [...searchIds] : null, todayStr, board.custom_field_definitions, new Set(board.columns.filter((c) => c.is_done).map((c) => c.id)), { columns: board.columns, swimlanes: board.swimlanes, definitions: board.custom_field_definitions }, { stalenessThresholdDays: board.staleness_threshold_days ?? 14, now: Date.now() }, entryUnmetByCard, cfCtx, needsReassignment));
-  }, [effectiveFilters, searchMatchIds, userDateFormat, board.cards, board.columns, board.swimlanes, todayStr, board.custom_field_definitions, board.staleness_threshold_days, entryUnmetByCard, needsReassignment]);
+    return new Set(filterCards(board.cards, filters, searchIds ? [...searchIds] : null, todayStr, board.custom_field_definitions, new Set(board.columns.filter((c) => c.is_done).map((c) => c.id)), { columns: board.columns, swimlanes: board.swimlanes, definitions: board.custom_field_definitions }, { stalenessThresholdDays: board.staleness_threshold_days ?? 14, now: Date.now() }, entryUnmetByCard, cfCtx, needsReassignment, people));
+  }, [effectiveFilters, searchMatchIds, userDateFormat, board.cards, board.columns, board.swimlanes, todayStr, board.custom_field_definitions, board.staleness_threshold_days, entryUnmetByCard, needsReassignment, people]);
 
   const chipFilteredCardIds: Set<number> | null = useMemo(() => {
     if (showChips.length === 0) return panelFilteredCardIds;
@@ -4241,6 +4245,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     shownCardIds: filteredCardIds,
     serverValues: laneSortServerValues,
     serverWholeLane: laneSortWholeLane,
+    people,
     searchParams,
     setSearchParams,
   });
@@ -5965,6 +5970,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // `withTierOne` false drops the board-wide controls: Summary and Analytics on a phone draw none, as before #2763
   // (the tab's content needs the width; the strip alone fits the 320px row).
   const tabShell = (content: React.ReactNode, tabControls?: React.ReactNode, withTierOne = true) => (
+    <PeopleContext.Provider value={people}>
     <div className="relative flex-1 flex flex-col min-h-0">
       <nav ref={toolbarNavRef} aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
         {/* From 600px this row matches the Board view's (padding and height), and on a phone its padding (#3257), so the tabs do not move between views. */}
@@ -5986,6 +5992,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       </div>
       {boardWideOverlays}
     </div>
+    </PeopleContext.Provider>
   );
 
   // Lens view — read-only GitHub/GitLab issue mirror. If the tab disappears
@@ -6185,6 +6192,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 // its chips are absent (#2370 fix A8). On phones View is its own labeled button now (#3126).
                 null
               ) : (
+              <PeopleContext.Provider value={people}>
               <FilterPanel
                 phoneOrder={isPhone}
                 currentUserId={currentUser?.id ?? null}
@@ -6213,6 +6221,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 onSaveFilter={previewing ? undefined : (name) => { endFilterUndoRun(); return saveFilter(name, effectiveFilters); }}
                 userDateFormat={userDateFormat}
               />
+              </PeopleContext.Provider>
               )}
     </>
   );
@@ -6476,6 +6485,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   );
 
   return (
+    <PeopleContext.Provider value={people}>
     <NeedsReassignmentContext.Provider value={needsReassignment}>
     <CardSectionsContext.Provider value={cardSections}>
     <WeightLimitActiveContext.Provider value={weightLimitActive}>
@@ -7784,5 +7794,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     </WeightLimitActiveContext.Provider>
     </CardSectionsContext.Provider>
     </NeedsReassignmentContext.Provider>
+    </PeopleContext.Provider>
   );
 }

@@ -1166,7 +1166,7 @@ class ImportJsonDefaultsTests(ImportBase):
                     "checklist_items": 1,
                     "label_refs": 1,
                     "movements": 1,
-                    "activities": 1, "colors": 0, "assignees": 0, "blocks": 0, "gate_transitions": 0, "relations": 0, "team_members": 0, "board_settings": 0,
+                    "activities": 1, "colors": 0, "assignees": 0, "blocks": 0, "gate_transitions": 0, "relations": 0, "team_members": 0, "board_settings": 0, "person_values": 0,
                 },
                 "notices": [IMPORT_EXPORT_ROLE_RESET_NOTICE],
             },
@@ -1204,7 +1204,7 @@ class ImportJsonDefaultsTests(ImportBase):
                 "checklist_items": 1,
                 "label_refs": 1,
                 "movements": 2,
-                "activities": 1, "colors": 0, "assignees": 0, "blocks": 0, "gate_transitions": 0, "relations": 0, "team_members": 0, "board_settings": 0,
+                "activities": 1, "colors": 0, "assignees": 0, "blocks": 0, "gate_transitions": 0, "relations": 0, "team_members": 0, "board_settings": 0, "person_values": 0,
             },
         )
         self.assertEqual(Card.objects.count(), 0)
@@ -1233,7 +1233,7 @@ class ImportJsonDefaultsTests(ImportBase):
                     "checklist_items": 0,
                     "label_refs": 0,
                     "movements": 0,
-                    "activities": 0, "colors": 0, "assignees": 0, "blocks": 0, "gate_transitions": 0, "relations": 0, "team_members": 0, "board_settings": 0,
+                    "activities": 0, "colors": 0, "assignees": 0, "blocks": 0, "gate_transitions": 0, "relations": 0, "team_members": 0, "board_settings": 0, "person_values": 0,
                 }
                 base.update(expected)
                 self.assertEqual(skipped, base)
@@ -1626,7 +1626,7 @@ class ImportCsvTests(ImportBase):
                 "checklist_items": 0,
                 "label_refs": 3,
                 "movements": 0,
-                "activities": 0, "colors": 0, "assignees": 0, "blocks": 0, "gate_transitions": 0, "relations": 0, "team_members": 0, "board_settings": 0,
+                "activities": 0, "colors": 0, "assignees": 0, "blocks": 0, "gate_transitions": 0, "relations": 0, "team_members": 0, "board_settings": 0, "person_values": 0,
             },
         )
         self.assertEqual(Card.objects.count(), 0)
@@ -2184,6 +2184,7 @@ class ExportJsonShapeTests(ExportBase):
                     "item_text": None,
                     "assigned_by": None,
                     "column_name": None,
+                    "value_type": None,
                 },
                 {
                     "event_type": "title_change",
@@ -2195,6 +2196,7 @@ class ExportJsonShapeTests(ExportBase):
                     "item_text": None,
                     "assigned_by": None,
                     "column_name": None,
+                    "value_type": None,
                 },
             ],
         )
@@ -2213,6 +2215,7 @@ class ExportJsonShapeTests(ExportBase):
                 "assigned_by",
                 # Additive (#2571).
                 "column_name",
+                "value_type",
             ],
         )
 

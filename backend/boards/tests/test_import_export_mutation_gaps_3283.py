@@ -434,6 +434,7 @@ class ExportShapeTests(SimpleTestCase):
                 "custom_values_by_name",
                 "dimension_plans_by_name",
                 "custom_values_changed_at_by_name",
+                "person_names",
             ),
         )
         self.assertEqual(ie.JsonExportDocument.__name__, "JsonExportDocument")
