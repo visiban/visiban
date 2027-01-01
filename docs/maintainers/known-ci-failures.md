@@ -898,7 +898,7 @@ job; see #2406.
 **Root cause:** the test Postgres runs with `autovacuum=off` (see `.pg-ci-test-flags`), so the rows each `TestCase` class rolls back stay on disk as dead tuples and later tests scan them.
 One test took 23 s alone and 106 s after one demo-site seed class, and 210 to 593 s in CI against 26 s recorded.
 
-**Fix:** `backend/conftest.py` vacuums the bloated tables after each `slow` test class.
+**Fix:** `backend/conftest.py` vacuums the bloated tables after each class that ran a `slow` test.
 If the timeout returns, compare the slow tests' times in the job log with `backend/.test_durations` before raising the timeout or adding shards.
 Do not turn autovacuum back on, and do not use `VACUUM ANALYZE`: an ANALYZE that sees a table as empty gives far worse plans.
 

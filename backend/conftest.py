@@ -165,7 +165,7 @@ def pytest_sessionstart(session):
 
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_teardown(item, nextitem):
-    """VACUUM after the last test of a ``slow`` class; see ``vacuum_dead_tables``.
+    """VACUUM after a class that ran ``slow`` tests; see ``vacuum_dead_tables``.
 
     A hook, and after the ``yield``, because by then the class teardown has
     rolled back ``setUpTestData`` and no transaction is open. A class fixture

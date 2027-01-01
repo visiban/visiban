@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest import mock, skipUnless
 
 import conftest
+import pytest
 from django.db import connection, transaction
 from django.test import SimpleTestCase, TransactionTestCase
 
@@ -21,6 +22,10 @@ from boards.tests.suite_isolation import (
 PROBE = "slow_vacuum_probe"
 
 
+def _node():
+    return SimpleNamespace(stash=pytest.Stash())
+
+
 def _item(parent, slow=True):
     # Not Mock(parent=...): Mock takes `parent` for itself.
     markers = {"slow": object()} if slow else {}
@@ -29,17 +34,23 @@ def _item(parent, slow=True):
 
 class SlowClassBoundaryTests(SimpleTestCase):
     def test_the_last_test_of_a_slow_class_is_a_boundary(self):
-        self.assertTrue(is_slow_class_boundary(_item("A"), _item("B", slow=False)))
+        self.assertTrue(is_slow_class_boundary(_item(_node()), _item(_node(), slow=False)))
 
     def test_the_next_test_of_the_same_class_is_not(self):
-        parent = object()
+        parent = _node()
         self.assertFalse(is_slow_class_boundary(_item(parent), _item(parent)))
 
     def test_an_unmarked_class_is_not(self):
-        self.assertFalse(is_slow_class_boundary(_item("A", slow=False), _item("B")))
+        self.assertFalse(is_slow_class_boundary(_item(_node(), slow=False), _item(_node())))
+
+    def test_a_class_that_ends_on_an_unmarked_test_after_a_slow_one_is(self):
+        parent = _node()
+        last = _item(parent, slow=False)
+        self.assertFalse(is_slow_class_boundary(_item(parent), last))
+        self.assertTrue(is_slow_class_boundary(last, _item(_node())))
 
     def test_the_last_test_of_the_session_is_not(self):
-        self.assertFalse(is_slow_class_boundary(_item("A"), None))
+        self.assertFalse(is_slow_class_boundary(_item(_node()), None))
 
 
 class TeardownHookTests(SimpleTestCase):
@@ -62,15 +73,15 @@ class TeardownHookTests(SimpleTestCase):
         return vacuum.call_count
 
     def test_vacuums_at_a_slow_class_boundary(self):
-        self.assertEqual(self._run(_item("A"), _item("B"), "some_other_name"), 1)
+        self.assertEqual(self._run(_item(_node()), _item(_node()), "some_other_name"), 1)
 
     def test_does_nothing_inside_a_class(self):
-        parent = object()
+        parent = _node()
         self.assertEqual(self._run(_item(parent), _item(parent), "some_other_name"), 0)
 
     def test_does_nothing_when_no_test_database_was_set_up(self):
         name = str(connection.settings_dict["NAME"])
-        self.assertEqual(self._run(_item("A"), _item("B"), name), 0)
+        self.assertEqual(self._run(_item(_node()), _item(_node()), name), 0)
 
 
 class VacuumOffPostgresTests(SimpleTestCase):

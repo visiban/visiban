@@ -7,11 +7,14 @@ keep two tests of one class together).
 import random
 import warnings
 
+import pytest
 from asgiref.sync import async_to_sync
 
 # Dead rows below this cost a scan next to nothing, and most tables stay below
 # it. VACUUM of the whole database is slow.
 DEAD_TUPLE_THRESHOLD = 1000
+# Set on a class node once one of its slow tests has run.
+_ran_slow_test = pytest.StashKey[bool]()
 
 
 def reset_process_global_state():
@@ -30,14 +33,17 @@ def reset_process_global_state():
 
 
 def is_slow_class_boundary(item, nextitem):
-    """Whether ``item`` is the last test of a ``slow`` class, with more tests to run.
+    """Whether ``item`` ends a class that ran a ``slow`` test, with more tests to run.
 
-    After the last test of the session there is nobody left to slow down, and
+    Called after every test, and it remembers the slow ones: in a run without
+    ``-m slow``, a class can end on an unmarked test after its slow tests. After the last test of the session there is nobody left to slow down, and
     pytest-django has torn the test database down by then.
     """
-    if nextitem is None or item.get_closest_marker("slow") is None:
+    if item.get_closest_marker("slow") is not None:
+        item.parent.stash[_ran_slow_test] = True
+    if nextitem is None or nextitem.parent is item.parent:
         return False
-    return nextitem.parent is not item.parent
+    return item.parent.stash.get(_ran_slow_test, False)
 
 
 def vacuum_dead_tables(alias="default"):
@@ -58,7 +64,7 @@ def vacuum_dead_tables(alias="default"):
     PostgreSQL refuses VACUUM. A database error is reported as a warning: this
     only saves time, so it must not fail the test it happens to follow.
     """
-    from django.db import DatabaseError, connections
+    from django.db import Error, connections
 
     connection = connections[alias]
     if connection.vendor != "postgresql" or connection.in_atomic_block:
@@ -83,7 +89,7 @@ def vacuum_dead_tables(alias="default"):
             if tables:
                 cursor.execute(f"VACUUM {', '.join(tables)}")
         return [table for _, table in rows]
-    except DatabaseError as exc:
+    except Error as exc:
         warnings.warn(f"VACUUM after a slow test class failed: {exc}", stacklevel=2)
         return []
     finally:
