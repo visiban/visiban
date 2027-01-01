@@ -100,6 +100,13 @@ class QueuedBoardAccessWriteTests(_BoardData, TransactionTestCase):
         ))
         self.assertFalse(BoardInviteLink.objects.exists())
 
+    def test_share_link_turn_off_behind_a_removal(self):
+        self.board.issue_share_token()
+        self.board.save(update_fields=Board.SHARE_LINK_FIELDS)
+        self.after_removal(lambda: _client(self.admin).delete(f"{self.url}share/"))
+        self.board.refresh_from_db()
+        self.assertIsNotNone(self.board.share_token)
+
     def test_invite_send_behind_a_removal(self):
         with mock.patch("visiban.invite_email.invite_email_enabled", return_value=True):
             self.after_removal(lambda: _client(self.admin).post(
@@ -230,6 +237,18 @@ class RequireBoardAdminRereadTests(_BoardData, TestCase):
         self.assertEqual(response.status_code, 403)
         link.refresh_from_db()
         self.assertIsNone(link.revoked_at)
+
+
+class ShareTurnOffRereadTests(_BoardData, TestCase):
+    def test_a_deactivated_account_cannot_turn_the_link_off(self):
+        self.board.issue_share_token()
+        self.board.save(update_fields=Board.SHARE_LINK_FIELDS)
+        client = _client(self.admin)
+        User.objects.filter(pk=self.admin.pk).update(is_active=False)
+        response = client.delete(f"{self.url}share/")
+        self.assertEqual(response.status_code, 403, getattr(response, "data", None))
+        self.board.refresh_from_db()
+        self.assertIsNotNone(self.board.share_token)
 
 
 class DjangoAdminActorTests(_BoardData, TestCase):

@@ -22,13 +22,14 @@ from django.test import TestCase, TransactionTestCase
 from rest_framework.test import APIClient
 
 from accounts.admin_views import actor_standing_refusal
-from accounts.models import InviteLink, SiteSetting, User
+from accounts.models import InviteLink, SiteEmailSetting, SiteSetting, User
 from boards.models import Board, BoardInviteLink, BoardMembership
 from boards.tests.lock_wait import run_queued_behind
 from visiban.admin_actor import admin_actor_may, require_current_admin_actor
 
 USERS = "/api/v1/admin/users/"
 INVITES = "/api/v1/admin/invite-links/"
+SETTINGS = "/api/v1/admin/settings/"
 
 
 def _client(user):
@@ -156,6 +157,9 @@ class ActingAccountRereadTests(_Accounts, TestCase):
             ("post", f"{INVITES}send/", {"email": "ao_x@example.com", "expires_in_days": 7}),
             ("delete", f"{INVITES}{site_link.pk}/", None),
             ("delete", f"/api/v1/admin/board-invite-links/{board_link.pk}/", None),
+            ("patch", SETTINGS, {"registration_mode": "closed"}),
+            ("patch", "/api/v1/admin/email-settings/", {"host": "smtp.example.com"}),
+            ("post", f"{plain}clear-lockout/", {}),
         )
         with mock.patch("visiban.invite_email.invite_email_enabled", return_value=True):
             for method, url, body in routes:
@@ -171,6 +175,17 @@ class ActingAccountRereadTests(_Accounts, TestCase):
         self.assertFalse(User.objects.filter(username="ao_new").exists())
         self.assertEqual(InviteLink.objects.filter(revoked_at__isnull=True).count(), 1)
         self.assertTrue(BoardInviteLink.objects.filter(pk=board_link.pk, revoked_at__isnull=True).exists())
+        self.assertNotEqual(SiteSetting.objects.get(pk=1).registration_mode, "closed")
+        self.assertFalse(SiteEmailSetting.objects.filter(host="smtp.example.com").exists())
+
+    def test_settings_form_save_reads_the_stored_account(self):
+        stale = User.objects.get(pk=self.root.pk)
+        User.objects.filter(pk=self.root.pk).update(is_staff=False)
+        obj = SiteSetting.objects.get(pk=1)
+        obj.registration_mode = "closed"
+        with self.assertRaises(PermissionDenied):
+            admin.site._registry[SiteSetting].save_model(SimpleNamespace(user=stale), obj, None, True)
+        self.assertNotEqual(SiteSetting.objects.get(pk=1).registration_mode, "closed")
 
     def test_superuser_rules_use_the_stored_flag(self):
         other = User.objects.create_superuser(username="ao_su", password="pw", email="ao_su@example.com")

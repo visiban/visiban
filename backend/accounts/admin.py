@@ -1272,6 +1272,8 @@ class SiteSettingAdmin(RowVersionAdminMixin, admin.ModelAdmin):
         """
         with transaction.atomic():
             previous = SiteSetting.objects.select_for_update().filter(pk=obj.pk).first()
+            # The save may have waited for that lock (Rule 35).
+            require_current_admin_actor(request, SiteSetting, "change" if change else "add")
             if change:
                 self.check_row_version(form, previous)
                 self.keep_unchanged_fields(obj, form, previous)

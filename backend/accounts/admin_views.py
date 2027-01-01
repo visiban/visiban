@@ -534,6 +534,9 @@ class AdminEmailSettingsView(APIView):
         # edits, not merely atomic. See that method's comment.
         with transaction.atomic():
             cfg = SiteEmailSetting.objects.select_for_update().get(pk=1)
+            refusal = actor_standing_refusal(request.user)
+            if refusal is not None:
+                return Response(refusal.body, status=refusal.status)
             before = snapshot_email_setting(cfg)
             update_fields = []
 
@@ -1080,6 +1083,9 @@ class AdminSettingsView(APIView):
         # stale value would survive until the TTL expired.
         with transaction.atomic():
             setting = SiteSetting.objects.select_for_update().get(pk=1)
+            refusal = actor_standing_refusal(request.user)
+            if refusal is not None:
+                return Response(refusal.body, status=refusal.status)
             # Snapshotted under the lock so the diff compares against what was
             # actually stored, not against a value another request has since
             # replaced.
@@ -3076,9 +3082,15 @@ class AdminUserClearLockoutView(APIView):
         except User.DoesNotExist:
             return Response({"detail": "User not found."}, status=status.HTTP_404_NOT_FOUND)
 
+        # The acting account as stored now, not as it was at authentication.
+        actor = current_site_admin(request.user)
+        if actor is None:
+            refusal = _not_a_site_admin()
+            return Response(refusal.body, status=refusal.status)
+
         # A superuser account's sign-in protection stays with superusers.
         refusal = superuser_target_refusal(
-            target, request.user, message=SUPERUSER_ONLY_LOCKOUT_MESSAGE
+            target, actor, message=SUPERUSER_ONLY_LOCKOUT_MESSAGE
         )
         if refusal is not None:
             return Response(refusal.body, status=refusal.status)

@@ -681,7 +681,7 @@ granted, because the change it waited for may be the one that took the role away
 |---|---|---|
 | Board member add, role change and removal | `boards/views/boards.py` `BoardViewSet.members`, `remove_member` | `boards/views/_helpers.py` `require_board_admin_reread`. The site-admin target rule uses the account it returns |
 | Board invite create, send and revoke | `boards/views/invites.py` `BoardInviteLinksMixin` | `require_board_admin_reread` |
-| Board share link create and rotate | `BoardViewSet.share` (POST) | `require_board_admin_reread` |
+| Board share link create, rotate and turn off | `BoardViewSet.share` (POST, DELETE) | `require_board_admin_reread` |
 | Board group change | `BoardViewSet.move_group`; `perform_update` when `group` is sent | `require_board_admin_reread`, plus the group checks of Rule 6 |
 | Board create in a group and imports | The placement surfaces of Rule 6 | `groups/views.py` `require_group_admin_reread`, or `BoardSerializer.recheck_group_under_lock` |
 | Group member role change and removal | `groups/views.py` `GroupViewSet.update_member` | `_recheck_member_change`, which calls `require_group_admin_reread` and repeats the site-admin target rule |
@@ -692,6 +692,9 @@ granted, because the change it waited for may be the one that took the role away
 | Group delete | `GroupViewSet.destroy` | Owner and standing above it, judged under the subtree locks (Rule 18) |
 | Admin API account changes | `accounts/admin_views.py` `AdminUserDetailView.patch`, `AdminUserDeactivateView.post`; account create | `current_site_admin` or `actor_standing_refusal` |
 | Site invite create, send and revoke; board invite revoke by a site admin | `AdminInviteLinkListCreateView`, `AdminInviteLinkSendView`, `AdminInviteLinkRevokeView`, `AdminBoardInviteLinkRevokeView` | `actor_standing_refusal` |
+| Site settings and email settings changes | `AdminSettingsView.patch`, `AdminEmailSettingsView.patch` | `actor_standing_refusal` under the settings row lock |
+| Clearing a sign-in lockout | `AdminUserClearLockoutView.post` (takes no lock) | `current_site_admin`; the superuser target rule uses the account it returns |
+| Django admin: site settings save | `accounts/admin.py` `SiteSettingAdmin.save_model` | `require_current_admin_actor` under the settings row lock |
 | Django admin: account add, change and delete; board change; board membership add, change and delete | `accounts/admin.py` `VisibanUserAdmin`; `boards/admin.py` `BoardAdmin`, `BoardMembershipAdmin` | `visiban/admin_actor.py` `require_current_admin_actor`, `admin_actor_may`: active, staff and the model permission |
 | Django admin: permission group save | `accounts/admin.py` `SuperuserOnlyGroupAdmin.save_model` | `require_current_admin_actor`, and the account is still a superuser |
 | Joining by invite | `JoinBoardView`, `JoinGroupView` and the registration grants | The person joining needs no role; the sender is judged under the lock (Rule 2) |

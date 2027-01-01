@@ -1544,14 +1544,13 @@ class BoardViewSet(
             # delete answers 404 instead of a 500 from save(update_fields=...)
             # matching no row.
             lock_board_row_or_404(board, no_key=True)
+            # Re-derive the caller's standing under the board lock (#1865): the
+            # role above was read before it, and a role change or removal that
+            # held the lock first has committed by now. The account is re-read
+            # too: request.user carries the active and all-content flags read at
+            # sign-in.
+            require_board_admin_reread(request.user, board)
             if request.method == "POST":
-                # Re-derive the caller's standing under the board lock (#1865):
-                # the role above was read before it, and a role change or
-                # removal that held the lock first has committed by now. The
-                # link records its enabler, and must not be issued to one who
-                # no longer qualifies. The account is re-read too: request.user
-                # carries the active and all-content flags read at sign-in.
-                require_board_admin_reread(request.user, board)
                 body = request.data
                 # A JSON body that parses to a non-object (e.g. `true` or a bare
                 # number/string/array) previously reached `.get()` unguarded —
