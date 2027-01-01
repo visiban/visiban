@@ -526,6 +526,8 @@ REST_FRAMEWORK = {
         # baseline declared here would be evaluated on nearly no endpoint.
         "accounts.permissions.TokenHasScope",
     ],
+    # JSON only. Views that serve another format add their own renderer class.
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_FILTER_BACKENDS": [
         # DjangoFilterBackend plus the bad-query-param ``detail``/``code`` on
         # its 400 (#1832); see visiban/filters.py.
