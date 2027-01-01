@@ -80,6 +80,8 @@ Limits and exceptions:
 - **Comments:** type `@` to mention a member. Timestamps are relative ("5m ago", "3h ago") when recent, full date and time when older. See [Rich comments and inline images](cards-comments.md#rich-comments-and-inline-images).
 - **Edit a comment** *(1.3+)* with **Edit** beside its delete button (Ctrl or Cmd+Enter saves, Escape cancels). It shows "edited", only newly @mentioned members are notified, and the edit is recorded in the card's [history](card-history.md).
 - **Drafts** *(1.3+):* an unsent comment is kept for the card until you post it, empty the box or sign out. It stays in that browser tab and is never sent to the server.
+- **Unsaved comment edits** *(1.3+):* an edit you haven't saved is kept the same way, also when your session ends or you close the card. The comment then shows **Unsaved edit** with **Resume editing**. Saving, **Cancel**, deleting the comment or signing out drops it. If the comment changed since you began, the editor says so and shows the saved text: **Save** replaces it, **Cancel** keeps it.
+- **If your role drops to viewer** *(1.3+):* an unsent comment or unsaved edit stays on screen, read-only, with **Copy text** and **Discard text**. Nothing is sent.
 
 ## Next action
 

@@ -3124,6 +3124,215 @@ describe('CardDetail', () => {
     })
   })
 
+  describe('unsaved comment text (#3700)', () => {
+    beforeEach(() => { sessionStorage.clear(); rememberCardDetailTab('comments') })
+    const comment = { id: 1, author: fakeUser, body: 'Helo world', created_at: new Date().toISOString(), updated_at: '', imported_from_username: null, edited_at: null }
+    async function open() {
+      const { getCardComments } = await import('../api/cards')
+      vi.mocked(getCardComments).mockResolvedValue([comment] as never)
+      const props = { ...defaultProps(), currentUser: fakeUser }
+      const view = render(<CardDetail {...props} />)
+      await screen.findByText('Helo world')
+      const viewer = () => view.rerender(<CardDetail {...props} board={makeBoard({ current_user_role: 'viewer' })} />)
+      return { props, view, viewer }
+    }
+    const startEdit = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Edit comment' }))
+      fireEvent.change(screen.getByRole('textbox', { name: 'Edit comment' }), { target: { value: 'Hello there' } })
+    }
+
+    it('keeps an edit through a closed card, shows a cue and resumes it; Cancel clears it', async () => {
+      const first = await open()
+      startEdit()
+      first.view.unmount()
+      await open()
+      expect(screen.getByTestId('comment-unsaved-edit')).toHaveTextContent('Unsaved edit')
+      fireEvent.click(screen.getByRole('button', { name: 'Resume editing' }))
+      expect(screen.getByRole('textbox', { name: 'Edit comment' })).toHaveValue('Hello there')
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(screen.queryByTestId('comment-unsaved-edit')).not.toBeInTheDocument()
+      expect(sessionStorage.length).toBe(0)
+    })
+
+    it('clears the kept edit on save', async () => {
+      const { editComment } = await import('../api/cards')
+      vi.mocked(editComment).mockResolvedValue({ ...comment, body: 'Hello there' } as never)
+      await open()
+      startEdit()
+      expect(sessionStorage.length).toBe(1)
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })) })
+      expect(sessionStorage.length).toBe(0)
+      expect(screen.queryByTestId('comment-unsaved-edit')).not.toBeInTheDocument()
+    })
+
+    it('keeps text typed on after Save was pressed, as an edit of what was stored', async () => {
+      const { editComment } = await import('../api/cards')
+      let answer!: (v: unknown) => void
+      vi.mocked(editComment).mockImplementation(() => new Promise((r) => { answer = r }) as never)
+      await open()
+      startEdit()
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      fireEvent.change(screen.getByRole('textbox', { name: 'Edit comment' }), { target: { value: 'Hello there, more' } })
+      await act(async () => { answer({ ...comment, body: 'Hello there' }) })
+      expect(screen.getByTestId('comment-unsaved-edit')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Resume editing' }))
+      expect(screen.getByRole('textbox', { name: 'Edit comment' })).toHaveValue('Hello there, more')
+      expect(screen.queryByText(/changed elsewhere/)).not.toBeInTheDocument()
+    })
+
+    // An edit that uploaded image 9, as the upload would have left it stored.
+    async function openWithUpload(saved = comment) {
+      const api = await import('../api/cards')
+      vi.mocked(api.deleteCardAttachment).mockReset().mockResolvedValue(undefined as never)
+      const key = `visiban:comment-draft:user-${fakeUser.id}:card-${defaultProps().card.id}:edit-1`
+      sessionStorage.setItem(key, JSON.stringify({ draft: 'Hello there ![a](attachment:9)', base: 'Helo world', uploads: [9] }))
+      vi.mocked(api.getCardComments).mockResolvedValue([saved] as never)
+      render(<CardDetail {...defaultProps()} currentUser={fakeUser} />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Resume editing' }))
+      return { api, uploads: () => JSON.parse(sessionStorage.getItem(key)!).uploads as number[] }
+    }
+    async function cancelAndDiscardIfAsked() {
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      const discard = screen.queryByRole('button', { name: 'Discard' })
+      if (discard) await act(async () => { fireEvent.click(discard) })
+      return discard !== null
+    }
+
+    it.each([
+      ['saved, with text typed during the save', true],
+      ['the answer was lost', false],
+    ])('never discards an image the sent comment uses: %s', async (_, answered) => {
+      const { api, uploads } = await openWithUpload()
+      let resolve!: (v: unknown) => void
+      let reject!: (e: unknown) => void
+      vi.mocked(api.editComment).mockImplementation(() => new Promise((res, rej) => { resolve = res; reject = rej }) as never)
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      fireEvent.change(screen.getByRole('textbox', { name: 'Edit comment' }), { target: { value: 'Hello there ![a](attachment:9), more' } })
+      await act(async () => {
+        if (answered) resolve({ ...comment, body: 'Hello there ![a](attachment:9)' })
+        else reject(new Error('Network Error'))
+      })
+      if (answered) fireEvent.click(screen.getByRole('button', { name: 'Resume editing' }))
+      expect(uploads()).toEqual([])
+      expect(await cancelAndDiscardIfAsked()).toBe(false)
+      expect(api.deleteCardAttachment).not.toHaveBeenCalled()
+    })
+
+    it('never discards an image the saved comment already uses when a kept edit is restored', async () => {
+      const { api } = await openWithUpload({ ...comment, body: 'Saved ![a](attachment:9)' })
+      expect(await cancelAndDiscardIfAsked()).toBe(false)
+      expect(api.deleteCardAttachment).not.toHaveBeenCalled()
+    })
+
+    it('a refused save stored nothing: Cancel still asks and deletes the upload', async () => {
+      const { api, uploads } = await openWithUpload()
+      vi.mocked(api.editComment).mockRejectedValue({ response: { status: 400, data: {} } })
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save' })) })
+      expect(uploads()).toEqual([9])
+      expect(await cancelAndDiscardIfAsked()).toBe(true)
+      expect(api.deleteCardAttachment).toHaveBeenCalledTimes(1)
+    })
+
+    it('clears the kept edit when the comment is deleted', async () => {
+      const { deleteComment } = await import('../api/cards')
+      vi.mocked(deleteComment).mockResolvedValue(undefined as never)
+      await open()
+      startEdit()
+      fireEvent.click(screen.getByRole('button', { name: 'Delete comment' }))
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirm' })) })
+      expect(sessionStorage.length).toBe(0)
+    })
+
+    it('a live role drop shows the open edit and the unsent comment read-only, with nothing that posts', async () => {
+      const { viewer } = await open()
+      startEdit()
+      fireEvent.change(screen.getByRole('textbox', { name: 'Add a comment' }), { target: { value: 'Unsent words' } })
+      viewer()
+      expect(screen.getByRole('group', { name: 'Unsaved comment edit' })).toHaveTextContent('Hello there')
+      expect(screen.getByRole('group', { name: 'Unsent comment' })).toHaveTextContent('Unsent words')
+      expect(screen.queryByRole('textbox', { name: /Edit comment|Add a comment/ })).not.toBeInTheDocument()
+      for (const name of ['Save', 'Comment', 'Post', 'Edit comment', 'Resume editing']) {
+        expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+      }
+    })
+
+    it('a card reopened as a viewer shows both, and Discard text clears them', async () => {
+      const first = await open()
+      startEdit()
+      fireEvent.change(screen.getByRole('textbox', { name: 'Add a comment' }), { target: { value: 'Unsent words' } })
+      first.view.unmount()
+      rememberCardDetailTab('details')
+      const { getCardComments } = await import('../api/cards')
+      vi.mocked(getCardComments).mockResolvedValue([comment] as never)
+      render(<CardDetail {...defaultProps()} currentUser={fakeUser} board={makeBoard({ current_user_role: 'viewer' })} />)
+      // The Card tab has the unsent comment; Comments and history has both.
+      expect(screen.getByRole('group', { name: 'Unsent comment' })).toHaveTextContent('Unsent words')
+      fireEvent.click(screen.getByRole('tab', { name: /Comments and history/ }))
+      await screen.findByText('Helo world')
+      expect(screen.getByRole('group', { name: 'Unsaved comment edit' })).toHaveTextContent('Hello there')
+      for (const kind of ['kept-comment-edit', 'kept-comment-comment']) {
+        const block = screen.getByTestId(kind)
+        fireEvent.click(within(block).getByRole('button', { name: 'Discard text' }))
+        fireEvent.click(within(block).getByRole('button', { name: 'Discard' }))
+        expect(screen.queryByTestId(kind)).not.toBeInTheDocument()
+      }
+      expect(sessionStorage.length).toBe(0)
+    })
+
+    it('puts the unsent comment between the thread and History, and pins it on the Card tab', async () => {
+      const { viewer } = await open()
+      fireEvent.change(screen.getByRole('textbox', { name: 'Add a comment' }), { target: { value: 'Unsent words' } })
+      viewer()
+      const kept = screen.getByTestId('kept-comment-comment')
+      const after = Node.DOCUMENT_POSITION_FOLLOWING
+      expect(screen.getByTestId('comment-thread').compareDocumentPosition(kept) & after).toBeTruthy()
+      expect(screen.getByTestId('comment-thread')).not.toContainElement(kept)
+      expect(kept.compareDocumentPosition(screen.getByRole('heading', { name: 'History' })) & after).toBeTruthy()
+      fireEvent.click(screen.getByRole('tab', { name: /^Card/ }))
+      expect(screen.getByRole('tabpanel')).not.toContainElement(screen.getByTestId('kept-comment-comment'))
+    })
+
+    it('Keep it and Escape return to Discard text, Escape leaves the card open, and Discard never drops focus to body', async () => {
+      const { viewer, props } = await open()
+      startEdit()
+      fireEvent.change(screen.getByRole('textbox', { name: 'Add a comment' }), { target: { value: 'Unsent words' } })
+      viewer()
+      const user = userEvent.setup()
+      const targets = {
+        'kept-comment-edit': () => document.querySelector('[data-comment-id="1"]'),
+        'kept-comment-comment': () => screen.getByRole('tab', { name: /Comments and history/ }),
+      }
+      for (const [kind, target] of Object.entries(targets)) {
+        const block = screen.getByTestId(kind)
+        const discard = () => within(block).getByRole('button', { name: 'Discard text' })
+        expect(discard()).toHaveClass('focus:ring-danger-emphasis')
+        expect(discard()).not.toHaveClass('focus:ring-primary-emphasis')
+        await user.click(discard())
+        await user.click(within(block).getByRole('button', { name: 'Keep it' }))
+        expect(discard()).toHaveFocus()
+        await user.click(discard())
+        await user.keyboard('{Escape}')
+        expect(discard()).toHaveFocus()
+        expect(props.onClose).not.toHaveBeenCalled()
+        await user.click(discard())
+        await user.click(within(block).getByRole('button', { name: 'Discard' }))
+        expect(screen.queryByTestId(kind)).not.toBeInTheDocument()
+        expect(target()).toHaveFocus()
+      }
+    })
+
+    it('never shows another account the kept text', async () => {
+      const first = await open()
+      startEdit()
+      first.view.unmount()
+      const other = { ...fakeUser, id: fakeUser.id + 1 }
+      render(<CardDetail {...defaultProps()} currentUser={other} />)
+      await screen.findByText('Helo world')
+      expect(screen.queryByTestId('comment-unsaved-edit')).not.toBeInTheDocument()
+      expect(screen.queryByText('Hello there')).not.toBeInTheDocument()
+    })
+  })
+
   describe('edit your own comment (#3136)', () => {
     beforeEach(() => rememberCardDetailTab('comments'))
     const otherUser = { ...fakeUser, id: fakeUser.id + 1000, username: 'someone_else_3136' }
@@ -4467,7 +4676,7 @@ describe('CardDetail', () => {
       it('Hard entry refusal: no override, the Hard hint, Fill in still offered (#2571)', async () => {
         await setup({ moveResult: { ok: false, error: axiosFailure(409, entryBody('hard')) }, boardExtra: { custom_field_definitions: [amountDef] } })
         expect(screen.queryByRole('button', { name: overrideName })).not.toBeInTheDocument()
-        expect(screen.getByText("No one can override this column's requirements. Only a board admin can change them.")).toBeInTheDocument()
+        expect(screen.getByText("No one can override this column's requirements. Change them in Column settings.")).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Fill in' })).toBeInTheDocument()
       })
 
@@ -4476,7 +4685,7 @@ describe('CardDetail', () => {
         expect(screen.getByText('Move a card out of "In Progress" first, or ask a board admin to move it anyway.')).toBeInTheDocument()
         unmount()
         await setup({ moveResult: { ok: false, error: axiosFailure(409, hardBody) } })
-        expect(screen.getByText('To unblock, move a card out of "In Progress", or ask an admin to raise the WIP limit.')).toBeInTheDocument()
+        expect(screen.getByText('To unblock, move a card out of "In Progress", or raise the limit in Column settings.')).toBeInTheDocument()
       })
 
       it('self-assigned: a hint instead of an override (#1923)', async () => {
@@ -6748,6 +6957,26 @@ describe('CardDetail — paste and drop onto the open card (#2895)', () => {
     await waitFor(() => expect(deleteCardAttachment).toHaveBeenCalledTimes(2))
     expect(deleteCardAttachment.mock.calls.map((c) => c[2]).sort()).toEqual([21, 22])
     expect(props.onClose).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['a lost answer may have posted it: closing deletes nothing', new Error('Network Error'), false],
+    ['a refusal posted nothing: closing still asks', { response: { status: 400, data: {} } }, true],
+  ])('a new comment whose post failed, %s (#3700)', async (_, failure, asks) => {
+    const { props, deleteCardAttachment } = await composerWithTwoImages()
+    const { addCardComment } = await import('../api/cards')
+    vi.mocked(addCardComment).mockRejectedValueOnce(failure)
+    const composer = screen.getByTestId('comment-composer-pinned')
+    await act(async () => { fireEvent.keyDown(within(composer).getByTestId('mention-textarea'), { key: 'Enter', ctrlKey: true }) })
+    await act(async () => {
+      const post = within(composer).queryByRole('button', { name: /^(Post|Comment)$/ })
+      if (post && !vi.mocked(addCardComment).mock.calls.length) fireEvent.click(post)
+    })
+    await screen.findAllByText('Could not post comment.')
+    fireEvent.click(screen.getByTitle('Close'))
+    expect(screen.queryByText('Discard the draft and its 2 images?') !== null).toBe(asks)
+    expect(vi.mocked(props.onClose).mock.calls.length).toBe(asks ? 0 : 1)
+    expect(deleteCardAttachment).not.toHaveBeenCalled()
   })
 
   it('a card swap holds on a composer draft that uploaded images: proceed runs only after Discard (#3297)', async () => {

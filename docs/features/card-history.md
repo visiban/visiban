@@ -6,7 +6,7 @@ Open a card's **Comments and history** tab to see every movement and field chang
 
 ## Viewing history
 
-Each entry shows what changed (from → to), who, and when. Entries keep the column and swimlane names from the time; a deleted column shows in italic red with a **Deleted —** prefix.
+Each entry shows what changed (from → to), who, and when. A card's creation reads "Created in" with the column, archiving and restoring read "Archived" and "Restored", and a swimlane change within one column reads "Moved to" with the swimlane. Entries keep the column and swimlane names from the time, including after a column or swimlane is deleted.
 
 Some entries say more:
 

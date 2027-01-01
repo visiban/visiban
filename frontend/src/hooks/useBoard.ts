@@ -8,6 +8,7 @@ import { moveCard as apiMoveCard, getArchivedCards } from "../api/cards";
 import { failureReason } from "../utils/moveFailure";
 import { useToast } from "../contexts/useToast";
 import { alsoSentences } from "../components/Board/moveBlockedMessages";
+import { takeMoveOrigin } from "../utils/refusalOrigin";
 import { endsWeightLimitsSwitch, placementVerdict, pruneLaneLimitColumn, trippedLimitSentence } from "../utils/placementLimits";
 import { dropUnknownLabels } from "../utils/cardLabels";
 import { appendPosition } from "../utils/cardsByCell";
@@ -1070,6 +1071,8 @@ export function useBoard() {
     gatesPassed?: number,
     gateReason?: string,
   ): Promise<MoveOutcome> => {
+    // Read before the first await (#3701): a Move form's refusal is reported by the form, not announced again.
+    const mark = takeMoveOrigin();
     if (!boardRef.current) return { ok: false, error: new Error("board not loaded") };
 
     // Optimistic update — capture the card's pre-move copy for rollback via
@@ -1156,7 +1159,7 @@ export function useBoard() {
       const axiosErr = err as { response?: { status?: number; data?: unknown } };
       if (axiosErr?.response?.status === 403) {
         const data = axiosErr.response.data as { code?: string; detail?: string };
-        surfaced = true; setMoveError({ code: "permission_denied", detail: data?.detail ?? "You do not have permission to move this card." });
+        surfaced = true; setMoveError(mark({ code: "permission_denied", detail: data?.detail ?? "You do not have permission to move this card." }));
       } else if (axiosErr?.response?.status === 404) {
         // The card or board is gone, or access to the board was lost: a
         // caller with no access gets 404, not 403. Reload so the board either
@@ -1170,19 +1173,19 @@ export function useBoard() {
         // vanishes.
         const data = axiosErr.response.data as { code?: string; detail?: string };
         if (data?.code === "maintenance_mode") {
-          surfaced = true; setMoveError({ code: "maintenance_mode", detail: data.detail ?? "Maintenance mode is active." });
+          surfaced = true; setMoveError(mark({ code: "maintenance_mode", detail: data.detail ?? "Maintenance mode is active." }));
         }
       } else if (axiosErr?.response?.status === 409) {
         const data = axiosErr.response.data as MoveBlockedError;
         if (data?.code === "version_conflict") {
           // Another user modified this card — reload the board to get fresh state.
-          surfaced = true; setMoveError(data);
+          surfaced = true; setMoveError(mark(data));
           load();
         } else if (data?.code === "entry_requirements_unmet") {
           // #1923: the server names every other limit this move trips in `also`
           // (as bodies), and one force plus a reason covers them all.
           surfaced = true;
-          setMoveError({ ...data, also: alsoSentences(data.also) });
+          setMoveError(mark({ ...data, also: alsoSentences(data.also) }));
           // Hard too (#2571): "Fill in and move" replays it without force; no
           // surface offers force on a Hard refusal, and the server refuses it.
           setPendingMove({ cardId, columnId, swimlaneId, position, gatesPassed, append });
@@ -1195,7 +1198,7 @@ export function useBoard() {
             .filter((line) => !predicted.includes(line));
           const also = [...predicted, ...fromServer];
           // Server `also` is absent here unless an entry requirement tripped, so `fromServer` is then non-empty.
-          surfaced = true; setMoveError(also.length > 0 ? { ...data, also } as MoveBlockedError : data);
+          surfaced = true; setMoveError(mark(also.length > 0 ? { ...data, also } as MoveBlockedError : data));
           // Hard-blocked moves have no retry path — never set pendingMove.
           if (SOFT_LIMIT_CODES.has(data.code)) setPendingMove({ cardId, columnId, swimlaneId, position, gatesPassed, append });
         }
@@ -1203,7 +1206,7 @@ export function useBoard() {
       // Every failure gets a visible message; the branches above only cover the
       // limit/permission/maintenance/conflict codes (#1761).
       if (!surfaced) {
-        setMoveError(genericMoveFailure(err));
+        setMoveError(mark(genericMoveFailure(err)));
       }
       // Surface the failure to the caller (#1761). Drag-and-drop ignores it;
       // CardDetail uses it to roll back its local copy and name the cause.
@@ -1224,6 +1227,7 @@ export function useBoard() {
   // "Fill in and move" saved the values: a refusal that is no longer an entry
   // refusal (only a WIP limit still trips) replaces the toast with its own.
   const runForcedMove = useCallback(async (move: PendingMove, reason?: string, keepRefusal = false, force = true): Promise<MoveOutcome> => {
+    const mark = takeMoveOrigin();
     if (!boardRef.current) return { ok: false, error: new Error("board not loaded") };
     const { cardId, columnId, swimlaneId, gatesPassed } = move;
     // Never lower than the refused position: a caller's "last" sentinel (9999) stays as sent.
@@ -1277,7 +1281,7 @@ export function useBoard() {
       if (keepRefusal && !force) {
         const data = (err as { response?: { status?: number; data?: MoveBlockedError } })?.response?.data;
         if (data?.code && data.code !== "entry_requirements_unmet" && KNOWN_MOVE_ERROR_CODES.has(data.code)) {
-          setMoveError("also" in data && data.also ? { ...data, also: alsoSentences(data.also) } as MoveBlockedError : data);
+          setMoveError(mark("also" in data && data.also ? { ...data, also: alsoSentences(data.also) } as MoveBlockedError : data));
           setPendingMove(SOFT_LIMIT_CODES.has(data.code) ? move : null);
           return { ok: false, error: err, surfaced: true };
         }
@@ -1294,12 +1298,12 @@ export function useBoard() {
       if (axiosErr?.response?.data) {
         const data = axiosErr.response.data as MoveBlockedError;
         if (data?.code && KNOWN_MOVE_ERROR_CODES.has(data.code)) {
-          setMoveError("also" in data && data.also ? { ...data, also: alsoSentences(data.also) } as MoveBlockedError : data);
+          setMoveError(mark("also" in data && data.also ? { ...data, also: alsoSentences(data.also) } as MoveBlockedError : data));
           return { ok: false, error: err };
         }
       }
       // No structured body (network error, bare 5xx): still say so (#1761).
-      setMoveError(genericMoveFailure(err));
+      setMoveError(mark(genericMoveFailure(err)));
       return { ok: false, error: err };
     }
   }, [boardId, clearMoveError, announceEntryWarning]);

@@ -24,7 +24,7 @@ Three relation directions link two cards on the same board.
 
 ## The blocked indicator
 
-A card with at least one unfinished blocker shows a red ⊖ glyph at the start of its metadata row. With more than one blocker, the count appears next to it. Hovering shows the exact count ("Blocked by 2 cards").
+A card with at least one blocker shows a red ⊖ glyph at the start of its metadata row. A blocker in a done column still counts. With more than one blocker, the count appears next to it. Hovering shows the exact count ("Blocked by 2 cards").
 
 - **Where it appears:** at **every card density** and in both Compact and Expanded layouts, because seeing blocked work while scanning a column is the point.
 - **What counts:** only **Blocked by** relations. A card that blocks others is not itself blocked, and **Relates to** never contributes.
@@ -107,7 +107,7 @@ Any member can remove any relation, including one someone else created. A member
 - **A card cannot be linked to itself.**
 - **Two cards cannot block each other.** Longer chains (A blocks B blocks C blocks A) are permitted; [Relations view](#relations-view) marks them as a loop.
 - **Only the JSON export carries relations** *(1.3+)*. A board exported as JSON and re-imported keeps its relations ([format](../api/board-export-json.md#get-apiv1boardsidexportformatjson)). The CSV export has none, so a board re-imported from CSV loses them.
-- **Blockers are not cleared automatically.** Moving a blocking card to a done column does not remove the relation or the indicator. Archive the card, or remove the relation, when the dependency is resolved.
+- **Blockers are not cleared automatically.** A blocker that is finished still blocks: moving it to a done column does not remove the relation or the indicator. Archive the card, or remove the relation, when the dependency is resolved.
 
 ---
 

@@ -122,8 +122,9 @@ interface Props {
   childrenAction?: { inProgress: number | null; onOpen: () => void };
   /** True when this swimlane is currently the active focus target. */
   isFocused: boolean;
-  onHoverEnter?: () => void;
-  onHoverLeave?: () => void;
+  /** The pointer is on this lane; pass stable callbacks, the leave one also runs when the row unmounts. */
+  onHoverEnter?: (swimlaneId: number) => void;
+  onHoverLeave?: (swimlaneId: number) => void;
   /** The board's shared `grid-template-columns` (#2300, `boardGrid.ts`). Omitted
    *  (tests, isolated renders): built from `columns` with every track a normal column. */
   gridTemplate?: string;
@@ -396,6 +397,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
   const pillVisible = lanePillVisible(swimlane, healthAutoEnabled);
   const showHealthPill = pillVisible || healthOpen === "pill";
   const showHealthIcon = !collapsed && isAdmin && (!pillVisible || healthOpen === "icon");
+  // A row that leaves the board under a still pointer gets no mouseleave (#3658).
+  useEffect(() => () => onHoverLeave?.(swimlane.id), [onHoverLeave, swimlane.id]);
   const confirmHealth = useCallback(async (status: HealthStatus, note: string | null) => {
     onSwimlaneUpdated(await setSwimlaneHealthStatus(boardId, swimlane.id, { status, note }));
   }, [boardId, swimlane.id, onSwimlaneUpdated]);
@@ -526,8 +529,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
         data-lane-row={swimlane.id}
         // #3630 — a control here that the phone board has no match for hands its focus to the lane.
         data-focus-group={`lane-${swimlane.id}`}
-        onMouseEnter={onHoverEnter}
-        onMouseLeave={onHoverLeave}
+        onMouseEnter={() => onHoverEnter?.(swimlane.id)}
+        onMouseLeave={() => onHoverLeave?.(swimlane.id)}
       >
         {/* Swimlane band (#2271): a full-width header tinted with the lane color,
             aligned to the grid (the 16px margins are the first and last gutters).
@@ -987,7 +990,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
             // status. A filter shows only the matching cards, and a match pulses.
             const shown = filteredCardIds ? cellCards.filter((c) => filteredCardIds.has(c.id)) : cellCards;
             const hasMatch = !!filteredCardIds && shown.length > 0;
-            const tally = (st: CardBoardStatus) => shown.filter((c) => statusOf(c) === st).length;
+            // The spoken counts are the band's (every stale card, #3708); each square shows one status.
+            const tally = laneStatusCounts(shown, columns);
             // A split stage shows one count and square row per sub-column, with
             // the dashed divider between them (spec § Lanes, Collapsed).
             const subs = showSubColumns ? stageSubColumns(col) : [];
@@ -996,8 +1000,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
             const summary = shown.length === 0
               ? `${col.name}: no cards`
               : subs.length > 0
-                ? `${col.name}: ${groups.map((g, i) => `${subs[i].name} ${cardsWord(g.length)}`).join(", ")}, ${tally("overdue")} overdue, ${tally("stale")} stale`
-                : `${col.name}: ${cardsWord(shown.length)}, ${tally("overdue")} overdue, ${tally("stale")} stale`;
+                ? `${col.name}: ${groups.map((g, i) => `${subs[i].name} ${cardsWord(g.length)}`).join(", ")}, ${tally.overdue} overdue, ${tally.stale} stale`
+                : `${col.name}: ${cardsWord(shown.length)}, ${tally.overdue} overdue, ${tally.stale} stale`;
             return (
               <div key={col.id} className="contents">
                 {sep}

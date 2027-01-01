@@ -23,6 +23,7 @@ import { canOverride, overrideEligibility, overrideHint, overrideLabel } from ".
 import GateReasonField from "./GateReasonField";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
 import type { EntryFillTarget } from "../Board/entryResolve";
+import { sendFromMoveForm } from "../../utils/refusalOrigin";
 import { entryNeedsLine, entryNextStep, entryRefusal, isHardLimit, limitBlockedMessage, limitCounts, limitNextStep, limitRefusal, type LimitRefusal } from "../Board/moveBlockedMessages";
 import type { MoveOutcome } from "../../hooks/useBoard";
 import {
@@ -554,6 +555,10 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   const placeRef = useRef("");
   const outdatedRefusal = (sent: string, err: unknown) =>
     sent !== placeRef.current && (limitRefusal(err) !== null || entryRefusal(err) !== null);
+  // Whether the form, as it is when a refusal arrives, will show it (#3701): never one it is about to drop.
+  // The board passes the 409 body; `outdatedRefusal` reads it off a response.
+  const formReports = (form: HTMLDivElement | null, sent: string) => (body: unknown) =>
+    !!form?.isConnected && !outdatedRefusal(sent, { response: { status: 409, data: body } });
   useLayoutEffect(() => {
     placeRef.current = `${targetColumn}:${targetGates}:${targetSwimlane}`;
     refocusAfterClear.current = moveError !== null && !!moveFormRef.current?.contains(document.activeElement);
@@ -573,10 +578,11 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     inFlightRef.current = true;
     setMoving(true);
     const sent = placeRef.current;
+    const form = moveFormRef.current;
     try {
-      const result = reason === undefined
-        ? await onForceMoveCard(card.id, targetColumn, targetSwimlane, 9999, ...gateArg)
-        : await onForceMoveCard(card.id, targetColumn, targetSwimlane, 9999, gateArg[0], reason);
+      const result = await sendFromMoveForm(formReports(form, sent), () => reason === undefined
+        ? onForceMoveCard(card.id, targetColumn, targetSwimlane, 9999, ...gateArg)
+        : onForceMoveCard(card.id, targetColumn, targetSwimlane, 9999, gateArg[0], reason));
       if (result.ok === false) {
         if (outdatedRefusal(sent, result.error)) return;
         const refusal = limitRefusal(result.error);
@@ -617,11 +623,12 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     setMoveError(null);
     setMoveRefusalFrom(null);
     const sent = placeRef.current;
+    const form = moveFormRef.current;
     try {
       // 9999 appends to the end of the target cell, as the card sheet's Move does.
-      const result = sentGateReason
-        ? await onMoveCard(card.id, targetColumn, targetSwimlane, 9999, targetGates, sentGateReason)
-        : await onMoveCard(card.id, targetColumn, targetSwimlane, 9999, ...gateArg);
+      const result = await sendFromMoveForm(formReports(form, sent), () => sentGateReason
+        ? onMoveCard(card.id, targetColumn, targetSwimlane, 9999, targetGates, sentGateReason)
+        : onMoveCard(card.id, targetColumn, targetSwimlane, 9999, ...gateArg));
       if (result && result.ok === false) {
         if (outdatedRefusal(sent, result.error)) return;
         setMoveError(moveFailureMessage(result.error));
@@ -922,8 +929,8 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
       })()}
       <div className="border-t border-line px-4 py-3">
         {moveOpen && (
-          // data-move-popover (#2571): this form reports a refusal inline, so MoveBlockedToast neither
-          // announces it again nor opens its phone summary sheet over it.
+          // data-move-popover marks an open Move form for Escape and shortcut scoping. That it reports its own move's
+          // refusal is carried with the move (`sendFromMoveForm`, #3701), not read from this attribute.
           <div ref={moveFormRef} className="mb-3 space-y-2" data-testid="card-summary-move-form" data-move-popover="" data-focus-group={`card-summary-move-${card.id}`}>
             <div className="text-sm font-medium text-fg-secondary">
               Column

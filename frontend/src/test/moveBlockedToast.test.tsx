@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { sendFromMoveForm, takeMoveOrigin } from '../utils/refusalOrigin'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { ToastProvider } from '../contexts/ToastContext'
 import userEvent from '@testing-library/user-event'
@@ -161,19 +162,15 @@ describe('MoveBlockedToast', () => {
     }
   })
 
-  it('is only a visible mirror while the card sheet Move popover is open (it reports inline)', () => {
+  it('is only a visible mirror of a Move form\'s own refusal (it reports inline)', () => {
     vi.useFakeTimers()
     try {
-      const sheet = document.createElement('div')
-      sheet.setAttribute('data-move-popover', '')
-      document.body.appendChild(sheet)
       renderToast(
-        <MoveBlockedToast error={wipError} eligibility={NO_OVERRIDE} onForce={vi.fn()} onDismiss={vi.fn()} />
+        <MoveBlockedToast error={sendFromMoveForm(() => true, takeMoveOrigin)({ ...wipError })} eligibility={NO_OVERRIDE} onForce={vi.fn()} onDismiss={vi.fn()} />
       )
       act(() => { vi.advanceTimersByTime(0) })
       expect(screen.getByTestId('move-blocked-toast')).toBeInTheDocument()
       expect(screen.getByTestId('toast-announcer-assertive')).toHaveTextContent('')
-      sheet.remove()
     } finally {
       vi.useRealTimers()
     }
@@ -597,7 +594,7 @@ describe('MoveBlockedToast — swimlane limits (#1150)', () => {
     expect(document.querySelector('[data-status-icon="blocked"]')).not.toBeNull()
     expect(toast().getByText(/Swimlane at capacity — no exceptions/)).toBeInTheDocument()
     expect(toast().queryByRole('button', { name: /Move anyway/ })).not.toBeInTheDocument()
-    expect(toast().getByText('To unblock, move a card out of "Identity", or ask an admin to raise the WIP limit.')).toBeInTheDocument()
+    expect(toast().getByText('To unblock, move a card out of "Identity", or raise the limit in Edit swimlane.')).toBeInTheDocument()
   })
 
   it('words the row weight block', () => {

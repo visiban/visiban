@@ -177,13 +177,13 @@ Choose how people join **before** you share the URL. Go to **Site admin → Gene
 | Mode | Who can create an account |
 |---|---|
 | **Open** | Anyone who reaches the login page can self-register. No admin action needed. |
-| **Invite-only** | New users must follow a valid invite link from a site admin |
+| **Invite-only** | New users must follow a valid invite link or emailed invite from a site admin |
 | **Closed** | Self-registration is off |
 
 **Yes, but:**
 
-- **Invite-only:** that's a site invite link or *(1.2+)* a group invite that a site admin emailed from a group's invite panel. Registration attempts without one are rejected.
-- **Closed:** site admins create accounts by hand under **Site admin → Users → Add user**.
+- **Invite-only:** that's a site invite link, or *(1.2+)* a group or board invite that a site admin emailed (from a group's invite panel, or a board's **Board Settings → Members → Invite by email**). Registration attempts without one are rejected. See [Restricting registration](../administration/site-admins.md#restricting-registration) for when an emailed invite stops working.
+- **Closed:** no invite creates an account. Site admins create accounts by hand under **Site admin → Users → Add user**.
 
 The change applies immediately, with no restart. Existing sessions and OAuth-linked accounts are never affected.
 
@@ -220,7 +220,7 @@ To create a link:
 Use **Site admin → Users → Add user**. Set a temporary password and turn on **Force password reset** so the user picks their own password on first login.
 
 !!! warning "Copy the temporary password before you close the dialog"
-    The Create User dialog doesn't show it again. Send it to the new user over a secure channel.
+    The Create User dialog doesn't show it again. Send it to the new user over a secure channel. If it gets lost, see [lost temporary passwords](../administration/admin-panel.md#lost-temporary-password).
 
 <a id="loading-sample-data"></a>
 

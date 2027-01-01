@@ -184,6 +184,12 @@ describe('PhoneBoard (#2277)', () => {
     expect(screen.getByText('1 overdue')).toBeInTheDocument()
   })
 
+  it('counts a card that is overdue and stale in both lane counts (#3708)', () => {
+    setup({ cards: [card(1, 1, 1, { due_date: '2020-01-01', is_stale: true }), card(2, 2, 1, { is_stale: true })] })
+    expect(screen.getByText('1 overdue')).toBeInTheDocument()
+    expect(screen.getByText('2 stale')).toBeInTheDocument()
+  })
+
   it('says so without columns', () => {
     setup({ columns: [] })
     expect(screen.getByText('No visible columns')).toBeInTheDocument()

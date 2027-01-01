@@ -129,10 +129,18 @@ function limitContainer(error: LimitRefusal): string {
   return error.code.startsWith("swimlane_") ? (error as { swimlane_name: string }).swimlane_name : (error as { column_name: string }).column_name;
 }
 
+/**
+ * Whether the reader is a board admin, who must not be told to ask one (#3697). A surface with a force action
+ * passes `eligibility`, which says so itself; one without passes `isAdmin`. Unknown reads as a member.
+ */
+function readerIsAdmin(eligibility: OverrideEligibility | undefined, isAdmin: boolean): boolean {
+  return eligibility ? eligibility.kind === "admin" : isAdmin;
+}
+
 /** The next step for a class limit (#1103): only a card of that class makes room, so the class is named. */
 function classNextStep(error: ClassLimitRefusal, eligibility: OverrideEligibility | undefined, isAdmin: boolean): string | null {
   const move = `ove a card with class "${error.class_name}" out of "${error.column_name}"`;
-  if (isHardLimit(error.code)) return `To unblock, m${move}, or ${isAdmin && !eligibility ? "raise the limit in Column settings" : "ask an admin to raise the class limit"}.`;
+  if (isHardLimit(error.code)) return `To unblock, m${move}, or ${readerIsAdmin(eligibility, isAdmin) ? "raise the limit in Column settings" : "ask an admin to raise the class limit"}.`;
   if (!eligibility) return `M${move} first, or ${isAdmin ? "raise the limit in Column settings" : "ask a board admin to raise the limit"}.`;
   return eligibility.kind === "none" ? `M${move} first, or ask a board admin to move it anyway.` : null;
 }
@@ -140,12 +148,17 @@ function classNextStep(error: ClassLimitRefusal, eligibility: OverrideEligibilit
 export const NEXT_STEP_HARD = (name: string) => `To unblock, move a card out of "${name}", or ask an admin to raise the WIP limit.`;
 export const NEXT_STEP_SOFT_NO_OVERRIDE = (name: string) => `Move a card out of "${name}" first, or ask a board admin to move it anyway.`;
 export const NEXT_STEP_SOFT_INLINE = (name: string) => `Move a card out of "${name}" first, or ask a board admin to raise the limit.`;
-/** Inline add/restore have no force action, so a board admin is pointed at the limit's settings: Column settings, or Edit swimlane for a swimlane limit. */
+/**
+ * Where there is no force action (inline add/restore, or any surface in Hard mode) a board admin is pointed at the
+ * limit's settings: Column settings, or Edit swimlane for a swimlane limit.
+ */
 export const NEXT_STEP_SOFT_INLINE_ADMIN = (name: string, swimlane = false) => `Move a card out of "${name}" first, or raise the limit in ${swimlane ? "Edit swimlane" : "Column settings"}.`;
-export const NEXT_STEP_HARD_INLINE_ADMIN = (name: string, swimlane = false) => `To unblock, move a card out of "${name}", or raise the limit in ${swimlane ? "Edit swimlane" : "Column settings"}.`;
+export const NEXT_STEP_HARD_ADMIN = (name: string, swimlane = false) => `To unblock, move a card out of "${name}", or raise the limit in ${swimlane ? "Edit swimlane" : "Column settings"}.`;
 
 export const ENTRY_NEXT_STEP_BLOCK = "A board admin can move it anyway.";
 export const ENTRY_NEXT_STEP_HARD = "No one can override this column's requirements. Only a board admin can change them.";
+/** Hard mode on a surface that passes eligibility, for a board admin (#3697). */
+export const ENTRY_NEXT_STEP_HARD_ADMIN = "No one can override this column's requirements. Change them in Column settings.";
 /** Create and the child-card picker have no override for an entry refusal, so Block and Hard read the same. */
 export const ENTRY_NEXT_STEP_INLINE = "Only a board admin can change this column's requirements.";
 /** The same for a board admin, who is that person (#3663). */
@@ -157,7 +170,7 @@ export const RESTORE_NEXT_STEP_HARD_ADMIN = "No one can override this column's r
 /** Who can clear an entry refusal (#3626). Null when the viewer has Move anyway, or `overrideHint` already names who to ask. */
 export function entryNextStep(mode: "block" | "hard", eligibility?: OverrideEligibility, isAdmin = false): string | null {
   if (!eligibility) return isAdmin ? ENTRY_NEXT_STEP_INLINE_ADMIN : ENTRY_NEXT_STEP_INLINE;
-  if (mode === "hard") return ENTRY_NEXT_STEP_HARD;
+  if (mode === "hard") return readerIsAdmin(eligibility, isAdmin) ? ENTRY_NEXT_STEP_HARD_ADMIN : ENTRY_NEXT_STEP_HARD;
   return eligibility.kind === "none" ? ENTRY_NEXT_STEP_BLOCK : null;
 }
 
@@ -170,8 +183,7 @@ export function limitNextStep(error: LimitRefusal, eligibility?: OverrideEligibi
   if (isClassLimit(error)) return classNextStep(error, eligibility, isAdmin);
   const name = limitContainer(error);
   const swimlane = error.code.startsWith("swimlane_");
-  // `isAdmin` applies to the inline path only (no eligibility): those surfaces have no force action.
-  if (isHardLimit(error.code)) return isAdmin && !eligibility ? NEXT_STEP_HARD_INLINE_ADMIN(name, swimlane) : NEXT_STEP_HARD(name);
+  if (isHardLimit(error.code)) return readerIsAdmin(eligibility, isAdmin) ? NEXT_STEP_HARD_ADMIN(name, swimlane) : NEXT_STEP_HARD(name);
   if (!eligibility) return isAdmin ? NEXT_STEP_SOFT_INLINE_ADMIN(name, swimlane) : NEXT_STEP_SOFT_INLINE(name);
   return eligibility.kind === "none" ? NEXT_STEP_SOFT_NO_OVERRIDE(name) : null;
 }

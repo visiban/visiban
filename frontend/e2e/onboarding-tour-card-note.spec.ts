@@ -107,6 +107,38 @@ for (const size of SIZES) {
   })
 }
 
+test.describe('onboarding tour — a card link opened signed out, phone (#3676)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+  test('after the first sign-in the card shows with no tour over it; closing it starts the tour', async ({ page }) => {
+    const completions = await setUp(page)
+    const fresh = { ...USER, has_completed_tour: false }
+    let signedIn = false
+    // Registered after setUp, so these win.
+    await page.route('**/api/v1/auth/user/', (route) =>
+      signedIn ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fresh) }) : route.fulfill({ status: 401 }),
+    )
+    await page.route('**/api/v1/auth/login/', (route) => {
+      signedIn = true
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ key: 'fake-session-key' }) })
+    })
+
+    await page.goto(`/boards/${BOARD_FULL.id}?card=${CARD.id}`)
+    await page.getByLabel('Username or email', { exact: true }).fill('testuser')
+    await page.getByLabel('Password', { exact: true }).fill('testpass123')
+    await page.getByRole('button', { name: 'Sign in' }).click()
+
+    const sheet = page.getByTestId('card-detail-dialog')
+    await expect(sheet).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByTestId('onboarding-tour')).toHaveCount(0)
+
+    await sheet.getByRole('button', { name: 'Close', exact: true }).tap()
+    await expect(sheet).toBeHidden()
+    await expect(tooltip(page)).toBeVisible()
+    expect(completions).toEqual([])
+  })
+})
+
 test.describe('onboarding tour — viewer (#3183)', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
@@ -126,20 +158,18 @@ test.describe('onboarding tour — viewer (#3183)', () => {
 test.describe('onboarding tour — a card the user opened, and the demo (#3183)', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
-  test('a card opened from a link is reused: the tour switches it to Comments and history and never closes it', async ({ page }) => {
-    await setUp(page)
+  test('a card opened from a link holds the tour until it is closed (#3676)', async ({ page }) => {
+    const completions = await setUp(page)
     await page.goto(`/boards/${BOARD_FULL.id}?card=${CARD.id}`)
     const sheet = page.getByTestId('card-detail-dialog')
     await expect(sheet).toBeVisible({ timeout: 10_000 })
-    await expect(tooltip(page)).toBeVisible()
-    await toCardStep(page)
-    // Already open, so the button is Next, not Open card.
-    await tooltip(page).getByRole('button', { name: 'Next' }).click()
-    await expect(page.getByRole('heading', { name: 'Add a comment' })).toBeVisible()
-    await expect(sheet.getByRole('tab', { name: /^Comments and history/ })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByTestId('onboarding-tour')).toHaveCount(0)
+    // Escape is the card's, not the held tour's: nothing is marked as seen.
     await page.keyboard.press('Escape')
-    await expect(page.getByTestId('onboarding-tour')).toBeHidden()
-    await expect(sheet).toBeVisible()
+    await expect(sheet).toBeHidden()
+    await expect(tooltip(page)).toBeVisible()
+    await expect(tooltip(page).getByRole('button', { name: 'Next' })).toBeFocused()
+    expect(completions).toEqual([])
   })
 
   test('on the demo, which refuses comments, the tour has no comment step and opens nothing', async ({ page }) => {

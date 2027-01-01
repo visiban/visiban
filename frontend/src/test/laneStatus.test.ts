@@ -10,6 +10,10 @@ describe('cardBoardStatus (#2271)', () => {
   it('is stale for a stale card outside a done column', () => {
     expect(cardBoardStatus(card({ is_stale: true }), false)).toBe('stale')
   })
+  it('is stale for a stale card that is also due soon (#3672)', () => {
+    const soon = new Date(Date.now() + 24 * 3600 * 1000).toISOString().slice(0, 10)
+    expect(cardBoardStatus(card({ due_date: soon, is_stale: true }), false)).toBe('stale')
+  })
   it('ignores stale in a done column', () => {
     expect(cardBoardStatus(card({ is_stale: true }), true)).toBe('ok')
   })

@@ -6,6 +6,7 @@ import { activityLabel, gateTransitionLabel, movementEntryNote } from "../../uti
 import { formatDateTimeUser } from "../../utils/date";
 import { importedNote } from "../../utils/importedHistory";
 import { movementGateNote } from "../../utils/stages";
+import { movementWording } from "../../utils/movementText";
 import { HISTORY_TOGGLES } from "../Card/historyToggles";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 
@@ -54,16 +55,15 @@ function EntryText({ entry, dateFormat }: { entry: BoardTimelineEntry; dateForma
   if (entry.kind === "gate") return <>{gateTransitionLabel(entry.data as unknown as CardGateTransition)}</>;
   if (entry.kind !== "move") return <>{activityLabel(entry.event_type, entry.data, dateFormat)}</>;
   const m = entry.data as unknown as CardMovement;
-  if (m.movement_type === "archived") return <span className="text-fg-tertiary italic">Archived</span>;
-  if (m.movement_type === "unarchived") return <span className="text-accent-violet">Reactivated</span>;
-  const created = m.from_column === null && !m.from_column_name;
+  const { kind, from, to, text } = movementWording(m);
+  if (kind === "archived") return <span className="text-fg-tertiary italic">{text}</span>;
+  if (kind === "restored") return <span className="text-accent-violet">{text}</span>;
   const gateNote = movementGateNote(m);
   const entryNote = movementEntryNote(m);
   return (
     <>
-      {created ? "Created in " : `${m.from_column_name || "—"} → `}
-      <span className="text-fg">{m.to_column_name || "—"}</span>
-      {!created && m.to_swimlane_name && m.to_swimlane_name !== m.from_swimlane_name && ` · ${m.to_swimlane_name}`}
+      {kind === "move" ? <>{`${from} → `}<span className="text-fg">{to}</span></> : <span className="text-fg">{text}</span>}
+      {kind === "move" && m.to_swimlane_name && m.to_swimlane_name !== m.from_swimlane_name && ` · ${m.to_swimlane_name}`}
       {gateNote && <span className="text-fg-tertiary"> · {gateNote}</span>}
       {entryNote && <span data-testid="timeline-entry-note" className="text-fg-tertiary"> · {entryNote}</span>}
     </>

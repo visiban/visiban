@@ -215,6 +215,8 @@ const SPLIT_COLUMNS = BOARD_FULL.columns.map((c, i) => (i === 0
   ? { ...c, sub_columns: [{ id: 901, uid: 'sub000000001', position: 0, name: 'Doing' }, { id: 902, uid: 'sub000000002', position: 1, name: 'Review' }] }
   : c))
 
+const withPill = (columns: typeof BOARD_FULL.columns) => columns.map((c, i) => (i === 1 ? { ...c, is_done: false, never_stale: true, staleness_source: 'never' as const } : c))
+
 async function expectHeaderFits(page: Page, expectedHeight: number) {
   const row = page.getByTestId('board-header-row')
   expect(Math.round((await box(row)).height)).toBe(expectedHeight)
@@ -252,6 +254,9 @@ test.describe('column header exact fit, coarse pointer (#2939)', () => {
   const COARSE = [
     { name: '60px, no sub-columns', columns: undefined, height: 60 },
     { name: '80px, sub-column line', columns: SPLIT_COLUMNS, height: 80 },
+    // #3659: any mark in an open column adds a 44px touch line; here a "never stale" pill.
+    { name: '104px, touch line', columns: withPill(BOARD_FULL.columns), height: 104 },
+    { name: '124px, touch and sub-column lines', columns: withPill(SPLIT_COLUMNS), height: 124 },
   ]
   for (const v of COARSE) {
     test(`${v.name}: expanded headers and a collapsed strip do not overflow the row`, async ({ page }) => {

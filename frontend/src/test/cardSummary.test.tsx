@@ -8,6 +8,8 @@ import CardSummary from '../components/Card/CardSummary'
 import type { BoardFull, Card } from '../types'
 import { findFilledAlert, filledAlert, filledAlerts } from "./findAlert";
 import { pickOption, optionTexts } from './pickOption'
+import { reportedByMoveForm, takeMoveOrigin } from '../utils/refusalOrigin'
+import type { MoveBlockedError } from '../hooks/useBoard'
 
 const updateCard = vi.fn()
 vi.mock('../api/cards', () => ({
@@ -584,7 +586,7 @@ describe('CardSummary', () => {
       it('a Hard column offers no override and says so', async () => {
         await refuse({ onForceMoveCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: entry('hard') }) })
         expect(screen.queryByRole('button', { name: /Move anyway/ })).not.toBeInTheDocument()
-        expect(screen.getByText("No one can override this column's requirements. Only a board admin can change them.")).toBeInTheDocument()
+        expect(screen.getByText("No one can override this column's requirements. Change them in Column settings.")).toBeInTheDocument()
       })
 
       it('tells a member who cannot override who can, tied to Move card (#3626)', async () => {
@@ -600,7 +602,7 @@ describe('CardSummary', () => {
         await userEvent.type(screen.getByLabelText('Reason (required)'), 'Signed')
         await userEvent.click(screen.getByRole('button', { name: 'Move anyway' }))
         await waitFor(() => expect(screen.queryByLabelText('Reason (required)')).not.toBeInTheDocument())
-        expect(screen.getByText("No one can override this column's requirements. Only a board admin can change them.")).toBeInTheDocument()
+        expect(screen.getByText("No one can override this column's requirements. Change them in Column settings.")).toBeInTheDocument()
       })
     })
 
@@ -640,7 +642,8 @@ describe('CardSummary', () => {
 
     it.each(['move', 'forced move'])('drops a refused %s that answers after a teammate moved the card (#3480)', async (which) => {
       let answer!: (r: { ok: false; error: unknown }) => void
-      const pending = vi.fn(() => new Promise((resolve) => { answer = resolve }))
+      let mark!: ReturnType<typeof takeMoveOrigin>
+      const pending = vi.fn(() => { mark = takeMoveOrigin(); return new Promise((resolve) => { answer = resolve }) })
       const refused = { ok: false as const, error: softRefusal() }
       const props = {
         card, board: adminBoard, canEdit: true, onClose: vi.fn(), onOpenCard: vi.fn(),
@@ -652,6 +655,11 @@ describe('CardSummary', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Move card' }))
       if (which === 'forced move') await userEvent.click(await screen.findByRole('button', { name: /^Move anyway/ }))
       rerender(<CardSummary {...props} card={{ ...card, version: 4, swimlane: 6 } as Card} />)
+      // #3701: as the board does on a response. A dropped limit refusal is not the form's to report; any other
+      // failure still shows inline, so it is.
+      const limit: MoveBlockedError = { code: 'wip_limit_exceeded', column_name: 'Prospect', wip_limit: 2, current_count: 2 }
+      expect(reportedByMoveForm(mark(limit))).toBe(false)
+      expect(reportedByMoveForm(mark({ code: 'move_failed', detail: 'Nope.' }))).toBe(true)
       await act(async () => { answer(refused) })
       expect((filledAlerts()[0] ?? null)).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /^Move anyway/ })).not.toBeInTheDocument()
@@ -755,7 +763,7 @@ describe('CardSummary', () => {
     it('gives a hard limit the hard next step (#3231)', async () => {
       const hard = axiosRefusal({ code: 'wip_hard_blocked', column_name: 'Prospect', wip_limit: 2, current_count: 2 })
       await refuse({ onForceMoveCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: hard }) })
-      expect(screen.getByText('To unblock, move a card out of "Prospect", or ask an admin to raise the WIP limit.')).toBeInTheDocument()
+      expect(screen.getByText('To unblock, move a card out of "Prospect", or raise the limit in Column settings.')).toBeInTheDocument()
     })
 
     it('never offers it for a hard limit', async () => {
