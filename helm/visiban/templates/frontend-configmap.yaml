@@ -68,6 +68,15 @@ data:
         "~^(?<visiban_log_prefix>/api/(?:health|schema|share)|/api/v1/(?:admin|auth|boards|cards|git-lens|groups|needs-reassignment|notifications|users|version|webhooks)(?:/[0-9]{1,18})?|/ws/(?:boards|groups)(?:/[0-9]{1,18})?|/(?:boards|groups)(?:/[0-9]{1,18})?|/(?:accounts|admin|assets|brand|confirm-email|forgot-password|join|login|mcp|media|needs-reassignment|reset-password|settings|share|static|welcome))/" "$visiban_log_prefix/*";
     }
 
+    # Request bodies that need signed-in credentials before nginx stores them: 1 MB
+    # and up, or of undeclared length (chunked). Smaller ones pass without a check.
+    # 0 means no check.
+    map "$http_transfer_encoding|$http_content_length" $visiban_body_check {
+        default                1;
+        "|"                    0;
+        "~^\|0*[0-9]{1,6}$"    0;
+    }
+
     # The first fields are in the order of nginx's own "combined" format.
     log_format visiban '$remote_addr - $remote_user [$time_local] '
                        '"$request_method $visiban_log_path $server_protocol" '
@@ -127,6 +136,41 @@ data:
         # app cap 413s the upload here and Django never sees it.
         client_max_body_size {{ include "visiban.transportBodyLimitMB" . }}M;
 
+        # nginx stores a whole body before it contacts the backend, so these limits
+        # decide what a client can make it hold. There is no limit_conn here on purpose:
+        # behind another proxy every visitor shares one $remote_addr, so a per-address
+        # limit would be one limit for the whole site.
+        client_body_timeout 30s;
+
+        # Answers auth_request below, before nginx reads the body. A small body passes
+        # at once. For a larger one the backend says whether the caller is signed in:
+        # only its 401 refuses. 403 (a token without the read scope) and 429 come from a
+        # signed-in caller, and the endpoint itself then decides.
+        location = /_visiban_body_check {
+            internal;
+            if ($visiban_body_check = 0) {
+                return 204;
+            }
+            proxy_pass              http://{{ include "visiban.fullname" . }}-backend:{{ .Values.backend.service.port }}/api/v1/auth/me/;
+            proxy_pass_request_body off;
+            # The check carries the upload's Content-Length; the location being checked
+            # holds it to the size limit.
+            client_max_body_size    0;
+            proxy_set_header        Content-Length    "";
+            proxy_set_header        Accept            "application/json";
+            proxy_set_header        Host              $host;
+            proxy_set_header        X-Real-IP         $remote_addr;
+            proxy_set_header        X-Forwarded-For   $proxy_add_x_forwarded_for;
+            proxy_set_header        X-Forwarded-Proto $visiban_forwarded_proto;
+            proxy_set_header        Daphne-Root-Path  "";
+            proxy_intercept_errors  on;
+            error_page 403 429 =204 @visiban_body_allowed;
+        }
+
+        location @visiban_body_allowed {
+            return 204;
+        }
+
         # Compression
         gzip on;
         gzip_types text/plain text/css application/json application/javascript text/xml application/xml image/svg+xml;
@@ -144,6 +188,7 @@ data:
         # that), and the regex is ANALYTICS_PROCESS_PATH_REGEX in
         # boards/services/analytics_admission.py.
         location ~ ^/api/v1/boards/[0-9]+/(summary|analytics|dimension-matrix|metrics/(cycle-time|swimlanes|throughput|cumulative-flow|wip-age|dwell|blocked|attention|overview|forecast))/$ {
+            auth_request /_visiban_body_check;
             proxy_pass http://{{ include "visiban.analytics.fullname" . }}:8001;
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
@@ -159,6 +204,7 @@ data:
         # backend.settings.importArchiveMaxBytes (IMPORT_ARCHIVE_MAX_BYTES, ceiling
         # 256 MiB) + 10 MB headroom. Only this exact path gets the larger limit.
         location = /api/v1/boards/import/ {
+            auth_request /_visiban_body_check;
             client_max_body_size {{ include "visiban.archiveBodyLimitMB" . }}M;
             proxy_pass http://{{ include "visiban.fullname" . }}-backend:{{ .Values.backend.service.port }};
             proxy_set_header Host $host;
@@ -171,6 +217,7 @@ data:
 
         # Proxy API and auth requests to the backend
         location /api/ {
+            auth_request /_visiban_body_check;
             proxy_pass http://{{ include "visiban.fullname" . }}-backend:{{ .Values.backend.service.port }};
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
@@ -181,6 +228,7 @@ data:
 
         # django-allauth browser-based OAuth callbacks (e.g. /accounts/google/login/callback/)
         location /accounts/ {
+            client_max_body_size 1M;
             proxy_pass http://{{ include "visiban.fullname" . }}-backend:{{ .Values.backend.service.port }};
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
@@ -196,6 +244,7 @@ data:
         # template's /static/ block (nginx/app.conf.template). No HSTS handling
         # here: the chart's nginx adds none, Django supplies it.
         location /static/ {
+            client_max_body_size 1M;
             proxy_pass http://{{ include "visiban.fullname" . }}-backend:{{ .Values.backend.service.port }};
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
@@ -210,6 +259,7 @@ data:
         # container does not mount the media PVC, so X-Accel-Redirect from
         # Django to Nginx-on-frontend cannot serve the file).
         location /media/ {
+            client_max_body_size 1M;
             proxy_pass http://{{ include "visiban.fullname" . }}-backend:{{ .Values.backend.service.port }};
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;
@@ -265,6 +315,7 @@ data:
         # block /mcp would fall through to the SPA catch-all and never reach
         # Django.
         location /mcp {
+            client_max_body_size 1M;
             proxy_pass http://{{ include "visiban.fullname" . }}-backend:{{ .Values.backend.service.port }};
             proxy_http_version 1.1;
             proxy_set_header Host $host;
@@ -279,6 +330,7 @@ data:
         }
 
         location /ws/ {
+            client_max_body_size 1M;
             proxy_pass http://{{ include "visiban.fullname" . }}-backend:{{ .Values.backend.service.port }};
             proxy_http_version 1.1;
             proxy_set_header Upgrade $http_upgrade;

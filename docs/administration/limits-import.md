@@ -82,3 +82,30 @@ Also refused: a symlink, encrypted, duplicate or unexpected entry (`archive_unsa
 - Helm: `backend.settings.importArchiveMaxBytes`, `importArchiveMaxEntries`, `importUserDailyBytes`.
 - **Proxies:** the bundled nginx (Compose) allows `266M` on `/api/v1/boards/import/` only; every other path keeps `35M`. Helm derives the import path's limit (frontend nginx and the ingress `proxy-body-size`) from `importArchiveMaxBytes` plus 10 MB. Your own proxy must allow `IMPORT_ARCHIVE_MAX_BYTES` plus 10 MB on that path, and wait long enough: the bundled nginx allows 300 seconds there.
 - **Export with files** is capped at the smaller of 1 GiB and `IMPORT_ARCHIVE_MAX_BYTES`, so it can always be imported again; over the cap it is refused with `export_too_large`, never truncated. It has its own rate limit (`board_export_files`, 5 per hour per user).
+
+## Large request bodies
+
+*(Added in 1.3)* nginx stores a request body before it passes it on, so the bundled configs limit what a caller who isn't signed in can send.
+
+| Request | Largest body |
+|---|---|
+| Under `/api/`, not signed in | Just under 1 MB, with a declared length |
+| Under `/api/`, signed in with a session or a token | `35M`; `266M` on `/api/v1/boards/import/` |
+| `/accounts/`, `/mcp`, `/media/`, `/static/`, `/ws/` | `1M` |
+
+**How it works:** for a body of 1 MB or more, or a chunked one, nginx first asks `GET /api/v1/auth/me/` with the caller's cookie or token. Smaller requests cost no extra call.
+
+**Temporary space:** bodies and large responses in transit share one directory.
+
+- **Compose:** it is in memory, limited by `NGINX_TEMP_SIZE` (default `25%` of the host's RAM). Keep it above 266 MB for each import you expect at the same time. When it is full, uploads fail with a `500` until space is free.
+- **Helm:** it is on the node's disk, limited by `frontend.cacheSizeLimit` (default `4Gi`). Kubernetes replaces a frontend pod that goes over it.
+
+**Your own proxy or ingress controller** stores bodies too, before the bundled nginx sees them. To pass them straight on, turn its request buffering off: `proxy_request_buffering off` in nginx, or this annotation for ingress-nginx:
+
+```yaml
+ingress:
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+```
+
+**No per-address limit is set.** Behind another proxy, every visitor reaches the bundled nginx from the same address, so such a limit would apply to the whole site. Set one on the outermost proxy, which sees the real addresses.
