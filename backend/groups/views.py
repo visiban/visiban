@@ -1633,8 +1633,12 @@ class GroupViewSet(viewsets.ModelViewSet):
                 # Deleted by a request this one queued behind.
                 return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
             owner_id, parent_id = locked
-            if owner_id != request.user.pk and not getattr(request.user, "can_access_all_content", False):
-                # Ownership moved while this delete queued on the lock.
+            # The account is read again: the one on the request carries the
+            # flags it had when the request started (security invariants
+            # Rule 35).
+            account = _account_as_stored(request.user)
+            if account is None or (owner_id != account.pk and not account.can_access_all_content):
+                # Also covers ownership that moved while this delete queued.
                 return Response(
                     {"detail": "Only the group owner can delete this group."},
                     status=status.HTTP_403_FORBIDDEN,
@@ -1662,7 +1666,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             fresh = Group.objects.select_related(*_PARENT_CHAIN_RELATED).filter(pk=gid).first()
             refusal = (
                 _SUBGROUP_DELETE_NEEDS_ABOVE if fresh is None
-                else _subgroup_delete_refusal(request.user, fresh, holds_boards=bool(subtree_board_ids))
+                else _subgroup_delete_refusal(account, fresh, holds_boards=bool(subtree_board_ids))
             )
             if refusal:
                 return Response({"detail": refusal}, status=status.HTTP_403_FORBIDDEN)

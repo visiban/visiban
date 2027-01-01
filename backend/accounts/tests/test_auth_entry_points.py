@@ -2196,6 +2196,7 @@ CALLER_REREAD_PINS: dict[str, frozenset] = {
     "boards.views.boards.BoardViewSet.members": frozenset({"require_board_admin_reread"}),
     "boards.views.boards.BoardViewSet.remove_member": frozenset({"require_board_admin_reread"}),
     "boards.views.boards.BoardViewSet.share": frozenset({"require_board_admin_reread"}),
+    "boards.views.boards.BoardViewSet.destroy": frozenset({"require_board_owner_reread"}),
     "boards.views.boards.BoardViewSet.move_group": frozenset(
         {"require_board_admin_reread", "require_group_admin_reread"}
     ),
@@ -2208,6 +2209,7 @@ CALLER_REREAD_PINS: dict[str, frozenset] = {
     "boards.views.invites.BoardInviteLinksMixin.invite_link_send": frozenset({"require_board_admin_reread"}),
     "boards.views.invites.BoardInviteLinksMixin.revoke_invite_link": frozenset({"require_board_admin_reread"}),
     "groups.views.GroupViewSet.perform_create": frozenset({"_account_as_stored"}),
+    "groups.views.GroupViewSet.destroy": frozenset({"_account_as_stored"}),
     "groups.views.GroupViewSet.update_member": frozenset({"_recheck_member_change"}),
     "groups.views.GroupViewSet._recheck_member_change": frozenset({"require_group_admin_reread"}),
     "groups.views.GroupViewSet.invite_links": frozenset({"require_group_admin_reread"}),

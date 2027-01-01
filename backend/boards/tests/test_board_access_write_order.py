@@ -23,7 +23,7 @@ from rest_framework.test import APIClient
 from accounts.models import SiteSetting, User
 from boards.models import Board, BoardInviteLink, BoardMembership
 from boards.tests.lock_wait import run_queued_behind
-from boards.views._helpers import require_board_admin_reread
+from boards.views._helpers import require_board_admin_reread, require_board_owner_reread
 from groups.models import Group, GroupMembership
 
 _Role = BoardMembership.Role
@@ -72,6 +72,27 @@ class QueuedBoardAccessWriteTests(_BoardData, TransactionTestCase):
         self.assertEqual(list(second.data), ["detail"])
         self.assertIsNone(self.role_of(self.admin))
         return second
+
+    def test_board_delete_behind_an_owner_change(self):
+        def change_owner():
+            Board.objects.select_for_update().get(pk=self.board.pk)
+            return Board.objects.filter(pk=self.board.pk).update(owner=self.admin)
+
+        _, second = run_queued_behind(self, change_owner, lambda: _client(self.owner).delete(self.url))
+        self.assertEqual(second.status_code, 403, getattr(second, "data", None))
+        self.assertTrue(Board.objects.filter(pk=self.board.pk).exists())
+
+    def test_board_delete_behind_a_change_to_all_content_access(self):
+        everywhere = User.objects.create_user(username="wo_all", password="pw")
+        User.objects.filter(pk=everywhere.pk).update(can_access_all_content=True)
+
+        def withdraw():
+            Board.objects.select_for_update().get(pk=self.board.pk)
+            return User.objects.filter(pk=everywhere.pk).update(can_access_all_content=False)
+
+        _, second = run_queued_behind(self, withdraw, lambda: _client(everywhere).delete(self.url))
+        self.assertEqual(second.status_code, 403, getattr(second, "data", None))
+        self.assertTrue(Board.objects.filter(pk=self.board.pk).exists())
 
     def test_own_membership_write_behind_a_removal(self):
         self.after_removal(lambda: self.set_role(self.admin, self.admin, "admin"))
@@ -210,6 +231,12 @@ class RequireBoardAdminRereadTests(_BoardData, TestCase):
         User.objects.filter(pk=self.admin.pk).update(is_active=False)
         with self.assertRaises(PermissionDenied):
             require_board_admin_reread(self.admin, self.board)
+
+    def test_delete_check_refuses_an_absent_caller_and_a_non_owner(self):
+        for user in (None, AnonymousUser(), User(), self.admin):
+            with self.subTest(user=getattr(user, "username", None)), self.assertRaises(PermissionDenied):
+                require_board_owner_reread(user, self.board)
+        require_board_owner_reread(self.owner, self.board)
 
     def test_deleted_board_is_a_404(self):
         board = Board.objects.get(pk=self.board.pk)

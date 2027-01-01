@@ -689,7 +689,8 @@ granted, because the change it waited for may be the one that took the role away
 | Subgroup create | `GroupViewSet.perform_create` | Group admin on the parent chain reloaded under its lock |
 | Group move and undo | `groups/moves.py` `reparent_group` | `check_parent_change` with the account read under the chain lock |
 | Group ownership transfer (REST and Django admin) | `groups/services.py` `transfer_group_ownership` | `_require_transfer_actor`: an active account for the owner route, an active superuser for the admin route. An owner who changed meanwhile keeps the documented `400` |
-| Group delete | `GroupViewSet.destroy` | Owner and standing above it, judged under the subtree locks (Rule 18) |
+| Group delete | `GroupViewSet.destroy` | The account, read again under the subtree locks (`_account_as_stored`): owner or all-content access, and standing above the group (Rule 18) |
+| Board delete | `BoardViewSet.destroy` | `require_board_owner_reread` under the board lock: owner or all-content access |
 | Admin API account changes | `accounts/admin_views.py` `AdminUserDetailView.patch`, `AdminUserDeactivateView.post`; account create | `current_site_admin` or `actor_standing_refusal` |
 | Site invite create, send and revoke; board invite revoke by a site admin | `AdminInviteLinkListCreateView`, `AdminInviteLinkSendView`, `AdminInviteLinkRevokeView`, `AdminBoardInviteLinkRevokeView` | `actor_standing_refusal` |
 | Site settings and email settings changes | `AdminSettingsView.patch`, `AdminEmailSettingsView.patch` | `actor_standing_refusal` under the settings row lock |
@@ -699,6 +700,7 @@ granted, because the change it waited for may be the one that took the role away
 | Django admin: permission group save | `accounts/admin.py` `SuperuserOnlyGroupAdmin.save_model` | `require_current_admin_actor`, and the account is still a superuser |
 | Joining by invite | `JoinBoardView`, `JoinGroupView` and the registration grants | The person joining needs no role; the sender is judged under the lock (Rule 2) |
 | MCP and WebSocket | No tool or frame writes a role, a membership, an owner, an invite or an account flag | Not applicable |
+| Django admin: board add and delete, permission group delete, and the superuser-only third-party pages | Django admin views | Judged when the request starts. Accepted |
 | Management commands | Operator tools, no request user | Not covered by this rule |
 
 Coverage:

@@ -79,6 +79,18 @@ class QueuedGroupAccessWriteTests(_GroupData, TransactionTestCase):
         self.assertEqual(list(second.data), ["detail"])
         self.assertEqual(self.role_of(self.admin), "member")
 
+    def test_group_delete_behind_a_change_to_all_content_access(self):
+        everywhere = User.objects.create_user(username="go_all", password="pw")
+        User.objects.filter(pk=everywhere.pk).update(can_access_all_content=True)
+
+        def withdraw():
+            Group.objects.select_for_update().get(pk=self.group.pk)
+            return User.objects.filter(pk=everywhere.pk).update(can_access_all_content=False)
+
+        _, second = run_queued_behind(self, withdraw, lambda: _client(everywhere).delete(self.url))
+        self.assertEqual(second.status_code, 403, getattr(second, "data", None))
+        self.assertTrue(Group.objects.filter(pk=self.group.pk).exists())
+
     def test_own_role_write_behind_a_demotion(self):
         self.after_demotion(lambda: self.set_role(self.admin, self.admin, "admin"))
 

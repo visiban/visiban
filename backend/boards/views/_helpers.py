@@ -199,6 +199,27 @@ def require_board_admin_reread(user, board, *, message=None):
     return account, role
 
 
+def require_board_owner_reread(user, board):
+    """Require that ``user`` may delete ``board``, as both are stored now.
+
+    A board delete calls this inside its transaction, after it holds its locks
+    (security invariants Rule 35): the request may have waited for a change to
+    the caller's account or to the board's owner. The caller must be the owner
+    or an account with access to all content.
+
+    Raises 403 when the account is missing, inactive or neither, and 404 when
+    the board is gone.
+    """
+    account = User.objects.filter(pk=getattr(user, "pk", None), is_active=True).first()
+    if account is None:
+        raise PermissionDenied
+    fresh = Board.objects.select_related(GROUP_ANCESTOR_SELECT_RELATED).filter(pk=board.pk).first()
+    if fresh is None:
+        raise NotFound()
+    if fresh.owner_id != account.pk and get_board_role(account, fresh) != SITE_ADMIN:
+        raise PermissionDenied
+
+
 def lock_board_and_row_or_404(board, model, pk):
     """Lock the board row, then one of its column, swimlane, label or custom
     field definition rows, for an UPDATE or DELETE of that row; answer 404 if

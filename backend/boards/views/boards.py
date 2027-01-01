@@ -88,7 +88,8 @@ from ..utils import create_template_columns, resolve_board_template
 from ._helpers import (
     CONTAINER_CHANGED_409, WEIGHT_LIMITS_409, annotate_board_counts, blocked_peers_of, get_board_for_user,
     get_accessible_boards_queryset, lock_board_row_or_404, lock_container_cascade,
-    publish_blocked_peers, require_board_admin_reread, require_present_or_404,
+    publish_blocked_peers, require_board_admin_reread, require_board_owner_reread,
+    require_present_or_404,
 )
 from .analytics import _ADMISSION_RESPONSES, BoardAnalyticsMixin, _analytics_slot, _rendered
 from .import_export import BoardImportExportMixin
@@ -1329,6 +1330,9 @@ class BoardViewSet(
             # Queued behind another delete of this board: nothing is left to
             # delete, so answer 404 rather than a second board.deleted.
             require_present_or_404(Board.objects.filter(pk=board.pk))
+            # The account and the board's owner are read again under the lock
+            # (security invariants Rule 35).
+            require_board_owner_reread(request.user, board)
             # The group the board is in when it is deleted, read from the row
             # the lock above holds: ``board`` came from get_object() before the
             # lock, so a move-group that committed meanwhile would make
