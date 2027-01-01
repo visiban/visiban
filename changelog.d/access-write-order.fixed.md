@@ -1,1 +1,1 @@
-Changing members, roles, ownership, invites, share links, site settings or account access now checks the caller's role again right before saving, so a request that waited behind a change to the caller's own role is answered on the role they have now
+Changing members, roles, ownership, invites, share links, site settings or account access now checks the caller's role again right before saving

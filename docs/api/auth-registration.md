@@ -232,7 +232,7 @@ What happens:
 | `400 Bad Request` | The invite link has expired (`code: "invite_expired"`, `"This invite link has expired."`) — the only invite-token failure with its own distinct code |
 | `400 Bad Request` | `invite_token` is a group or board invite that cannot create accounts |
 | `400 Bad Request` | Email already registered (only with email confirmation not required, see [above](#an-address-that-is-already-in-use)), passwords do not match, or password too short |
-| `403 Forbidden` | Registration is `"closed"` — no new accounts can be created. *(1.3+)* Answered before any field is checked, so the body doesn't say whether a username or email is in use |
+| `403 Forbidden` | Registration is `"closed"` — no new accounts can be created. *(1.3+)* Answered before any field is checked |
 | `403 Forbidden` *(1.3+)* | A web page on an origin the instance does not trust sent the request (`code: "untrusted_origin"`) |
 | `409 Conflict` (`invite_already_redeemed`, 1.1+) | The same email previously redeemed this multi-use invite link |
 | `429 Too Many Requests` | Per-IP `register` throttle exceeded (10 requests/minute) |
