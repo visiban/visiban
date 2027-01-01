@@ -150,6 +150,7 @@ Only the first three are required. The rest default to safe local values, but pr
     - Extra root CAs from `OUTBOUND_TLS_EXTRA_CA_FILE` apply.
 - **Copying existing files to the bucket:** run `manage.py copy_media_to_object_storage`. It first writes, reads and deletes one small test file, so it also checks your settings.
     - It then reports what it would copy. Add `--yes` to copy. It can be run again, skips files already in the bucket with the same contents, and never deletes a local file.
+    - To check the move, run it once more without `--yes`. It should report `0 would be copied` and `0 missing from both places`. It compares contents by ETag, so on a bucket whose ETag is not the file's MD5 (with SSE-KMS encryption, for example) it lists every file that is still on local disk.
     - Order: set the `MEDIA_S3_*` variables and copy, set `MEDIA_STORAGE=s3` and restart, then copy once more for files uploaded in between. Last, run [`purge_orphaned_attachments`](media-security.md#removing-orphaned-attachment-files) to remove objects for files deleted during the move.
 - **`COMMENT_MAX_PER_CARD`, `CHECKLIST_MAX_ITEMS_PER_CARD`:** `0` turns a cap off. See [Comment and checklist limits](limits.md#comment-and-checklist-limits).
 - **`BOARD_EVENT_RETENTION_DAYS`:**
