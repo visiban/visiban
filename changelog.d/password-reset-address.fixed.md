@@ -1,0 +1,1 @@
+- **Forgot password?** sends mail only to the account's own email address, confirmed or not, or to another address confirmed on the account. An address that is still waiting for confirmation gets no reset mail.
