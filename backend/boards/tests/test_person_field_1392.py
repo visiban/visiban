@@ -366,6 +366,19 @@ class PersonFieldEventTests(PersonFieldBase):
             self.full(self.admin)["swimlanes"][0]["custom_field_values"],
             [{"field_definition": self.lane_field.pk, "value": str(self.viewer.pk)}])
 
+    def test_the_public_share_page_carries_no_person(self):
+        for url, field in self.targets():
+            self.assertEqual(self.set(url, field, self.viewer.pk).status_code, 200)
+        admin = APIClient()
+        admin.force_login(self.admin)  # making a share link needs a browser session
+        token = admin.post(f"/api/v1/boards/{self.board.pk}/share/").data["share_token"]
+        resp = APIClient().get(f"/api/share/{token}/")
+        self.assertEqual(resp.status_code, 200)
+        text = resp.content.decode()
+        self.assertIn(self.card.title, text)  # the card is there, its value is not
+        for hidden in ("custom_field", self.card_field.name, self.lane_field.name, self.viewer.username, self.viewer.email):
+            self.assertNotIn(f'"{hidden}', text)
+
     def test_nobody_is_notified(self):
         from boards.models import Notification
         for url, field in self.targets():
