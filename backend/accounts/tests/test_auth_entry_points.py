@@ -330,9 +330,6 @@ NON_DRF_ALLOWLIST: dict[str, Allow] = {
         "accounts/social/login/cancelled/",
         "accounts/social/login/error/",
         "accounts/social/signup/",
-    ),
-    "django.views.generic.base.TemplateView": _allow(
-        "Static template only, no data.",
         "^api/v1/auth/registration/account-email-verification-sent/?$",
     ),
 }

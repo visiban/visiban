@@ -84,6 +84,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **CSV import:** refuses a file with more than 100 columns or 1,000 distinct assignees.
 - **Display names:** a new `display_name` (profile, or `name` on the Welcome step) with control characters or line breaks is refused with `400`.
 - **Rate limits:** addresses in one IPv6 /64 count as one client, and `POST /api/v1/auth/password/reset/` sends a recipient at most 5 mails an hour (the response doesn't change).
+- **Closed registration:** `POST /api/v1/auth/registration/` answers `403` before field checks, so it no longer answers `400` for a taken username or email.
 
 ### Deprecated in 1.3
 

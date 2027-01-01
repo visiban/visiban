@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.contrib import admin
 from django.urls import path, include, re_path
-from django.views.generic import TemplateView
+from django.views.generic import RedirectView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -279,11 +279,11 @@ urlpatterns = [
         ResendConfirmationView.as_view(throttle_classes=[ResendEmailThrottle]),
         name="rest_resend_email",
     ),
-    # dj-rest-auth's static placeholder, kept only so reverse() of the name
-    # allauth uses resolves (the SPA handles the real page). No data.
+    # Kept so reverse() of the name allauth uses resolves. The SPA has no such
+    # page, so a browser that lands here is sent to the app. No data.
     re_path(
         r"^api/v1/auth/registration/account-email-verification-sent/?$",
-        TemplateView.as_view(),
+        RedirectView.as_view(url=settings.FRONTEND_URL),
         name="account_email_verification_sent",
     ),
     path("api/health/liveness/", LivenessView.as_view()),
