@@ -402,8 +402,7 @@ class ExportFormatNegotiation1790Tests(TestCase):
         self.assertEqual(r["Content-Type"], "application/json")
 
     def test_format_api_still_returns_csv(self):
-        # Pinned: ``api`` is the browsable-API renderer's format key; it has
-        # always fallen through to the CSV default.
+        # Pinned: ``format=api`` has always fallen through to the CSV default.
         r = self.client.get(self.url, {"format": "api"})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r["Content-Type"], "text/csv")
