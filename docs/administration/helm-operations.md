@@ -361,7 +361,7 @@ helm upgrade visiban oci://ghcr.io/visiban/charts/visiban --version <installed-c
   --set scheduledJobs.enabled=true
 ```
 
-That schedules `notify_due_soon` (07:00), `notify_stale_cards` (08:00), `notify_needs_reassignment` (07:30) and `compute_health_status` (02:00, which only touches boards with [auto health status](../features/health-status.md) turned on) and `sweep_webhook_secrets` (04:00, which deletes expired previous webhook signing secrets). The two prune jobs delete data, so you turn each on individually. [Scheduled Jobs](scheduled-jobs.md) covers every key, and how to check and trigger runs.
+That schedules `notify_due_soon` (07:00), `notify_stale_cards` (08:00), `notify_needs_reassignment` (07:30), `compute_health_status` (02:00, which only touches boards with [auto health status](../features/health-status.md) turned on), `sweep_webhook_secrets` (04:00, which deletes expired previous webhook signing secrets) and `clearsessions` (04:30, which removes expired sign-in sessions). The two prune jobs delete data, so you turn each on individually. [Scheduled Jobs](scheduled-jobs.md) covers every key, and how to check and trigger runs.
 
 ## Health check endpoints
 

@@ -958,6 +958,31 @@
             }
           }
         },
+        "clearSessions": {
+          "description": "manage.py clearsessions — removes expired sign-in sessions from the database.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "schedule": {
+              "description": "Standard 5-field cron expression, interpreted in scheduledJobs.timeZone.",
+              "type": "string",
+              "minLength": 1
+            },
+            "args": {
+              "description": "Appended to `python manage.py <command>`.",
+              "type": "array",
+              "items": {
+                "type": [
+                  "string",
+                  "integer"
+                ]
+              }
+            }
+          }
+        },
         "pruneBoardEvents": {
           "description": "manage.py prune_board_events — DELETES board change-feed events older than BOARD_EVENT_RETENTION_DAYS.",
           "type": "object",

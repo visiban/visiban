@@ -1029,7 +1029,7 @@ check_manage_commands() {
   section "8. manage.py commands named by the chart exist"
 
   # Django's own; not shipped under backend/*/management/commands/.
-  local builtin="migrate collectstatic makemigrations shell dbshell createsuperuser"
+  local builtin="migrate collectstatic makemigrations shell dbshell createsuperuser clearsessions"
 
   local invoked bad=0 count=0
   # Read from the RENDER, not from the template source. Every other section
@@ -2733,6 +2733,12 @@ check_sweep_webhook_secrets_fallback() {
   got="$(grep -c 'sweep_webhook_secrets' <<< "$rendered" || true)"
   if [ "$got" -ne 0 ]; then
     fail "scheduledJobs.enabled=false still renders the sweep_webhook_secrets CronJob"; bad=1
+  fi
+  # The expired-session cleanup has the same fallback.
+  rendered="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set scheduledJobs.enabled=true --set scheduledJobs.clearSessions=null 2>&1)" \
+    || { fail "scheduledJobs.clearSessions=null does not render: $(head -c 300 <<< "$rendered")"; return 0; }
+  if ! grep -qw 'clearsessions' <<< "$rendered" || ! grep -qF 'schedule: "30 4 * * *"' <<< "$rendered"; then
+    fail "scheduledJobs.clearSessions=null renders no clearsessions CronJob at 30 4 * * * (the cleanup is silently lost on --reuse-values)"; bad=1
   fi
   [ "$bad" -eq 0 ] && pass "the sweep CronJob renders with the key missing (0 4 * * *) and is absent when scheduledJobs is off"
 }

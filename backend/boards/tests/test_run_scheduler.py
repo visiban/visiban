@@ -39,6 +39,7 @@ class LoadJobsTest(SimpleTestCase):
                 ("notify_needs_reassignment", datetime.time(7, 30)),
                 ("compute_health_status", datetime.time(2, 0)),
                 ("sweep_webhook_secrets", datetime.time(4, 0)),
+                ("clearsessions", datetime.time(4, 30)),
             ],
         )
 
@@ -51,6 +52,11 @@ class LoadJobsTest(SimpleTestCase):
     def test_bad_compute_health_schedule_fails_at_startup(self):
         with self.assertRaises(Exception):
             load_jobs({"SCHEDULE_COMPUTE_HEALTH": "25:99"})
+
+    def test_session_cleanup_time_is_configurable_and_can_be_off(self):
+        jobs = load_jobs({"SCHEDULE_CLEAR_SESSIONS": "05:15"})
+        self.assertIn(("clearsessions", datetime.time(5, 15)), [(j.command, j.at) for j in jobs])
+        self.assertNotIn("clearsessions", [j.command for j in load_jobs({"SCHEDULE_CLEAR_SESSIONS": "off"})])
 
     def test_notification_prune_is_opt_in(self):
         self.assertNotIn("prune_notifications", [j.command for j in load_jobs({})])
@@ -171,6 +177,7 @@ class HandleTest(SimpleTestCase):
             "SCHEDULE_PRUNE_BOARD_EVENTS": "off",
             "SCHEDULE_COMPUTE_HEALTH": "off",
             "SCHEDULE_SWEEP_WEBHOOK_SECRETS": "off",
+            "SCHEDULE_CLEAR_SESSIONS": "off",
             "SCHEDULE_NOTIFY_NEEDS_REASSIGNMENT": "off",
         }
         with mock.patch.dict("os.environ", env):

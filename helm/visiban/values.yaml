@@ -873,6 +873,11 @@ scheduledJobs:
     enabled: true
     schedule: "0 4 * * *"
     args: []
+  # Removes expired sign-in sessions from the database (Django's clearsessions).
+  clearSessions:
+    enabled: true
+    schedule: "30 4 * * *"
+    args: []
 
 # -- Outbound webhook dispatcher (#863): a single-replica Deployment running
 # `manage.py dispatch_webhooks --loop`. Off by default, so an upgrade starts

@@ -35,10 +35,11 @@ Every pod:
       (dict "key" "notifyStaleCards" "command" "notify_stale_cards" "suffix" "notify-stale-cards")
       (dict "key" "notifyNeedsReassignment" "command" "notify_needs_reassignment" "suffix" "notify-needs-reassignment" "fallback" (dict "enabled" true "schedule" "30 7 * * *" "args" (list)))
       (dict "key" "computeHealthStatus" "command" "compute_health_status" "suffix" "compute-health-status")
-      (dict "key" "sweepWebhookSecrets" "command" "sweep_webhook_secrets" "suffix" "sweep-webhook-secrets" "fallback" (dict "enabled" true "schedule" "0 4 * * *" "args" (list))) }}
+      (dict "key" "sweepWebhookSecrets" "command" "sweep_webhook_secrets" "suffix" "sweep-webhook-secrets" "fallback" (dict "enabled" true "schedule" "0 4 * * *" "args" (list)))
+      (dict "key" "clearSessions" "command" "clearsessions" "suffix" "clear-sessions" "fallback" (dict "enabled" true "schedule" "30 4 * * *" "args" (list))) }}
 {{- /* `helm upgrade --reuse-values` from a release that predates a job carries no
 values key for it. A job with a "fallback" behaves as its shipped default then
-(sweepWebhookSecrets: on, so the expired-secret sweep is not silently lost);
+(sweepWebhookSecrets and clearSessions: on, so neither cleanup is silently lost);
 the older jobs keep a missing key off rather than a nil-pointer render error.
 scripts/helm-structure-check.sh section 19 pins this. */ -}}
 {{- range $job := $jobs }}

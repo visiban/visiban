@@ -17,6 +17,7 @@ Each job runs once a day at a fixed UTC time taken from an env var:
     SCHEDULE_PRUNE_BOARD_PREVIEW_LOGS default off (Preview as… history, #3202)
     SCHEDULE_COMPUTE_HEALTH        default 02:00 (auto health status, #2245)
     SCHEDULE_SWEEP_WEBHOOK_SECRETS default 04:00 (expired webhook secrets, #2119)
+    SCHEDULE_CLEAR_SESSIONS        default 04:30 (expired sign-in sessions)
 
 A value is ``HH:MM`` (24-hour, UTC) or ``off``/empty. ``prune_notifications``
 and ``prune_board_preview_logs`` default to off because turning on scheduled deletion of user data is an
@@ -79,6 +80,9 @@ JOB_SPECS = (
     # Expired previous webhook secrets (#2119): idempotent, no data loss beyond
     # ciphertext that already stopped signing, so on by default like the prune above.
     JobSpec("sweep_webhook_secrets", "SCHEDULE_SWEEP_WEBHOOK_SECRETS", "04:00"),
+    # Django's own command. An expired session can't be used any more, and
+    # nothing else removes its row, so this is on by default.
+    JobSpec("clearsessions", "SCHEDULE_CLEAR_SESSIONS", "04:30"),
 )
 
 
