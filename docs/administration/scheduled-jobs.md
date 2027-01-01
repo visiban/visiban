@@ -170,6 +170,26 @@ To trigger a run by hand, for example to test SMTP delivery:
 kubectl create job -n <namespace> --from=cronjob/visiban-notify-due-soon notify-due-soon-manual
 ```
 
+## Expired sign-in sessions
+
+Visiban stores sign-in sessions in the database, in the `django_session` table. An expired session (by default two weeks after it was last saved) is refused, but its row stays until something removes it. The shipped scheduler and CronJobs don't do that in 1.2, so run Django's `clearsessions` command once a day yourself. It deletes only expired sessions, so nobody who is signed in is signed out.
+
+**Docker Compose**, from the host's crontab:
+
+```bash
+30 4 * * * docker compose -f /opt/visiban/docker-compose.prod.yml run --rm backend python manage.py clearsessions
+```
+
+**Kubernetes (Helm)**, by hand or from the crontab of a host that has `kubectl` access to the cluster:
+
+```bash
+30 4 * * * kubectl exec -n <namespace> deploy/<fullname>-backend -c backend -- python manage.py clearsessions
+```
+
+`<fullname>` is the release name, plus `-visiban` unless the release name already contains `visiban` (run `kubectl get deploy -n <namespace>` to check).
+
+The first run on an old install can delete many rows in one statement, so pick a quiet time.
+
 ## Retention settings
 
 | Job | Default | Minimum | Docker Compose / host cron | Helm |

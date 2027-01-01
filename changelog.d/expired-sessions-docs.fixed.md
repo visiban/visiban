@@ -1,0 +1,1 @@
+- **Expired sessions:** the scheduled jobs page now says how to remove expired sign-in sessions with `manage.py clearsessions`, with examples for Docker Compose and Helm. Visiban 1.2 does not do this on its own.
