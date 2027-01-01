@@ -3092,6 +3092,18 @@ describe('useBoard — stale card versions (#1969)', () => {
           expect(at(result)).toMatchObject({ column: 10, swimlane: 21, position: 1, gates_passed: 1, version: 3 })
         })
 
+        it('an answer of the same version as the confirmed place does not undo a slot a frame gave it since', async () => {
+          const { result } = await renderCards([stored(1, home), other(1)])
+          const first = start(result, (r) => r.moveCard(100, 11, 20, 1))
+          act(() => { result.current.updateCard(stored(2, { column: 11, position: 1 }), [], 1) })
+          const second = start(result, (r) => r.moveCard(100, 12, 20, 3))
+          act(() => { result.current.updateCard(other(2), [{ id: 100, position: 2, version: 2 }], 2) })
+          act(() => { result.current.updateColumn(edited([{ id: 100, gates_passed: 1, version: 3 }], 11)) })
+          await first.succeed(stored(2, { column: 11, position: 1 }))
+          await second.fail()
+          expect(at(result)).toMatchObject({ column: 11, position: 2, gates_passed: 1, version: 3 })
+        })
+
         it('a full newer copy after the edit is still kept', async () => {
           const { result } = await renderCards([stored(1, home)])
           const pending = start(result, (r) => r.moveCard(100, 11, 20, 1))
