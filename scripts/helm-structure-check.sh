@@ -3422,6 +3422,9 @@ check_log_format() {
 # Fixture table, shared by the orchestrator and the per-fixture workers.
 selftest_define_fixtures() {
   SELF_TEST_FIXTURES=(
+    # 27 (#1466): the setting stops reaching the pods; the backup keeps the volume.
+    "object_storage|27 MEDIA_STORAGE renamed|templates/_backend-env.tpl|s/- name: MEDIA_STORAGE/- name: MEDIA_STORE/"
+    "object_storage|27 backup still archives the media volume|templates/backup.yaml|s/ (not \$objectStorage.enabled)//"
     # 1a: an install-phase hook comes back — #1117 verbatim. Re-annotating an
     # existing hook is the cheapest faithful injection: it needs no newline in
     # the replacement, which matters because BSD and busybox sed disagree about
