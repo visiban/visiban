@@ -35,6 +35,7 @@ This page lists what an integration can see. The [project changelog](https://git
 ### Changed in 1.3
 
 - **MCP transport:** `GET /mcp` answers `405` (1.2 answered with an event stream that carried no messages), and `subscriptions/listen` is not served. See [Transport](mcp.md#transport).
+- **WebSockets:** a handshake that carries an `Origin` header must match a listed origin or the server's own scheme, host and port; `ALLOWED_HOSTS` alone no longer accepts one. See [Connecting](websocket-connecting.md#connecting).
 - **Token scopes:** granting `mcp:read` or `mcp:write` needs an interactive session, and a scoped token needs both `read` and `write` to open a WebSocket. See [Access tokens](auth-tokens.md).
 - **Superuser only:** granting all-content access, and `PATCH /api/v1/admin/email-settings/`.
 - **Group moves:** changing `parent` needs admin of a current ancestor that is also over the new parent, or of the top-level group when none is, or all-content access. Owning the group is not enough. Any admin of a top-level group can move it.

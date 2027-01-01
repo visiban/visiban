@@ -461,7 +461,8 @@ endpoints and read the API token from the response.
 | Provider sign-in callback | allauth's OAuth and OIDC callbacks | The `state` value kept in the session that started the sign-in |
 | Google one-tap callback | allauth's `LoginByTokenView` | Google posts it from its own origin; the view compares the `g_csrf_token` cookie and field. Counted by `ProviderStartLimitMiddleware` |
 | Password reset, address confirmation | `ThrottledPasswordResetConfirmView`, `VerifyEmailView` | Start no session |
-| MCP, WebSocket, personal access tokens | `mcp_server/auth.py`, `accounts/ws_auth.py` | Start no session |
+| MCP, personal access tokens | `mcp_server/auth.py` | Start no session |
+| WebSocket handshake (uses a session, starts none) | `visiban/asgi.py` `OptionalOriginValidator` | `accounts/ws_origin.py` `origin_allowed`, which applies `origin_is_trusted` to the upgrade and also accepts `CORS_ALLOWED_ORIGINS` (`accounts/tests/test_ws_origin.py`) |
 
 **Absent input:** a request with none of `Origin`, `Sec-Fetch-Site` and `Referer`
 is allowed on purpose. Browsers put `Origin` on every `POST` and a page can't

@@ -22,9 +22,16 @@ There are two ways to authenticate the handshake:
 
 - **Ticket** (since 1.2) — used by token-authenticated clients. See [Ticket authentication](#ticket-authentication-since-12) below.
 
-**Watch out:** When a handshake carries an `Origin` header (browsers always send one), it must match a configured origin: an entry in `CORS_ALLOWED_ORIGINS` or `CSRF_TRUSTED_ORIGINS`, or an origin whose host equals an exact (non-pattern) `ALLOWED_HOSTS` entry. A handshake whose `Origin` matches none of these is refused before authentication. Clients that send no `Origin` header (CLI, native, and agent clients using a ticket) are not affected.
+**Watch out:** When a handshake carries an `Origin` header (browsers always send one), the whole origin (scheme, host and port) must be one of these. A handshake from any other origin is refused before authentication, whether it uses the session cookie or a ticket. Clients that send no `Origin` header (CLI, native, and agent clients using a ticket) are not affected.
 
-The exact-host match ignores both the scheme and the port (an `http` origin matches an `https` host). `ALLOWED_HOSTS` entries that are `*` or start with a dot (such as `.example.com`) are not applied to this match: an install that uses them must list its public origin (for example `https://boards.example.com`) in `CORS_ALLOWED_ORIGINS` or `CSRF_TRUSTED_ORIGINS`, otherwise browser WebSocket connections are refused. An `Origin` that includes credentials, a path, a query, or a fragment, or more than one `Origin` header, is refused.
+- **A configured origin:** an entry in `CORS_ALLOWED_ORIGINS` or `CSRF_TRUSTED_ORIGINS`.
+- **The server's own origin:** the scheme and `Host` header the handshake arrives with, as for HTTP requests. The `Host` must be one `ALLOWED_HOSTS` accepts. An `https` origin with the same host and port also matches when the handshake reaches the server as plain HTTP, as behind a proxy that ends TLS.
+
+*Changed in 1.3:* being listed in `ALLOWED_HOSTS` no longer accepts an origin on another port, or an `http` origin for an `https` server.
+
+**Behind a proxy:** forward `Host` with its port (nginx: `$http_host`) and set `X-Forwarded-Proto` on `/ws/` as on `/api/`. The bundled nginx forwards `Host` without the port, so on a port other than 80 or 443, list the public origin with its port.
+
+An `Origin` that includes credentials, a path, a query, or a fragment, or more than one `Origin` header, is refused.
 
 `manage.py check` and `check --deploy` emit system-check warning `accounts.W002` when `DEBUG` is off, `ALLOWED_HOSTS` contains `*` or a leading-dot entry, no non-loopback origin is listed in `CORS_ALLOWED_ORIGINS` or `CSRF_TRUSTED_ORIGINS`, and no exact public host is listed in `ALLOWED_HOSTS`. Listing a public origin clears it. To accept the configuration deliberately, add `"accounts.W002"` to `SILENCED_SYSTEM_CHECKS` (set the `SILENCED_SYSTEM_CHECKS=accounts.W002` environment variable; Helm: `backend.settings.silencedSystemChecks`).
 
