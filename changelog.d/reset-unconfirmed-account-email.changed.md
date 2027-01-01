@@ -1,0 +1,1 @@
+A password reset through an account email that isn't confirmed now removes the account's other addresses and disconnects its sign-in providers. They can be added again after signing in. Accounts with a confirmed email address keep them

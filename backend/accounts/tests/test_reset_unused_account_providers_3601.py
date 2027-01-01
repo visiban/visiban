@@ -1,7 +1,10 @@
 """A password set on an account nobody confirmed or used drops its provider links (#3601).
 
 The rule is ``accounts.credentials.disconnect_providers_of_unused_account``.
-Every other account keeps its providers (``test_reset_provider_notice``).
+A confirmed account keeps its providers (``test_reset_provider_notice``). A
+reset link sent to an unconfirmed account email removes them too, used account
+or not (``test_reset_unconfirmed_account_email``); an operator or administrator
+password does not.
 """
 
 from io import StringIO
@@ -81,10 +84,17 @@ class UnusedAccountProviderTests(TestCase):
             transaction.set_rollback(True)
         return left, len(mail.outbox)
 
+    def _reset_routes(self):
+        return (self._reset_rest, self._reset_html, self._reset_signal)
+
+    def _other_routes(self):
+        return (self._changepassword, self._administrator)
+
     def assert_every_route(self, expected, **account):
-        for route in (
-            self._reset_rest, self._reset_html, self._reset_signal, self._changepassword, self._administrator,
-        ):
+        self.assert_routes(self._reset_routes() + self._other_routes(), expected, **account)
+
+    def assert_routes(self, routes, expected, **account):
+        for route in routes:
             with self.subTest(route=route.__name__):
                 self.assertEqual(self._links_after(route, **account), expected)
 
@@ -94,18 +104,20 @@ class UnusedAccountProviderTests(TestCase):
     def test_a_confirmed_account_keeps_its_links(self):
         self.assert_every_route((1, 1), verified=True)
 
-    def test_an_account_that_signed_in_before_keeps_its_links(self):
-        self.assert_every_route((1, 1), last_login=timezone.now())
+    def test_an_account_that_signed_in_before_keeps_its_links_unless_reset_by_link(self):
+        self.assert_routes(self._other_routes(), (1, 1), last_login=timezone.now())
+        self.assert_routes(self._reset_routes(), (0, 0), last_login=timezone.now())
 
-    def test_links_are_kept_when_verification_is_not_mandatory(self):
+    def test_links_are_kept_when_verification_is_not_mandatory_unless_reset_by_link(self):
         for mode in ("optional", "none"):
             with override_settings(ACCOUNT_EMAIL_VERIFICATION=mode):
-                self.assert_every_route((1, 1))
+                self.assert_routes(self._other_routes(), (1, 1))
+                self.assert_routes(self._reset_routes(), (0, 0))
 
     def test_a_sign_in_after_the_user_was_loaded_counts(self):
         user = self._account()
         User.objects.filter(pk=user.pk).update(last_login=timezone.now())
-        credentials.finalize_password_reset(user)
+        credentials.revoke_credentials_after_operator_reset(user)
         self.assertEqual(user.socialaccount_set.count(), 1)
 
     def test_other_accounts_are_not_touched(self):

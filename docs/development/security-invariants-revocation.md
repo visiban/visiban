@@ -309,7 +309,7 @@ access described in Rule 2.
 | DRF auth `Token` | dj-rest-auth login via `accounts/views.py` `ThrottledLoginView`; `TokenAuthentication` | Logout, deactivation and every password change, reset or admin-set password |
 | Personal access token | `accounts/models.py` `PersonalAccessToken`; `accounts/authentication.py` `resolve_personal_access_token` | Explicit delete, expiry, deactivation, and a password change or reset |
 | Password change sources | `accounts/credentials.py` `finalize_password_change` | Clears `must_change_password` and deletes the user's PATs and DRF `Token` |
-| Password reset | `accounts/views.py` `ThrottledPasswordResetConfirmView`; `accounts/serializers.py` `VisibanPasswordResetConfirmSerializer` | `accounts/credentials.py` `finalize_password_reset`, in the password save's transaction. Connected sign-in providers are kept, and the owner is told which ones; an account never confirmed or used loses them |
+| Password reset | `accounts/views.py` `ThrottledPasswordResetConfirmView`; `accounts/serializers.py` `VisibanPasswordResetConfirmSerializer` | `accounts/credentials.py` `finalize_password_reset`, in the password save's transaction. Connected sign-in providers are kept, and the owner is told which ones; an account never confirmed or used loses them, and so does one reset through an account email not confirmed yet, along with its other addresses |
 | Django admin password | `accounts/admin.py` `VisibanUserAdmin.user_change_password` (`/admin/accounts/user/<id>/password/`) | `require_password_change_after_admin_set`, or `finalize_password_change` for the actor's own account |
 | Password and profile writes against a concurrent credential change | `accounts/views.py` `ChangePasswordView`, `TokenRevokingPasswordChangeView` and the other writers listed below | Writes use the stored record, read under a lock |
 | Account email change | `accounts/serializers.py` `UserSerializer.validate_email` | Interactive session, `current_password` or a recent provider sign-in |
@@ -453,6 +453,10 @@ access described in Rule 2.
     - An account that already had a password gets this as its own notice (`notify_addresses_of_reset_with_providers`); a first password set from a reset link names the providers in the first-password notice, so there is one message per address.
     - It is sent once per reset, whichever of the REST serializer, allauth's form and the `password_reset` signal backstop finalizes it. A password change doesn't send it (`accounts/tests/test_reset_provider_notice.py`).
     - Exception (#3601): `disconnect_providers_of_unused_account` deletes them, with no notice, when email verification is mandatory, the account has never signed in and it has no verified address. These are allauth's own conditions. It runs in all three helpers named here (`accounts/tests/test_reset_unused_account_providers_3601.py`). An administrator who disables password sign-in leaves them in place.
+    - Exception: a reset link sent to the account email (`User.email`) while that address isn't confirmed keeps only that address. `keep_only_unconfirmed_account_email` deletes every other `EmailAddress` row, confirmed or not, and the provider links, with no notice, in every email verification mode. The account email stays unconfirmed (`accounts/tests/test_reset_unconfirmed_account_email.py`).
+        - `accounts/tokens.py` `link_went_to_account_email` tells where the link was sent, asked on the locked row before the save: a link to another confirmed address has that address in its hash. A reset through such an address removes nothing.
+        - A route that can't tell the address counts as the account email (the `password_reset` signal backstop, when no project form finalized the reset). A new route that redeems a reset link passes `through_account_email`.
+        - Operator and administrator passwords don't apply it.
     - An operator reset (`revoke_credentials_after_operator_reset`) and an administrator-set usable password (`require_password_change_after_admin_set`) send the same notice. The `changepassword` command also prints the display names.
 - The REST `save` also clears the login lockout.
 - The new password hash changes the session auth hash that sessions and open sockets compare.
@@ -565,6 +569,7 @@ access described in Rule 2.
 - A `QuerySet.update(email=...)` sends no signal, so it must call the helper itself. No code does this today (`accounts/tests/test_stale_email_addresses_3343.py`).
 - Every password change, reset, administrator-set password and operator reset (`accounts/credentials.py` `finalize_password_change`, `require_password_change_after_admin_set`, `revoke_credentials_after_operator_reset`) calls `withdraw_unconfirmed_addresses`.
 - That withdraws a pending email change and deletes every other unconfirmed secondary row. Confirmed addresses and the row for the account email stay (#3345, `accounts/tests/test_password_withdraws_unconfirmed_3345.py`).
+- A reset through an account email that isn't confirmed also deletes the confirmed secondary addresses (`accounts/email_change.py` `keep_only_account_email`; see "Password reset" above).
 
 **Sign-in provider connect:** routes.
 
