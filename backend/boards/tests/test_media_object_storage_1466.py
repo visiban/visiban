@@ -173,11 +173,11 @@ class S3MediaStorageTests(_S3Mixin, SimpleTestCase):
     def test_the_client_has_short_timeouts_and_explicit_trust(self):
         with mock.patch("boto3.session.Session") as session:
             media_storage.build_client()
-            with mock.patch("visiban.tls_trust.combined_bundle_path", return_value="/tmp/extra.pem"):
+            with mock.patch("visiban.tls_trust.combined_bundle_path", return_value="extra-bundle.pem"):
                 media_storage.build_client()
         plain, extra = [call.kwargs for call in session.return_value.client.call_args_list]
         self.assertIs(plain["verify"], True)
-        self.assertEqual(extra["verify"], "/tmp/extra.pem")
+        self.assertEqual(extra["verify"], "extra-bundle.pem")
         config = plain["config"]
         self.assertEqual((config.connect_timeout, config.read_timeout), (3, 20))
         self.assertEqual(config.retries["total_max_attempts"], 2)
