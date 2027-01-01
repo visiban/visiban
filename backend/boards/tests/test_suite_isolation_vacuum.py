@@ -14,6 +14,7 @@ import conftest
 import pytest
 from django.db import OperationalError, connection, transaction
 from django.test import SimpleTestCase, TransactionTestCase
+from psycopg import sql
 
 from boards.tests.suite_isolation import (
     DEAD_TUPLE_THRESHOLD,
@@ -124,17 +125,20 @@ class VacuumOffPostgresTests(SimpleTestCase):
 class VacuumDeadTablesTests(TransactionTestCase):
     def setUp(self):
         with connection.cursor() as cursor:
-            cursor.execute(f"CREATE TABLE {PROBE} (n integer)")
+            cursor.execute(sql.SQL("CREATE TABLE {} (n integer)").format(sql.Identifier(PROBE)))
         self.addCleanup(self._drop)
 
     def _drop(self):
         with connection.cursor() as cursor:
-            cursor.execute(f"DROP TABLE {PROBE}")
+            cursor.execute(sql.SQL("DROP TABLE {}").format(sql.Identifier(PROBE)))
 
     def _roll_back_rows(self, count):
         with transaction.atomic():
             with connection.cursor() as cursor:
-                cursor.execute(f"INSERT INTO {PROBE} SELECT generate_series(1, %s)", [count])
+                cursor.execute(
+                    sql.SQL("INSERT INTO {} SELECT generate_series(1, %s)").format(sql.Identifier(PROBE)),
+                    [count],
+                )
             transaction.set_rollback(True)
 
     def _query(self, sql):
