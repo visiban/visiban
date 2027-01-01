@@ -28,6 +28,9 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   signup_closed: "Registration is currently closed.",
   oauth_failed: AUTH_ERROR_FALLBACK,
   demo_read_only: "This demo doesn't create new accounts.",
+  // Only reached without a provider to connect; with one, the banner answers.
+  account_exists:
+    "This email address can't be used for a new account. Sign in to your existing account, or ask your administrator.",
 };
 
 /**

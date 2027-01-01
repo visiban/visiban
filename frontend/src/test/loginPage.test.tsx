@@ -499,6 +499,15 @@ describe('LoginPage', () => {
       expect(banner.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
 
+    it('account_exists without a provider: a plain error, no connect offer', async () => {
+      renderAt('/?auth_error=account_exists')
+      expect(await screen.findByTestId('auth-error')).toHaveTextContent(
+        "This email address can't be used for a new account. Sign in to your existing account, or ask your administrator."
+      )
+      expect(screen.queryByTestId('account-exists-banner')).not.toBeInTheDocument()
+      expect(screen.getByLabelText('Password')).toBeInTheDocument()
+    })
+
     it('account_exists keeps an in-flight invite token', async () => {
       sessionStorage.setItem('invite_token', 'vbnl_abc')
       renderAt('/?auth_error=account_exists&provider=google')

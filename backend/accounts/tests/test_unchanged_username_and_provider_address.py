@@ -23,9 +23,9 @@ ME = "/api/v1/auth/me/"
 CHOOSE_USERNAME = "/api/v1/auth/choose-username/"
 
 
-def _provider_callback(client, email=ADDRESS, login="maya", public=None):
-    """A GitHub callback with a verified primary address, so there is no Welcome step."""
-    emails = [{"email": email, "primary": True, "verified": True}]
+def _provider_callback(client, email=ADDRESS, login="maya", public=None, verified=True):
+    """A GitHub callback; a verified primary address means there is no Welcome step."""
+    emails = [{"email": email, "primary": True, "verified": verified}]
     payload = {"id": 1, "login": login, "name": "Maya", "email": public or email, "emails": emails}
     return callback(client, "github", payload)
 
@@ -41,7 +41,7 @@ class ProviderAddressTests(TestCase):
 
     def assert_refused(self, response, users):
         self.assertIn("auth_error=account_exists", response["Location"])
-        self.assertIn("provider=github", response["Location"])
+        self.assertNotIn("provider=", response["Location"])
         self.assertEqual(User.objects.count(), users)
         self.assertFalse(SocialAccount.objects.exists())
         self.assertNotIn(PENDING_CONNECT_SESSION_KEY, self.client.session)
@@ -62,6 +62,19 @@ class ProviderAddressTests(TestCase):
         users = User.objects.count()
         self.assert_refused(_provider_callback(self.client, email=FREE, public=PUBLIC), users)
 
+    def test_the_judged_address_is_checked_when_the_profile_one_is_free(self):
+        self.holder()
+        users = User.objects.count()
+        self.assert_refused(_provider_callback(self.client, public=FREE), users)
+
+    def test_an_unverified_address_goes_to_the_welcome_step(self):
+        self.holder()
+        users = User.objects.count()
+        response = _provider_callback(self.client, verified=False)
+        self.assertEqual(response["Location"], f"{FRONTEND.rstrip('/')}/welcome")
+        self.assertEqual(User.objects.count(), users)
+        self.assertFalse(SocialAccount.objects.exists())
+
     def test_an_invite_is_not_redeemed(self):
         set_mode(SiteSetting.RegistrationMode.INVITE_ONLY)
         invite, raw_token = site_invite()
@@ -74,7 +87,7 @@ class ProviderAddressTests(TestCase):
         invite = InviteLink.objects.get(pk=invite.pk)
         self.assertIsNone(invite.used_at)
 
-    def test_a_name_taken_before_the_locked_check_is_refused(self):
+    def test_the_locked_check_applies_the_rule(self):
         locked = []
 
         def lock(*names):
@@ -103,7 +116,7 @@ class ProviderAddressTests(TestCase):
 
 
 class UnchangedUsernameTests(TestCase):
-    """An administrator's rename lands after the request has loaded the user."""
+    """The stored username differs from the loaded one."""
 
     def setUp(self):
         set_mode(SiteSetting.RegistrationMode.OPEN)
@@ -111,41 +124,41 @@ class UnchangedUsernameTests(TestCase):
         self.client = PasswordConfirmingAPIClient(password=PW)
         self.client.force_login(self.user)
 
-    def _renamed_meanwhile(self, request):
-        """Rename between the load of ``request.user`` and the view's own work."""
+    def _with_another_stored_name(self, request):
+        """Change the stored username after ``request.user`` is loaded."""
         from rest_framework.views import APIView
 
         initial = APIView.initial
 
-        def rename_after_load(view, drf_request, *args, **kwargs):
+        def change_after_load(view, drf_request, *args, **kwargs):
             initial(view, drf_request, *args, **kwargs)
             self.assertEqual(drf_request.user.username, "lee")
-            User.objects.filter(pk=self.user.pk).update(username="renamed")
+            User.objects.filter(pk=self.user.pk).update(username="stored")
 
-        with mock.patch.object(APIView, "initial", rename_after_load):
+        with mock.patch.object(APIView, "initial", change_after_load):
             return request()
 
     def assert_kept(self, response):
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(response.json()["username"], "renamed")
+        self.assertEqual(response.json()["username"], "stored")
         self.user.refresh_from_db()
-        self.assertEqual(self.user.username, "renamed")
+        self.assertEqual(self.user.username, "stored")
 
-    def test_the_profile_keeps_a_rename_and_saves_the_other_field(self):
-        response = self._renamed_meanwhile(lambda: self.client.patch(
+    def test_the_profile_keeps_the_stored_name_and_saves_the_other_field(self):
+        response = self._with_another_stored_name(lambda: self.client.patch(
             ME, {"username": "lee", "display_name": "Lee Two"}, format="json"
         ))
         self.assert_kept(response)
         self.assertEqual(self.user.display_name, "Lee Two")
 
-    def test_choose_username_keeps_a_rename(self):
-        self.assert_kept(self._renamed_meanwhile(
+    def test_choose_username_keeps_the_stored_name(self):
+        self.assert_kept(self._with_another_stored_name(
             lambda: self.client.post(CHOOSE_USERNAME, {"username": "lee"}, format="json")
         ))
 
     def test_choose_username_still_clears_a_forced_change(self):
         User.objects.filter(pk=self.user.pk).update(must_change_username=True)
-        self.assert_kept(self._renamed_meanwhile(
+        self.assert_kept(self._with_another_stored_name(
             lambda: self.client.post(CHOOSE_USERNAME, {"username": "lee"}, format="json")
         ))
         self.assertFalse(self.user.must_change_username)

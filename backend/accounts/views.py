@@ -1575,8 +1575,8 @@ class ChooseUsernameView(APIView):
                             {"detail": USERNAME_TAKEN_MESSAGE},
                             status=status.HTTP_400_BAD_REQUEST,
                         )
-                # An unchanged username is not written: this request's copy of
-                # the row may be out of date.
+                # An unchanged username is not written: the stored username may
+                # differ from the loaded one.
                 update_fields = []
                 if renaming:
                     request.user.username = username

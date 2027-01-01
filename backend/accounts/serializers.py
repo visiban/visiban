@@ -964,8 +964,8 @@ class UserSerializer(serializers.ModelSerializer):
         from .signup_lock import lock_signup_email
 
         new_username = validated_data.get("username")
-        # Like the email below, a username equal to the stored value is not
-        # written: this request's copy of the row may be out of date.
+        # Like the email below, a username equal to the loaded value is not
+        # written: the stored username may differ from the loaded one.
         username_unchanged = new_username is not None and new_username == instance.username
         if username_unchanged:
             validated_data.pop("username")
