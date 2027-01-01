@@ -224,6 +224,18 @@ class VisibanSetPasswordForm(SetPasswordForm):
             credentials.finalize_password_change(self.user, first_password=first_password)
 
 
+def _accounts_with_own_address(email):
+    """Active accounts whose own email is *email*, whatever letter case either is written in.
+
+    allauth looks the address up in lowercase, so it misses an account email
+    stored with capitals that has no address row yet: one an administrator or
+    ``createsuperuser`` made (#3706). ``iexact`` uses ``user_email_upper_idx``;
+    ``same_address`` then drops what only the database calls equal.
+    """
+    matches = get_user_model().objects.filter(is_active=True, email__iexact=email)
+    return [user for user in matches if same_address(user.email, email)]
+
+
 class _ResetLinkGateMixin:
     """Who may receive a real reset link — one rule for every reset-request form.
 
@@ -249,6 +261,15 @@ class _ResetLinkGateMixin:
     closes the window between this gate's query and the token being minted
     (#1337): an address unverified in between yields a link that never works.
     """
+
+    def clean_email(self):
+        email = super().clean_email()
+        found = {user.pk for user in self.users}
+        self.users = [
+            *self.users,
+            *(user for user in _accounts_with_own_address(email) if user.pk not in found),
+        ]
+        return email
 
     def _gate_reset_users(self, request, email):
         """Send the alternate email where due; return the users who get a link."""
