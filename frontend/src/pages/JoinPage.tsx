@@ -216,10 +216,11 @@ export default function JoinPage({ user }: Props) {
     sessionStorage.setItem("pendingJoinToken", token!);
     sessionStorage.setItem("returnTo", `/join/${token}`);
     // An emailed group invite also authorizes sign-up on an invite-only site
-    // (#1445): hand the token to the registration form, which sends it as
-    // invite_token. Open sites ignore it; a shareable link is refused there
-    // with a message saying so.
-    if (mode === "register") sessionStorage.setItem("invite_token", token!);
+    // (#1445): hand the token to the login page, whose registration form and
+    // provider buttons send it as invite_token. Open sites ignore it; on an
+    // invite-only site a shareable link is refused with a message saying so.
+    // Set for both modes, so it replaces an invite opened earlier in this tab.
+    sessionStorage.setItem("invite_token", token!);
     // void: navigate() can return a Promise in React Router v7; fire-and-forget,
     // there is nothing to roll back if the navigation itself rejects.
     void navigate("/", { state: { authMode: mode } });
@@ -232,7 +233,11 @@ export default function JoinPage({ user }: Props) {
     sessionStorage.setItem("pendingJoinToken", token!);
     sessionStorage.setItem("returnTo", `/join/${token}`);
     // The backend stashes the token for an OAuth sign-up on an invite-only
-    // site (#1445); an existing account signing in never reads it.
+    // site (#1445); an existing account signing in never reads it. Coming back
+    // from the provider loads the page again, and the signed-out answer on
+    // that load clears pendingJoinToken. This copy stays, so a second try
+    // from the login page still carries the invite.
+    sessionStorage.setItem("invite_token", token!);
     window.location.href = `${providerLoginUrl(provider)}&invite_token=${encodeURIComponent(token!)}`;
   };
 

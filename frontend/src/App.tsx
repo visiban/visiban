@@ -56,12 +56,14 @@ export default function App() {
   // handleLogin is never called. If the user arrived via a group or board invite link and
   // clicked an OAuth button, JoinPage stored the raw token in pendingJoinToken before
   // the redirect. Consume it here so the user lands in the group instead of the
-  // Dashboard. Also clean up any site invite token — it was for registration, which
+  // Dashboard. Also clean up the login page's invite token — it was for registration, which
   // has now completed (or the user already had an account).
   useEffect(() => {
-    if (!user || oauthJoinFired.current) return;
-    // Clean up site invite token on any successful OAuth login/signup.
+    if (!user) return;
+    // Every sign-in ends the invite the login page was sending along, so it
+    // never goes with a later sign-in in this tab.
     sessionStorage.removeItem("invite_token");
+    if (oauthJoinFired.current) return;
     const pendingToken = sessionStorage.getItem("pendingJoinToken");
     if (!pendingToken) return;
     oauthJoinFired.current = true;

@@ -23,21 +23,21 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   invite_recipient_mismatch: "This invite was sent to a different email address. Sign in with the account that uses that address, or ask for a new invite.",
   signup_closed: "Registration is currently closed.",
   oauth_failed: AUTH_ERROR_FALLBACK,
+  oauth_canceled: "Sign-in was canceled. You can try again.",
 };
 
 /**
- * Build an OAuth redirect URL, optionally appending the invite token.
- * In register mode with a valid invite token, the token is passed as a query
- * param so the backend middleware can stash it in the Django session before
- * redirecting to the IdP.
+ * Build an OAuth redirect URL with the invite this tab holds, if any.
+ *
+ * The backend makes the invite in this URL the pending one, and none when the
+ * URL has none. So the token goes along on the Sign in form too: that is where
+ * a sign-in that was canceled or failed at the provider comes back to, and the
+ * second try has to carry the invite again. An existing account never uses it.
  */
-function oauthUrl(provider: string, mode: "login" | "register", hasToken: boolean): string {
+function oauthUrl(provider: string): string {
   const base = providerLoginUrl(provider);
-  if (mode === "register" && hasToken) {
-    const token = sessionStorage.getItem("invite_token");
-    if (token) return `${base}&invite_token=${encodeURIComponent(token)}`;
-  }
-  return base;
+  const token = sessionStorage.getItem("invite_token");
+  return token ? `${base}&invite_token=${encodeURIComponent(token)}` : base;
 }
 
 interface Props {
@@ -171,7 +171,7 @@ export default function LoginPage({ onLogin }: Props) {
   const labelFor = (id: string) => providerLabel(id, providers?.oidc_name);
 
   const startOAuth = (provider: string) => {
-    window.location.href = oauthUrl(provider, "login", false);
+    window.location.href = oauthUrl(provider);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -443,7 +443,7 @@ export default function LoginPage({ onLogin }: Props) {
                   // Google brand guidelines require a white button with dark text — intentional
                   // exception to the site's slate palette. See https://developers.google.com/identity/branding-guidelines
                   <a
-                    href={oauthUrl("google", mode, hasInviteToken)}
+                    href={oauthUrl("google")}
                     className="flex items-center justify-center gap-3 bg-white text-slate-900 hover:bg-slate-100 font-medium py-2.5 px-4 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                   >
                     <ProviderIcon id="google" className="w-5 h-5" />
@@ -452,7 +452,7 @@ export default function LoginPage({ onLogin }: Props) {
                 )}
                 {providers.github && (
                   <a
-                    href={oauthUrl("github", mode, hasInviteToken)}
+                    href={oauthUrl("github")}
                     className="flex items-center justify-center gap-3 bg-surface-hover text-fg font-medium py-2.5 px-4 rounded hover:bg-surface-active transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                   >
                     <ProviderIcon id="github" className="w-5 h-5" />
@@ -461,7 +461,7 @@ export default function LoginPage({ onLogin }: Props) {
                 )}
                 {providers.gitlab && (
                   <a
-                    href={oauthUrl("gitlab", mode, hasInviteToken)}
+                    href={oauthUrl("gitlab")}
                     className="flex items-center justify-center gap-3 bg-warning-bg text-on-warning font-medium py-2.5 px-4 rounded hover:bg-warning-bg-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                   >
                     <ProviderIcon id="gitlab" className="w-5 h-5" />
@@ -470,7 +470,7 @@ export default function LoginPage({ onLogin }: Props) {
                 )}
                 {providers.oidc && (
                   <a
-                    href={oauthUrl("oidc", mode, hasInviteToken)}
+                    href={oauthUrl("oidc")}
                     className="flex items-center justify-center gap-3 bg-surface-hover text-fg font-medium py-2.5 px-4 rounded hover:bg-surface-active transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                   >
                     Continue with {providers.oidc_name ?? "SSO"}

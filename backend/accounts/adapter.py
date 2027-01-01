@@ -653,6 +653,24 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
 
         self._handle_email_collision(request, sociallogin)
 
+    def on_authentication_error(self, request, provider, error=None, exception=None, extra_context=None):
+        """Send a sign-in that was canceled or failed at the provider back to the SPA.
+
+        allauth would show its own page here, whose only way on is allauth's
+        own sign-in page. The SPA's login page holds the invite the visitor
+        came with and sends it along with the next try. Only a state this
+        session started with ``process=login`` is redirected; connecting a
+        provider, and a call without that state, keep allauth's page.
+        """
+        from allauth.socialaccount.providers.base import AuthError, AuthProcess
+
+        state = (extra_context or {}).get("state")
+        if not isinstance(state, dict) or state.get("process") != AuthProcess.LOGIN:
+            return
+        self._redirect_with_error(
+            request, "oauth_canceled" if error == AuthError.CANCELLED else "oauth_failed"
+        )
+
     def _handle_email_collision(self, request, sociallogin):
         """Send a new OAuth identity whose email is already taken back to login.
 
