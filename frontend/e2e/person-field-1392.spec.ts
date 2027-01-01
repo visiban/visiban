@@ -1,0 +1,62 @@
+import { test, expect } from './fixtures/test'
+import { routeAuth, routeBoard } from './helpers'
+import { BOARD_FULL, CARD } from './fixtures/board'
+
+// #1392 — the person picker on a 320px touch screen with a long roster. Vitest
+// covers selection and naming; this pins what only a real layout can show.
+
+test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true })
+
+const LONG_NAME = 'Alexandria Bartholomew Featherstonehaugh-Worthington the Third'
+const field = {
+  id: 920, uid: 'cfuid0000920', name: 'AE', field_type: 'person', choices: [], position: 0, show_on_card: true,
+  is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {},
+  threshold_direction: '', threshold_warn: null, threshold_alert: null,
+  threshold_warn_days: null, threshold_alert_days: null,
+  created_at: '2026-01-01T00:00:00Z',
+}
+const members = Array.from({ length: 24 }, (_, i) => ({
+  id: 500 + i, role: 'member', is_active: true, joined_at: '2026-01-01T00:00:00Z',
+  user: { id: 500 + i, username: `person${i}`, display_name: i === 0 ? LONG_NAME : `Person ${String(i).padStart(2, '0')}`, avatar_url: null },
+}))
+
+test('picks a person at 320px: rows are touch sized and nothing leaves the viewport', async ({ page }) => {
+  const card = { ...CARD, custom_field_values: [{ field_definition: field.id, value: '500' }] }
+  await routeAuth(page)
+  await routeBoard(page, {
+    ...BOARD_FULL, members: [...BOARD_FULL.members, ...members], cards: [card], custom_field_definitions: [field],
+  } as unknown as typeof BOARD_FULL)
+  await page.route(`**/boards/${BOARD_FULL.id}/cards/${card.id}/`, (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback()
+    const body = route.request().postDataJSON()
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...card, ...body }) })
+  })
+  await page.goto(`/boards/${BOARD_FULL.id}`)
+  await page.getByText(CARD.title).first().tap()
+
+  const trigger = page.getByRole('button', { name: `${LONG_NAME}, AE` })
+  await trigger.scrollIntoViewIfNeeded()
+  const box = (await trigger.boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(320)
+  expect(box.height).toBeGreaterThanOrEqual(44)
+  await trigger.tap()
+
+  const menu = page.getByRole('menu')
+  await expect(menu).toBeVisible()
+  // No keyboard on touch: the search box is there but not focused.
+  await expect(page.getByRole('searchbox', { name: 'Search people for AE' })).not.toBeFocused()
+  const menuBox = (await menu.boundingBox())!
+  expect(menuBox.x).toBeGreaterThanOrEqual(0)
+  expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(320)
+  expect(menuBox.y).toBeGreaterThanOrEqual(0)
+  expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(640)
+  for (const row of [menu.getByRole('menuitemradio').first(), menu.getByRole('menuitem', { name: 'Clear' })]) {
+    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  }
+
+  const last = menu.getByRole('menuitemradio', { name: /Person 23/ })
+  await last.scrollIntoViewIfNeeded()
+  await last.tap()
+  await expect(page.getByRole('button', { name: 'Person 23, AE' })).toBeVisible()
+})
