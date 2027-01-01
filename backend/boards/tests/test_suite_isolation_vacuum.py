@@ -10,7 +10,7 @@ from unittest import mock, skipUnless
 
 import conftest
 import pytest
-from django.db import connection, transaction
+from django.db import OperationalError, connection, transaction
 from django.test import SimpleTestCase, TransactionTestCase
 
 from boards.tests.suite_isolation import (
@@ -84,7 +84,27 @@ class TeardownHookTests(SimpleTestCase):
         self.assertEqual(self._run(_item(_node()), _item(_node()), name), 0)
 
 
+class TeardownHookAbsentInputTests(SimpleTestCase):
+    def test_no_recorded_database_name_neither_raises_nor_vacuums(self):
+        item, nextitem = _item(_node()), _item(_node())
+        item.config = SimpleNamespace(stash={conftest.blocking_manager_key: mock.MagicMock()})
+        with mock.patch("boards.tests.suite_isolation.vacuum_dead_tables") as vacuum:
+            hook = conftest.pytest_runtest_teardown(item, nextitem)
+            next(hook)
+            with self.assertRaises(StopIteration):
+                next(hook)
+        vacuum.assert_not_called()
+
+
 class VacuumOffPostgresTests(SimpleTestCase):
+    def test_a_driver_error_is_a_warning_and_returns_nothing(self):
+        broken = mock.MagicMock(vendor="postgresql", in_atomic_block=False, connection=object())
+        broken.get_autocommit.return_value = True
+        broken.cursor.side_effect = OperationalError("connection lost")
+        with mock.patch("django.db.connections", {"default": broken}):
+            with self.assertWarns(UserWarning):
+                self.assertEqual(vacuum_dead_tables(), [])
+
     def test_does_nothing_on_another_database(self):
         other = mock.Mock(vendor="sqlite")
         with mock.patch("django.db.connections", {"default": other}):
@@ -143,3 +163,9 @@ class VacuumDeadTablesTests(TransactionTestCase):
         self._roll_back_rows(DEAD_TUPLE_THRESHOLD * 5)
         with transaction.atomic():
             self.assertEqual(vacuum_dead_tables(), [])
+
+    def test_closes_a_connection_it_had_to_open(self):
+        connection.close()
+        self.assertIsNone(connection.connection)
+        vacuum_dead_tables()
+        self.assertIsNone(connection.connection)

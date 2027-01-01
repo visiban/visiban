@@ -36,7 +36,8 @@ def is_slow_class_boundary(item, nextitem):
     """Whether ``item`` ends a class that ran a ``slow`` test, with more tests to run.
 
     Called after every test, and it remembers the slow ones: in a run without
-    ``-m slow``, a class can end on an unmarked test after its slow tests. After the last test of the session there is nobody left to slow down, and
+    ``-m slow``, a class can end on an unmarked test after its slow tests. After
+    the last test of the session there is nobody left to slow down, and
     pytest-django has torn the test database down by then.
     """
     if item.get_closest_marker("slow") is not None:

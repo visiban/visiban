@@ -179,7 +179,9 @@ def pytest_runtest_teardown(item, nextitem):
 
         # An unchanged name means no test database was set up, and the
         # connection still points at the configured one: leave it alone.
-        if str(connection.settings_dict["NAME"]) != item.config.stash[_configured_db_name]:
+        # No recorded name means pytest_sessionstart did not run: skip.
+        configured = item.config.stash.get(_configured_db_name, None)
+        if configured is not None and str(connection.settings_dict["NAME"]) != configured:
             with item.config.stash[blocking_manager_key].unblock():
                 vacuum_dead_tables()
     return result

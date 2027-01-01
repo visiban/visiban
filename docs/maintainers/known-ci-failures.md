@@ -895,6 +895,8 @@ job; see #2406.
 
 ## `backend-test-slow` shard hits its 30 minute job timeout with every test passing
 
+**Signature:** a `backend-test-slow` shard reaches the 30 minute timeout with every test passing.
+
 **Root cause:** the test Postgres runs with `autovacuum=off` (see `.pg-ci-test-flags`), so the rows each `TestCase` class rolls back stay on disk as dead tuples and later tests scan them.
 One test took 23 s alone and 106 s after one demo-site seed class, and 210 to 593 s in CI against 26 s recorded.
 

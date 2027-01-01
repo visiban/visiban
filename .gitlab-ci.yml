@@ -1293,6 +1293,7 @@ backend-test-slow:
         - backend/**/migrations/**/*
         - backend/setup.cfg
         - backend/conftest.py
+        - backend/boards/tests/suite_isolation.py
         - backend/.coveragerc
         - backend/requirements*.txt
         - sample-boards/**/*
