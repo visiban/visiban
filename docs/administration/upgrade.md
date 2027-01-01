@@ -410,6 +410,11 @@ These notes also apply when you upgrade straight from 1.2.0 or earlier to 1.2.2.
 !!! note "A required password change needs a different password"
     Since 1.2.2, while an account must change its password, the new password has to differ from the one in use. This applies on every page and endpoint where the change can be made, including a reset link and the Django admin's own-password page. Otherwise the request is refused and nothing changes. An ordinary password change may still keep the same password.
 
+!!! note "Reactivating an account applies the sign-up address rule"
+    Since 1.2.2 an account can't be reactivated while another active account signs in with its email address or username. The admin panel and Django admin show which account it is, and `PATCH /api/v1/admin/users/{id}/` answers `409` with `code: "email_in_use"`. Accounts that are already active are not affected.
+
+    `manage.py find_shared_email_accounts` lists active accounts that share an email address. See [Reactivating an account whose address is in use](admin-panel.md#reactivating-an-account-whose-address-is-in-use) for the command and how to resolve a conflict.
+
 !!! note "A personal access token can't sign out"
     Since 1.2.2 [`POST /api/v1/auth/logout/`](../api/authentication.md#3-log-out-invalidate-the-token) answers `403 Forbidden` to a request made with a personal access token, and deletes nothing. A browser session and the login API token sign out as before. A script that ends by signing out can drop the call; to stop using a token, revoke it.
 

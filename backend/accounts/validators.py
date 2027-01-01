@@ -151,6 +151,51 @@ def email_collides_with_identifier(email, exclude_pk=None) -> bool:
     )
 
 
+def reactivation_conflict(user):
+    """The active account that stops *user* from being reactivated, or ``None``.
+
+    An account becomes active under the rule sign-up applies: emails and
+    usernames of active accounts are one namespace, compared the way
+    ``accounts.backends.resolve_login_user`` compares them. The other account
+    counts when its email is this email, its username is this email, or its
+    email is this username. Case and outer spaces are ignored, a blank email
+    never matches, and an inactive account never counts.
+
+    Every route that sets ``is_active`` on a stored account calls this for an
+    inactive-to-active change, after ``signup_lock.lock_signup_email`` and with
+    the values about to be stored.
+    """
+    from django.db.models import CharField, Q, Value
+    from django.db.models.functions import Lower
+
+    email = (user.email or "").strip()
+    username = (user.username or "").strip()
+    match = Q(pk__in=[])
+    if email:
+        match |= Q(email__iexact=email) | Q(
+            username_lower=Lower(Value(email, output_field=CharField()))
+        )
+    if username:
+        match |= Q(email__iexact=username)
+    return (
+        _other_accounts(user.pk)
+        .filter(is_active=True)
+        .annotate(username_lower=Lower("username"))
+        .filter(match)
+        .order_by("pk")
+        .first()
+    )
+
+
+def reactivation_conflict_message(conflict, *, name_account=True) -> str:
+    """What the administrator is told; the other account's email is never shown."""
+    who = f'The active account "{conflict.username}"' if name_account else "Another active account"
+    return (
+        f"{who} already signs in with this account's email address or username. "
+        "Change one of the two accounts or deactivate the other one, then try again."
+    )
+
+
 def answers_in_use_address_as_new() -> bool:
     """Whether registration (REST and the HTML form) answers an address in use like a new one (#1877).
 

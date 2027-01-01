@@ -108,6 +108,21 @@ Deactivated accounts cannot log in. No data is deleted. Can be reversed at any t
 
 You cannot deactivate your own account from this panel.
 
+<a id="reactivating-an-account-whose-address-is-in-use"></a>
+
+**Reactivating an account whose address is in use** *(1.2.2+)*. Reactivation applies the same address rule as sign-up: an account can't be reactivated while another active account signs in with its email address or username. The refusal names the other account. **Reactivate**, the API and Django admin all apply it. To resolve it, do one of these and then reactivate again:
+
+- change the email address of one of the two accounts (in Django admin, or the account's owner does it in their profile)
+- deactivate the other account
+
+To list active accounts that already share an email address, run the read-only finder. It prints ids and usernames, not the accounts' email field:
+
+```bash
+docker compose -f docker-compose.prod.yml exec backend python manage.py find_shared_email_accounts [--format json]
+```
+
+On Helm, run it with `kubectl exec deploy/<fullname>-backend -c backend -- python manage.py find_shared_email_accounts`. People on a shared address sign in with their username until you change one address or deactivate one account.
+
 **If the user owns any boards**, deactivation opens a **Transfer boards & deactivate**
 dialog first — you cannot deactivate a board owner without reassigning ownership.
 Search for a new owner per board (any existing member — a direct board member or one who

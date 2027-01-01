@@ -619,6 +619,23 @@ describe('AdminPage — Users tab', () => {
     })
   })
 
+  it('shows why the server refused to reactivate an account and leaves the row inactive', async () => {
+    const inactive: AdminUser = {
+      ...fakeAdminUsers[1], id: 5, username: 'cara', display_name: 'Cara', is_active: false,
+    }
+    const detail = 'The active account "bob" already signs in with this account\'s email address or username.'
+    mockPatchAdminUser.mockRejectedValue({ response: { status: 409, data: { detail, code: 'email_in_use' } } })
+    mockGetAdminUsers.mockResolvedValue({
+      count: 2, offset: 0, page_size: 50, results: [fakeAdminUsers[0], inactive],
+    })
+    await renderAdminPageSettled()
+    fireEvent.click(screen.getByText('Users'))
+    await waitFor(() => screen.getByText('@cara'))
+    fireEvent.click(screen.getByRole('button', { name: 'Reactivate' }))
+    expect(await screen.findByText(detail)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reactivate' })).toBeInTheDocument()
+  })
+
   it('does not offer Revoke all-content or Demote admin on a superuser row', async () => {
     // Superuser status implies both site admin and all-content access, so the
     // row leaves out the two actions that would clear them.

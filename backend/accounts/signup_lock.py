@@ -8,8 +8,11 @@ A user's own email change does the same: the profile API
 (``UserSerializer.update``), a confirmed change of the address an account has
 (``accounts.email_change``) and
 "Make Primary" on allauth's manage-email page (``VisibanEmailView``).
-The operator commands (``createsuperuser``, ``ensure_site_admin``) and the
-Django admin do not check the address and do not take the lock.
+Reactivating an account does as well, in ``AdminUserDetailView.patch`` and
+``VisibanUserAdmin.save_model``: both lock the account's email and username and
+then run ``validators.reactivation_conflict``.
+The operator commands (``createsuperuser``, ``ensure_site_admin``) and every
+other Django admin save do not check the address and do not take the lock.
 
 Lock order: take the email lock before any row lock. Invite registration locks
 the email and then the invite row on every path (``InviteRegisterView.create``,
@@ -17,7 +20,10 @@ the email and then the invite row on every path (``InviteRegisterView.create``,
 each other. An email change locks the email and then the user row: invite
 redemption inserts rows that reference the invite creator's user row while it
 holds the email lock, so the other order could deadlock with it. Run the check
-after the lock, in the same transaction.
+after the lock, in the same transaction. An address that is only known from a
+row read before the lock is compared with the locked row; when it changed, the
+request is refused with a retry message, because a second address lock may not
+be taken while the row is held.
 """
 import hashlib
 
@@ -54,5 +60,10 @@ def lock_signup_email(*emails) -> None:
 
 
 def lock_submitted_signup_email(data) -> None:
-    """``lock_signup_email`` for the ``email`` of a request body, before it is validated."""
-    lock_signup_email(data.get("email") if isinstance(data, dict) else None)
+    """``lock_signup_email`` for the names in a request body, before it is validated.
+
+    The username too: it may be an address, and emails and usernames are one
+    namespace at sign-in (``validators.reactivation_conflict``).
+    """
+    if isinstance(data, dict):
+        lock_signup_email(data.get("email"), data.get("username"))

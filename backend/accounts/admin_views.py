@@ -60,9 +60,12 @@ from .models import (
 )
 from .invite_utils import effective_site_invite_status, live_site_invite_count, revoke_site_invite_links
 from .permissions import INVITE_CREATE_SCOPES, IsSiteAdmin, IsSiteAdminReadOrSuperuserWrite, TokenHasScope
+from .signup_lock import lock_signup_email
 from .validators import (
     UsernameFormatValidator,
     email_collides_with_identifier,
+    reactivation_conflict,
+    reactivation_conflict_message,
     username_collides_with_email,
 )
 from visiban.permissions import (
@@ -1191,6 +1194,11 @@ def demotion_refusal(target, actor):
     return None
 
 
+REACTIVATION_RETRY_MESSAGE = (
+    "This account was changed by another request, so it was not reactivated. Try again."
+)
+
+
 class AdminUserDetailView(APIView):
     """PATCH /api/admin/users/{id}/ — update is_active, is_site_admin, must_change_password."""
     permission_classes = _ADMIN_PERMISSIONS
@@ -1270,6 +1278,10 @@ class AdminUserDetailView(APIView):
             # Atomic with the revocations below: a rolled-back deactivation must
             # not leave links revoked (and the on_commit broadcasts never fire).
             with transaction.atomic():
+                if validated.get("is_active") is True:
+                    # Before any row lock (see ``signup_lock``), so the names
+                    # come from the unlocked read; compared again below.
+                    lock_signup_email(target.email, target.username)
                 locked = lock_user_row(target.pk)
                 # Re-check on the locked row: the serializer saw an unlocked
                 # read, and superuser status may have been granted since.
@@ -1298,6 +1310,21 @@ class AdminUserDetailView(APIView):
                     refusal = superuser_target_refusal(locked, request.user)
                     if refusal is not None:
                         return Response(refusal.body, status=refusal.status)
+                if validated.get("is_active") is True and not locked.is_active:
+                    if (locked.email, locked.username) != (target.email, target.username):
+                        return Response(
+                            {"detail": REACTIVATION_RETRY_MESSAGE, "code": "account_changed"},
+                            status=status.HTTP_409_CONFLICT,
+                        )
+                    conflict = reactivation_conflict(locked)
+                    if conflict is not None:
+                        return Response(
+                            {
+                                "detail": reactivation_conflict_message(conflict),
+                                "code": "email_in_use",
+                            },
+                            status=status.HTTP_409_CONFLICT,
+                        )
                 # All-content access covers every board and group, well beyond
                 # what the admin panel gives, so only a superuser grants it, on
                 # any account (#1830). A site admin can still revoke it. Judged
