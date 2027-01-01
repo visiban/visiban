@@ -1,0 +1,2 @@
+- Signing up through a sign-in provider now applies the same address rule as the Welcome step: an address that another account uses as its username gets the "account already exists" answer.
+- Saving your profile or the choose-username form with your username unchanged no longer writes the username; the response shows the stored one.

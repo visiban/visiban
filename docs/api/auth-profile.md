@@ -157,7 +157,7 @@ Update the authenticated user's profile. All fields are optional.
 - **`username`:**
     - Must not match another account's username **ignoring case** (the same rule as [`POST /api/v1/auth/choose-username/`](auth-login.md#post-apiv1authchoose-username)) or another active account's email address (1.2+).
     - Re-casing your own username is allowed, and so is a username equal to your own email.
-    - **Changing the username is available from an interactive session only (1.2+):** a request authenticated with a token (a personal access token or the login API token) that sends a different value, including a case-only change or a blank, answers `403` before anything is written. Omitting `username` or sending the stored value back unchanged is not a change.
+    - **Changing the username is available from an interactive session only (1.2+):** a request authenticated with a token (a personal access token or the login API token) that sends a different value, including a case-only change or a blank, answers `403` before anything is written. Omitting `username` or sending the stored value back unchanged is not a change. An unchanged username is not written, and the response shows the stored name.
     - A request that changes it also counts against that endpoint's rate limit (the two share one per-user budget), and clears `must_change_username`.
 - **`email`:**
     - A **new** address must not match another active account's email or any account's username, ignoring case (1.2+).
