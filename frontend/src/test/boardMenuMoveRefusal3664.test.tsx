@@ -249,6 +249,31 @@ describe('a one-card move from the card menu answers as a drag does (#3664)', ()
     await waitFor(() => expect(screen.getAllByRole('button', { name: moveButton })[0]).toHaveFocus())
   })
 
+  // #3701: the form's own move is marked as reported by the form, through BoardView's wrappers to useBoard.
+  it.each([
+    ['peek Move form', 'summary', /^Move to…$/, () => screen.getByTestId('card-summary-move-form')],
+    ['card sheet Move popover', 'open', /^Move card: in /, () => document.querySelector<HTMLElement>('[data-move-popover]')!],
+  ] as const)('a refusal the %s sent is not announced a second time by the toast', async (_name, how, opener, form) => {
+    const adapter = client.defaults.adapter
+    client.defaults.adapter = (config) => Promise.resolve({ data: Object.assign([], { results: [], boards: [], count: 0, next: null }), status: 200, statusText: 'OK', headers: {}, config })
+    onTestFinished(() => { client.defaults.adapter = adapter })
+    await open('member', 'right-click')
+    act(() => {
+      window.dispatchEvent(how === 'summary'
+        ? new CustomEvent('visiban:card-action', { detail: { cardIds: [1], action: 'summary' } })
+        : new CustomEvent('visiban:open-card', { detail: { cardId: 1 } }))
+    })
+    fireEvent.click((await screen.findAllByRole('button', { name: opener }, { timeout: 10_000 }))[0])
+    fireEvent.click(within(form()).getAllByRole('combobox')[how === 'open' ? 1 : 0]) // the card sheet lists Swimlane first
+    fireEvent.click(await screen.findByRole('option', { name: /Full/ }))
+    fireEvent.click(within(form()).getByRole('button', { name: /^Move( card)?$/ }))
+    await refusal('right-click', 'Full')
+    // The announcer writes on a timer; give it the turn an announcement would have taken.
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+    expect(screen.getByTestId('toast-announcer-assertive')).toHaveTextContent('')
+    expect(form()).toBeInTheDocument()
+  })
+
   it('several cards keep the bulk summary: no reason toast, no override', async () => {
     await open('admin', 'right-click')
     act(() => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [1, 2], action: 'move', value: 12 } })) })

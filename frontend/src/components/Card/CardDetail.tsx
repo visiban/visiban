@@ -22,6 +22,7 @@ import { useAutosaveStatus } from "../../hooks/useAutosaveStatus";
 import { POPOVER_VIEWPORT_MARGIN, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import AutosaveIndicator from "../Common/AutosaveIndicator";
 import ActiveMark from "../Common/ActiveMark";
+import { sendFromMoveForm } from "../../utils/refusalOrigin";
 import { entryNeedsLine, entryNextStep, entryRefusal, isHardLimit, limitBlockedMessage, limitCounts, limitNextStep, limitRefusal } from "../Board/moveBlockedMessages";
 import { unmetEditors, type EntryFillTarget } from "../Board/entryResolve";
 import type { LimitRefusal } from "../Board/moveBlockedMessages";
@@ -1551,12 +1552,13 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
       // commit the new location to localCard on success, and name the real cause
       // (limit wording only for limit codes, #1761).
       const gates = moveTargetGates;
+      const form = movePopoverRef.current;
       // The fifth argument only for a sub-column stop, so plain moves keep their call shape.
-      const result = sentGateReason
-        ? await onMoveCard(localCard.id, moveTargetColumn, moveTargetSwimlane, 9999, gates, sentGateReason)
+      const result = await sendFromMoveForm(() => !!form?.isConnected, () => sentGateReason
+        ? onMoveCard(localCard.id, moveTargetColumn, moveTargetSwimlane, 9999, gates, sentGateReason)
         : gates === undefined
-        ? await onMoveCard(localCard.id, moveTargetColumn, moveTargetSwimlane, 9999)
-        : await onMoveCard(localCard.id, moveTargetColumn, moveTargetSwimlane, 9999, gates);
+        ? onMoveCard(localCard.id, moveTargetColumn, moveTargetSwimlane, 9999)
+        : onMoveCard(localCard.id, moveTargetColumn, moveTargetSwimlane, 9999, gates));
       if (result && result.ok === false) {
         if (outdatedRefusal(sent, result.error)) { setMovePopoverError(moveFailureMessage(result.error)); return; }
         setMovePopoverError(moveFailureMessage(result.error));
@@ -1638,12 +1640,13 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
     const sent = moveTargetRef.current;
     moveForcingRef.current = true;
     setMoveForcing(true);
+    const form = movePopoverRef.current;
     try {
-      const result = reason !== undefined
-        ? await onForceMoveCard(localCard.id, columnId, swimlaneId, 9999, gates, reason)
+      const result = await sendFromMoveForm(() => !!form?.isConnected, () => reason !== undefined
+        ? onForceMoveCard(localCard.id, columnId, swimlaneId, 9999, gates, reason)
         : gates === undefined
-          ? await onForceMoveCard(localCard.id, columnId, swimlaneId, 9999)
-          : await onForceMoveCard(localCard.id, columnId, swimlaneId, 9999, gates);
+          ? onForceMoveCard(localCard.id, columnId, swimlaneId, 9999)
+          : onForceMoveCard(localCard.id, columnId, swimlaneId, 9999, gates));
       if (result.ok === false) {
         if (outdatedRefusal(sent, result.error)) { setMovePopoverError(moveFailureMessage(result.error)); return; }
         const refusal = limitRefusal(result.error);
@@ -4772,8 +4775,8 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
         {showMovePopover && !movesPaused && movePopoverAnchor && (
           <div
             ref={movePopoverRef}
-            // Owns the inline role="alert" for a refused move, so the shared
-            // toast mirrors it silently (MoveBlockedToast, frontend/CLAUDE.md § Toasts).
+            // Marks the open Move popover for Escape and shortcut scoping. Its own move's refusal is reported by its
+            // inline role="alert" and mirrored silently by the toast (`sendFromMoveForm`, #3701).
             data-move-popover=""
             data-focus-group={`card-detail-move-${card.id}`}
             className="fixed w-64 overflow-y-auto bg-surface border border-line rounded-lg shadow-xl p-4 z-[60] flex flex-col gap-3 max-sm:[&_button]:min-h-11"

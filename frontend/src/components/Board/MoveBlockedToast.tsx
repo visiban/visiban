@@ -3,6 +3,7 @@ import type { MoveBlockedError } from "../../hooks/useBoard";
 import { useToast } from "../../contexts/useToast";
 import type { ToastInput } from "../../utils/toastQueue";
 import { failureReason } from "../../utils/moveFailure";
+import { reportedByMoveForm } from "../../utils/refusalOrigin";
 import { canOverride, overrideHint, overrideLabel, type OverrideEligibility } from "../../utils/forceOverride";
 import ModalWrapper from "../shared/ModalWrapper";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
@@ -105,17 +106,6 @@ function moveBlockedToast(error: MoveBlockedError, eligibility: OverrideEligibil
   };
 }
 
-/**
- * A move refused while the card detail sheet's Move popover, or the card
- * preview's Move form (#2571), is open came from that surface, which reports
- * it inline in its own `role="alert"` first (it stays open on failure). Its toast is then the visible mirror only: one live
- * announcement per action. Named explicitly: any other open `aria-modal`
- * surface has no inline alert for a move, so the toast must announce.
- */
-function reportedByMovePopover(): boolean {
-  return document.querySelector("[data-move-popover]") !== null;
-}
-
 /** An assignee override, and any override past entry requirements (owner Q2, #1923), needs a reason first. */
 function needsReason(kind: OverrideEligibility["kind"], error: MoveBlockedError): boolean {
   return kind === "assignee" || error.code === "entry_requirements_unmet";
@@ -176,7 +166,7 @@ export default function MoveBlockedToast({ error, eligibility, cardId, onForce, 
   heldRef.current = held;
   const [sheetFor, setSheetFor] = useState<MoveBlockedError | null>(null);
   useEffect(() => {
-    if (phoneEntry && !heldRef.current && !reportedByMovePopover()) setSheetFor(error);
+    if (phoneEntry && !heldRef.current && !reportedByMoveForm(error)) setSheetFor(error);
   }, [error, phoneEntry]);
   const openReason = (e: MoveBlockedError) => { setFailure(""); setReasonFor(e); };
   // Canceling the reason from the phone sheet goes back to the sheet, its previous step.
@@ -222,7 +212,9 @@ export default function MoveBlockedToast({ error, eligibility, cardId, onForce, 
         // to the card on close (the dialog's restoreFocusTo).
         canFill ? () => { dismiss(MOVE_TOAST_KEY); fillRef.current?.(); } : undefined, valuesSaved,
       ),
-      announce: !reportedByMovePopover(),
+      // A Move form's own refusal is reported in its `role="alert"`, so this is its visible mirror only: one live
+      // announcement per action. By the move's origin, never by which forms are open (#3701).
+      announce: !reportedByMoveForm(error),
       onDismiss: () => dismissRef.current(),
     });
   }, [error, kind, assigneeName, notify, dismiss, canFill, valuesSaved, phoneEntry]);
