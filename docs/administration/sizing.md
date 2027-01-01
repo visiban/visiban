@@ -225,7 +225,7 @@ A Valkey outage does not take the app offline. The readiness probe stays `200` a
 - **Ordinary REST requests keep working.** The global `anon` and `user` rate limits fail open: they are not enforced until Valkey returns. Maintenance mode, registration mode and the uploads toggle are read from the database instead.
 - **The Git lens board fails closed** (experimental, `GIT_LENS_ENABLED`): it returns `503` with `code: "lens_unavailable"` and makes no GitHub or GitLab request until Valkey returns, because its fetch budgets and lock live in Valkey.
 - **Security rate limits fail closed.** Login (including the failed-login lockout), registration, password change and reset, user search, invite-link and share-link redemption, and the other endpoints with their own limit (except the one below) return `500` until Valkey returns, rather than run without brute-force protection. With the default database session engine, signed-in users keep their sessions.
-- **Starting a sign-in with a provider keeps working.** Its limit (`provider_sign_in`) is the one endpoint limit that isn't enforced during an outage, so an admin who only signs in with a provider isn't locked out.
+- **Starting a sign-in with a provider keeps working**, in the app and at `/accounts/<provider>/login/`. Its limit (`provider_sign_in`) is the one endpoint limit that isn't enforced during an outage, so an admin who only signs in with a provider isn't locked out.
 - **Realtime updates stop** until Valkey returns.
 
 Alert on Valkey's own metrics or on the `Readiness degraded: cache` and `Cache unreachable` log lines, not on the readiness probe. See [Health API](../api/health.md#get-apihealthreadiness).

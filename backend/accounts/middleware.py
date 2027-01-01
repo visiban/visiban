@@ -1,6 +1,59 @@
 """Middleware for the accounts app."""
 
+import math
+
 from .adapter import set_pending_invite
+
+
+def is_provider_login_path(path: str) -> bool:
+    """Return True for allauth social login paths like /accounts/google/login/."""
+    # Patterns: /accounts/<provider>/login/, and generic OIDC's
+    # /accounts/oidc/<provider_id>/login/ (allauth nests OIDC apps under
+    # an ``oidc/`` prefix — #1314 pointed the SPA's SSO button there).
+    # We match broadly and let allauth handle 404s for invalid providers.
+    parts = path.strip("/").split("/")
+    if len(parts) == 4 and parts[1] == "oidc":
+        parts = [parts[0], parts[2], parts[3]]
+    return len(parts) == 3 and parts[0] == "accounts" and parts[2] == "login"
+
+
+class ProviderStartLimitMiddleware:
+    """Apply the provider sign-in limit to allauth's own start URLs.
+
+    ``POST /accounts/<provider>/login/`` starts the same round trip as
+    ``POST /api/v1/auth/providers/<provider>/login/``, so both use
+    ``ProviderSignInThrottle``: one allowance per client address, one rate
+    setting (``provider_sign_in``), and no limit while the cache can't be
+    reached. A connect started at this URL counts too. A GET shows allauth's
+    Continue page and spends nothing.
+
+    A ``process_view`` hook, so a request ``CsrfViewMiddleware`` refused spends
+    nothing. Listed before ``OAuthInviteTokenMiddleware``, so a start that is
+    refused here leaves the pending invite alone and writes no session.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        if request.method != "POST" or not is_provider_login_path(request.path):
+            return None
+        # Imported here: both load models.
+        from allauth.core.internal.ratelimit import respond_429
+
+        from .views import ProviderSignInThrottle
+
+        throttle = ProviderSignInThrottle()
+        if throttle.allow_request(request, None):
+            return None
+        response = respond_429(request)
+        wait = throttle.wait()
+        if wait is not None:
+            response["Retry-After"] = str(math.ceil(wait))
+        return response
 
 
 class OAuthInviteTokenMiddleware:
@@ -25,25 +78,9 @@ class OAuthInviteTokenMiddleware:
         return self.get_response(request)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
-        if request.method == "POST" and self._is_oauth_login_path(request.path):
+        if request.method == "POST" and is_provider_login_path(request.path):
             set_pending_invite(request, request.GET.get("invite_token"))
         return None
-
-    @staticmethod
-    def _is_oauth_login_path(path: str) -> bool:
-        """Return True for allauth social login paths like /accounts/google/login/."""
-        # Patterns: /accounts/<provider>/login/, and generic OIDC's
-        # /accounts/oidc/<provider_id>/login/ (allauth nests OIDC apps under
-        # an ``oidc/`` prefix — #1314 pointed the SPA's SSO button there).
-        # We match broadly and let allauth handle 404s for invalid providers.
-        parts = path.strip("/").split("/")
-        if len(parts) == 4 and parts[1] == "oidc":
-            parts = [parts[0], parts[2], parts[3]]
-        return (
-            len(parts) == 3
-            and parts[0] == "accounts"
-            and parts[2] == "login"
-        )
 
 
 # RFC 9745 ``Deprecation`` is a structured-field date, ``@<unix-seconds>``: the

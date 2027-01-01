@@ -455,6 +455,7 @@ endpoints and read the API token from the response.
 | REST registration, invites included | `accounts/views.py` `InviteRegisterView` | `SessionStartOriginMixin` |
 | Welcome step of a provider sign-up | `accounts/views.py` `SocialSignupView` | The CSRF token on every write (`_enforce_csrf`) |
 | Provider sign-in start (#3655) | `accounts/views.py` `ProviderSignInStartView` | The CSRF token, checked in `initial` before the throttle and the session; signs nobody in (`accounts/tests/test_provider_sign_in_start_3655.py`) |
+| Provider sign-in start at allauth's own URL | `POST /accounts/<provider>/login/` | Django's `CsrfViewMiddleware`, then the API start's per-address limit (`accounts/middleware.py` `ProviderStartLimitMiddleware`; `accounts/tests/test_provider_start_limit.py`) |
 | allauth's pages and the Django admin's sign-in | `/accounts/`, `/admin/login/` | Django's `CsrfViewMiddleware` |
 | Provider sign-in callback | allauth's OAuth and OIDC callbacks | The `state` value kept in the session that started the sign-in |
 | Google one-tap callback | allauth's `LoginByTokenView` | Google posts it from its own origin; the view compares the `g_csrf_token` cookie and field |

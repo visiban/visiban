@@ -486,6 +486,10 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "allauth.account.middleware.AccountMiddleware",
+    # The per-address limit on provider sign-ins started at allauth's own login
+    # URL, shared with the API's start. After CsrfViewMiddleware, so a refused
+    # request spends nothing, and before the invite middleware below.
+    "accounts.middleware.ProviderStartLimitMiddleware",
     # Carry an invite token into a provider sign-in started at allauth's own
     # login URL, so the SocialRegistrationAdapter can validate it on the
     # callback. After CsrfViewMiddleware: a refused request starts nothing.
@@ -1055,8 +1059,10 @@ REST_FRAMEWORK = {
         # 20/hour matches the verify_email pattern and prevents an attacker from
         # rotating across many usernames within the global anon throttle (#924).
         "login": "9999/hour" if DEBUG else "20/hour",
-        # Starting a provider sign-in (#3655): each start can fetch the OIDC
-        # discovery document. Open during a cache outage, unlike the other
+        # Starting a provider sign-in (#3655), through the API or at allauth's
+        # own /accounts/<provider>/login/ (accounts.middleware.
+        # ProviderStartLimitMiddleware), in one allowance: each start can fetch
+        # the OIDC discovery document. Open during a cache outage, unlike the other
         # named scopes (accounts.views.ProviderSignInThrottle).
         "provider_sign_in": "9999/hour" if DEBUG else "20/min",
         # Email-confirm SPA redirect: no token validation happens at this endpoint,

@@ -140,7 +140,7 @@ With `DEBUG=False` (production) the API enforces the per-client limits below.
 | Anonymous requests | 300 / hour | Applies to unauthenticated API calls |
 | Authenticated users | 5000 / hour | Polling endpoints (notifications, version check) each fire every 15–30 s, so a single active user can reach 500+ per hour |
 | Login (`/api/v1/auth/login/`) (1.1+) | 20 / hour per IP | This DRF throttle wraps only the SPA/API endpoint |
-| Provider sign-in start (`/api/v1/auth/providers/<provider>/login/`) (1.3+) | 20 / minute per IP | `provider_sign_in` scope. The one named scope that lets requests through while Valkey is unreachable, so that people who only sign in with a provider aren't locked out |
+| Provider sign-in start (`POST` to `/api/v1/auth/providers/<provider>/login/` and to `/accounts/<provider>/login/`) (1.3+) | 20 / minute per IP | `provider_sign_in` scope, one allowance shared by both. The one named scope that lets requests through while Valkey is unreachable, so that people who only sign in with a provider aren't locked out |
 | Password change (`/api/v1/auth/change-password/`, `/api/v1/auth/password/change/`) | 10 / hour per user | One `password_change` bucket shared by both endpoints |
 | User search (`/api/v1/users/`) | 30 / minute | Tighter limit to prevent username enumeration |
 | Cross-board card query (`GET /api/v1/cards/`) (1.2+) | 120 / minute per user | `card_query` scope; bounds scraping of a member's whole accessible-card corpus while leaving room for incremental sync |
