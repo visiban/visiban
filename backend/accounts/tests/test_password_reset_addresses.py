@@ -165,6 +165,52 @@ class StillWorksTests(ResetAddressTestCase):
         self.assertLinkWorks(OWN.upper(), user)
 
 
+class StoredWithCapitalsTests(ResetAddressTestCase):
+    """An account email stored with capitals, before the account has an address row (#3706)."""
+
+    CASES = ("Made.Reset@corp.example", "made.reset@corp.example", "MADE.RESET@CORP.EXAMPLE")
+
+    def assertEveryCaseGetsOneLink(self, user):
+        self.assertEqual(user.email, self.CASES[0])
+        self.assertFalse(EmailAddress.objects.filter(user=user).exists())
+        for typed in self.CASES:
+            with self.subTest(typed):
+                self.assertLinkWorks(typed, user)
+
+    def test_an_account_an_administrator_created(self):
+        admin = self.member(username="reset_admin", email="reset.admin@example.com", is_site_admin=True)
+        client = APIClient()
+        client.force_authenticate(admin)
+        response = client.post(
+            "/api/v1/admin/users/",
+            {"username": "made_reset", "email": self.CASES[0], "password": PASSWORD},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEveryCaseGetsOneLink(User.objects.get(username="made_reset"))
+
+    def test_an_account_createsuperuser_made(self):
+        with mock.patch.dict(os.environ, {"DJANGO_SUPERUSER_PASSWORD": PASSWORD}):
+            call_command("createsuperuser", "--noinput", username="made_root", email=self.CASES[0], verbosity=0)
+        self.assertEveryCaseGetsOneLink(User.objects.get(username="made_root"))
+
+    def test_an_account_with_an_address_row_gets_one_mail(self):
+        user = self.member(email=self.CASES[0])
+        EmailAddress.objects.create(user=user, email=self.CASES[1], verified=True, primary=True)
+        self.assertEqual(len(self.reset(self.CASES[0])), 1)
+
+    def test_an_inactive_account_gets_no_mail(self):
+        self.member(email=self.CASES[0], is_active=False)
+        self.assertEqual(self.reset(self.CASES[0]), [])
+
+    @override_settings(ROOT_URLCONF="accounts.tests.allauth_reset_urls")
+    def test_a_mounted_allauth_page_finds_it_too(self):
+        self.member(email=self.CASES[0])
+        Client().post("/accounts/password/reset/", {"email": self.CASES[1]})
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("/password/reset/key/", mail.outbox[0].body)
+
+
 class SameAddressTests(SimpleTestCase):
     def test_only_letter_case_is_ignored(self):
         self.assertTrue(same_address("Kim@Example.com", "kIM@example.COM"))
