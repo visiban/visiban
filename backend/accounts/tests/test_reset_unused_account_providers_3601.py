@@ -106,13 +106,14 @@ class UnusedAccountProviderTests(TestCase):
 
     def test_an_account_that_signed_in_before_keeps_its_links_unless_reset_by_link(self):
         self.assert_routes(self._other_routes(), (1, 1), last_login=timezone.now())
-        self.assert_routes(self._reset_routes(), (0, 0), last_login=timezone.now())
+        # One message: it names the disconnected provider to the account email.
+        self.assert_routes(self._reset_routes(), (0, 1), last_login=timezone.now())
 
     def test_links_are_kept_when_verification_is_not_mandatory_unless_reset_by_link(self):
         for mode in ("optional", "none"):
             with override_settings(ACCOUNT_EMAIL_VERIFICATION=mode):
                 self.assert_routes(self._other_routes(), (1, 1))
-                self.assert_routes(self._reset_routes(), (0, 0))
+                self.assert_routes(self._reset_routes(), (0, 1))
 
     def test_a_sign_in_after_the_user_was_loaded_counts(self):
         user = self._account()

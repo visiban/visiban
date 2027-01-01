@@ -103,7 +103,7 @@ The templates are in `backend/templates/`. They are **not a stable extension poi
 There are two exceptions. In both, the owner can connect a provider again after signing in:
 
 - With [email confirmation required](#require-email-confirmation), setting a password in any of these ways disconnects the providers of an account that has never signed in and has no verified address.
-- *(Changed in 1.3)* A reset link sent to the account's own email address, while that address isn't confirmed, disconnects the providers and removes every other address on the account, confirmed or not. This applies whether or not email confirmation is required. People who confirm their email address keep both.
+- *(Changed in 1.3)* A reset link sent to the account's own email address, while that address isn't confirmed, disconnects the providers and removes every other address on the account, confirmed or not. An email to that address names the disconnected providers. This applies whether or not email confirmation is required. People who confirm their email address keep both.
 
 **Rate limiting:** the reset-request endpoint (`POST /api/v1/auth/password/reset/`) is rate-limited per IP, so it can't be used as a bulk email-sending vector.
 

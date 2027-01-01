@@ -119,6 +119,24 @@ class ResetThroughUnconfirmedAccountEmailTests(TestCase):
         row = EmailAddress.objects.get(user=user)
         self.assertEqual((row.verified, row.primary), (False, True))
 
+    def test_the_account_email_is_told_which_providers_were_disconnected(self):
+        self._account()
+        uid, token = self._link(ACCOUNT)
+        mail.outbox = []
+        self.assertEqual(self._redeem(uid, token).status_code, 200)
+        told = [m for m in mail.outbox if "were disconnected" in m.body]
+        self.assertEqual([m.to for m in told], [[ACCOUNT]])
+        self.assertIn("- GitHub", told[0].body)
+        self.assertNotIn("uid-7319.58", told[0].body)
+        self.assertFalse([m for m in mail.outbox if "still connected" in m.body])
+
+    def test_no_disconnect_notice_when_providers_are_kept(self):
+        self._account()
+        uid, token = self._link(SECOND)
+        mail.outbox = []
+        self.assertEqual(self._redeem(uid, token).status_code, 200)
+        self.assertFalse([m for m in mail.outbox if "were disconnected" in m.body])
+
     def test_a_waiting_email_change_is_withdrawn(self):
         user = self._account()
         pending = EmailAddress.objects.create(user=user, email="next@one.example", verified=False, primary=False)
