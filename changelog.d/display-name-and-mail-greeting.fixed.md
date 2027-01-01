@@ -1,0 +1,1 @@
+- Password reset mail now opens with "Hi," and no longer includes your name. A display name can no longer contain line breaks or control characters; a name saved earlier stays as it is until you change it.

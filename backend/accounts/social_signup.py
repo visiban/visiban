@@ -28,7 +28,7 @@ from django.core.exceptions import ImproperlyConfigured, MultipleObjectsReturned
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.crypto import constant_time_compare
 
-from .validators import is_valid_username_format
+from .validators import is_single_line_text, is_valid_username_format
 
 # Deliberately not allauth's own ``socialaccount_sociallogin`` key: allauth's
 # signup form reads that one, and it keeps the provider token and addresses.
@@ -143,7 +143,10 @@ def _parse(data) -> PendingSocialSignup | None:
 
 def suggested_name(pending: PendingSocialSignup) -> str:
     user = pending.sociallogin.user
-    return f"{user.first_name} {user.last_name}".strip()[:NAME_MAX_LENGTH]
+    name = f"{user.first_name} {user.last_name}"
+    # The provider's text, made fit for the display-name rule.
+    name = "".join(char if is_single_line_text(char) else " " for char in name)
+    return name.strip()[:NAME_MAX_LENGTH]
 
 
 def suggested_username(pending: PendingSocialSignup) -> str:

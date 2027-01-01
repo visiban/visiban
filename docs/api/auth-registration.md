@@ -300,7 +300,7 @@ Creates the account.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `signup_id` | string | Yes | From the `GET`. |
-| `name` | string | Yes | Up to 150 characters. Saved as `display_name`. |
+| `name` | string | Yes | Up to 150 characters, with no control characters or line breaks. Saved as `display_name`. |
 | `username` | string | Yes | Up to 150 characters: letters, numbers, and `@` `.` `+` `-` `_`. Not another account's username or an active account's email. |
 | `email` | string | Yes | A valid email address, up to 254 characters. Always saved as unverified, even if unchanged. |
 
