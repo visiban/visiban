@@ -25,6 +25,7 @@ from .models import (
     AdminActionLog,
     SiteSetting,
     User,
+    record_access_flag_changes,
     record_site_setting_changes,
     snapshot_site_setting,
 )
@@ -539,7 +540,16 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
                     raise PermissionDenied
             super().save_model(request, obj, form, change)
             if stored is not None:
-                apply_access_loss_revocations(obj, request.user, access_state(stored))
+                prior = access_state(stored)
+                apply_access_loss_revocations(obj, request.user, prior)
+                # This form does not carry either flag; they move with superuser
+                # status (accounts/signals.py), which has updated obj by now.
+                record_access_flag_changes(
+                    prior=prior,
+                    target=obj,
+                    actor=request.user,
+                    source=AdminActionLog.Source.DJANGO_ADMIN,
+                )
 
     def get_actions(self, request):
         actions = super().get_actions(request)

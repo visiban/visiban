@@ -51,6 +51,7 @@ from .models import (
     SiteEmailSetting,
     SiteSetting,
     get_registration_mode,
+    record_access_flag_changes,
     record_email_settings_changes,
     record_email_test,
     record_site_setting_changes,
@@ -1315,6 +1316,12 @@ class AdminUserDetailView(APIView):
                         status=status.HTTP_400_BAD_REQUEST,
                     )
                 prior = access_state(locked)
+                # A flag this request does not change takes its value from the
+                # locked row: target was read before the lock, and a stale value
+                # here would read as a change that nobody made.
+                for flag in ("is_site_admin", "can_access_all_content"):
+                    if flag not in validated:
+                        setattr(target, flag, getattr(locked, flag))
                 target.save(update_fields=update_fields)
                 # Deactivating through PATCH must revoke the user's invite links
                 # exactly like the dedicated deactivate endpoint (#1510): they
@@ -1322,6 +1329,12 @@ class AdminUserDetailView(APIView):
                 # is_active=True in the admin lists and kept counting toward
                 # the per-group active-link cap.
                 apply_access_loss_revocations(target, request.user, prior)
+                record_access_flag_changes(
+                    prior=prior,
+                    target=target,
+                    actor=request.user,
+                    source=AdminActionLog.Source.ADMIN_API,
+                )
 
         return Response(AdminUserSerializer(target).data)
 

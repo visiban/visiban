@@ -777,8 +777,25 @@ grant than the admin panel access `is_site_admin` gives.
 | Management commands | `set_site_admin`, `ensure_site_admin`, `createsuperuser` | Operator access to `manage.py`; not covered by this rule |
 | MCP, imports, invites, sign-up | | Don't write the flag |
 
+**Changes are recorded** *(since 1.2.2)*. Every actual change of
+`can_access_all_content` or `is_site_admin` writes an `AdminActionLog` row through
+`accounts/models.py` `record_access_flag_changes`, in the transaction that makes the
+change. A resubmitted value writes no row. The metadata is `target_id` and
+`target_username` only.
+
+- **Admin API** (`AdminUserDetailView.patch`): source `admin_api`, the acting admin.
+  A flag the request doesn't carry is taken from the locked row, so a stale read is
+  not recorded as a change.
+- **Django admin** (`VisibanUserAdmin.save_model`): source `django_admin`, the acting
+  superuser.
+- **Management commands** in the table: source `cli`, no actor.
+- **`accounts/signals.py`** writes no row: it has no actor, and the route that changed
+  superuser status records the flags, so each change is recorded once.
+- **Demo-site seed** (`seed_demo_data --demo-site`): explicit exception, as for its
+  password sets under Rule 3.
+
 **Absent input:** `is_current_superuser` answers False for a missing, anonymous or
-unsaved actor.
+unsaved actor. `record_access_flag_changes` raises when a prior value is missing.
 
 Coverage: `accounts/tests/test_access_flag_grants_1830.py`,
 `accounts/tests/test_admin_staff_target_rules.py`.

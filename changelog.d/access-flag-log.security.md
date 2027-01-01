@@ -1,0 +1,1 @@
+Every grant and revoke of site admin (`is_site_admin`) and all-content access (`can_access_all_content`) is now recorded in the admin action log, with the actor. A change made by `set_site_admin`, `ensure_site_admin` or `createsuperuser` has source `cli` and no actor. Changes made before the upgrade are not in the log (#1830)
