@@ -736,7 +736,8 @@ externalRedis:
 # -- Network policies restrict pod-to-pod traffic to only the paths Visiban
 # needs (ingress→frontend, frontend→backend, backend→postgres/valkey).
 # Requires a CNI plugin that supports NetworkPolicy (Calico, Cilium, etc.).
-# Off by default for upgrade compatibility; recommended on. See valkey.auth.
+# Off by default for upgrade compatibility; turn it on for every new install.
+# The install notes end with a warning until it is on. See valkey.auth.
 networkPolicy:
   enabled: false
 

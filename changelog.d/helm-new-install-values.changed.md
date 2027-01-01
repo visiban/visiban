@@ -1,0 +1,1 @@
+- Helm: the documented values for a new install now turn on network policies and a Valkey password. Chart defaults are unchanged.
