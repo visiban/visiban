@@ -92,3 +92,44 @@ for (const [width, height] of [[320, 640], [390, 844], [768, 1024]] as const) {
     await expect(page.getByText(CARD.title).first()).toBeVisible()
   })
 }
+
+// The picker's menu is portaled to document.body, and the summary closes on a press outside it.
+test.describe('from the card summary', () => {
+  test.use({ viewport: { width: 1280, height: 720 }, hasTouch: false, isMobile: false })
+
+  test('picks a person and saves, with the summary open until then', async ({ page }) => {
+    const card = { ...CARD, custom_field_values: [{ field_definition: field.id, value: '500' }] }
+    await routeAuth(page)
+    await routeBoard(page, {
+      ...BOARD_FULL, members: [...BOARD_FULL.members, ...members], cards: [card], custom_field_definitions: [field],
+    } as unknown as typeof BOARD_FULL)
+    const saved: unknown[] = []
+    await page.route(`**/boards/${BOARD_FULL.id}/cards/${card.id}/`, (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback()
+      const body = route.request().postDataJSON()
+      saved.push(body)
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...card, ...body }) })
+    })
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await page.locator(`[data-card-id="${card.id}"]`).click({ modifiers: ['Shift'] })
+    const summary = page.getByTestId('card-summary')
+    await summary.getByRole('button', { name: `AE: ${LONG_NAME}, edit` }).click()
+    await page.getByRole('button', { name: `${LONG_NAME}, AE` }).click()
+
+    // Scrolling the long list must not dismiss the editor.
+    const menu = page.getByRole('menu')
+    await menu.getByRole('menuitemradio').first().hover()
+    await page.mouse.wheel(0, 2000)
+    const last = menu.getByRole('menuitemradio', { name: /Person 23/ })
+    await expect(last).toBeInViewport()
+    await expect(page.getByTestId('custom-field-quick-edit-popover')).toBeVisible()
+    await last.click()
+    await expect(summary).toBeVisible()
+    expect(saved).toEqual([])
+
+    await page.getByTestId('quick-edit-save').click()
+    await expect(summary.getByRole('button', { name: 'AE: Person 23, edit' })).toBeVisible()
+    await expect(summary).toBeVisible()
+    expect(saved).toEqual([{ custom_field_values: [{ field_definition: field.id, value: '523' }] }])
+  })
+})

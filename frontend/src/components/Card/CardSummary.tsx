@@ -38,6 +38,8 @@ import { peekDimensions } from "../../utils/dimensionPanel";
 import { todayInTimezone } from "../../utils/date";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import CustomFieldValueDisplay from "./CustomFieldValueDisplay";
+import { usePeople } from "../../contexts/PeopleContext";
+import { formatCustomFieldValue } from "../../utils/customFieldValue";
 import { colorChipStyle } from "../../utils/colorContrast";
 import Avatar from "../Common/Avatar";
 import { activeDueDate } from "../../utils/plannedFields";
@@ -253,6 +255,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   // Closing the editor returns focus to the field's trigger button, when it still exists. Only focus the editor held,
   // which its unmount drops to <body>: a scroll or a resize can close it while the person is in another control (#3630).
   const returnFocusFieldRef = useRef<number | null>(null);
+  const people = usePeople();
   const closeEditor = () => {
     returnFocusFieldRef.current = quickEdit?.fieldId ?? null;
     setQuickEdit(null);
@@ -297,7 +300,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     const live = liveValueOf(def.id);
     const merges = def.field_type === "multi_select";
     if (base && !merges && card.version !== base.version && live !== base.value) {
-      const msg = `${def.name} changed while you were editing; it is now ${live === "" ? "empty" : `"${live}"`}. Your entry is kept. Save again to replace it.`;
+      const msg = `${def.name} changed while you were editing; it is now ${live === "" ? "empty" : `"${formatCustomFieldValue(def, live, userDateFormat, people)}"`}. Your entry is kept. Save again to replace it.`;
       setEditNotice(msg);
       setQuickEdit((q) => (q ? { ...q, base: { version: card.version, value: live } } : q));
       return;
@@ -328,6 +331,10 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   // "+ Add card" must not also fire) and does not move focus, so focus can
   // return to the card on close. A card click is left to the card's own
   // handler, which swaps the peek; a control elsewhere closes the peek AND works.
+  // "Inside" is the React tree, not the DOM, as in CardDetail: a menu portaled to
+  // document.body from here (the person picker, #1392) is marked by onPointerDownCapture.
+  const insidePointerEvents = useRef(new WeakSet<Event>());
+  const markPointerInside = (e: React.PointerEvent) => { insidePointerEvents.current.add(e.nativeEvent); };
   const cardIdRef = useRef(card.id);
   cardIdRef.current = card.id;
   const onCloseRef = useRef(onClose);
@@ -340,6 +347,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     const onPointerDown = (e: PointerEvent) => {
       pending = null;
       ownFacePress = false;
+      if (insidePointerEvents.current.has(e)) return;
       if (e.button !== 0) return;
       const t = e.target;
       if (!(t instanceof Element)) return;
@@ -695,7 +703,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   const notch = anchored ? placement.notch : null;
 
   return (
-    <div className="contents" onKeyDownCapture={markCardSheetKey} data-shortcut-scope="card-sheet">
+    <div className="contents" onPointerDownCapture={markPointerInside} onKeyDownCapture={markCardSheetKey} data-shortcut-scope="card-sheet">
       {placement.mode === "docked" && (
         <div className="fixed inset-0 z-50 bg-backdrop/20 pointer-events-none" aria-hidden="true" data-testid="card-summary-backdrop" />
       )}
@@ -841,7 +849,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
                     <button
                       type="button"
                       data-testid={`summary-edit-${definition.id}`}
-                      aria-label={`${definition.name}: ${value === null ? "Not set" : value}, edit`}
+                      aria-label={`${definition.name}: ${value === null ? "Not set" : formatCustomFieldValue(definition, value, userDateFormat, people)}, edit`}
                       {...(definition.field_type === "checkbox" ? { role: "switch", "aria-checked": value === "true" } : {})}
                       onClick={(e) => {
                         if (definition.field_type === "checkbox") { void commitField(definition.id, value === "true" ? "false" : "true"); return; }
