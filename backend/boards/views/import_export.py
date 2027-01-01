@@ -4185,8 +4185,10 @@ def _holds_import_slot(handler):
 
     @functools.wraps(handler)
     def wrapped(*args, **kwargs):
+        # The request is the first argument of a function and the second of a method.
+        request = next(a for a in args if hasattr(a, "user"))
         try:
-            with _archive.document_import_slot():
+            with _archive.document_import_slot(request.user.pk):
                 return handler(*args, **kwargs)
         except _archive.ArchiveRefusal as refusal:
             return _import_refusal_response(refusal)
@@ -6555,7 +6557,7 @@ class BoardImportExportMixin:
         if error:
             return Response({"detail": error, "code": ImportErrorCode.INVALID_OPTIONS}, status=status.HTTP_400_BAD_REQUEST)
         try:
-            with _archive.document_import_slot():
+            with _archive.document_import_slot(request.user.pk):
                 return importer(request, file, options)
         except _archive.ArchiveRefusal as refusal:
             return _import_refusal_response(refusal)

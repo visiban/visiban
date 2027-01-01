@@ -60,7 +60,8 @@ def _all_slots_held():
     if connection.vendor != "postgresql":
         with contextlib.ExitStack() as held:
             for _ in range(count):
-                held.enter_context(board_archive.document_import_slot())
+                # Other accounts: no one of them reaches its own limit.
+                held.enter_context(board_archive.document_import_slot(-1 - len(held._exit_callbacks)))
             yield
         return
     other = connection.copy()
@@ -128,6 +129,73 @@ class RunningImportLimitTests(TestCase):
                     with self.assertRaises(MemoryError):
                         self.post(path)
         with _all_slots_held():
+            pass
+
+
+@contextlib.contextmanager
+def _user_slots_held(user_id):
+    """Both of one account's slots taken as its other requests would."""
+    count = board_archive.MAX_CONCURRENT_DOCUMENT_IMPORTS_PER_USER
+    if connection.vendor != "postgresql":
+        with contextlib.ExitStack() as held:
+            for _ in range(count):
+                held.enter_context(board_archive.document_import_slot(user_id))
+            yield
+        return
+    other = connection.copy()
+    try:
+        with other.cursor() as cursor:
+            for slot in range(count):
+                cursor.execute(
+                    "SELECT pg_try_advisory_lock(%s, %s)", [board_archive._USER_SLOT_NAMESPACE + slot, user_id],
+                )
+                assert cursor.fetchone()[0]
+        yield
+    finally:
+        other.close()
+
+
+class RunningImportsPerUserTests(TestCase):
+    setUp = RunningImportLimitTests.setUp
+    post = RunningImportLimitTests.post
+
+    def test_an_account_with_two_running_imports_gets_429_on_every_path(self):
+        with _user_slots_held(self.user.pk):
+            for path in PATHS:
+                with self.subTest(path=path):
+                    resp = self.post(path)
+                    self.assertEqual(resp.status_code, 429, resp.content)
+                    self.assertEqual(resp.json()["code"], ImportErrorCode.IMPORT_BUSY)
+                    self.assertEqual(resp["Retry-After"], "60")
+        self.assertFalse(Board.objects.exists())
+
+    def test_another_account_still_imports(self):
+        other = User.objects.create_user(username="limit-other", password="x")
+        with _user_slots_held(other.pk):
+            self.assertEqual(self.post("json").status_code, 201)
+
+    def test_every_path_gives_the_account_slot_back(self):
+        for _ in range(board_archive.MAX_CONCURRENT_DOCUMENT_IMPORTS_PER_USER + 1):
+            for path in PATHS:
+                with self.subTest(path=path):
+                    self.assertIn(self.post(path).status_code, (200, 201))
+        with _user_slots_held(self.user.pk):
+            pass
+
+    def test_a_refusal_or_failure_gives_the_account_slot_back(self):
+        self.client.raise_request_exception = True
+        with _all_slots_held():
+            for _ in range(board_archive.MAX_CONCURRENT_DOCUMENT_IMPORTS_PER_USER + 1):
+                self.assertEqual(self.post("json").status_code, 429)
+        for _ in range(board_archive.MAX_CONCURRENT_DOCUMENT_IMPORTS_PER_USER + 1):
+            with mock.patch.object(import_export, "_plan_json_import", side_effect=MemoryError):
+                with self.assertRaises(MemoryError):
+                    self.post("json")
+        with _user_slots_held(self.user.pk):
+            pass
+
+    def test_no_account_no_slot(self):
+        with self.assertRaises(ValueError), board_archive.document_import_slot(None):
             pass
 
 

@@ -122,7 +122,7 @@ Unmatched members are listed in the preview by their Trello name (from the uploa
 
 Exceeding either limit returns `429 Too Many Requests`. Previews are throttled separately, so re-previewing while you adjust the mapping does not use up the import budget.
 
-Since 1.3 the site also limits how many imports [run at once](board-import.md#post-apiv1boardsimport), previews included: a busy site answers `429` with code `import_busy` and `Retry-After: 60`.
+Since 1.3 the site and each account are limited in how many imports [run at once](board-import.md#post-apiv1boardsimport), previews included: at the limit the answer is `429` with code `import_busy` and `Retry-After: 60`.
 
 **Response** `200 OK` (`dry_run=true`) — the preview:
 

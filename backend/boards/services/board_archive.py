@@ -32,6 +32,7 @@ rulings on #2887. The rules, and why each exists:
 
 from __future__ import annotations
 
+import collections
 import contextlib
 import datetime
 import hashlib
@@ -98,14 +99,20 @@ _SPOOL_MEMORY_TOTAL_BYTES = 32 * MiB
 #: its whole parsed file until it answers, up to a few hundred MiB at the size
 #: limits. Double the archive slots: an ordinary import takes seconds.
 MAX_CONCURRENT_DOCUMENT_IMPORTS = 4
+#: Of those, how many one account may run, so the others stay open to others.
+MAX_CONCURRENT_DOCUMENT_IMPORTS_PER_USER = 2
 # A PostgreSQL advisory-lock namespace of its own (two-int form): the slots
 # 0..MAX_CONCURRENT_ARCHIVE_IMPORTS-1 under it are the import slots.
 _IMPORT_SLOT_NAMESPACE = 28970
 _DAILY_ALLOWANCE_NAMESPACE = 28971
 _DOCUMENT_SLOT_NAMESPACE = 28972
+# One namespace per per-account slot (28973 and up); the key is the user id.
+_USER_SLOT_NAMESPACE = 28973
 # SQLite (local development) has no advisory locks: one process, one semaphore.
 _LOCAL_SLOTS = threading.BoundedSemaphore(MAX_CONCURRENT_ARCHIVE_IMPORTS)
 _LOCAL_DOCUMENT_SLOTS = threading.BoundedSemaphore(MAX_CONCURRENT_DOCUMENT_IMPORTS)
+_LOCAL_USER_RUNNING: collections.Counter = collections.Counter()
+_LOCAL_USER_LOCK = threading.Lock()
 
 
 class ArchiveRefusal(Exception):
@@ -561,14 +568,61 @@ def archive_import_slot():
     return _import_slot(_IMPORT_SLOT_NAMESPACE, MAX_CONCURRENT_ARCHIVE_IMPORTS, _LOCAL_SLOTS, "archive imports")
 
 
-def document_import_slot():
+@contextmanager
+def _user_import_slot(user_id: int):
+    """Hold one of the account's own import slots, or refuse with ``import_busy``.
+
+    Released the same way as ``_import_slot``.
+    """
+    if user_id is None:
+        raise ValueError("An import slot needs the account that is importing.")
+    count = MAX_CONCURRENT_DOCUMENT_IMPORTS_PER_USER
+    busy = ArchiveRefusal(
+        ImportErrorCode.IMPORT_BUSY,
+        f"You already have {count} file imports running. Try again in a minute.",
+        status=429,
+    )
+    if connection.vendor != "postgresql":
+        with _LOCAL_USER_LOCK:
+            if _LOCAL_USER_RUNNING[user_id] >= count:
+                raise busy
+            _LOCAL_USER_RUNNING[user_id] += 1
+        try:
+            yield
+        finally:
+            with _LOCAL_USER_LOCK:
+                _LOCAL_USER_RUNNING[user_id] -= 1
+                if not _LOCAL_USER_RUNNING[user_id]:
+                    del _LOCAL_USER_RUNNING[user_id]
+        return
+    held = None
+    with connection.cursor() as cursor:
+        for slot in range(count):
+            namespace = _USER_SLOT_NAMESPACE + slot
+            cursor.execute("SELECT pg_try_advisory_lock(%s, %s)", [namespace, user_id])
+            if cursor.fetchone()[0]:
+                held = namespace
+                break
+    if held is None:
+        raise busy
+    try:
+        yield
+    finally:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_unlock(%s, %s)", [held, user_id])
+
+
+@contextmanager
+def document_import_slot(user_id: int):
     """One of the slots for every other board or group import, dry runs included.
 
-    Take it before the file is parsed.
+    Take it before the file is parsed. The account's own slot comes first, so
+    an account at its limit never takes a site slot.
     """
-    return _import_slot(
+    with _user_import_slot(user_id), _import_slot(
         _DOCUMENT_SLOT_NAMESPACE, MAX_CONCURRENT_DOCUMENT_IMPORTS, _LOCAL_DOCUMENT_SLOTS, "file imports",
-    )
+    ):
+        yield
 
 
 def charge_daily_allowance(user, incoming_bytes: int) -> None:
