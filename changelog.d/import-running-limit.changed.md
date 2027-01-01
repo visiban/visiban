@@ -1,1 +1,1 @@
-A site now runs up to 4 JSON, CSV, Trello and group imports at the same time, so imports stay within the server's memory, and one account runs at most 2 of them. A further one answers `429` `import_busy` with `Retry-After`. Top-level keys an import does not read are no longer held while it runs.
+A site now runs up to 4 JSON, CSV, Trello and group imports at the same time, to limit memory use, and one account runs at most 2 of them. A further one answers `429` `import_busy` with `Retry-After`. Top-level keys an import does not read are no longer held while it runs.

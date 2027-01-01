@@ -199,6 +199,24 @@ class RunningImportsPerUserTests(TestCase):
             pass
 
 
+class DocumentedLimitTests(TestCase):
+    def test_limits_are_the_documented_ones(self):
+        """docs/api/board-import.md and the 1.3 behavior notes give these numbers."""
+        self.assertEqual(board_archive.MAX_CONCURRENT_DOCUMENT_IMPORTS, 4)
+        self.assertEqual(board_archive.MAX_CONCURRENT_DOCUMENT_IMPORTS_PER_USER, 2)
+
+    def test_one_account_runs_two_and_a_site_runs_four(self):
+        if connection.vendor == "postgresql":
+            self.skipTest("one connection may take its own advisory lock twice")
+        slot = board_archive.document_import_slot
+        with slot(-1), slot(-1):
+            with self.assertRaises(board_archive.ArchiveRefusal), slot(-1):
+                pass
+            with slot(-2), slot(-2):
+                with self.assertRaises(board_archive.ArchiveRefusal), slot(-3):
+                    pass
+
+
 class ParsedDocumentKeysTests(TestCase):
     def test_unknown_top_level_keys_are_dropped_after_the_parse(self):
         junk = {**BOARD, "date_anchor": "2026-01-01", "padding": [[1]] * 10}
