@@ -480,6 +480,34 @@ describe('GroupDetail', () => {
     expect(low).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it("shows the server's reason when a role change or a group deletion is refused", async () => {
+    const refused = (status: number, detail: string) =>
+      Object.assign(new Error('refused'), { response: { status, data: { detail } } })
+    const otherUser: User = { ...fakeUser, id: 2, username: 'alice', display_name: 'Alice Smith' }
+    mockGetGroup.mockResolvedValue(fakeGroup)
+    mockGetGroupMembers.mockResolvedValue([
+      { id: 1, user: fakeUser, role: 'admin', joined_at: '' },
+      { id: 2, user: otherUser, role: 'admin', joined_at: '' },
+    ])
+    mockGetSubgroups.mockResolvedValue([])
+    mockGetGroupBoards.mockResolvedValue([])
+    mockUpdateGroupMemberRole.mockRejectedValueOnce(refused(400, 'This person is an admin of Acme.'))
+    mockDeleteGroup.mockRejectedValueOnce(refused(403, 'You must also be an admin of a group above this subgroup to delete it.'))
+    renderGroupDetail()
+
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Settings' }))[0])
+    const user = userEvent.setup()
+    const aliceRow = (await screen.findByText('Alice Smith')).closest('div.rounded-lg') as HTMLElement
+    await user.click(within(aliceRow).getByRole('combobox'))
+    await user.click(await screen.findByRole('option', { name: 'Viewer' }))
+    expect(await screen.findByText('This person is an admin of Acme.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Delete group' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete group' }))
+    expect(await screen.findByText('You must also be an admin of a group above this subgroup to delete it.')).toBeInTheDocument()
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
   it('surfaces an error and stays on the page when group deletion fails (#1386)', async () => {
     mockGetGroup.mockResolvedValue(fakeGroup)
     mockGetGroupMembers.mockResolvedValue([{ id: 1, user: fakeUser, role: 'admin', joined_at: '' }])

@@ -31,7 +31,10 @@ from ..models import (
     Board, BoardEvent, BoardFavorite, BoardMembership, Card, Column, Notification, SavedFilter,
     Swimlane,
 )
-from ..permissions import GROUP_ANCESTOR_SELECT_RELATED, PER_USER_EVENTS, get_board_role, SITE_ADMIN
+from ..permissions import (
+    GROUP_ANCESTOR_SELECT_RELATED, PER_USER_EVENTS, SITE_ADMIN, get_board_role,
+    group_derived_board_role,
+)
 from ..serializers import (
     BoardSerializer, BoardEventSerializer, BoardFullSerializer,
     BoardMembershipSerializer, SavedFilterSerializer,
@@ -48,6 +51,23 @@ from .import_export import BoardImportExportMixin
 from .invites import BoardInviteLinksMixin
 
 logger = logging.getLogger(__name__)
+
+
+# A stored board role is never lower than the admin role a user's group
+# already gives them on the board (#1942). ``code`` is part of the public
+# ``{detail, code}`` 400 contract; ``detail`` is prose and may be reworded.
+GROUP_ADMIN_FLOOR_CODE = "group_admin_role_floor"
+GROUP_ADMIN_FLOOR_MESSAGE = (
+    "This user is an admin of the board through its group, so their board role "
+    "cannot be set below admin. Remove their direct membership to use the group role."
+)
+
+
+def _group_admin_floor_refusal():
+    return Response(
+        {"detail": GROUP_ADMIN_FLOOR_MESSAGE, "code": GROUP_ADMIN_FLOOR_CODE},
+        status=status.HTTP_400_BAD_REQUEST,
+    )
 
 
 def _broadcast_board_group_change(board_id, board_data, old_group_id, new_group_id, *, actor_id=None):
@@ -703,8 +723,9 @@ class BoardViewSet(
     def move_group(self, request, pk=None):
         """Move a board into a group the requesting user administers (or back to personal).
 
-        Leaving the board's current group needs admin standing on that group
-        too (``require_group_admin_to_leave``), not just board admin.
+        Leaving the board's current group needs admin of a group that stays
+        above the board, or of its top-level group when none does
+        (``require_group_admin_to_leave``), not just board admin.
         """
         board, role = get_board_for_user(pk, request.user)
         if board.owner != request.user and role not in (BoardMembership.Role.ADMIN, SITE_ADMIN):
@@ -738,10 +759,10 @@ class BoardViewSet(
             old_group_id = locked.group_id
             if old_group_id is not None and old_group_id != board.group_id:
                 # Leaving a group (to personal or to another group) needs
-                # admin standing on the group being left, judged against the
-                # locked row: board admin alone is not enough. Rule 6.
+                # the standing ``user_may_end_group_access`` asks for, judged
+                # against the locked row: board admin alone is not enough. Rule 6.
                 from groups.views import require_group_admin_to_leave
-                require_group_admin_to_leave(request.user, old_group_id)
+                require_group_admin_to_leave(request.user, old_group_id, board.group_id)
             board.save(update_fields=["group", "updated_at"])
             board_id = board.id
             # A group-derived admin role can end with the move; a share link
@@ -1122,8 +1143,18 @@ class BoardViewSet(
             200: BoardMembershipSerializer,
             201: BoardMembershipSerializer,
             400: OpenApiResponse(
-                description="`role` is not a string within the allowed role set, or moderator entitlement was requested for a collaborator or viewer role.",
-                response=inline_serializer(name="AddMemberBadRequest", fields={"detail": serializers.CharField()}),
+                description=(
+                    "`role` is not a string within the allowed role set, moderator entitlement was requested for a "
+                    "collaborator or viewer role, or the role is below the admin role the user has through the "
+                    "board's group (this one carries `code`)."
+                ),
+                response=inline_serializer(name="AddMemberBadRequest", fields={
+                    "detail": serializers.CharField(),
+                    "code": serializers.CharField(
+                        required=False,
+                        help_text="`group_admin_role_floor`: the user is an admin of the board through its group.",
+                    ),
+                }),
             ),
             403: OpenApiResponse(
                 description="Requester is not a board admin, or attempted to modify a site admin's membership.",
@@ -1183,6 +1214,20 @@ class BoardViewSet(
             # Keep the stored role so a request that only touches the
             # moderator flag cannot change what the member can do.
             member_role = existing.role
+        # A stored role below ``admin`` is refused for a user whose group
+        # membership already makes them admin of the board (#1942).
+        # A request that leaves the stored role as it is (no role, or the same
+        # one) is not a change, so a row stored before this rule can still have
+        # its other fields edited, be raised, or be removed.
+        # A site-admin target seen by a caller who is not one keeps the #1706
+        # floor below instead (silent, so the answer matches any other user's).
+        if (
+            member_role != BoardMembership.Role.ADMIN
+            and (existing is None or member_role != existing.role)
+            and not (target_user.is_site_admin and not request.user.is_site_admin)
+            and group_derived_board_role(target_user, board) == BoardMembership.Role.ADMIN
+        ):
+            return _group_admin_floor_refusal()
         raw_mod = body.get("is_moderator")
         # Normalize: None means "not provided", else coerce to bool.
         # Multipart forms send "false"/"true" as strings.
@@ -1210,6 +1255,10 @@ class BoardViewSet(
             and not request.user.is_site_admin
         ):
             current = get_board_role(target_user, board)
+            if current == SITE_ADMIN:
+                # All-content access is not a board role and can be revoked
+                # later, so the stored role keeps the one the group gives.
+                current = group_derived_board_role(target_user, board)
             order = [
                 BoardMembership.Role.VIEWER,
                 BoardMembership.Role.COLLABORATOR,
@@ -1229,6 +1278,17 @@ class BoardViewSet(
             membership, created = BoardMembership.objects.get_or_create(
                 board=board, user=target_user, defaults=defaults
             )
+            if created and (
+                member_role != BoardMembership.Role.ADMIN
+                and existing is not None
+                and not (target_user.is_site_admin and not request.user.is_site_admin)
+                and group_derived_board_role(target_user, board) == BoardMembership.Role.ADMIN
+            ):
+                # The row seen before the lock was removed while this request
+                # waited, so the pre-lock floor was skipped as "no change".
+                # Undo the insert and refuse.
+                transaction.set_rollback(True)
+                return _group_admin_floor_refusal()
             if not created:
                 # `existing` was read before the board lock, so a row created
                 # while this request waited is judged here, on the locked row:
@@ -1238,6 +1298,15 @@ class BoardViewSet(
                     raise PermissionDenied("Cannot modify a site admin's board membership.")
                 # A row created while this request waited keeps its stored role
                 # when the request did not name one.
+                # The floor above, applied to a row that appeared while this
+                # request waited. Nothing has been written yet.
+                if (
+                    role_supplied
+                    and member_role != BoardMembership.Role.ADMIN
+                    and member_role != membership.role
+                    and group_derived_board_role(target_user, board) == BoardMembership.Role.ADMIN
+                ):
+                    return _group_admin_floor_refusal()
                 if role_supplied:
                     membership.role = member_role
                 elif is_moderator and membership.role in (

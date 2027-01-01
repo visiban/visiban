@@ -122,7 +122,7 @@ Update group fields. Both `PUT` and `PATCH` are accepted. Requires group admin.
 
 **Changing `parent`** *(1.2+)*. Sending the group's current `parent` value is not a change and needs nothing beyond group admin. A change is accepted only when, in this order:
 
-1. **Authority over the group's place in the tree** — required for every change, to another group or to top level (`"parent": null`): the caller is the group's owner, an admin of one of its current ancestor groups, or has access to all content. An admin of the group itself, without one of those, cannot change its parent. A top-level group has no ancestors, so only its owner (or a user with access to all content) can move it under another group.
+1. **Authority over the group's place in the tree** — required for every change, to another group or to top level (`"parent": null`): the caller is an admin of one of its current ancestor groups that is also above the new parent, or is the new parent; when there is none, because the group leaves its tree or becomes top-level, an admin of its top-level group. Access to all content also qualifies. An admin or the owner of a subgroup, without one of those, cannot change its parent *(1.2.2+)*. A top-level group has no ancestors, so only its owner (or a user with access to all content) can move it under another group.
 2. **Admin of the new parent** — when moving under another group: the caller is also an admin of the new parent group (directly or through one of its ancestors), the same check `POST /api/v1/groups/` applies to a new subgroup.
 3. **Structure** — the new parent is not the group itself or one of its subgroups, and the resulting tree is at most 6 levels deep, counting the moved group's own subgroups.
 
@@ -141,7 +141,9 @@ Changing `parent` revokes unused invite links in the moved subtree whose creator
 An update that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written (#1719). A `parent` that is deleted meanwhile answers the unknown-parent `400`.
 
 ### `DELETE /api/v1/groups/{id}/`
-Delete a group. Requires group owner or site admin. A group member who is not the owner gets `403 Forbidden` with `{"detail": "Only the group owner can delete this group."}`; a caller who cannot see the group at all gets `404`.
+Delete a group. Requires the group owner, or access to all content. A group member who is not the owner gets `403 Forbidden` with `{"detail": "Only the group owner can delete this group."}`; a caller who cannot see the group at all gets `404`.
+
+*(1.2.2+)* To delete a **subgroup**, its owner must also be an admin of one of its ancestor groups. When the subgroup or one of its subgroups holds boards, which a delete makes personal, the owner must be an admin of its top-level group. Otherwise the response is `403 Forbidden` with a `detail` that says which of the two is missing, and nothing is deleted. A top-level group needs only its owner, as before.
 
 > **Added in 1.2**
 
@@ -182,12 +184,13 @@ Changing a member's role away from `admin` revokes their unused [invite links](#
 
 > **Added in 1.2**
 
-A role change that would demote the group owner, or demote the group's last active admin, returns `400 Bad Request` with a `detail` message and a machine-readable `code`, and writes nothing:
+A role change that would demote the group owner, demote the group's last active admin, or *(1.2.2+)* put a member below an admin role they inherit, returns `400 Bad Request` with a `detail` message and a machine-readable `code`, and writes nothing:
 
 | `code` | `detail` | Condition |
 |---|---|---|
 | `group_owner_protected` | `The group owner's membership cannot be removed or demoted. Transfer ownership first.` | The target is the group owner |
 | `group_last_admin` | `A group must keep at least one admin.` | The target is the group's last active admin |
+| `below_inherited_admin` *(1.2.2+)* | Names the ancestor group the admin role comes from | The role is below `admin` and the target is an admin of an ancestor group. Sending the role that is already stored is not a change and is accepted |
 
 Branch on `code`, not on the `detail` text, which may be reworded. Other `400`s from this endpoint (a missing or invalid `role`, a body that is not a JSON object) carry `detail` only.
 
@@ -608,7 +611,7 @@ An emailed link (`delivery: "email"`) works only for an account with the address
 
 **Note:** Existing memberships are not downgraded — if you already hold a higher role than the link's role, your current role is preserved.
 
-**Errors:** `401 Unauthorized` (not authenticated), `404 Not Found` (invalid or revoked token, or, *(1.2+)* the link's creator is no longer an active admin of the group — deactivated, removed, demoted or deleted — the same response, with no reason given, reported the same way whatever the link's other state: a link with a gone creator is `404` even if it is also expired or consumed. A link with a live creator still answers `410` for expired or consumed, so the two cases remain distinguishable to a token holder), `410 Gone` — `{"detail": "This invite link has expired."}` (past its expiry) or `{"detail": "This invite link has already been used."}` (single-use link already consumed by someone who is not a member)
+**Errors:** `401 Unauthorized` (not authenticated), *(1.2.2+)* `400 Bad Request` with `code: "below_inherited_admin"` (the caller has no direct membership in this group and is an admin of an ancestor group, so the link's role would be lower; nothing is written and a single-use link stays unconsumed), `404 Not Found` (invalid or revoked token, or, *(1.2+)* the link's creator is no longer an active admin of the group — deactivated, removed, demoted or deleted — the same response, with no reason given, reported the same way whatever the link's other state: a link with a gone creator is `404` even if it is also expired or consumed. A link with a live creator still answers `410` for expired or consumed, so the two cases remain distinguishable to a token holder), `410 Gone` — `{"detail": "This invite link has expired."}` (past its expiry) or `{"detail": "This invite link has already been used."}` (single-use link already consumed by someone who is not a member)
 
 *(1.2+, #1940)* A shareable (`delivery: "link"`) link with the `admin` role answers `404` and nothing is written, the same as a revoked link. *(#2006)* An emailed `admin` invite sent before the cap is refused the same way. *(#2015)* So is a link whose stored role is outside the group roles; nothing is written and a single-use link stays unconsumed.
 

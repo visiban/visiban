@@ -34,7 +34,7 @@ Each group has members with one of four roles:
 
 | Role | What they can do |
 |---|---|
-| `admin` | Manage members, create subgroups and boards, delete the group |
+| `admin` | Manage members, create subgroups and boards. Only the group's owner can delete it; see [Moving or deleting a subgroup](#moving-or-deleting-a-subgroup) |
 | `member` | View boards and subgroups, create personal boards |
 | `collaborator` | View boards in the group; can comment on cards but cannot create, edit, move, or delete them |
 | `viewer` | Read-only access to all boards in the group — can view cards and card history but cannot create, edit, move, delete cards, or manage members |
@@ -43,7 +43,7 @@ Membership is **inherited** — a member of "Acme Corp" is automatically a membe
 
 ## Board roles vs group roles
 
-All four roles — `admin`, `member`, `collaborator`, and `viewer` — are valid at both the group and board level. A group role is inherited by every board in the group. A board admin can override a user's role on a specific board from the **Members** button in the board toolbar. See [Roles & Permissions](rbac/roles.md).
+All four roles — `admin`, `member`, `collaborator`, and `viewer` — are valid at both the group and board level. A group role is inherited by every board in the group. A board admin can override a user's role on a specific board from the **Members** button in the board toolbar, but *(1.2.2+)* cannot set it below `admin` for someone who is an admin of the board through its group. See [Roles & Permissions](rbac/roles.md).
 
 ## Boards inside groups
 
@@ -52,6 +52,17 @@ Boards belonging to a group are visible to all group members. Group admins can c
 ## Subgroups
 
 Group admins can create subgroups. Access is inherited through up to 6 levels of nesting; creating a subgroup, or moving a group under a new parent, is refused when the resulting tree would be deeper than 6 levels. Trees that were already deeper before this limit applied to creation are left as they are. The group detail page shows subgroups and optionally lists all boards across subgroups via the "Show subgroup boards" toggle.
+
+### Moving or deleting a subgroup
+
+> **Changed in 1.2.2**
+
+Everyone in the groups above a subgroup has access to its boards, so moving or deleting it is up to the admins above it. Being the subgroup's owner or admin is not enough.
+
+- **Move a subgroup:** you need to be an admin of a group that stays above it after the move, or of its top-level group when it leaves that tree or becomes top-level itself. Moving it under another group also needs admin of that group.
+- **Delete a subgroup:** you need to be its owner and also an admin of a group above it. If the subgroup, or a subgroup of it, holds boards, you need to be an admin of its top-level group, because those boards become personal boards. You can move the boards to a group above it first.
+
+Only the owner of a top-level group can move or delete it, as before. Users with access to all content can do all of this.
 
 ## Invite links
 
@@ -72,7 +83,7 @@ Group admins can generate up to **5 active invite links** per group from the gro
 
 A shareable link works for anyone who holds it, wherever it ends up being pasted, so it cannot make someone a group admin (which would make them an admin of every board in the group and its subgroups) and it cannot live forever. An [emailed invite](#emailing-an-invite-link) cannot grant admin either, since a forwarded or misdirected email would do the same. To make someone an admin, change their role after they join. Upgrading to 1.2 revokes unused shareable links that had the `admin` role and gives unused links with no expiry an expiry 7 days after the upgrade. An emailed invite with the `admin` role sent before the upgrade stops working (it answers like a revoked link); send a new one as a member.
 
-Anyone with the link joins with the role assigned to that link. Expired links show a visual indicator and can't be used to join. Used single-use links display a status badge and consumed-at timestamp in the invite links list. Each link can be revoked independently — existing members are not affected.
+Anyone with the link joins with the role assigned to that link. *(1.2.2+)* Someone who is already an admin of a group above this one cannot join with a link, because its role would be lower than the one they have here; they don't need to, since they are already an admin of this group. Expired links show a visual indicator and can't be used to join. Used single-use links display a status badge and consumed-at timestamp in the invite links list. Each link can be revoked independently — existing members are not affected.
 
 > **Added in 1.2**
 
@@ -124,11 +135,11 @@ Any board can move to a different group or back to personal boards from the **Mo
 - on the dashboard, **Move to group** on a board in the **Favorite Boards** list or in **My Boards** (your personal boards);
 - on a group page, **Move to another group** on a board in the group's **Boards** list.
 
-Only board admins and site admins can move a board, and moving a board into a group also requires being an admin of that group (or of one of its parent groups). Importing or creating a board in a group needs the same group role. *(1.2.1+)* Moving a board out of its group, to personal or to another group, also requires being an admin of the group it is leaving (or of one of its parent groups).
+Only board admins and site admins can move a board, and moving a board into a group also requires being an admin of that group (or of one of its parent groups). Importing or creating a board in a group needs the same group role. *(1.2.2+)* Moving a board out of its group also requires being an admin of a group that stays above the board, or of its top-level group when none does. For example, with **Company > Sales > EMEA**, an admin of Sales can move a board from EMEA to Sales or to another subgroup of Sales, and only an admin of Company can move it to personal or to another top-level group.
 
 > **Added in 1.2**
 
-The dialog lists every group you can see, but groups you can't place boards in are shown disabled, with **Group admins only** next to the name. Their subgroups stay listed, and a parent group opens automatically when a subgroup you can use sits under it. If the board's current group is one you can't place boards in, it is not disabled; it shows **Current group** so you can switch back to it. If you can't place boards in any group, the dialog says so. *(1.2.1+)* If the board is in a group you are not an admin of, **Personal (no group)** and every other group you could otherwise choose are disabled and marked **Current group admins only**, because only an admin of that group can move the board out of it. On a group page, **+ New board** and **Import** appear only when you can place boards in that group.
+The dialog lists every group you can see, but groups you can't place boards in are shown disabled, with **Group admins only** next to the name. Their subgroups stay listed, and a parent group opens automatically when a subgroup you can use sits under it. If the board's current group is one you can't place boards in, it is not disabled; it shows **Current group** so you can switch back to it. If you can't place boards in any group, the dialog says so. *(1.2.1+)* If the board is in a group you are not an admin of, **Personal (no group)** and every other group you could otherwise choose are disabled and marked **Current group admins only**, because only an admin of that group can move the board out of it. *(1.2.2+)* An admin of a subgroup can still choose a destination that needs an admin above it; the move is then refused and the dialog shows the reason. On a group page, **+ New board** and **Import** appear only when you can place boards in that group.
 
 **API:** `POST /api/v1/boards/{id}/move-group/` with `{ "group_id": 5 }` or `{ "group_id": null }` for personal.
 

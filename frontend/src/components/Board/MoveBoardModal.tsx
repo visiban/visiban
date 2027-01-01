@@ -5,6 +5,7 @@ import { moveBoardToGroup } from "../../api/boards";
 import { buildGroupTree } from "../Group/GroupTree";
 import type { Board, Group } from "../../types";
 import ModalWrapper from "../shared/ModalWrapper";
+import { refusalReason } from "../../utils/refusalReason";
 
 interface TreeNode {
   group: Group;
@@ -23,7 +24,9 @@ const CURRENT_GROUP_NOTE = "Current group";
 // Taking a board out of the group it is in (to Personal or to another group)
 // needs admin standing on that group too. When the caller lacks it, every
 // destination but the current group is blocked with this reason, so the
-// picker does not offer moves the server will refuse.
+// picker does not offer moves the server will refuse. A destination outside a
+// subgroup can need admin higher up; the server decides that and its reason is
+// shown.
 const NOT_LEAVABLE_REASON = "Current group admins only";
 const NOT_LEAVABLE_HINT = "Only an admin of this board's current group can move it out of that group.";
 
@@ -102,7 +105,8 @@ export default function MoveBoardModal({ board, onMoved, onClose }: Props) {
     } catch (err) {
       // Keep the modal open so the user can pick another group.
       const code = axios.isAxiosError(err) ? err.response?.status : undefined;
-      setMoveError(moveErrorMessage(board.group, selected, code));
+      // The server says which admin role is missing; fall back to our own copy.
+      setMoveError((code === 403 ? refusalReason(err) : null) ?? moveErrorMessage(board.group, selected, code));
       // The button is disabled while saving, which drops focus to body;
       // restore it once re-enabled so the failure does not strand keyboard users.
       setTimeout(() => moveButtonRef.current?.focus(), 0);

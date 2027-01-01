@@ -260,6 +260,73 @@ class MembershipChangeRefused(Exception):
         self.code = code
 
 
+BELOW_INHERITED_ADMIN_CODE = "below_inherited_admin"
+
+
+def ancestor_chain_ids(group_id):
+    """Ids of ``group_id``'s ancestors, nearest first, within the capped walk.
+
+    One query: the same fixed-width ``parent__parent...`` read as
+    ``get_accessible_group_ids``, so a parent cycle cannot loop.
+    """
+    from .models import _GROUP_TRAVERSAL_MAX_DEPTH
+
+    paths = ["__".join(["parent"] * d) for d in range(1, _GROUP_TRAVERSAL_MAX_DEPTH)]
+    row = Group.objects.filter(pk=group_id).values_list(*paths).first()
+    ids = []
+    for ancestor_id in row or ():
+        if ancestor_id is None:
+            break
+        ids.append(ancestor_id)
+    return ids
+
+
+def inherited_admin_source(group_id, user_id):
+    """The nearest ancestor ``Group`` on which ``user_id`` holds the admin role, or ``None``."""
+    ancestor_ids = ancestor_chain_ids(group_id)
+    if not ancestor_ids:
+        return None
+    admin_ids = set(
+        GroupMembership.objects.filter(
+            group_id__in=ancestor_ids, user_id=user_id, role=GroupMembership.Role.ADMIN,
+        ).values_list("group_id", flat=True)
+    )
+    for ancestor_id in ancestor_ids:
+        if ancestor_id in admin_ids:
+            return Group.objects.only("id", "name").get(pk=ancestor_id)
+    return None
+
+
+def refuse_role_below_inherited_admin(group_id, user_id, role):
+    """Raise ``MembershipChangeRefused`` when ``role`` on ``group_id`` is below an inherited admin.
+
+    See Rule 19 of the security invariants (#3034): a direct group role may not be lower
+    than an admin role the user inherits from an ancestor group. Why: group
+    admin rights count an admin role anywhere in the chain, but board roles
+    are nearest-wins, so such a row would leave the person administering the
+    group while seeing its boards with less. Every path that can store a role
+    below admin calls this before writing: the member role change
+    (``GroupViewSet.update_member``) and the invite redemptions that create a
+    membership (``JoinGroupView``, ``invite_registration._grant_membership``).
+
+    Denies when an input is absent (#1075): a missing group, user or role
+    raises ``ValueError`` rather than passing. Not applied to a move: a
+    re-parent can leave a direct role below a newly inherited admin, which is
+    tolerated because the rule governs role writes, not their later context.
+    """
+    if group_id is None or user_id is None or not role:
+        raise ValueError("refuse_role_below_inherited_admin needs a group, a user and a role.")
+    if role == GroupMembership.Role.ADMIN:
+        return
+    source = inherited_admin_source(group_id, user_id)
+    if source is not None:
+        raise MembershipChangeRefused(
+            f"This person is an admin of {source.name}, which this group inherits. "
+            "A direct role here cannot be lower than admin.",
+            BELOW_INHERITED_ADMIN_CODE,
+        )
+
+
 OWNER_MEMBERSHIP_MESSAGE = (
     "The group owner's membership cannot be removed or demoted. "
     "Transfer ownership first."

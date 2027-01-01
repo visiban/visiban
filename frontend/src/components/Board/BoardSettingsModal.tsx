@@ -21,6 +21,7 @@ import { EMAIL_RE } from "../../constants/inviteEmail";
 import type { EmailInviteFormHandle } from "../Common/EmailInviteForm";
 import { DEMO_SETTINGS_REASON } from "../../constants/demoCopy";
 import { formatExportFormatLabel, formatExportRowCount } from "../../utils/exportHistory";
+import { refusalReason } from "../../utils/refusalReason";
 
 const ROLES: { value: BoardRole; label: string; description: string }[] = [
   { value: "admin",        label: "Admin",        description: "Full access — manage members, columns, swimlanes, and board settings" },
@@ -454,8 +455,8 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
         if (!next.find((m) => m.user.id === userId)) next.push(updated);
         return next;
       });
-    } catch {
-      setMemberActionError("Failed to update role. Please try again.");
+    } catch (err) {
+      setMemberActionError(refusalReason(err) ?? "Failed to update role. Please try again.");
     } finally {
       setSaving(null);
     }
@@ -515,8 +516,8 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
       setStaged([]);
       onMembersAdded?.();
       setInviteSuccess(`Added ${results.length} member${results.length !== 1 ? "s" : ""} to the board.`);
-    } catch {
-      setInviteError("Failed to add some members. Please try again.");
+    } catch (err) {
+      setInviteError(refusalReason(err) ?? "Failed to add some members. Please try again.");
     } finally {
       setInviting(false);
     }

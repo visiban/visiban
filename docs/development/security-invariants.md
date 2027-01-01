@@ -307,10 +307,13 @@ its admins, so the role needed must not depend on which endpoint is used.
 | JSON, CSV and Trello import | `boards/views/import_export.py` `_resolve_import_group` | `resolve_group_for_board_placement` | Same as move group |
 | Django admin board form | `boards/admin.py` `BoardAdmin` / `BoardAdminForm` (`fields = "__all__"`, so `group` is editable) | Not covered by this rule | Staff-only surface; see the exception below |
 
-**Leaving a group** *(since 1.2.1)*. The same standing is needed to take a
-board out of the group it is in, to no group or to another one: admin of the
-group being left or of an ancestor, or all-content access. Board admin or board
-owner alone is not enough. The guard is
+**Leaving a group** *(since 1.2.1; stricter since 1.2.2, #3605)*. Taking a board
+out of the group it is in, to no group or to another one, needs admin of a group
+that stays above the board, or of its top-level group when none does, or
+all-content access. Board admin or board owner alone is not enough, and neither
+is admin of the subgroup being left. One function decides for the three things
+that can leave a group: `groups.models.user_may_end_group_access` (boards,
+subgroup moves and subgroup deletes). The guard for boards is
 `groups.views.require_group_admin_to_leave`. It fails closed (an anonymous
 caller, a missing user or a group that cannot be read is denied) and reads the
 group being left again, from the locked board row where there is one.
@@ -321,11 +324,13 @@ group being left again, from the locked board row where there is one.
 | Move group | `BoardViewSet.move_group`, after the board row lock, against the group the locked row names | `require_group_admin_to_leave` | `403` |
 | Move board dialog | `frontend/src/components/Board/MoveBoardModal.tsx` | Disables the destinations from the current group's `can_place_boards`; the API rows decide | |
 | Imports, create in group, board create | Only place a new board; there is no group to leave | Not applicable | |
-| Deleting a group | `groups/views.py` `GroupViewSet.destroy` | Not covered by this rule; it has its own permission check | |
+| Changing a subgroup's parent | `groups/serializers.py` `GroupSerializer._check_parent_change` (at validation, and again under the row locks through `recheck_parent_under_lock`) | `user_may_end_group_access`; a top-level group is moved only by its owner or with all-content access | `403` |
+| Deleting a group | `groups/views.py` `GroupViewSet.destroy`, before the locks and again under them | The owner (or all-content access), and for a subgroup `_subgroup_delete_refusal`, which asks `user_may_end_group_access` | `403` |
 | Django admin board form | Staff-only, as above | Not covered by this rule | |
 
 Coverage: `boards/tests/test_board_group_field_validation.py`
 (`RequireGroupAdminToLeaveAbsentInputTests` builds the guard without its inputs)
+`groups/tests/test_subgroup_parent_standing_3605.py`
 and `boards/tests/test_group_placement_roles.py`; `GROUP_PLACEMENT_PINS` in
 `accounts/tests/test_auth_entry_points.py` pins the calls.
 
@@ -763,6 +768,34 @@ unsaved actor.
 
 Coverage: `accounts/tests/test_access_flag_grants_1830.py`,
 `accounts/tests/test_admin_staff_target_rules.py`.
+
+## Rule 19: A role below an inherited admin role is not written
+
+*Since 1.2.2 (#1942, #3034).* A direct board or group role may not be written lower
+than an `admin` role the same user has there through a group above. Writing `admin`,
+re-saving a stored role unchanged, and removing the row are allowed. Rows stored
+before the rule, or left below by a later change of the group role or tree, stay as
+they are.
+
+**Why.** An admin of a group administers everything below it. A direct row outranks
+the inherited role, so it may raise a role or narrow a lower one, but not this one.
+
+| Surface | Entry point | Enforced via |
+|---|---|---|
+| Board member add and role change | `boards/views/boards.py` `BoardViewSet.members` | `boards/permissions.py` `group_derived_board_role`, before the board lock and again on the locked row; `400` with `code: group_admin_role_floor`. A site-admin target and a caller who is not one: the stored role is raised to the group role instead |
+| Board membership form (Django admin) | `boards/admin.py` `BoardMembershipAdminForm.clean` | The same function; a form error on `role` |
+| Trello import, matched members | `boards/services/trello_import.py` `execute_plan` | The same function; no row is written |
+| Board invites | `boards/invites.py` `_would_create_membership` | Never writes a role at or below the current one |
+| Group member role change | `groups/views.py` `GroupViewSet.update_member` | `groups/services.py` `refuse_role_below_inherited_admin`; `400` with `code: below_inherited_admin` |
+| Group invite join | `groups/views.py` `JoinGroupView.post` | The same function, before anything is written; `400` with the same code, invite unconsumed |
+| Group invite at registration and at address confirmation | `groups/invite_registration.py` `_grant_membership` | The same function; raises `InviteTokenError`, which rolls the claim back |
+| Ownership transfer, group create | `groups/services.py` `transfer_group_ownership`; `GroupViewSet.perform_create` | Write `admin` only |
+
+**Absent input:** `refuse_role_below_inherited_admin` raises `ValueError` without a
+group, user or role.
+
+Coverage: `boards/tests/test_board_member_role_floor_1942.py`,
+`groups/tests/test_inherited_admin_role_floor_3034.py`.
 
 ## How to add a rule
 

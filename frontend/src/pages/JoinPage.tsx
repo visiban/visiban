@@ -7,6 +7,7 @@ import { getAuthProviders } from "../api/auth";
 import type { User } from "../types";
 import { providerLoginUrl } from "../utils/oauth";
 import { ProviderIcon } from "../components/Common/ProviderIcons";
+import { refusalReason } from "../utils/refusalReason";
 
 interface Props {
   user: User | null;
@@ -39,6 +40,12 @@ function recipientMismatchDetail(err: unknown): string | null {
   const res = (err as { response?: { status?: number; data?: { code?: string; detail?: string } } }).response;
   if (res?.status !== 403 || res.data?.code !== "invite_recipient_mismatch") return null;
   return res.data.detail ?? "This invite was sent to a different email address.";
+}
+
+/** The reason for a join refused because the invite's role is below an admin role the user has here. */
+function belowInheritedAdminDetail(err: unknown): string | null {
+  const code = (err as { response?: { data?: { code?: string } } }).response?.data?.code;
+  return code === "below_inherited_admin" ? refusalReason(err) : null;
 }
 
 /**
@@ -174,7 +181,11 @@ export default function JoinPage({ user }: Props) {
     joinGroup(token)
       .then(() => navigate(`/groups/${groupId}`, { state: { joinedGroup: groupName } }))
       .catch((err) => {
-        setJoinError(recipientMismatchDetail(err) ?? "Failed to join group. The invite may have expired.");
+        setJoinError(
+          recipientMismatchDetail(err)
+            ?? belowInheritedAdminDetail(err)
+            ?? "Failed to join group. The invite may have expired.",
+        );
         setJoining(false);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- joinBoardAndGo is recreated each render; the guard ref makes this fire once
@@ -192,7 +203,11 @@ export default function JoinPage({ user }: Props) {
     joinGroup(token)
       .then(() => navigate(`/groups/${groupId}`, { state: { joinedGroup: groupName } }))
       .catch((err) => {
-        setJoinError(recipientMismatchDetail(err) ?? "Failed to join group. The invite may have expired.");
+        setJoinError(
+          recipientMismatchDetail(err)
+            ?? belowInheritedAdminDetail(err)
+            ?? "Failed to join group. The invite may have expired.",
+        );
         setJoining(false);
       });
   };

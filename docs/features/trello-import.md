@@ -77,7 +77,7 @@ Only people you can already see in Visiban are checked: people who share a board
 
 **Add matched members to this board** is off by default.
 
-- **On:** matched users become board members with the Member role. They are assigned to their cards (the first matched Trello member on each card).
+- **On:** matched users become board members with the Member role. *(1.2.2+)* Someone who is already an admin of the board through the target group keeps that role and is not added as a member. Matched users are assigned to their cards (the first matched Trello member on each card).
 - **Off:** cards are unassigned.
 
 Either way, comments are attributed to you (see below). Importing never sends notifications.

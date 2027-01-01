@@ -252,6 +252,15 @@ describe('JoinPage', () => {
     expect(await screen.findByText('This invite was sent to a different email address.')).toBeInTheDocument()
   })
 
+  it('shows the server detail when the user is already an admin through a parent group', async () => {
+    mockResolveJoinToken.mockResolvedValue({ group_id: 1, group_name: 'Engineering' })
+    mockJoinGroup.mockRejectedValue(Object.assign(new Error('Bad Request'), {
+      response: { status: 400, data: { code: 'below_inherited_admin', detail: 'This person is an admin of Acme.' } },
+    }))
+    renderJoinPage(fakeUser)
+    expect(await screen.findByText('This person is an admin of Acme.')).toBeInTheDocument()
+  })
+
   it('a 403 without the mismatch code keeps the generic group message', async () => {
     mockResolveJoinToken.mockResolvedValue({ group_id: 1, group_name: 'Engineering' })
     mockJoinGroup.mockRejectedValue(Object.assign(new Error('Forbidden'), { response: { status: 403, data: { detail: 'x' } } }))

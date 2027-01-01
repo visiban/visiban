@@ -13,6 +13,7 @@ Upgrade a self-hosted Visiban instance between releases with zero downtime, usin
 | 1.0.x | 1.0.x (patch) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). |
 | 1.0.x | 1.1.x (minor) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). Check the [release-specific notes](#release-specific-upgrade-notes) for any migration-window exceptions. |
 | 1.2.0 | 1.2.1 (patch) | Yes, with a new request log format | Compose installs must also re-render and recreate nginx. A data migration cleans up out-of-date email addresses. Granting all-content access needs a superuser, and moving a board out of its group needs group admin. Read [Upgrading to 1.2.1](#upgrading-to-121) first. |
+| 1.2.1 | 1.2.2 (patch) | Yes — zero-downtime | Moving or deleting a subgroup, moving boards out of one, and lowering the role of a group admin follow stricter rules. Read [Upgrading to 1.2.2](#upgrading-to-122) first. |
 | 1.1.x | 1.2.x (minor) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). See [Upgrading to 1.2.x](#upgrading-to-12x) — most changes are additive and need no operator action, but read the `!!!` callouts (Compose `ALLOWED_HOSTS`/`DOMAIN`, Helm `NUM_PROXIES` is now 2 behind the chart's Ingress (can change `/admin/` access if only the ingress range was allowlisted), Helm `ALLOWED_HOSTS` no longer includes `localhost`, Helm catch-all/loopback `allowedHosts` entries fail the render (**this one can stop `helm upgrade`**; opt out with `backend.settings.allowUnsafeHosts=true`), Helm values-schema validation, PAT scopes and the MCP server). |
 
 Skipping minor versions (e.g. 1.0 → 1.2 directly) is supported — run all intermediate migrations in sequence. The standard upgrade command (`manage.py migrate`) handles this automatically. The standard path is: pull the new image, run database migrations, restart. The sections below cover what makes each step safe and what to watch out for in more complex deployments.
@@ -355,6 +356,30 @@ The Deployment is named `<fullname>-backend`; `<fullname>` is the release name (
 ---
 
 ## Release-specific upgrade notes
+
+### Upgrading to 1.2.2
+
+These notes also apply when you upgrade straight from 1.2.0 or earlier to 1.2.2.
+
+!!! note "Admins above a subgroup decide whether it, or its boards, leave"
+    Since 1.2.2 the admins of the groups above a subgroup decide about it (#3605). Nothing changes in the data.
+
+    - **Moving a board out of a subgroup** needs admin of a group that stays above the board, or of its top-level group when it becomes personal or goes to another tree. Admin of the subgroup alone is not enough.
+    - **Moving a subgroup** follows the same rule. Owning the subgroup is not enough.
+    - **Deleting a subgroup** still needs its owner, who must now also be an admin of a group above it, or of its top-level group when the subgroup or one of its subgroups holds boards.
+
+    Otherwise the API answers `403` with the reason. Top-level groups work as before: their owner moves and deletes them, and their admins move their boards.
+
+    - **Who is affected:** owners and admins of a subgroup who are not admins of a group above it, and scripts that use such an account's token.
+    - **What to do:** have an admin of the parent or top-level group make the change, or give the person the admin role there.
+
+!!! note "The role of a group admin cannot be lowered further down"
+    Since 1.2.2 someone who is an admin of a group keeps at least that role on the boards and subgroups below it (#1942, #3034):
+
+    - `POST /api/v1/boards/{id}/members/` answers `400` with `code: "group_admin_role_floor"` for a board role below `admin` when the person is an admin of the board through its group. The Django admin form for board memberships refuses it too, and a Trello import does not add such a person as a member.
+    - `PATCH /api/v1/groups/{id}/members/{user_id}/` and joining a subgroup with an invite link answer `400` with `code: "below_inherited_admin"` for a role below `admin` when the person is an admin of a group above it.
+
+    **Lower roles that are already stored stay as they are and still apply**, so nobody's access changes with the upgrade. To give such a person the group's role back, raise the stored role to `admin` or remove the direct membership on that board or subgroup; another admin of the group may have to do this for a board. If you used a lower board role to narrow one group admin's view, change their role in the group instead, or move the board to a group they don't administer.
 
 ### Upgrading to 1.2.1
 

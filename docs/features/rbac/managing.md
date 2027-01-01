@@ -24,7 +24,7 @@ To add someone who isn't on Visiban yet — or whose account you can't find — 
 Visiban emails a single-use link. Following it shows what the invite grants; the recipient signs in (or creates an account, where the site allows it) and lands on the board with a "You've joined" notice. **Pending invites** lists what you have sent, newest first, with who sent each and when — Visiban doesn't store the address an invite went to, so tell them apart by date. The invite works only for an account with the address you sent it to: Visiban keeps a keyed fingerprint of the address and checks it when the invite is used. Someone signed in with a different account is refused, and the invite stays unused (see [Site admins](../../administration/site-admins.md)). Where the site requires email verification, a person who creates an account from the invite joins the board once they verify the invited address; until then the invite stays pending. Revoke an invite you no longer want; used, expired and revoked invites sit under **Show past invites**. An **Existing accounts only** tag means a new person couldn't create an account from that invite on this site right now (see [Site admins](../../administration/site-admins.md)).
 
 !!! note "An explicit board role replaces a group role"
-    A direct board membership **overrides** the role someone inherits from the board's group — it does not add to it. That is why redeeming an invite never touches an existing board membership and never lowers anyone: a group admin who follows a viewer invite stays an admin. Invites only create a membership for someone with no access, or whose inherited role is lower than the invite's. The same trap applies when you set roles by hand: giving a group admin a direct **Viewer** role on a board makes them a viewer there. The exception is a site admin: a direct role added by a caller who is not a site admin never gives a site admin less than the access they already have on the board.
+    A direct board membership **overrides** the role someone inherits from the board's group — it does not add to it. That is why redeeming an invite never touches an existing board membership and never lowers anyone: a group admin who follows a viewer invite stays an admin. Invites only create a membership for someone with no access, or whose inherited role is lower than the invite's. The same applies when you set roles by hand: giving a group member a direct **Viewer** role on a board makes them a viewer there. *(1.2.2+)* A group admin is the exception: a direct role below **Admin** is refused for someone who is an admin of the board through its group (see [Overrides](inheritance.md#overrides)). So is a site admin: a direct role added by a caller who is not a site admin never gives a site admin less than the access they already have on the board.
 
 ### Sharing an invite link
 
@@ -38,7 +38,7 @@ A board invite never adds the person to the board's group. The emailed invite ne
 
 ## Group membership
 
-Group admins can change or remove members from the group detail page or the API. A group's owner and its last active admin cannot be removed or demoted: transfer ownership first, or make another member an admin.
+Group admins can change or remove members from the group detail page or the API. A group's owner and its last active admin cannot be removed or demoted: transfer ownership first, or make another member an admin. *(1.2.2+)* In a subgroup, someone who is an admin of a group above it cannot be given a role below `admin`.
 
 ```http
 PATCH /api/v1/groups/{group_id}/members/42/

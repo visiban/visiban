@@ -222,6 +222,20 @@ describe('BoardSettingsModal — Members tab', () => {
     })
   })
 
+  it("shows the server's reason when a role change is refused", async () => {
+    const user = userEvent.setup()
+    mockSetBoardMember.mockRejectedValueOnce(Object.assign(new Error('Bad Request'), {
+      response: { status: 400, data: { detail: 'This user is an admin of the board through its group.', code: 'group_admin_role_floor' } },
+    }))
+    render(<BoardSettingsModal board={fakeBoard} isAdmin={true} onClose={vi.fn()} />)
+
+    const memberCombo = screen.getAllByRole('combobox').find((c) => c.textContent?.includes('Member'))!
+    await user.click(memberCombo)
+    await user.click(screen.getByRole('option', { name: 'Viewer' }))
+
+    expect(await screen.findByText('This user is an admin of the board through its group.')).toBeInTheDocument()
+  })
+
   // #1373 — handleRoleChange had no catch at all (a genuine unhandled promise
   // rejection, not just an unsurfaced error), found while fixing the sibling
   // floating-promise sites in this same component.

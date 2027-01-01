@@ -28,11 +28,18 @@ Alice is an `admin` on "Sprint 12" because she is an admin of "Acme Corp" and no
 
 ## Overrides
 
-An explicit `BoardMembership` always takes precedence over inherited group membership. This lets you grant a user a narrower role on a specific board — for example, a group `admin` explicitly set as a `viewer` on one sensitive board.
+An explicit `BoardMembership` always takes precedence over inherited group membership. This lets you grant a user a narrower role on a specific board — for example, a group `member` explicitly set as a `viewer` on one sensitive board.
+
+*(1.2.2+)* An admin role is the exception, so that an admin of a group keeps what they administer:
+
+- **On a board:** someone who is an admin of the board through its group cannot be given a direct role below `admin` on it. To narrow what they see, change their role in the group.
+- **In a subgroup:** someone who is an admin of a group above it cannot be given a direct role below `admin` in the subgroup, by a role change or by joining with an invite link.
+
+A lower role stored before 1.2.2 stays as it is and still applies. The same goes for one that a later change leaves below the admin role, for example when a member with a lower role on a board is made an admin of its group. To clear it, raise it to `admin` or remove that direct membership.
 
 ## Collaborator and viewer
 
-`collaborator` and `viewer` are valid at both the group and board level. As a group membership role, they're inherited by all boards within the group exactly like `admin` and `member`. An explicit `BoardMembership` always overrides the inherited value for that specific board.
+`collaborator` and `viewer` are valid at both the group and board level. As a group membership role, they're inherited by all boards within the group exactly like `admin` and `member`. An explicit `BoardMembership` overrides the inherited value for that specific board, except that it cannot be set below an inherited `admin` (see [Overrides](#overrides)).
 
 ## Visibility of descendant groups
 
