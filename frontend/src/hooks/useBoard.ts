@@ -13,6 +13,10 @@ import { endsWeightLimitsSwitch, placementVerdict, pruneLaneLimitColumn, tripped
 import { dropUnknownLabels } from "../utils/cardLabels";
 import { appendPosition } from "../utils/cardsByCell";
 import { isStaleCard } from "../utils/cardVersion";
+import {
+  atRemappedGate, atServerPosition, confirmedPlace, failMove, keepStoredPlace, markMove, placeCardOptimistically,
+  reorderWithinCellOptimistically, settleShifts,
+} from "../utils/optimisticMove";
 import { swimlaneForRole } from "../utils/swimlaneMerge";
 import { mergeHealthSource } from "../utils/healthStatus";
 import type { EntryUnmetItem, CardChildrenRollup, BoardFull, BoardMembership, Card, CardParent, CardSiblingPosition, EffectiveBoardMember, Column, Swimlane, Label, CustomFieldDefinition, CustomFieldSet, SwimlaneCustomFieldDefinition } from "../types";
@@ -127,9 +131,10 @@ export interface StageRemap {
 
 /**
  * Apply a stage edit's `remapped` entries. A card copy already at or past the
- * entry's version holds newer state (a later move frame) and is kept.
+ * entry's version holds newer state (a later move frame) and is kept. `columnId`
+ * is the edited column, for a card whose own move is in flight (atRemappedGate).
  */
-export function applyStageRemap(cards: Card[], remapped: StageRemap[] | undefined): Card[] {
+export function applyStageRemap(cards: Card[], remapped: StageRemap[] | undefined, columnId?: number): Card[] {
   if (!remapped || remapped.length === 0) return cards;
   const byId = new Map(remapped.map((r) => [r.id, r]));
   let changed = false;
@@ -137,7 +142,7 @@ export function applyStageRemap(cards: Card[], remapped: StageRemap[] | undefine
     const r = byId.get(c.id);
     if (!r || (c.version ?? 0) >= r.version) return c;
     changed = true;
-    return { ...c, gates_passed: r.gates_passed, version: r.version };
+    return atRemappedGate(c, r.gates_passed, r.version, columnId);
   });
   return changed ? next : cards;
 }
@@ -289,7 +294,7 @@ function replaceCardUnlessStale(cards: Card[], incoming: Card, prepare: (c: Card
   const next = cards.slice();
   // Every wholesale replace (frames, move/forced-move/add/unarchive responses)
   // keeps the per-reader `parent` the incoming copy leaves out (#1104).
-  next[i] = prepare(carryParent(incoming, cards[i]));
+  next[i] = prepare(carryParent(keepStoredPlace(incoming, cards[i]), cards[i]));
   return next;
 }
 
@@ -318,9 +323,11 @@ function applySiblingPositions(cards: Card[], pairs: readonly CardSiblingPositio
   let next: Card[] | null = null;
   for (let i = 0; i < cards.length; i++) {
     const pair = byId.get(cards[i].id);
-    if (!pair || pair.position === cards[i].position || isStaleCard(pair, cards[i])) continue;
+    if (!pair || isStaleCard(pair, cards[i])) continue;
+    const moved = atServerPosition(cards[i], pair.position);
+    if (moved === cards[i]) continue;
     next ??= cards.slice();
-    next[i] = { ...cards[i], position: pair.position };
+    next[i] = moved;
   }
   return next ?? cards;
 }
@@ -520,9 +527,9 @@ function mergeSnapshotCards(prev: BoardFull, snapshot: BoardFull, touches: Fetch
       });
       changed = true;
     } else if (
-      touches.siblingPositions.has(card.id) && card.version === mine.version && card.position !== mine.position
+      touches.siblingPositions.has(card.id) && card.version === mine.version && card.position !== confirmedPlace(mine).position
     ) {
-      cards.push({ ...card, position: mine.position });
+      cards.push({ ...card, position: confirmedPlace(mine).position });
       changed = true;
     } else {
       cards.push(card);
@@ -654,99 +661,22 @@ function upsertById<T extends { id: number }>(items: T[], item: T): T[] {
     : [...items, item];
 }
 
-/**
- * Undo an optimistic move that failed (#1969). Only the moved card is touched:
- * restoring the whole pre-request list would also undo every frame that landed
- * while the request was in flight (other cards' edits, a card created, deleted
- * or archived meanwhile). Only its location is put back, and only while the
- * stored copy is still the optimistic one: a newer version that arrived since
- * already carries the server's real location, so it is kept. A card that left
- * the board meanwhile stays gone.
- */
-function rollbackMovedCard(cards: Card[], before: Card | undefined): Card[] {
-  if (!before) return cards;
-  const i = cards.findIndex((c) => c.id === before.id);
-  if (i === -1 || isStaleCard(before, cards[i])) return cards;
-  const next = cards.slice();
-  next[i] = {
-    ...cards[i],
-    column: before.column,
-    swimlane: before.swimlane,
-    position: before.position,
-    column_entered_at: before.column_entered_at,
-    is_stale: before.is_stale,
-    gates_passed: before.gates_passed,
-  };
-  return next;
+/** The moves this tab has sent and not heard back about (#3715): a number for each, and how many per card. */
+interface MovesInFlight { last: number; perCard: Map<number, number> }
+
+/** Number a move of `cardId` that is about to be sent. */
+function beginMove(moves: MovesInFlight, cardId: number): number {
+  moves.perCard.set(cardId, (moves.perCard.get(cardId) ?? 0) + 1);
+  moves.last += 1;
+  return moves.last;
 }
 
-/**
- * A card's optimistic copy at its new location. Moving to another column starts a new
- * visit, so the dwell overlay (#459) drops the card's old time now rather than when the
- * response lands. The server's value replaces this one on the response. A swimlane-only
- * move or a reorder is not a new visit and leaves it alone.
- */
-function placeCardOptimistically(
-  card: Card,
-  columns: Column[],
-  { columnId, swimlaneId, position }: Pick<PendingMove, "columnId" | "swimlaneId" | "position">,
-  now: string,
-): Card {
-  const placed = { ...card, column: columnId, swimlane: swimlaneId, position };
-  if (columnId === card.column) return placed;
-  const isDone = columns.find((c) => c.id === columnId)?.is_done ?? false;
-  // #2913: the new visit starts the stale clock again, so the card is not stale until the server says so.
-  return { ...placed, column_entered_at: isDone ? null : now, is_stale: false };
-}
-
-/**
- * A reorder within one cell (#2277, the phone's Move earlier / Move later, and
- * a same-cell grid drop): placing only the moved card would leave it tied on
- * `position` with a sibling until the `card.moved` frame's `sibling_positions`
- * arrived. So renumber the cell exactly as the server's same-cell move does
- * (`_move_card_attempt` in `backend/boards/services/cards.py`), so the frame
- * changes nothing visible:
- *
- * - `position` is a raw slot, not an index. A same-cell move does NOT compact
- *   the slot the card leaves (only a move out of the cell compacts).
- * - It is clamped to `[0, highest + 1]`, `highest` being the top position of
- *   the cell's other cards (an empty cell clamps to 0).
- * - Every other card in the cell at or above it shifts up by one; the moved
- *   card's own old slot is not in that set.
- *
- * The server's set includes archived cards in the cell, so this does too (a
- * client rarely holds one; an archived card's position is never shown).
- *
- * Returns the siblings' old positions (`previous`) and the positions given
- * here (`optimistic`), so a rollback restores only the siblings no frame has
- * renumbered since. The server's numbers still win: a frame's pairs overwrite
- * these when they differ.
- */
-export function reorderWithinCellOptimistically(
-  cards: Card[], cardId: number, position: number,
-): { cards: Card[]; previous: Map<number, number>; optimistic: Map<number, number> } {
-  const moved = cards.find((c) => c.id === cardId);
-  const previous = new Map<number, number>();
-  const optimistic = new Map<number, number>();
-  if (!moved) return { cards, previous, optimistic };
-  const inCell = (c: Card) => c.id !== cardId && c.column === moved.column && c.swimlane === moved.swimlane;
-  let highest: number | null = null;
-  for (const c of cards) if (inCell(c) && (highest === null || c.position > highest)) highest = c.position;
-  const at = Math.max(0, Math.min(position, highest === null ? 0 : highest + 1));
-  let changed = false;
-  const out = cards.map((c) => {
-    if (c.id === cardId) {
-      if (c.position === at) return c;
-      changed = true;
-      return { ...c, position: at };
-    }
-    if (!inCell(c) || c.position < at) return c;
-    changed = true;
-    previous.set(c.id, c.position);
-    optimistic.set(c.id, c.position + 1);
-    return { ...c, position: c.position + 1 };
-  });
-  return { cards: changed ? out : cards, previous, optimistic };
+/** Count a settled move of `cardId`; true when no other move of it is in flight. */
+function endMove(moves: MovesInFlight, cardId: number): boolean {
+  const left = (moves.perCard.get(cardId) ?? 1) - 1;
+  if (left > 0) moves.perCard.set(cardId, left);
+  else moves.perCard.delete(cardId);
+  return left <= 0;
 }
 
 export function useBoard() {
@@ -771,6 +701,13 @@ export function useBoard() {
     notifyToast({ key: "board-write-failed", variant: "danger", title, message: `${reason.charAt(0).toUpperCase()}${reason.slice(1)}. ${tail}` });
   }, [notifyToast]);
   const [board, setBoard] = useState<BoardFull | null>(null);
+  // Ref mirrors the latest board state so callbacks can read it without
+  // capturing `board` in their dependency arrays. This stabilizes the
+  // identity of moveCard / forceMoveCard / reorderColumns / reorderSwimlanes
+  // across renders, preventing unnecessary re-renders of memoized children.
+  const boardRef = useRef(board);
+  boardRef.current = board;
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // True once the board came back 404/403 (deleted or access lost, #2041). The
@@ -791,15 +728,10 @@ export function useBoard() {
   }, []);
   const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
 
-  // Ref mirrors the latest board state so callbacks can read it without
-  // capturing `board` in their dependency arrays. This stabilizes the
-  // identity of moveCard / forceMoveCard / reorderColumns / reorderSwimlanes
-  // across renders, preventing unnecessary re-renders of memoized children.
-  const boardRef = useRef(board);
-  boardRef.current = board;
-
   const pendingMoveRef = useRef(pendingMove);
   pendingMoveRef.current = pendingMove;
+
+  const movesRef = useRef<MovesInFlight>({ last: 0, perCard: new Map() });
 
   // Request-sequence guard (#1463): overlapping fetches (visibility + reconnect
   // resync, or a manual reload) can resolve out of order, so only the most
@@ -1076,31 +1008,25 @@ export function useBoard() {
     const mark = takeMoveOrigin();
     if (!boardRef.current) return { ok: false, error: new Error("board not loaded") };
 
-    // Optimistic update — capture the card's pre-move copy for rollback via
-    // the ref so this callback does not depend on the `board` state value.
+    // Optimistic update — read the card as it is drawn now via the ref, so this
+    // callback does not depend on the `board` state value. It is not what a
+    // failure restores: an earlier move may still be in flight (see failMove).
     const before = boardRef.current.cards.find((c) => c.id === cardId);
     // Read now, for a replay after a refusal: by then the cell may hold more cards (#3360).
     const append = position >= appendPosition(otherCardsInCell(boardRef.current.cards, { cardId, columnId, swimlaneId }));
     const movedAt = new Date().toISOString();
     const sameCell = before !== undefined && before.column === columnId && before.swimlane === swimlaneId;
-    let siblingsBefore = new Map<number, number>();
-    let siblingsOptimistic = new Map<number, number>();
+    const move = beginMove(movesRef.current, cardId);
     setBoard((b) => {
       if (!b) return b;
-      if (sameCell) {
-        const r = reorderWithinCellOptimistically(b.cards, cardId, position);
-        siblingsBefore = r.previous;
-        siblingsOptimistic = r.optimistic;
-        return { ...b, cards: withOptimisticGates(r.cards, cardId, before, columnId, gatesPassed) };
-      }
-      return {
-        ...b,
-        cards: withOptimisticGates(b.cards.map((c) =>
+      const drawn = sameCell
+        ? reorderWithinCellOptimistically(b.cards, cardId, position)
+        : b.cards.map((c) =>
           c.id === cardId
             ? placeCardOptimistically(c, b.columns, { columnId, swimlaneId, position }, movedAt)
             : c
-        ), cardId, before, columnId, gatesPassed),
-      };
+        );
+      return { ...b, cards: markMove(b.cards, withOptimisticGates(drawn, cardId, before, columnId, gatesPassed), cardId, move) };
     });
 
     // Send the card's version for optimistic concurrency control — the server
@@ -1119,14 +1045,15 @@ export function useBoard() {
       // A socket frame for a later change (a remote edit, or another move) can
       // arrive before this response; keep that newer copy (#1969).
       const touches = fetchTouchesRef.current;
+      const lastOne = endMove(movesRef.current, cardId);
       setBoard((b) => {
         if (!b) return b;
-        const cards = replaceCardUnlessStale(b.cards, card);
-        if (cards === b.cards) return b;
+        const replaced = replaceCardUnlessStale(b.cards, card);
         // Recorded only when applied: a copy #1969 dropped as stale must not
         // protect the card from the snapshot (#2038).
-        touches?.written.add(card.id);
-        return { ...b, cards };
+        if (replaced !== b.cards) touches?.written.add(card.id);
+        const cards = lastOne ? settleShifts(replaced, cardId) : replaced;
+        return cards === b.cards ? b : { ...b, cards };
       });
       // A stale "Move failed" / limit toast must not outlive a later success (#1761).
       clearMoveError();
@@ -1135,24 +1062,10 @@ export function useBoard() {
       return { ok: true };
     } catch (err: unknown) {
       // Roll back the optimistic update, leaving frames that landed meanwhile.
+      endMove(movesRef.current, cardId);
       setBoard((b) => {
         if (!b) return b;
-        let cards = rollbackMovedCard(b.cards, before);
-        // A same-cell reorder also renumbered the siblings; put them back,
-        // but only those still at the position this move gave them: another
-        // client's `card.moved` frame that renumbered one meanwhile holds the
-        // server's newer slot, which the old one must not overwrite.
-        if (siblingsBefore.size > 0) {
-          let restored: Card[] | null = null;
-          for (let i = 0; i < cards.length; i++) {
-            const c = cards[i];
-            const p = siblingsBefore.get(c.id);
-            if (p === undefined || c.position !== siblingsOptimistic.get(c.id)) continue;
-            restored ??= cards.slice();
-            restored[i] = { ...c, position: p };
-          }
-          if (restored) cards = restored;
-        }
+        const cards = failMove(b.cards, cardId, move);
         return cards === b.cards ? b : { ...b, cards };
       });
       // On 409, surface a structured error for the UI to display.
@@ -1239,16 +1152,15 @@ export function useBoard() {
 
     const before = boardRef.current.cards.find((c) => c.id === cardId);
     const movedAt = new Date().toISOString();
+    const moveNumber = beginMove(movesRef.current, cardId);
     setBoard((b) => {
       if (!b) return b;
-      return {
-        ...b,
-        cards: withOptimisticGates(b.cards.map((c) =>
-          c.id === cardId
-            ? placeCardOptimistically(c, b.columns, { columnId, swimlaneId, position }, movedAt)
-            : c
-        ), cardId, before, columnId, gatesPassed),
-      };
+      const drawn = b.cards.map((c) =>
+        c.id === cardId
+          ? placeCardOptimistically(c, b.columns, { columnId, swimlaneId, position }, movedAt)
+          : c
+      );
+      return { ...b, cards: markMove(b.cards, withOptimisticGates(drawn, cardId, before, columnId, gatesPassed), cardId, moveNumber) };
     });
 
     try {
@@ -1260,23 +1172,25 @@ export function useBoard() {
       // A socket frame for a later change (a remote edit, or another move) can
       // arrive before this response; keep that newer copy (#1969).
       const touches = fetchTouchesRef.current;
+      const lastOne = endMove(movesRef.current, cardId);
       setBoard((b) => {
         if (!b) return b;
-        const cards = replaceCardUnlessStale(b.cards, card);
-        if (cards === b.cards) return b;
+        const replaced = replaceCardUnlessStale(b.cards, card);
         // Recorded only when applied: a copy #1969 dropped as stale must not
         // protect the card from the snapshot (#2038).
-        touches?.written.add(card.id);
-        return { ...b, cards };
+        if (replaced !== b.cards) touches?.written.add(card.id);
+        const cards = lastOne ? settleShifts(replaced, cardId) : replaced;
+        return cards === b.cards ? b : { ...b, cards };
       });
       // Only the refusal this move answered: a newer one stays.
       if (keepRefusal && pendingMoveRef.current === move) clearMoveError();
       announceEntryWarning(cardId, columnId, entryUnmet);
       return { ok: true };
     } catch (err: unknown) {
+      endMove(movesRef.current, cardId);
       setBoard((b) => {
         if (!b) return b;
-        const cards = rollbackMovedCard(b.cards, before);
+        const cards = failMove(b.cards, cardId, moveNumber);
         return cards === b.cards ? b : { ...b, cards };
       });
       if (keepRefusal && !force) {
@@ -1495,7 +1409,7 @@ export function useBoard() {
       const keepPosition = stored !== undefined && newerThanFrame(card.id);
       let cards = replaceCardUnlessStale(b.cards, card, (c) => {
         const prepared = carryParent(dropUnknownLabels(c, b.labels), stored);
-        return keepPosition && stored ? { ...prepared, position: stored.position } : prepared;
+        return keepPosition && stored ? { ...prepared, position: confirmedPlace(stored).position } : prepared;
       });
       if (!cardStale) {
         record(card.id);
@@ -1532,7 +1446,7 @@ export function useBoard() {
     writeBoard((b) => ({
       ...b,
       columns: b.columns.map((c) => c.id === plain.id ? plain : c),
-      cards: applyStageRemap(b.cards, remapped),
+      cards: applyStageRemap(b.cards, remapped, plain.id),
     }));
   }, [writeBoard]);
 
