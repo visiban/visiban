@@ -80,7 +80,7 @@ Also refused: a symlink, encrypted, duplicate or unexpected entry (`archive_unsa
     - A screenshot takes tens to a few hundred steps and a photo about one step per 256 bytes of image data (a 5 MB photo about 20,000), so a full archive of ordinary photos (about a million steps for 256 MiB) stays below the limit.
     - The daily allowance counts the bytes stored, after cleaning.
 - Helm: `backend.settings.importArchiveMaxBytes`, `importArchiveMaxEntries`, `importUserDailyBytes`.
-- **Proxies:** the bundled nginx (Compose) allows `266M` on `/api/v1/boards/import/` only; every other path keeps `35M`. Helm derives the import path's limit (frontend nginx and the ingress `proxy-body-size`) from `importArchiveMaxBytes` plus 10 MB. Your own proxy must allow `IMPORT_ARCHIVE_MAX_BYTES` plus 10 MB on that path, and wait long enough: the bundled nginx allows 300 seconds there.
+- **Proxies:** the bundled nginx (Compose) allows `266M` on `/api/v1/boards/import/` only; other `/api/` paths keep `35M` (see Large request bodies below). Helm derives the import path's limit (frontend nginx and the ingress `proxy-body-size`) from `importArchiveMaxBytes` plus 10 MB. Your own proxy must allow `IMPORT_ARCHIVE_MAX_BYTES` plus 10 MB on that path, and wait long enough: the bundled nginx allows 300 seconds there.
 - **Export with files** is capped at the smaller of 1 GiB and `IMPORT_ARCHIVE_MAX_BYTES`, so it can always be imported again; over the cap it is refused with `export_too_large`, never truncated. It has its own rate limit (`board_export_files`, 5 per hour per user).
 
 ## Large request bodies
