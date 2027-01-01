@@ -1727,6 +1727,9 @@ def _import_field_values(raw, definitions_by_name, hook_name):
 _CSV_CARD_FIELD_PREFIX = "Custom: "
 _CSV_LANE_FIELD_PREFIX = "Swimlane Custom: "
 _CSV_WARNINGS_SHOWN = 20
+# What the ``Archived`` column accepts, lowercased (#3670). A blank cell is false.
+_CSV_TRUE_CELLS = ("true", "yes", "1")
+_CSV_FALSE_CELLS = ("false", "no", "0")
 
 
 def _csv_custom_columns(fieldnames):
@@ -2208,7 +2211,7 @@ _IMPORT_MAX_COLUMNS = 50
 _IMPORT_MAX_SWIMLANES = 100
 # Columns in a CSV import's header line, unnamed ones included. A wider header
 # is refused before any row is read.
-# The CSV export writes at most 17 fixed columns plus one per card and per
+# The CSV export writes at most 18 fixed columns plus one per card and per
 # swimlane custom field (30 each), so a board's own export always fits.
 _IMPORT_MAX_CSV_COLUMNS = 100
 # Entries in ``deleted_card_history`` (#1796). Rows are bounded by the caps
@@ -6522,7 +6525,10 @@ class BoardImportExportMixin:
 
         Required headers: Title, Column, Swimlane.
         Optional headers: Description, Priority, Weight, Labels (comma-separated),
-                          Assignee (username), Due Date (YYYY-MM-DD).
+                          Assignee (username), Due Date (YYYY-MM-DD),
+                          Archived (true/yes/1 imports the card archived;
+                          false/no/0 or blank imports it live, and so does
+                          anything else, with a warning).
                           An Assignee that matches no user on this instance, or a
                           blank cell, imports the card unassigned.
 
@@ -6545,6 +6551,7 @@ class BoardImportExportMixin:
         # headers are preserved as-is and simply ignored during card creation.
         _HEADER_MAP = {
             "title": "Title",
+            "archived": "Archived",
             "column": "Column",
             "swimlane": "Swimlane",
             "description": "Description",
@@ -6943,6 +6950,9 @@ class BoardImportExportMixin:
             csv_user_map = _resolve_import_users(
                 csv_assignees, request.user, group,
             ) if options["cards"] else {}
+            # A CSV carries no archive date, so an archived card is archived as
+            # of the import (#3670).
+            imported_at = django_timezone.now()
             # ``cards`` off imports structure (and labels) only (#119).
             for row in (rows if options["cards"] else []):
                 # Every row's Column/Swimlane is non-empty (validated above) and
@@ -6966,6 +6976,15 @@ class BoardImportExportMixin:
                 except (ValueError, TypeError):
                     weight = 1
 
+                archived_cell = _cell(row, "Archived")
+                archived = archived_cell.lower() in _CSV_TRUE_CELLS
+                if archived_cell and not archived and archived_cell.lower() not in _CSV_FALSE_CELLS:
+                    csv_warnings.append(
+                        f"Card {_bounded_text(_cell(row, 'Title'))!r}: Archived value "
+                        f"{_bounded_text(archived_cell)!r} is not recognized, so the card "
+                        "was imported as not archived."
+                    )
+
                 cards_to_create.append(Card(
                     board=board,
                     column=column,
@@ -6981,6 +7000,7 @@ class BoardImportExportMixin:
                     weight=weight,
                     position=0,
                     created_by=request.user,
+                    archived_at=imported_at if archived else None,
                 ))
                 valid_rows.append(row)
 
@@ -7349,6 +7369,9 @@ class BoardImportExportMixin:
             # column moves. The CSV importer ignores it like "Sub-column": CSV
             # stays a spreadsheet view, and JSON or the archive carries them.
             "References",
+            # Last again, for the same reason (#3670). Unlike the two above, the
+            # importer reads it, so a round trip keeps archived cards archived.
+            "Archived",
         ]
 
         # One query for the whole export, not one per card. A card's sub-column
@@ -7443,6 +7466,7 @@ class BoardImportExportMixin:
                 *swimlane_cells,
                 _sub_column_cell(card),
                 _references_cell(card),
+                "true" if card.archived_at else "false",
             ]
 
         emitted = [0]

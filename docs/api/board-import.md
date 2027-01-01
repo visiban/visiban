@@ -26,7 +26,7 @@ Payloads exceeding these limits return `400 Bad Request` with code `limit_exceed
 
 Since 1.3 a CSV import is also held to the 50,000-row limit and the 1,000-label limit below (`400` with code `limit_exceeded`).
 
-- **Header width:** the header line may have at most 100 columns, counting unnamed ones (a trailing comma adds one), or the import is refused with `400` and code `limit_exceeded` before any row is read. A board's own CSV export has at most 77. A CSV from another tool with a wider header is refused too, even if it imported before; remove the columns you do not need and import again.
+- **Header width:** the header line may have at most 100 columns, counting unnamed ones (a trailing comma adds one), or the import is refused with `400` and code `limit_exceeded` before any row is read. A board's own CSV export has at most 78. A CSV from another tool with a wider header is refused too, even if it imported before; remove the columns you do not need and import again.
 - **Rows:** a file with more than 5,000 rows is refused without the rest being read, so the message says "more than 5000 rows" rather than the exact count.
 - **Assignees:** since 1.3 the `Assignee` cells may name at most 1,000 distinct usernames (capitalization ignored; `400` `limit_exceeded` over it), as in a JSON import. An `Assignee` longer than 150 characters cannot match an account and imports the card unassigned.
 
@@ -348,6 +348,12 @@ Card values follow the `cards` option; swimlane values are structure and always 
 - The board key `per_swimlane_field_order` must be `true` or `false`. A missing or `null` key imports as `false`.
 - Each swimlane's `custom_field_order` is a list of swimlane field names, or `null`. A value that is not a list of non-empty names, repeats a name, or has more than 30 entries returns `400 Bad Request`.
 - A name the file does not define is dropped. Orders are ignored unless `per_swimlane_field_order` is `true`.
+
+### Archived cards in a CSV import
+
+> **Added in 1.3**
+
+An optional `Archived` column (any case) says which cards are archived. `true`, `yes` or `1`, in any case, imports the card archived, dated at the time of the import. `false`, `no`, `0`, a blank cell or no column imports it live. Any other value also imports the card live and adds a message to `import_summary.warnings`. An archived card still counts toward the per-import card and row limits. The column is not read when the `cards` option is off.
 
 ### Custom fields in a CSV import
 

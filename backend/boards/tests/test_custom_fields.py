@@ -835,11 +835,11 @@ class CustomFieldExportTests(CustomFieldTestBase):
         lines = r.getvalue().decode().splitlines()
         header = lines[0]
         # Appended after the fixed columns, so existing positions are unchanged.
-        self.assertTrue(header.endswith("Custom: Array Type,Custom: Hypervisors,Sub-column,References"))
+        self.assertTrue(header.endswith("Custom: Array Type,Custom: Hypervisors,Sub-column,References,Archived"))
         self.assertIn("Movement History", header)
         # The card has a value for one field and none for the other (then an empty
-        # Sub-column and an empty References cell, #2897).
-        self.assertTrue(lines[1].endswith("raid10,,,"))
+        # Sub-column and an empty References cell, #2897, and Archived, #3670).
+        self.assertTrue(lines[1].endswith("raid10,,,,false"))
 
     def test_csv_export_sanitizes_a_formula_value(self):
         CustomFieldValue.objects.update_or_create(

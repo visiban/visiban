@@ -11,8 +11,10 @@ Download a board as CSV, JSON or a zip with its files, or a group of boards as o
 Choose **Export board** in the board header's **Board actions ⋮** menu (or press `⌘⇧E` / `Ctrl+Shift+E`), or use **Board settings → Export**:
 
 - **JSON** (recommended) — full board structure including columns, swimlanes, labels, and cards with comments, checklists, assignee, movement history (the card's Comments and history tab), and activity log. Use JSON for backups, migrations, and any situation where full card history must be preserved.
-- **CSV** — one row per card with columns for ID, title, description, column, swimlane, priority, assignee, labels, due date, weight, dates, and movement history. Since 1.3 the column **Sub-column** names the [sub-column](sub-columns.md) a card is in (empty for a column without any), and the last column, **References**, lists the card's references as `title <url>`, separated by `; `.
-    - CSV import ignores both: it creates no references. CSV import also restores no movement history or activity log.
+- **CSV** — one row per card with columns for ID, title, description, column, swimlane, priority, assignee, labels, due date, weight, dates, and movement history. Since 1.3 the column **Sub-column** names the [sub-column](sub-columns.md) a card is in (empty for a column without any), the column **References** lists the card's references as `title <url>`, separated by `; `, and the last column, **Archived**, is `true` for an archived card.
+    - CSV import reads **Archived**, so archived cards stay archived. It ignores **Sub-column** and **References**.
+    - Importing a CSV does not restore the done column, limits, sub-columns, blocks or column order. Use JSON for a full copy.
+    - CSV import creates no references. CSV import also restores no movement history or activity log.
     - Use CSV when you need the data in a spreadsheet.
 - **Include files (zip)** <span class="vb-version" title="Added in 1.3">1.3+</span> — the JSON export plus every attachment file, as one `.zip`. Tick **Include files (zip)** in the export dialog, which shows how many files and how much data that is.
     - Use it to move a board with its screenshots and documents to another instance. See [Export with files](#export-with-files).
@@ -224,6 +226,10 @@ A CSV export puts an apostrophe in front of text that a spreadsheet would run as
 
 **CSV import** creates cards with their current field values only. Movement history and activity log are not restored. A CSV carries no files; an inline image in a description shows "File not included".
 
+<span class="vb-version" title="Changed in 1.3">1.3+</span> A card whose **Archived** cell is `true`, `yes` or `1` is imported archived, dated at the time of the import. A file without the column imports every card live, as before. A value that is not recognized imports the card live, with a warning.
+
+A CSV has one row per card and nothing about the board itself, so the new board has no done column, limits, sub-columns or blocks. Columns and swimlanes are created in the order they first appear in the file, which is not the board's order, and one with no cards is left out. Use a JSON file for a full copy.
+
 Custom field columns (`Custom: <name>` and `Swimlane Custom: <name>`) are restored with their values, but a CSV does not say what type a field was, so each becomes a text field. Use a JSON file to keep number, date, checkbox, dropdown and multi-select fields.
 
 Since 1.3, an API client can send the import option `infer_field_types` to turn a column into a number, checkbox or date field when every value in it already looks like one; the import dialog does not offer it. See [Custom fields in a CSV import](../api/board-import.md#custom-fields-in-a-csv-import).
@@ -266,7 +272,7 @@ Comments, checklist items, and card history belong to cards: unchecking **Cards*
     - A card or checklist item whose assignee is not someone you already share a board or group with (or who has no account here) is still imported, unassigned, and each one is counted, in JSON and CSV imports alike.
     - A notice that reports them stays open until you dismiss it, so you can note what to reassign by hand.
 - The notice closes by itself after a few seconds, and stays open while you hover over it or focus it.
-- CSV imports can also report warnings: a column skipped because its field name is empty, a custom-field value that was too long, contained an unsupported character or was refused for its field type, or a swimlane whose values conflicted (one value is kept). They are listed in the same notice (at most 20, then "…and N more").
+- CSV imports can also report warnings: a column skipped because its field name is empty, a custom-field value that was too long, contained an unsupported character or was refused for its field type, a swimlane whose values conflicted (one value is kept), or an **Archived** value that was not recognized (the card is imported as not archived). They are listed in the same notice (at most 20, then "…and N more").
 - A notice that lists warnings stays open until you dismiss it, and the list can be scrolled and focused with the keyboard. A CSV import with no warnings shows the notice exactly as before, or none at all.
 
 #### Dates on import

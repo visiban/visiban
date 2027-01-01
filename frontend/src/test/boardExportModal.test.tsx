@@ -43,7 +43,7 @@ describe('BoardExportModal', () => {
 
   it('renders JSON and CSV radio options', () => {
     render(<BoardExportModal {...defaultProps} />)
-    expect(screen.getByRole('radio', { name: /json/i })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /^json/i })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /csv/i })).toBeInTheDocument()
   })
 
@@ -58,7 +58,7 @@ describe('BoardExportModal', () => {
 
   it('JSON radio is selected by default', () => {
     render(<BoardExportModal {...defaultProps} />)
-    expect(screen.getByRole('radio', { name: /json/i })).toBeChecked()
+    expect(screen.getByRole('radio', { name: /^json/i })).toBeChecked()
     expect(screen.getByRole('radio', { name: /csv/i })).not.toBeChecked()
   })
 
@@ -94,7 +94,7 @@ describe('BoardExportModal', () => {
     await user.click(screen.getByRole('radio', { name: /csv/i }))
 
     expect(screen.getByRole('radio', { name: /csv/i })).toBeChecked()
-    expect(screen.getByRole('radio', { name: /json/i })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: /^json/i })).not.toBeChecked()
   })
 
   // --- Export actions ---
@@ -228,7 +228,7 @@ describe('BoardExportModal', () => {
     render(<BoardExportModal {...defaultProps} />)
     // Both radios must be findable via accessible role — sr-only inputs are still in the
     // accessibility tree and reachable by arrow keys
-    expect(screen.getByRole('radio', { name: /json/i })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /^json/i })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /csv/i })).toBeInTheDocument()
   })
 

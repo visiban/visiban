@@ -5,8 +5,10 @@
  * against the export code: JSON carries movements, the activity log, assignees
  * and the retained history of deleted cards; CSV has a per-card Movement History
  * column and no deleted-card rows (docs/adr/0017-csv-deleted-card-history.md#csv-deleted-card-history).
+ * The CSV importer rebuilds a board from card rows only, so what a re-import
+ * loses is named here (#3670).
  */
 export const EXPORT_FORMAT_HELP: Record<"json" | "csv", string> = {
   json: "Full history: movements, activity log, assignees, and deleted-card history",
-  csv: "Card data and each card's own movement history. Deleted cards' history is not included",
+  csv: "Card data and movement history, without deleted cards'. Importing a CSV does not restore movement history, the done column, limits, sub-columns, blocks or column order. Use JSON for a full copy",
 };
