@@ -63,6 +63,8 @@ This applies to files stored by earlier releases too. The frontend also sets the
   volume attaches to one node, so backend replicas on different nodes need a
   `ReadWriteMany` storage class.
 
+Every `/media/` response carries `Cache-Control: private, no-store`, so browsers and proxies keep no copy. A proxy or CDN in front of Visiban must honor that header and must not cache `/media/`.
+
 A request that matches no real, permitted attachment gets `404` (never `403`), so a guessed path can't confirm a file exists.
 
 ---

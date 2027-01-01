@@ -145,6 +145,8 @@ The upload `201` and the [`PATCH`](#patch-apiv1boardsboard_idcardsidattachmentsa
 
 To download a file, fetch its `url` with the same `Authorization` header as API requests; attachments are served via the authenticated `/media/<path>` route. JPEG, PNG, GIF and WebP files are sent `inline` with their image type; every other file is sent as `application/octet-stream` with `Content-Disposition: attachment`. Unauthenticated requests return `401 Unauthorized`; users without board membership get `404 Not Found`.
 
+**Response headers:** every response from `/media/<path>`, errors included, carries `Cache-Control: private, no-store`, so browsers and proxies keep no copy.
+
 ```bash
 curl -O -J http://localhost:8000/media/attachments/abc123.pdf \
   -H "Authorization: Token 9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b"

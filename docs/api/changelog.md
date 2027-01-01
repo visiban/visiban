@@ -78,6 +78,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Invite-link list:** `GET /api/v1/admin/invite-links/` returns only the 50 most recent past links, plus every pending one.
 - **Custom field values:** dates and numbers are stored in a canonical form, including values written earlier.
 - **CSV import:** refuses a file with more than 100 columns or 1,000 distinct assignees.
+- **Attachment downloads:** `/media/` responses send `Cache-Control: private, no-store`.
 
 ### Deprecated in 1.3
 
