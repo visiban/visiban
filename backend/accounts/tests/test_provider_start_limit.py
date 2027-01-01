@@ -72,6 +72,23 @@ class ProviderStartLimitTests(TestCase):
                 response = limit.process_view(request, None, (), {})
                 self.assertEqual(response and response.status_code, status)
 
+    def test_an_oidc_logout_shares_the_allowance(self):
+        limit = ProviderStartLimitMiddleware(mock.Mock())
+        with rate("1/min"):
+            for path, status in (
+                ("/accounts/oidc/sso/logout/callback/", None),
+                ("/accounts/logout/", None),
+                ("/accounts/oidc/sso/logout/", None),
+                ("/accounts/oidc/sso/logout/", 429),
+                ("/accounts/oidc/sso/login/", 429),
+            ):
+                with self.subTest(path=path, status=status):
+                    request = RequestFactory().post(path)
+                    SessionMiddleware(mock.Mock()).process_request(request)
+                    request.user = AnonymousUser()
+                    response = limit.process_view(request, None, (), {})
+                    self.assertEqual(response and response.status_code, status)
+
     def test_the_continue_page_and_other_pages_spend_nothing(self):
         with rate("1/min"):
             for _ in range(3):

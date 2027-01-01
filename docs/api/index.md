@@ -186,7 +186,7 @@ Some endpoints have their own scope. This table lists every one; paths are under
 | Scope | Endpoints | Default | Keyed on |
 |---|---|---|---|
 | `login` | `POST auth/login/` | 20/hour | Client IP |
-| `provider_sign_in` | `POST auth/providers/{provider}/login/` and the server page `POST /accounts/{provider}/login/`, in one allowance *(since 1.3)* | 20/minute | Client IP. Not enforced while the cache is unreachable |
+| `provider_sign_in` | `POST auth/providers/{provider}/login/` and the server pages `POST /accounts/{provider}/login/` and `POST /accounts/oidc/{provider_id}/logout/`, in one allowance *(since 1.3)* | 20/minute | Client IP. Not enforced while the cache is unreachable |
 | `register` | `POST auth/registration/`, `POST auth/social-signup/` (1.3+) | 10/minute | Client IP. Registration counts anonymous requests only; `social-signup/` counts every request |
 | `password_reset` | `POST auth/password/reset/` | 5/hour | Client IP |
 | `password_reset_confirm` | `POST auth/password/reset/confirm/` | 10/hour | Client IP |

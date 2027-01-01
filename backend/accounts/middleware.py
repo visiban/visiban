@@ -17,6 +17,12 @@ def is_provider_login_path(path: str) -> bool:
     return len(parts) == 3 and parts[0] == "accounts" and parts[2] == "login"
 
 
+def is_provider_logout_path(path: str) -> bool:
+    """Return True for generic OIDC's /accounts/oidc/<provider_id>/logout/."""
+    parts = path.strip("/").split("/")
+    return len(parts) == 4 and parts[:2] == ["accounts", "oidc"] and parts[3] == "logout"
+
+
 class ProviderStartLimitMiddleware:
     """Apply the provider sign-in limit to allauth's own start URLs.
 
@@ -25,7 +31,8 @@ class ProviderStartLimitMiddleware:
     ``ProviderSignInThrottle``: one allowance per client address, one rate
     setting (``provider_sign_in``), and no limit while the cache can't be
     reached. A connect started at this URL counts too. A GET shows allauth's
-    Continue page and spends nothing.
+    Continue page and spends nothing. ``POST /accounts/oidc/<provider_id>/logout/``
+    counts as well.
 
     A ``process_view`` hook, so a request ``CsrfViewMiddleware`` refused spends
     nothing. Listed before ``OAuthInviteTokenMiddleware``, so a start that is
@@ -39,7 +46,8 @@ class ProviderStartLimitMiddleware:
         return self.get_response(request)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
-        if request.method != "POST" or not is_provider_login_path(request.path_info):
+        path = request.path_info
+        if request.method != "POST" or not (is_provider_login_path(path) or is_provider_logout_path(path)):
             return None
         # Imported here: both load models.
         from allauth.core.internal.ratelimit import respond_429

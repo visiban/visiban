@@ -66,7 +66,7 @@ Starts a sign-in with a provider and returns the provider's URL. Navigate the br
 | `400 Bad Request` | `invite_token` is not a string or is too long (the error is keyed `invite_token`), or the body is not a JSON object (`detail`) |
 | `403 Forbidden` | The CSRF token is missing or wrong, the origin isn't trusted, or the site is a read-only demo (`code: "demo_read_only"`) |
 | `404 Not Found` | The provider is unknown, or isn't configured on this instance: `{"detail": "That sign-in provider isn't available."}` |
-| `429 Too Many Requests` | More than 20 starts in a minute from this address (`provider_sign_in` scope). Starts at `/accounts/<provider>/login/` count too |
+| `429 Too Many Requests` | More than 20 starts in a minute from this address (`provider_sign_in` scope). Starts at `/accounts/<provider>/login/` and sign-outs at `/accounts/oidc/<provider_id>/logout/` count too |
 | `502 Bad Gateway` | The sign-in couldn't be started, for example because the OIDC discovery document couldn't be fetched or is missing an endpoint: `{"detail": "Couldn't start signing in with that provider. Please try again."}` |
 
 **Yes, but:**

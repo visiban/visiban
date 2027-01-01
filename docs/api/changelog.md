@@ -69,7 +69,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Invites:** creating or emailing a board, group or site invite with a scoped access token needs `read` as well as `write` (and `admin` for a site invite). Revoking one is unchanged. See [Scopes](auth-tokens.md#scopes).
 - **Assigning people:** only a site admin can assign a user with all-content access who isn't on the board. Anyone else gets `400` (`not_assignable` in bulk reassignment). Current assignees are kept. See [Who you can assign](card-crud.md#who-you-can-assign).
 - **Group roles:** the highest role in a group chain applies to role fields, and a group admin is an admin of every board in the group. See [Current user role](group-crud.md#current-user-role-current_user_role).
-- **Provider sign-in limit:** `POST /accounts/<provider>/login/` counts toward the `provider_sign_in` limit and answers `429` above it. See [Rate limits](index.md#rate-limits).
+- **Provider sign-in limit:** `POST /accounts/<provider>/login/` and `POST /accounts/oidc/<provider_id>/logout/` count toward the `provider_sign_in` limit and answer `429` above it. See [Rate limits](index.md#rate-limits).
 - **Import with files:** with file uploads off, no file is stored and `import_summary.files.uploads_disabled` is `true`. An oversized zip entry list is refused with `archive_too_many_entries`. See [Import with files](board-import.md#import-with-files-since-13).
 - **Signing out:** `POST /api/v1/auth/logout/` refuses a personal access token with `403`. A session and the login token sign out as before. See [Log out](authentication.md#post-apiv1authlogout).
 - **Browsers on another origin:** can read `Content-Disposition` and `Retry-After`.
