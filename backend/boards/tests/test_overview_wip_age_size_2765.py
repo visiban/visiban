@@ -72,12 +72,18 @@ class OverviewWipAgeSizeTests(EndpointFixture):
         )
         self.card_uids = list(Card.objects.filter(board=self.board, title__startswith="Card ").values_list("uid", flat=True))
 
+    renamed = False
+
     def gated_entry(self, column_uid, sub_uids):
         """A gated entry built by the service's own ``_card_split``, so a change to its shape is measured here."""
         stage = flow_metrics._gate_last_index(self.board)[column_uid]
         self.assertEqual(stage.order, tuple(sub_uids))
         each = WIDE * flow_metrics.SECONDS_PER_DAY
         acc = {"recorded": True, "seconds": dict.fromkeys(sub_uids, each), "blocked": dict.fromkeys(sub_uids, each)}
+        if self.renamed:
+            # The largest case (#3719): ``time_by_sub_column`` with every part and the unnamed one.
+            acc["renamed"] = True
+            acc["named"] = {uid: [each, each] for uid in (*sub_uids, None)}
         value = WIDE * (len(sub_uids) + 1)
         return {"column_uid": column_uid, "value_days": value, **flow_metrics._card_split(stage, acc, value)}
 
@@ -114,6 +120,15 @@ class OverviewWipAgeSizeTests(EndpointFixture):
         self.assertTrue(wip_age["sampled"])
         size = len(json.dumps(wip_age, separators=(",", ":"), ensure_ascii=False).encode())
         self.assertLess(size, WIP_AGE_BOUND)
+        self.assertLess(len(resp.content), RESPONSE_BOUND)
+
+    def test_a_renamed_split_on_every_card_still_fits_by_keeping_fewer(self):
+        # Every card carrying ``time_by_sub_column`` (#3719) costs samples, never the budget.
+        self.renamed = True
+        resp, wip_age = self.wip_age({"limit": LIMIT})
+        self.assertGreater(len(wip_age["samples"]), 50)
+        self.assertEqual(wip_age["samples_total"], CARDS)
+        self.assertLess(len(json.dumps(wip_age, separators=(",", ":"), ensure_ascii=False).encode()), WIP_AGE_BOUND)
         self.assertLess(len(resp.content), RESPONSE_BOUND)
 
     def test_a_limit_under_the_cap_is_honored(self):

@@ -1773,6 +1773,22 @@ _WIP_AGE_RESPONSE = inline_serializer(
                                 "blocked_days": serializers.FloatField(),
                             },
                         ),
+                        "time_by_sub_column": inline_serializer(
+                            name="FlowWipAgeDwellNamedTime",
+                            many=True,
+                            required=False,
+                            help_text="Gated stages only (#3719): the time in `sub_columns` by the sub-column the card's "
+                            "movement recorded. Present only when `sub_columns` names a part by position alone and that "
+                            "name differs from the recorded one.",
+                            fields={
+                                "sub_column_uid": serializers.CharField(
+                                    allow_null=True,
+                                    help_text="Null when no current sub-column has the recorded name, or none was recorded.",
+                                ),
+                                "value_days": serializers.FloatField(),
+                                "blocked_days": serializers.FloatField(),
+                            },
+                        ),
                     },
                 ),
                 "is_blocked": serializers.BooleanField(),

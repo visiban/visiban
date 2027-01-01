@@ -468,7 +468,12 @@ For example, `?date=2026-06-01&limit=1`:
 - A sub-column with no time and no blocked time for this card is omitted, so the list can be shorter than the stage's sub-columns and a card that never held a sub-column has no row for it. The omission never changes `work_days`, `wait_days` or `unrecorded_days`, which count every sub-column.
 - A card with a record but no time or blocked time in any sub-column has `sub_columns: []` with `work_days` and `wait_days` of `0`.
 - When no visit has a record, `work_days` and `wait_days` are `null` (never zero) and `sub_columns` is `[]`.
-- The four keys are absent on columns without sub-columns and on the `column_uid: null` entry. No new parameter or permission.
+- `sub_columns` places time without a sub-column identity (before the first move between sub-columns, or in a removed sub-column) by position, so after an edit it can name another sub-column. When that name differs from the recorded one, the entry also carries `time_by_sub_column`, a list of `{sub_column_uid, value_days, blocked_days}` (*1.3*):
+    - It is the same time as `sub_columns`. Time without an identity is matched by name: the sub-column name the card's movement into the column recorded, against the current names.
+    - `sub_column_uid` is `null` when no current sub-column has that name (it was removed or renamed), when no name was recorded, or when the time was in a sub-column since removed after a move between sub-columns.
+    - Entries are in board order, with the `null` entry last. There is no `is_wait`: read the work and wait totals from `work_days` and `wait_days`, which follow position.
+    - It is absent when `sub_columns` already names every part.
+- `work_days`, `wait_days`, `unrecorded_days`, `sub_columns` and `time_by_sub_column` are absent on columns without sub-columns and on the `column_uid: null` entry. No new parameter or permission.
 
 The mean wait time in a column's last sub-column (`0` when the column counts it as work), over visits with a gate record, is the analytics heatmap's `swimlanes[].age_wait_avg_days_per_column`. The split for finished work is on the cycle-time samples and the dwell columns.
 

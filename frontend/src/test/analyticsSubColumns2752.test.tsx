@@ -158,6 +158,18 @@ describe('drawer moves (#2753)', () => {
     expect(gateText({ kind: 'pass' })).toBe('a sub-column › a sub-column')
   })
 
+  it('words a column-edit remap as card history does, forward or back (#3720)', () => {
+    const remap = { column: 2, column_name: 'Build', sub_column_name: 'Review', cause: 'stage_edited' as const }
+    for (const data of [
+      { ...remap, kind: 'pass' as const, from_index: 0, to_index: 1 },
+      { ...remap, kind: 'reopen' as const, from_index: 2, to_index: 1 },
+    ]) {
+      expect(gateText(data)).toBe('Now in Review in Build (column edited)')
+    }
+    expect(gateText({ ...remap, sub_column_name: '', kind: 'reopen', from_index: 2, to_index: 0 }))
+      .toBe('Now in sub-column 1 in Build (column edited)')
+  })
+
   // The drawer gets today's columns, which may have changed since the moves were written (#3713).
   const [doing, review, ready] = columns[1].sub_columns
   it.each([
