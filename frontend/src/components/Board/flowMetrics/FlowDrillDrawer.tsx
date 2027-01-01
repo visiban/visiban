@@ -136,7 +136,7 @@ function SplitLine({ split, subNames }: { split: DwellSplit; subNames: Map<strin
   const work = resolve ? known.filter((sub) => !sub.isWait).reduce((t, sub) => t + sub.days, 0) : split.work;
   const wait = resolve ? known.filter((sub) => sub.isWait).reduce((t, sub) => t + sub.days, 0) : split.wait;
   const unrecorded = split.unrecorded + (split.work + split.wait - work - wait);
-  const parts = (split.named ?? known).filter((sub) => sub.days > 0 || sub.blockedDays > 0);
+  const parts = (resolve ? split.named ?? known : known).filter((sub) => sub.days > 0 || sub.blockedDays > 0);
   return (
     <div className="flex flex-col gap-0.5 text-xs text-fg-tertiary" data-testid="card-split">
       <span>
