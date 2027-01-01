@@ -243,6 +243,14 @@ describe('SwimlaneRow', () => {
     expect(screen.queryByTestId('swimlane-stale-count')).toBeNull()
   })
 
+  it('counts a stale card that is also overdue under both (#3708)', () => {
+    const props = defaultProps()
+    props.cards = [makeCard({ id: 1, due_date: '2020-01-01', is_stale: true }), makeCard({ id: 2, is_stale: true })]
+    render(<SwimlaneRow {...props} />)
+    expect(screen.getByTestId('swimlane-overdue-count')).toHaveTextContent('1 overdue')
+    expect(screen.getByTestId('swimlane-stale-count')).toHaveTextContent('2 stale')
+  })
+
   it('does not count a stale card in a done column as stale', () => {
     const props = defaultProps()
     props.columns = [columns[0], { ...columns[1], is_done: true }]
@@ -813,6 +821,16 @@ describe('SwimlaneRow — number rollup (#2275)', () => {
 })
 
 describe('SwimlaneRow — collapsed strip (#2271)', () => {
+  it('speaks every stale card while each square keeps one status (#3708)', () => {
+    const props = defaultProps()
+    props.collapsed = true
+    props.cards = [makeCard({ id: 1, column: 10, due_date: '2020-01-01', is_stale: true })]
+    render(<SwimlaneRow {...props} />)
+    const cell = screen.getByTestId('swimlane-strip-cell-10')
+    expect(cell).toHaveTextContent('To Do: 1 card, 1 overdue, 1 stale')
+    expect(Array.from(cell.querySelectorAll('[data-status]')).map((q) => q.getAttribute('data-status'))).toEqual(['overdue'])
+  })
+
   it('shows a text count and one status square per card, an en dash when empty', () => {
     const props = defaultProps()
     props.collapsed = true

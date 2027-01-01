@@ -1,5 +1,6 @@
 import type { Card, Column } from "../types";
 import { cardBoardStatus } from "../constants/laneStatus";
+import { countsAsStale } from "./columnStaleCount";
 
 /**
  * Jump to lane (#2928): the lane picker and the J / K next / previous lane keys. Pure helpers,
@@ -7,7 +8,10 @@ import { cardBoardStatus } from "../constants/laneStatus";
  * picker's counts can never drift from the counts the band draws.
  */
 
-/** A lane's overdue and stale counts, by the band's precedence (`cardBoardStatus`: overdue > stale). */
+/**
+ * A lane's overdue and stale counts. Stale is every stale card, overdue ones too (#3672, #3708), so the
+ * lanes add up to the column headers and the Stale chip; the two counts can share a card.
+ */
 export function laneStatusCounts(
   cards: Card[],
   columns: Pick<Column, "id" | "is_done">[],
@@ -16,9 +20,10 @@ export function laneStatusCounts(
   let overdue = 0;
   let stale = 0;
   for (const card of cards) {
-    const status = cardBoardStatus(card, done.has(card.column));
-    if (status === "overdue") overdue += 1;
-    else if (status === "stale") stale += 1;
+    if (card.archived_at) continue;
+    const inDone = done.has(card.column);
+    if (cardBoardStatus(card, inDone) === "overdue") overdue += 1;
+    if (countsAsStale(card, inDone)) stale += 1;
   }
   return { overdue, stale };
 }

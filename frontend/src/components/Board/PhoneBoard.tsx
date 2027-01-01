@@ -26,7 +26,8 @@ import BoardCardItem from "../Card/BoardCardItem";
 import { canEditCardContent } from "../../utils/cardContentAccess";
 import type { CardMenuAnchor } from "../Card/CardContextMenu";
 import { columnTintStyle } from "../../utils/colorContrast";
-import { STATUS_LABEL, cardBoardStatus } from "../../constants/laneStatus";
+import { STATUS_LABEL } from "../../constants/laneStatus";
+import { laneStatusCounts } from "../../utils/laneJump";
 import ColumnPolicyPopover from "./ColumnPolicyPopover";
 import { anyClassOver, columnPolicy, policyButtonSummary } from "../../utils/columnPolicy";
 import { classFieldOf, classLimitRows } from "../../utils/classLimits";
@@ -478,7 +479,6 @@ export default function PhoneBoard({
     e.preventDefault();
     selectColumn(ordered[(next + ordered.length) % ordered.length].id, true);
   };
-  const doneIds = new Set(columns.filter((c) => c.is_done).map((c) => c.id));
 
   const canAdd = canEdit && column.allow_card_creation;
   // #2211: the composer starts with the lane team's member; Unassign drops it for this card.
@@ -773,9 +773,7 @@ export default function PhoneBoard({
           const shown = filteredCardIds ? laneCards.filter((c) => filteredCardIds.has(c.id)) : laneCards;
           const collapsed = collapsedSwimlaneIds.has(lane.id);
           const allLane = cards.filter((c) => c.swimlane === lane.id);
-          const statusOf = (c: Card) => cardBoardStatus(c, doneIds.has(c.column));
-          const overdue = allLane.filter((c) => statusOf(c) === "overdue").length;
-          const stale = allLane.filter((c) => statusOf(c) === "stale").length;
+          const { overdue, stale } = laneStatusCounts(allLane, allColumns ?? columns);
           // Second line (#2329): the grid band's fields, limit line and rollup, from the
           // same helpers, so a lane reads the same at every width.
           // #2439 / #2658: every board shows its Band fields, and "Show N more" opens Details plus

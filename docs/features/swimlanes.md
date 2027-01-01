@@ -10,7 +10,7 @@ Swimlanes represent entities moving through your pipeline (customers, projects, 
 - a small square in the swimlane color, then the name in larger semibold type (a set [health status](health-status.md#lane-status) follows the name);
 - the lane's **Band** fields as `Label value` pairs (2 to 6 by board width, see [how many fit](swimlane-fields.md#band-fit)), shortened to fit;
 - a **Details** toggle that opens the rest of the lane's fields under the band (Band fields that did not fit first), with its default team and a lane limit that is not exceeded. Admins also see the contact email there
-- at the right: **N overdue** and **N stale** (each omitted when zero), the [row limit](swimlane-limits.md#swimlane-limits) line when it is exceeded, and the swimlane rollup total (`$413k open`) when the board has chosen one.
+- at the right: **N overdue** and **N stale** (each omitted when zero; a card that is both is counted in both), the [row limit](swimlane-limits.md#swimlane-limits) line when it is exceeded, and the swimlane rollup total (`$413k open`) when the board has chosen one.
 
 The band is one line at a fixed height (except [swimlane values](computed-values.md), which wrap onto extra lines and grow it): a long name or field value is shortened, and the full text shows on hover, focus or tap.
 
@@ -60,7 +60,7 @@ Each swimlane has the following fields:
 Click the chevron on the band to collapse a swimlane and save vertical space. When collapsed:
 
 - The band stays, with its fields, counts and health status, and the cells are replaced by one strip aligned to the columns. The stored row min-height is ignored.
-- Under each column the strip shows the swimlane's card count (an en dash when there are none) and one small square per card: red for overdue, orange for stale, blue otherwise. The number is always there, so the squares never carry meaning alone; screen readers read `Qualified: 4 cards, 1 overdue, 2 stale`. A card in a done column never counts as stale.
+- Under each column the strip shows the swimlane's card count (an en dash when there are none) and one small square per card: red for overdue, orange for stale, blue otherwise. The number is always there, so the squares never carry meaning alone; screen readers read `Qualified: 4 cards, 1 overdue, 2 stale`. A card in a done column never counts as stale. An overdue card that is also stale gets one red square and is included in both spoken counts.
 - While a filter is active, the strip counts only the matching cards, and a column with matches pulses (unless you prefer reduced motion).
 - A calm row-limit line is hidden, and an over-limit one stays.
 - The **⋮** menu, drag handle and focus-mode crosshair remain.
@@ -122,7 +122,7 @@ On exit, the swimlane collapse state is restored to exactly what it was before f
 
 ## Lane bands and Details
 
-Each lane starts with a one-line band: the lane name, health, its Band fields, **Details**, the overdue and stale counts (plus a lane limit when exceeded) and the lane total (`$413k open`) when the board has chosen one.
+Each lane starts with a one-line band: the lane name, health, its Band fields, **Details**, the overdue and stale counts (plus a lane limit when exceeded) and the lane total (`$413k open`) when the board has chosen one. The stale count is every stale card in the lane, including overdue ones, so a card can be in both counts.
 
 - The band stays pinned under the column headers while you scroll the lane, and the next lane's band pushes it away.
 - **Details** opens a panel under the band with the Band fields that did not fit, the Details fields, the default team, and a lane limit that is not exceeded. The panel stays pinned under the band and leaves with the lane (on a short window it scrolls inside itself).

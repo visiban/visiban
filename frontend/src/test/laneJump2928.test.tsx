@@ -5,6 +5,8 @@ import LaneJumpPicker from '../components/Board/LaneJumpPicker'
 import {
   adjacentLaneId, filterLaneEntries, laneCountWords, laneEdgeAnnouncement, laneJumpAnnouncement, laneStatusCounts, type LaneJumpEntry,
 } from '../utils/laneJump'
+import { staleCountsByColumn } from '../utils/columnStaleCount'
+import { showChipCounts } from '../utils/showChips'
 import type { Card } from '../types'
 
 // #2928 — Go to lane: the pure helpers and the picker. Scrolling, focus on the band and J / K run in
@@ -19,16 +21,31 @@ const ENTRIES = [
 ]
 
 describe('laneJump helpers (#2928)', () => {
-  it('counts overdue and stale by the band precedence, ignoring done columns', () => {
+  it('counts every overdue and every stale card, ignoring done columns and archived cards (#3708)', () => {
     const card = (o: Partial<Card>) => ({ id: 1, column: 1, due_date: null, is_stale: false, last_moved_at: null, ...o }) as Card
     const cols = [{ id: 1, is_done: false }, { id: 2, is_done: true }]
     expect(laneStatusCounts([
-      card({ due_date: '2020-01-01', is_stale: true }), // overdue wins over stale
+      card({ due_date: '2020-01-01', is_stale: true }), // counted under both
       card({ is_stale: true }),
       card({ column: 2, is_stale: true }), // done column: neither
       card({}),
-    ], cols)).toEqual({ overdue: 1, stale: 1 })
+      card({ due_date: '2020-01-01', is_stale: true, archived_at: '2026-01-01T00:00:00Z' }), // archived: neither
+    ], cols)).toEqual({ overdue: 1, stale: 2 })
     expect(laneStatusCounts([], cols)).toEqual({ overdue: 0, stale: 0 })
+  })
+
+  it('lane stale counts add up to the column headers and the Stale chip (#3708)', () => {
+    const card = (id: number, o: Partial<Card>) => ({ id, column: 1, swimlane: 1, due_date: null, is_stale: true, archived_at: null, last_moved_at: null, ...o }) as Card
+    const cols = [{ id: 1, is_done: false }, { id: 2, is_done: true }]
+    const cards = [
+      card(1, { due_date: '2020-01-01' }), card(2, {}), card(3, { swimlane: 2, due_date: '2020-01-01' }),
+      card(4, { swimlane: 2, column: 2 }), card(5, { swimlane: 2, is_stale: false }),
+    ]
+    const lanes = [1, 2].map((lane) => laneStatusCounts(cards.filter((c) => c.swimlane === lane), cols).stale)
+    expect(lanes).toEqual([2, 1])
+    const headers = [...staleCountsByColumn(cards, cols, null).values()].reduce((n, c) => n + c.total, 0)
+    expect(headers).toBe(3)
+    expect(showChipCounts(cards, cols).stale).toBe(3)
   })
 
   it('filters by a case-insensitive substring and keeps every lane for an empty query', () => {
