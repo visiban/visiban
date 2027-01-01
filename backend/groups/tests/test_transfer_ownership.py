@@ -241,10 +241,12 @@ class TransferOwnershipInLockTests(TestCase):
 
 
 class TransferOwnershipSubgroupTests(TestCase):
-    """#3671: on a subgroup, only a direct active admin can receive ownership.
+    """#3671: on a subgroup, only an active admin can receive ownership.
 
     The owner's picker is built from the members list, so the list has to carry
     what the transfer rule reads: ``is_inherited``, ``role`` and ``is_active``.
+    An admin through a parent group is covered by
+    ``test_transfer_to_inherited_admin_3712.py``.
     """
 
     def setUp(self):
@@ -274,9 +276,8 @@ class TransferOwnershipSubgroupTests(TestCase):
     def test_direct_admin_accepted(self):
         self.assertEqual(self._transfer(self.direct_admin).status_code, status.HTTP_200_OK)
 
-    def test_inherited_admin_non_admin_and_outsider_refused(self):
+    def test_non_admin_and_outsider_refused(self):
         for user, detail in (
-            (self.inherited_admin, "New owner must already be a group member."),
             (self.direct_member, "New owner must be an admin of this group."),
             (self.outsider, "New owner must already be a group member."),
         ):
@@ -286,12 +287,9 @@ class TransferOwnershipSubgroupTests(TestCase):
                 self.assertEqual(r.data["detail"], detail)
         self.group.refresh_from_db()
         self.assertEqual(self.group.owner_id, self.owner.id)
-        self.assertFalse(
-            GroupMembership.objects.filter(group=self.group, user=self.inherited_admin).exists()
-        )
 
     def test_inherited_admin_has_no_invite_route_to_a_direct_admin_row(self):
-        """The picker's hint promises no shortcut: no invite grants admin, and a
+        """Why the transfer itself adds the row (#3712): no invite grants admin, and a
         lower-role invite is refused below the inherited admin role (Rule 25)."""
         links = f"/api/v1/groups/{self.group.id}/invite-links/"
         r = self.client.post(links, {"role": "admin"})
@@ -307,7 +305,7 @@ class TransferOwnershipSubgroupTests(TestCase):
         rows = data["results"] if path == "members/paged" else data
         return {row["user"]["username"]: row for row in rows}
 
-    def test_owner_sees_account_state_on_direct_rows_only(self):
+    def test_owner_sees_account_state_on_direct_and_inherited_admin_rows(self):
         self.direct_admin.is_active = False
         self.direct_admin.save(update_fields=["is_active"])
         for path in ("members", "members/paged"):
@@ -316,7 +314,7 @@ class TransferOwnershipSubgroupTests(TestCase):
                 self.assertIs(rows["direct_admin"]["is_active"], False)
                 self.assertIs(rows["owner"]["is_active"], True)
                 self.assertTrue(rows["inherited_admin"]["is_inherited"])
-                self.assertNotIn("is_active", rows["inherited_admin"])
+                self.assertIs(rows["inherited_admin"]["is_active"], True)
 
     def test_other_readers_do_not_see_account_state(self):
         for reader in (self.direct_admin, self.direct_member, self.inherited_admin):

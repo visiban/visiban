@@ -178,7 +178,7 @@ Concurrent moves queue instead of deadlocking only because every caller takes th
     - The group's admin rows and the target's row are locked in one pk-ordered `FOR UPDATE` statement; the checks are the owner and last-active-admin checks.
 - **Group row writers and invite writers:**
     - The group row is `FOR NO KEY UPDATE` (`lock_group_row`; the emailed-invite send keeps its `FOR UPDATE`), and a revoke takes the invite row `FOR UPDATE`.
-    - Ownership transfer takes the new owner's account row `FOR NO KEY UPDATE` -> its group row `FOR UPDATE` -> membership row; group `PATCH` keeps the parent-change row above.
+    - Ownership transfer takes the new owner's account row `FOR NO KEY UPDATE` -> its group row `FOR UPDATE` -> membership row. When the new owner has no direct admin row, the group's ancestor rows join that lock in one pk-ordered statement, and their memberships on those ancestors join the membership lock (#3712). Group `PATCH` keeps the parent-change row above.
 - **Board, column, swimlane, label and custom-field-definition writers:**
     - They are board `PATCH`/`PUT`, share link enable/revoke, move-group, member add/role change/removal, label create, saved-filter create and star (board row only), column `PATCH`/`PUT`, swimlane `PATCH`/`PUT` and set-collapsed, label `PATCH`/`DELETE`, and card and swimlane custom-field definition `PATCH`/`DELETE`.
     - `BoardAdmin`, `ColumnAdmin`, `SwimlaneAdmin` (and the label and membership admins) saves follow the same order.

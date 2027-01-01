@@ -245,10 +245,11 @@ class MemberRowSourceFieldTests(_Tree):
         rest_row = self._rows(f"/api/v1/groups/{self.team.pk}/members/")[self.alice.pk]
         frame = direct_member_frame(mine)
         admin_only = {"has_all_content_access", "is_site_admin"}
-        # is_active is for the group owner only (#3671), so a frame, which every
-        # member receives, never carries it.
-        self.assertNotIn("is_active", frame)
-        self.assertEqual(set(frame) - admin_only, set(rest_row) - admin_only - {"is_active"})
+        # For the group owner only (#3671, #3712), so a frame, which every
+        # member receives, never carries them.
+        owner_only = {"is_active", "inherited_role_group"}
+        self.assertEqual(owner_only & set(frame), set())
+        self.assertEqual(set(frame) - admin_only, set(rest_row) - admin_only - owner_only)
         self.assertEqual(frame["inherited_role"], Role.VIEWER)  # nearest: Engineering
         self.assertEqual(frame["inherited_role"], rest_row["inherited_role"])
         self.assertIsNone(frame["inherited_from_group"])
@@ -475,7 +476,7 @@ KNOWN_MEMBERSHIP_CREATORS = {
     "groups/views.py:GroupViewSet.perform_create": "the creator's admin row",
     "groups/views.py:JoinGroupView.post": "JoinGroupView: checked before get_or_create",
     "groups/invite_registration.py:_grant_membership": "checked before get_or_create",
-    "groups/services.py:transfer_group_ownership": "the previous owner's admin row",
+    "groups/services.py:transfer_group_ownership": "admin rows only: the previous owner's, and an inherited admin's who becomes owner (#3712)",
     "boards/management/commands/seed_demo_data.py:Command._create_demo_group": "demo data on a fresh tree",
     "boards/management/commands/seed_demo_data.py:Command._seed_demo_site_groups": "demo-site seed: admin ADMIN, others MEMBER on a tree it creates (#3196)",
     "boards/management/commands/_load_test_fixtures.py:seed_move_preview_group": "load-test seed on a fresh group it creates (#3148)",

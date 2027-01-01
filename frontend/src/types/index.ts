@@ -2915,9 +2915,12 @@ export interface GroupMembership {
   // to change or remove a site admin's membership unless the caller is a site
   // admin, so the Members panel locks such a row for everyone else.
   is_site_admin?: boolean;
-  // Present on direct rows for the group owner only (#3671). A deactivated
-  // account cannot receive ownership.
+  // Present for the group owner only, on direct rows (#3671) and on inherited
+  // admin rows (#3712). A deactivated account cannot receive ownership.
   is_active?: boolean;
+  // #3712: the ancestor group a direct row's `inherited_role` comes from.
+  // Present for the group owner only, on direct rows with an `inherited_role`.
+  inherited_role_group?: { id: number; name: string };
 }
 
 export type RegistrationMode = "open" | "invite_only" | "closed";

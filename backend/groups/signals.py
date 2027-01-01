@@ -40,8 +40,9 @@ group_moved = Signal()
 
 # Sent when an existing membership's role changed (both roles non-null), from
 # ``groups.services.set_member_role``: today the member role change endpoint
-# and the Django admin ownership transfer (the REST transfer requires an
-# existing admin, so it never promotes). Adding or removing a member does NOT send it.
+# and an ownership transfer that raises the new owner's direct row to admin
+# (Django admin, or over REST an admin of a parent group whose direct role is
+# lower, #3712). Adding or removing a member does NOT send it.
 # Keyword arguments: group_id, user_id, old_role, new_role, actor_id (None for
 # a system change), source, history_entry_id (the change's ``GroupHistoryEntry`` id).
 group_member_role_changed = Signal()

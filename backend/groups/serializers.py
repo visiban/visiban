@@ -1254,13 +1254,21 @@ class GroupMembershipSerializer(serializers.ModelSerializer):
                   "Present only for a group admin reader who is a site admin, "
                   "on every row.",
     )
-    # Not a model field; set by the members actions on direct rows for the group
-    # owner only (#3671). Not read_only, as for has_all_content_access above.
+    # Not model fields; set by the members actions for the group owner only
+    # (#3671, #3712). Not read_only, as for has_all_content_access above.
     is_active = serializers.BooleanField(
         required=False,
         help_text="Whether the member's account is active; a deactivated account "
-                  "cannot receive ownership. Present only on direct rows, and only "
-                  "for the group owner.",
+                  "cannot receive ownership. Present only for the group owner, on "
+                  "direct rows and on inherited admin rows.",
+    )
+    # Not allow_null: DRF would then send null on a row built from the
+    # membership alone (member.* frames, the role-change response).
+    inherited_role_group = GroupRoleSourceSerializer(
+        required=False,
+        help_text="The ancestor group ({id, name}) a direct row's inherited_role comes "
+                  "from. Present only for the group owner, on direct rows with an "
+                  "inherited_role.",
     )
     # Not a model field; set by the members action on direct rows, for every
     # group admin reader (#2164). The server refuses
@@ -1280,6 +1288,7 @@ class GroupMembershipSerializer(serializers.ModelSerializer):
         fields = [
             "id", "user", "role", "joined_at", "is_inherited", "inherited_from", "has_all_content_access",
             "is_site_admin", "inherited_from_group", "inherited_role", "is_active",
+            "inherited_role_group",
         ]
 
 

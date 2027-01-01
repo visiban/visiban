@@ -271,9 +271,11 @@ Defaults for new boards are in **Group settings → Board defaults**. Both remai
 
 Only the **current owner** can transfer ownership. Open **Group settings → Danger zone → Transfer ownership** and type the group name exactly. The previous owner stays an admin.
 
-The new owner must have an active account and an **admin** membership on this group itself. The list offers only those people.
+The new owner must have an active account and be an **admin** of this group. The list offers only those people.
 
-**Watch out:** admin access inherited from a parent group doesn't count. There is no direct way to add such a person to the subgroup: invites can't grant Admin, and a [lower role is refused](rbac/inheritance.md).
+*(1.3+)* On a subgroup, the list includes admins of a parent group, each with the group the role comes from, for example "Ana (admin from Engineering)". The transfer also adds that person to the subgroup directly as an admin. If they already have a lower direct role there, it becomes Admin.
+
+**Watch out:** the direct admin role stays. Removing the person from the parent group later doesn't remove them from the subgroup.
 
 If the owner has left or been deactivated, a superuser can [transfer it in the Django admin](../administration/django-admin.md#transferring-a-groups-ownership).
 
