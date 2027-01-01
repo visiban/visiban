@@ -58,6 +58,7 @@ from ..models import (
     SubColumn,
     Swimlane, SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue, SwimlaneTeamMember, SwimlaneTrackException,
 )
+from accounts.models import SiteSetting
 from groups.health import valid_health_status
 from groups.models import user_has_group_access
 
@@ -3954,6 +3955,8 @@ class JsonImportPlan:
     files_unsupported: int = 0
     stored_bytes: int = 0
     files_not_inline: int = 0
+    #: The archive's files were left out because Site admin has uploads off.
+    uploads_disabled: bool = False
 
 
 @dataclasses.dataclass
@@ -4414,12 +4417,29 @@ def _plan_json_files(plan, archive=None):
 
     Files (#2897) are planned and checked before the transaction, so a
     refused file never follows a write. A plain JSON import stores none and
-    reports every listed file as skipped.
+    reports every listed file as skipped, as does an archive while file
+    uploads are off: no file is then checked against the upload limits.
     """
     plan.skipped = _json_skip_counts(plan.data, plan.options)
+    plan.uploads_disabled = archive is not None and not _import_may_store_files()
     (
         plan.file_plan, plan.files_skipped, plan.files_unsupported, plan.stored_bytes, plan.files_not_inline,
-    ) = _plan_import_files(plan.data.get("cards", []) if plan.options["cards"] else [], archive)
+    ) = _plan_import_files(
+        plan.data.get("cards", []) if plan.options["cards"] else [], None if plan.uploads_disabled else archive,
+    )
+
+
+def _import_may_store_files():
+    """The uploads switch, from the database: an import must not act on a cached copy."""
+    return SiteSetting.get().uploads_enabled
+
+
+def _drop_planned_files_if_uploads_off(plan):
+    """Read the switch again inside the import's transaction, before any file is written."""
+    if plan.file_plan and not _import_may_store_files():
+        plan.uploads_disabled = True
+        plan.files_skipped += sum(len(rows) for rows in plan.file_plan.values())
+        plan.file_plan, plan.stored_bytes, plan.files_not_inline = {}, 0, 0
 
 
 def _json_import_members(plan):
@@ -4479,6 +4499,7 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
     same function. :func:`_finish_json_board` must follow in the same
     transaction: nothing is announced here.
     """
+    _drop_planned_files_if_uploads_off(plan)
     data, options, skipped = plan.data, plan.options, plan.skipped
     card_field_defs, swimlane_field_defs = plan.card_field_defs, plan.swimlane_field_defs
     board_setting_refs, field_sets = plan.board_setting_refs, plan.field_sets
@@ -5443,6 +5464,9 @@ def _json_import_summary(result, plan, *, archive=None):
             "unsupported": files_unsupported, "bytes": stored_bytes,
             "references_skipped": references_skipped,
         }
+        if plan.uploads_disabled and files_skipped:
+            # Why they were skipped. Added only when it applies (additive).
+            import_summary["files"]["uploads_disabled"] = True
     return import_summary
 
 

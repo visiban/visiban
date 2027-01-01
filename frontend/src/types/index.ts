@@ -3679,6 +3679,9 @@ export interface ImportFilesSummary {
   bytes: number;
   /** References left out: a URL that is not http or https, or over the per-card limit. */
   references_skipped: number;
+  /** Present and true when `skipped` files were left out because file uploads are turned off in
+   *  Site admin. */
+  uploads_disabled?: boolean;
 }
 
 /** `POST /api/v1/boards/import/` response: the board plus an additive summary.

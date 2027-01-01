@@ -116,6 +116,7 @@ Send the `.zip` from [`?format=zip`](board-export-json.md#get-apiv1boardsidexpor
 
 - `name`, `group_id` and `options` work as for JSON, the same permission and the `board_import` rate limit apply, and the board is created atomically from `board.json`.
 - Card files are stored through the same checks as an attachment upload.
+- With file uploads turned off in [Site admin](admin-settings.md), no file is stored, for site admins too. The board is still imported: `import_summary.files.skipped` counts the files and `import_summary.files.uploads_disabled` is `true`. The key is absent otherwise. The file type and per-card limits are not applied to files that are not stored.
 - An entry whose `source` is `description` or `comment` also gets the [inline image handling](cards.md#attachments) of an upload: the stored bytes, `size` and `content_sha256` are those of the cleaned image.
 - If it cannot be an inline image, or is past the [limit on inline images per import](../administration/limits-import.md#import-with-files), it is imported with its bytes unchanged and `source` `upload`, an `attachment:<id>` image of it becomes `attachment:missing`, and `import_summary.warnings` gives the count. The import does not fail for it.
 - Every byte is verified against the manifest and its SHA-256 name before anything is written.

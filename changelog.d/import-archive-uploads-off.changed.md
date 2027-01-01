@@ -1,0 +1,1 @@
+With file uploads turned off in Site admin, importing a board export with files now imports the board without its files, for site admins too. The import notice says why, and the API adds `import_summary.files.uploads_disabled`.
