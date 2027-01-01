@@ -53,6 +53,7 @@ from ..models import (
 )
 from ..permissions import (
     GROUP_ANCESTOR_SELECT_RELATED, SITE_ADMIN,
+    explicit_board_role,
     get_board_role,
     group_derived_board_role,
 )
@@ -2818,6 +2819,12 @@ class BoardViewSet(
                 membership,
                 context={"role": role, "board": board, "request": request},
             ).data
+            # The role in effect, as the member list shows it: a row below admin
+            # stays as stored, and does not limit an admin of the board's groups.
+            if board.group_id and membership.role != BoardMembership.Role.ADMIN:
+                membership_data["role"] = explicit_board_role(
+                    membership.role, group_derived_board_role(target_user, board)
+                ) or membership.role
             # A caller who is not a site admin gets no site-admin flag in the
             # response or the stored event payload, so a site-admin target and
             # an ordinary one produce the same shape (#1706). The flag is read
