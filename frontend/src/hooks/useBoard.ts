@@ -673,6 +673,7 @@ function rollbackMovedCard(cards: Card[], before: Card | undefined): Card[] {
     position: before.position,
     column_entered_at: before.column_entered_at,
     is_stale: before.is_stale,
+    gates_passed: before.gates_passed,
   };
   return next;
 }
