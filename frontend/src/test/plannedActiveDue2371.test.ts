@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { activeDueDate } from "../utils/plannedFields";
 import { agingReference } from "../utils/agingTint";
 import { filterCards } from "../utils/filterCards";
-import { cardShowChip, showChipCardIds, showChipCounts } from "../utils/showChips";
+import { cardShowChips, showChipCardIds, showChipCounts } from "../utils/showChips";
 import { cardBoardStatus } from "../constants/laneStatus";
 import { buildKeyFacts } from "../utils/cardKeyFacts";
 import { EMPTY_FILTER } from "../components/Board/FilterBar";
@@ -45,8 +45,8 @@ describe("planned children leave Overdue (#2371)", () => {
   });
 
   it("the Show chips count a planned child in no chip", () => {
-    expect(cardShowChip(planned, false)).toBeNull();
-    expect(cardShowChip(ordinary, false)).toBe("overdue");
+    expect(cardShowChips(planned, false)).toEqual([]);
+    expect(cardShowChips(ordinary, false)).toEqual(["overdue"]);
     const counts = showChipCounts([planned], columns);
     expect(counts).toEqual({ all: 1, overdue: 0, stale: 0, due_soon: 0 });
     expect([...showChipCardIds([planned, ordinary], columns, "overdue")]).toEqual([2]);

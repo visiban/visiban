@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { cardShowChip, parseShowChip, parseShowChips, serializeShowChips, showChipCardIds, showChipCounts, showChipList, showChipWords, toggleShowChip } from '../utils/showChips'
-import { cardBoardStatus } from '../constants/laneStatus'
+import { cardShowChips, parseShowChip, parseShowChips, serializeShowChips, showChipCardIds, showChipCounts, showChipList, showChipWords, toggleShowChip } from '../utils/showChips'
+import { staleCountsByColumn } from '../utils/columnStaleCount'
 import { buildCardStatusLine, formatShortMonthDay } from '../utils/cardStatusLine'
 
 const NOW = Date.parse('2026-06-15T12:00:00Z')
@@ -20,22 +20,35 @@ describe('show chips (#2272)', () => {
   })
 
   it('classifies by the card-face precedence: overdue, then due soon, then stale', () => {
-    expect(cardShowChip(c({ due_date: '2026-06-01', is_stale: true }), false, NOW)).toBe('overdue')
-    expect(cardShowChip(c({ due_date: '2026-06-16', is_stale: true }), false, NOW)).toBe('due_soon')
-    expect(cardShowChip(c({ is_stale: true }), false, NOW)).toBe('stale')
-    expect(cardShowChip(c({ is_stale: true }), true, NOW)).toBeNull()
-    expect(cardShowChip(c({ due_date: '2026-09-01' }), false, NOW)).toBeNull()
+    expect(cardShowChips(c({ due_date: '2026-06-01', is_stale: true }), false, NOW)).toEqual(['overdue', 'stale'])
+    expect(cardShowChips(c({ due_date: '2026-06-16', is_stale: true }), false, NOW)).toEqual(['stale', 'due_soon'])
+    expect(cardShowChips(c({ is_stale: true }), false, NOW)).toEqual(['stale'])
+    expect(cardShowChips(c({ is_stale: true }), true, NOW)).toEqual([])
+    expect(cardShowChips(c({ due_date: '2026-09-01' }), false, NOW)).toEqual([])
   })
 
-  it('a stale card that is also due soon: the chips say due soon, the band and squares say stale (#2272)', () => {
-    // Deliberate, documented difference (frontend/CLAUDE.md § Show chips): cardShowChip ranks
-    // overdue > due soon > stale, cardBoardStatus ranks overdue > stale and ignores due soon.
-    // cardBoardStatus reads the wall clock, so pin it to NOW.
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(NOW)
-    const card = c({ due_date: '2026-06-16', is_stale: true })
-    expect(cardShowChip(card, false, NOW)).toBe('due_soon')
-    expect(cardBoardStatus({ ...card, last_moved_at: null }, false)).toBe('stale')
+  it('counts a stale card that is also overdue or due soon under Stale too, once in the union (#3672)', () => {
+    const cards = [
+      c({ id: 1, due_date: '2026-06-01', is_stale: true }),
+      c({ id: 2, due_date: '2026-06-16', is_stale: true }),
+      c({ id: 3, is_stale: true }),
+    ]
+    expect(showChipCounts(cards, columns, NOW)).toEqual({ all: 3, overdue: 1, stale: 3, due_soon: 1 })
+    expect([...showChipCardIds(cards, columns, 'stale', NOW)]).toEqual([1, 2, 3])
+    // Two chips on: each card once, although the chip counts add up to more.
+    expect([...showChipCardIds(cards, columns, ['overdue', 'stale'], NOW)]).toEqual([1, 2, 3])
+    expect([...showChipCardIds(cards, columns, ['stale', 'due_soon'], NOW)]).toEqual([1, 2, 3])
+  })
+
+  it('the Stale chip count equals the column header counts added up (#3672)', () => {
+    const cards = [
+      c({ id: 1, due_date: '2026-06-01', is_stale: true }), c({ id: 2, due_date: '2026-06-16', is_stale: true }),
+      c({ id: 3, is_stale: true }), c({ id: 4, is_stale: true, column: 2 }),
+      c({ id: 5, is_stale: true, archived_at: '2026-06-01T00:00:00Z' }),
+    ]
+    const headers = [...staleCountsByColumn(cards, columns, showChipCardIds(cards, columns, 'stale', NOW)).values()]
+    expect(headers).toEqual([{ total: 3, shown: 3 }])
+    expect(showChipCounts(cards, columns, NOW).stale).toBe(3)
   })
 
   it('counts the whole board without archived cards', () => {
