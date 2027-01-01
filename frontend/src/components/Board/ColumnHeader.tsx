@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useHoverGrace } from "../../hooks/useHoverGrace";
 import { FirstMeetTip } from "./FirstMeetMessage";
 import HoverEscape from "../Card/HoverEscape";
@@ -21,7 +21,8 @@ import OverflowMenu, { type OverflowItem } from "../Layout/OverflowMenu";
 import { isImeComposing } from "../../utils/imeComposition";
 import { columnTintStyle } from "../../utils/colorContrast";
 import { useCoarsePointer } from "../../hooks/useCoarsePointer";
-import { columnStatSentence, columnTooltipLines } from "../../utils/columnTooltip";
+import { columnStatSentence, columnTooltipDetail } from "../../utils/columnTooltip";
+import { keepInBoardView } from "../../utils/keepInBoardView";
 import Tooltip from "../Common/Tooltip";
 import { sumWeight } from "../../utils/weight";
 import CommitmentGlyph from "./CommitmentGlyph";
@@ -238,7 +239,13 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   const policyDescId = `col-policy-desc-${column.id}`;
   const columnStats = { name: column.name, cardCount, wipLimit: column.wip_limit, totalWeight, weightLimit: column.weight_limit, hardWip: !!hardWipEnforced, entryText: entryMarkerShown ? entryLine?.text ?? null : null, entryUnmet, entryShowable: !!onShowColumnUnmet && entryUnmet > 0, showsSubColumns: subCells.length > 0, hasChecks: (column.tracks?.length ?? 0) > 0, canRename: isAdmin };
   // #2939 dropped the admin name's native `{name} (click to rename)` title; its cue moves into the tooltip.
-  const tooltipLines = columnTooltipLines(columnStats);
+  const tooltipLines = columnTooltipDetail(columnStats);
+  const tooltipHelpStart = tooltipLines.findIndex((l) => l.kind === "help");
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  // Before paint, and after every render: the lines can change while the box is open.
+  useLayoutEffect(() => {
+    if (tooltipRef.current) keepInBoardView(tooltipRef.current);
+  });
   const statSentence = columnStatSentence(columnStats);
 
   // The hover/focus that opened the kebab never gets its mouseleave/blur once the menu unmounts and the edit
@@ -904,6 +911,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- the handlers only stop bubbling; the box is not a control
             <div
               id={tooltipId}
+              ref={tooltipRef}
               role="tooltip"
               data-testid="column-header-tooltip"
               // A press or double-click in the box must not drag the column or open its edit dialog.
@@ -911,9 +919,29 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               // A tap fires mouseenter, which holds the box open over what it covers: a touch press closes it.
               onPointerDown={(e) => { e.stopPropagation(); if (e.pointerType === "touch") setNameShown(false); }}
               onDoubleClick={(e) => e.stopPropagation()}
-              className="absolute left-0 top-full mt-1 z-30 w-max max-w-[16rem] rounded-md border border-line bg-surface shadow-lg px-2 py-1 text-xs text-fg"
+              className="absolute left-0 top-full mt-1 z-30 w-max max-w-[min(26rem,calc(100vw-1rem))] space-y-0.5 rounded-md border border-line bg-surface shadow-lg px-3 py-2 text-xs text-pretty text-fg"
             >
-              {tooltipLines.map((line, i) => <p key={i} className={i === 0 ? "font-semibold break-words" : "text-fg-secondary"}>{line}</p>)}
+              {tooltipLines.map(({ kind, sentences, strong }, i) => (
+                <p
+                  key={i}
+                  className={`break-words ${
+                    kind === "name" ? "font-semibold" : kind === "alert" ? "font-semibold text-warning-on-tint" : "text-fg-secondary"
+                  }${i === tooltipHelpStart ? " !mt-1.5 border-t border-line pt-1.5" : ""}`}
+                >
+                  {sentences.map((sentence, j) => {
+                    const lead = j === 0 ? strong : undefined;
+                    return (
+                      <Fragment key={j}>
+                        {j > 0 && " "}
+                        <span className="block">
+                          {lead && <span className="font-semibold text-fg">{lead}</span>}
+                          {lead ? sentence.slice(lead.length) : sentence}
+                        </span>
+                      </Fragment>
+                    );
+                  })}
+                </p>
+              ))}
             </div>
           )}
         </div>
