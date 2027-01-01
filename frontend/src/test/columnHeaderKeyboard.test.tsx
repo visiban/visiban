@@ -763,3 +763,79 @@ describe('ColumnHeader — long name in the column menu heading (#2747)', () => 
     expect(heading).toHaveClass('break-words')
   })
 })
+
+describe('ColumnHeader — tooltip emphasis, grouping and fit', () => {
+  const split: Column = {
+    ...column,
+    wip_limit: 1,
+    weight_limit: 2,
+    sub_columns: [{ id: 1, uid: 'a', position: 0, name: 'Doing' }, { id: 2, uid: 'b', position: 1, name: 'Ready' }],
+    tracks: [{ id: 1, field_id: 4, field_uid: 'f', name: 'Legal', position: 0 }],
+  }
+  const cards = [{ id: 1, weight: 2 }, { id: 2, weight: 3 }] as unknown as React.ComponentProps<typeof ColumnHeader>['cards']
+  const open = () => {
+    act(() => screen.getByRole('button', { name: 'Backlog' }).focus())
+    return screen.getByTestId('column-header-tooltip')
+  }
+  const line = (tip: HTMLElement, start: string) => Array.from(tip.children).find((p) => p.textContent?.startsWith(start)) as HTMLElement
+  const bold = (p: HTMLElement) => Array.from(p.querySelectorAll('span.font-semibold')).map((e) => e.textContent)
+
+  it('bolds the figures and lead terms, weighs the problem states, and keeps every word', () => {
+    renderHeader({ column: split, cards, showSubColumns: true })
+    const tip = open()
+    expect(Array.from(tip.children).map((p) => p.textContent)).toEqual([
+      'Backlog',
+      '2 of 1 card (WIP limit 1)',
+      'Weight 5 of 2 (total card weight, set per card in card details)',
+      'Over WIP limit',
+      'Over weight budget',
+      'Click to rename',
+      'Sub-columns are steps inside this column, from left to right.',
+      'Checks are things every card here needs settled. Each one is open, done, or not applicable.',
+    ])
+    expect(bold(line(tip, '2 of'))).toEqual(['2 of 1 card'])
+    expect(bold(line(tip, 'Weight'))).toEqual(['Weight 5 of 2'])
+    expect(bold(line(tip, 'Sub-columns'))).toEqual(['Sub-columns'])
+    expect(bold(line(tip, 'Checks'))).toEqual(['Checks'])
+    for (const state of ['Over WIP limit', 'Over weight budget']) expect(line(tip, state)).toHaveClass('font-semibold', 'text-warning-on-tint')
+    expect(line(tip, 'Click to rename')).toHaveClass('text-fg-secondary')
+    expect(line(tip, 'Click to rename').querySelector('.font-semibold')).toBeNull()
+    // Each sentence of the checks text is a block of its own.
+    expect(line(tip, 'Checks').querySelectorAll('span.block')).toHaveLength(2)
+  })
+
+  it('draws one separator, above the first explanation, and none without explanations', () => {
+    renderHeader({ column: split, cards, showSubColumns: true })
+    let tip = open()
+    const ruled = Array.from(tip.children).filter((p) => p.classList.contains('border-t'))
+    expect(ruled).toEqual([line(tip, 'Sub-columns')])
+    cleanup()
+    renderHeader()
+    tip = open()
+    expect(tip.querySelector('.border-t')).toBeNull()
+  })
+
+  it('moves the box back inside the board scroller at the right edge, and narrows it to fit', () => {
+    const rect = (left: number, width: number) => ({ left, right: left + width, width }) as DOMRect
+    const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600)
+    const offsetWidth = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(700)
+    const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.getAttribute('role') === 'tooltip' ? rect(500, 416) : rect(0, 600)
+    })
+    try {
+      render(
+        <div data-board-scroll>
+          <ColumnHeader column={column} cards={[]} boardId={1} isAdmin onColumnUpdated={vi.fn()} onRequestDelete={vi.fn()} collapsed={false} onToggleCollapse={vi.fn()} />
+        </div>,
+      )
+      const tip = open()
+      // Visible area 8..592: the 416px box that started at 500 moves 324px left, and is capped at the area's width.
+      expect(tip.style.left).toBe('-324px')
+      expect(tip.style.maxWidth).toBe('584px')
+    } finally {
+      clientWidth.mockRestore()
+      offsetWidth.mockRestore()
+      box.mockRestore()
+    }
+  })
+})
