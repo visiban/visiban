@@ -743,6 +743,8 @@ Import a board from a Visiban JSON or CSV export file. Accepts `multipart/form-d
 
 Since 1.2.1 a CSV header line may have at most 100 columns, counting unnamed ones (a trailing comma adds one), or the import is refused with `400 Bad Request` before any row is read; a board's own CSV export has at most 60. A CSV with more than 500 rows is refused without the rest being read, so the message says "more than 500 rows" rather than the exact count.
 
+*(1.2.2+)* A CSV import is held to the JSON import's limits of 1,000 distinct label names and 50,000 rows written in total, or it is refused with `400 Bad Request` and nothing is created. The total counts each card, each label on a card (repeats included), each custom field value, and the other rows the import writes.
+
 Since 1.2.1 a JSON import is also refused with `400 Bad Request`, before it is parsed, when the file holds more than 500,000 JSON objects and arrays or more than 2,000,000 commas between values, or when its text would take more than 256 MB of memory to read. A board within the card and row limits holds far fewer values than this, and the default 10 MB upload limit cannot reach the memory limit.
 
 A JSON import also caps its child collections (#1507). The caps sit well above what a real board carries, but they are hard limits: a file over any of them, including a board's own export, is refused with `400 Bad Request`.

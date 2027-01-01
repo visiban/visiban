@@ -1,0 +1,1 @@
+- CSV import now refuses a file with more than 1,000 distinct labels, or one that would write more than 50,000 rows in total, as JSON import already does.
