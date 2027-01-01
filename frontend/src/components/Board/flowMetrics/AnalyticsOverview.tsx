@@ -44,7 +44,7 @@ interface Props {
   swimlanes: { id: number; name: string }[];
   labels: { id: number; name: string }[];
   /** The board's columns, for WIP limits (matched on `uid`). */
-  /** `id` and `sub_columns` (optional) name a split stage's sub-columns in the drawer's moves (#2753). */
+  /** `sub_columns` (optional) names a split stage's sub-columns in the drawer's time-per-column split (#2765), not in its moves (#3713). */
   columns?: (Pick<Column, "uid" | "wip_limit"> & Partial<Pick<Column, "id" | "sub_columns">> & { name?: string })[];
   currentUserRole?: string | null;
   /** #2913: admins only, the heatmap's "Edit column thresholds". */
