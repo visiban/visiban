@@ -100,8 +100,8 @@ Also refused: a symlink, encrypted, duplicate or unexpected entry (`archive_unsa
 
 **Temporary space:** bodies and large responses in transit share one directory.
 
-- **Compose:** it is in memory, limited by `NGINX_TEMP_SIZE` (default `25%` of the host's RAM). Keep it above 266 MB for each import you expect at the same time. When it is full, uploads fail with a `500` until space is free.
-- **Helm:** it is on the node's disk, limited by `frontend.cacheSizeLimit` (default `4Gi`). Kubernetes replaces a frontend pod that goes over it.
+- **Compose:** it is in memory, limited by `NGINX_TEMP_SIZE` (default `25%` of the host's RAM). Keep it above 266 MB for each import you expect at the same time. An export waiting for a slow download uses it too, and one with files can be up to 1 GiB, so leave room for the largest export you expect. When it is full, uploads fail with a `500` and large downloads can be cut short until space is free.
+- **Helm:** it is on the node's disk, limited by `frontend.cacheSizeLimit` (default `4Gi`). It holds large downloads too, so size it for the largest export. Kubernetes replaces a frontend pod that goes over it.
 
 **Your own proxy or ingress controller** stores bodies too, before the bundled nginx sees them. To pass them straight on, turn its request buffering off: `proxy_request_buffering off` in nginx, or this annotation for ingress-nginx:
 
