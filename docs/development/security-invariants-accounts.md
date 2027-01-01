@@ -216,7 +216,7 @@ canonical wording.
 | Email and password signup | `accounts/views.py` `InviteRegisterView.post` | `transaction.atomic` through `registration_token_kind` |
 | OAuth signup | `accounts/adapter.py` `SocialRegistrationAdapter.create_account`, `_redeem_invite` | Validate and redeem in one transaction |
 | Welcome submit (provider signup) | `accounts/views.py` `SocialSignupView.post`; `accounts/adapter.py` `SocialRegistrationAdapter.create_account` | The unique `SocialAccount` (provider, uid) row, inserted in the account's transaction |
-| WebSocket ticket | `accounts/ws_auth.py` `consume_ws_ticket` | Single use decided by the return value of `cache.delete()` |
+| WebSocket ticket | `accounts/ws_auth.py` `consume_ws_ticket` | Single use decided by the return value of `cache.delete()`, which counts only the current key (`visiban/cache_format.py` also deletes the key releases before 1.3 use) |
 | JSON, CSV and Trello import | `boards/views/import_export.py` | No consume-once token on this surface |
 | Admin actions | `accounts/admin_views.py` `AdminInviteLinkRevokeView.delete` | Revocation sets `revoked_at` on the link |
 | Password reset link (REST) | `accounts/serializers.py` `VisibanPasswordResetConfirmSerializer.save` | Single use, decided under the user row lock (`reset_link_still_valid` on the locked row) |

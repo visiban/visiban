@@ -47,6 +47,14 @@ An autouse fixture in `backend/conftest.py` reseeds the global `random` module f
 - Any test that counts queries across a write request calls `warm_maintenance_state()` from `boards/tests/query_budget.py` in `setUp`, or just before the capture. It creates the row in the test's transaction and stores a fresh entry.
 - `CardMutationQueryCountTests.test_relation_delete_budget_holds_when_the_maintenance_entry_lapses_mid_test` replays the failure.
 
+### Cached values must fit the production format
+
+Tests run on `LocMemCache`. With a Valkey or Redis server configured, the cache stores JSON (`backend/visiban/cache_format.py`), so an autouse fixture in `backend/conftest.py` checks every value a test caches and fails the test if it would not come back unchanged.
+
+- **Cache plain data.** Numbers, text, lists, dicts, tuples, sets, dates, `Decimal`, `UUID` and `bytes` work. A model instance or named tuple does not.
+- **A module that starts using the cache** adds the shapes it stores to `CACHED_SHAPES` in `backend/boards/tests/test_cache_format.py`.
+- **To run the backend tests against a real server**, set `CACHE_FORMAT_TEST_REDIS_URL`, for example `redis://127.0.0.1:6379/1`. They use their own key prefix and delete only their own keys.
+
 ### Fast test password hasher *(#2488)*
 
 Under `pytest`, `backend/conftest.py` makes MD5 the preferred password hasher instead of the production PBKDF2 (about 1M iterations; PBKDF2 stays second in the list so a stored production hash still verifies), so `create_user()` and `set_password()` cost microseconds instead of about 100 ms each. The swap lives in the conftest and not in `visiban/settings.py`, so a production process can never pick it up; `accounts/tests/test_test_hasher_scope_2488.py` proves that.

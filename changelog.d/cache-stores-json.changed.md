@@ -1,0 +1,1 @@
+- The Valkey cache now stores JSON under its own keys. Entries from earlier releases are ignored, so rate limits and failed-login lockouts restart once at the upgrade, and an entry that can't be read counts as missing instead of failing the request. See the 1.3 upgrade notes if you use a cache-backed `SESSION_ENGINE`.

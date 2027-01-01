@@ -13,6 +13,10 @@ Tests that assert real hashing behavior (hash format, ``must_update`` upgrades)
 opt back in with ``@override_settings(PASSWORD_HASHERS=[...])`` -- see
 ``docs/development/testing.md``.
 
+Every value a test caches is also checked against the JSON format production
+stores (``boards/tests/cache_format_check.py``), because ``LocMemCache`` would
+accept values a real server could not hand back.
+
 #2490 adds the ``migrations`` marker guard and the pg_trgm pre_migrate receiver
 below the hasher hook.
 """
@@ -46,6 +50,20 @@ def pytest_configure(config):
     )
     hashers.get_hashers.cache_clear()
     hashers.get_hashers_by_algorithm.cache_clear()
+
+    from boards.tests import cache_format_check
+
+    cache_format_check.install()
+
+
+@pytest.fixture(autouse=True)
+def _cached_values_fit_the_production_format():
+    """Fail a test that cached a value ``visiban.cache_format`` would not return unchanged."""
+    yield
+    from boards.tests import cache_format_check
+
+    problems = cache_format_check.take_problems()
+    assert not problems, "cached values the production cache can't store as they are: " + "; ".join(problems)
 
 
 @pytest.fixture(autouse=True)
