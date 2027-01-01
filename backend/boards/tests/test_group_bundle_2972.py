@@ -166,7 +166,6 @@ class RoundTripTests(_Group):
         )
         self.assertEqual(res["Cache-Control"], "no-store")
         self.assertRegex(res["Content-Disposition"], r'^attachment; filename="delivery-group-\d{8}-\d{4}\.json"$')
-        self.assertEqual(res["X-Accel-Buffering"], "no")
         # Each entry is the single-board document, unchanged.
         single = json.loads(self.client.get(f"/api/v1/boards/{self.child_board.pk}/export/?format=json").content)
         self.assertEqual(data["boards"][0], single)

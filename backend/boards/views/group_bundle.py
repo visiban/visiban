@@ -238,8 +238,6 @@ def export_group_bundle(request, group):
         return _too_large(size_error)
 
     response = HttpResponse(content, content_type="application/json")
-    # The bundled nginx passes it on without writing it to its temporary directory.
-    response["X-Accel-Buffering"] = "no"
     name = f"{slugify(group.name) or 'group'}-{single._export_timestamp(user)}.json"
     response["Content-Disposition"] = f'attachment; filename="{name}"'
     response["Cache-Control"] = "no-store"

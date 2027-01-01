@@ -180,7 +180,6 @@ class ArchiveImportTests(_Base):
         resp = self.client.get(f"/api/v1/boards/{board.pk}/export/?format=zip")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp["Content-Type"], "application/zip")
-        self.assertEqual(resp["X-Accel-Buffering"], "no")
         data = b"".join(resp.streaming_content)
         log = BoardExportLog.objects.get()
         self.assertEqual((log.export_format, log.files_included, log.file_count, log.file_bytes), ("zip", True, 1, len(PNG)))

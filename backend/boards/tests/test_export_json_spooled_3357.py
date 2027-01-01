@@ -120,8 +120,7 @@ class SpooledExportTests(_ResponseFixture):
         self.assertEqual(whole.content, expected)
         self.assertEqual(streamed.getvalue(), expected)
         self.assertEqual(streamed["Content-Length"], str(len(expected)))
-        # Only the large one asks nginx not to buffer it.
-        self.assertEqual(dict(streamed.items()), {**dict(whole.items()), "X-Accel-Buffering": "no"})
+        self.assertEqual(dict(streamed.items()), dict(whole.items()))
         self.assertEqual(streamed["Cache-Control"], "no-store")
         self.assertEqual(streamed["Content-Type"], "application/json")
         self.assertEqual(

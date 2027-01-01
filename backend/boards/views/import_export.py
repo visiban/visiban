@@ -928,16 +928,11 @@ class _SpooledFileResponse(StreamingHttpResponse):
     Django calls ``close()`` once it has sent the body or stopped sending it. A
     ``finally`` in the body's generator would not run if the body was never
     started, and an async body has no ``close`` for Django to register.
-
-    ``X-Accel-Buffering: no`` keeps nginx from writing the body to its temporary
-    directory, which may be too small for a large export and would cut the
-    download short.
     """
 
     def __init__(self, spool, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._spool = spool
-        self["X-Accel-Buffering"] = "no"
 
     def close(self):
         try:
