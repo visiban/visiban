@@ -1,0 +1,134 @@
+"""Dead rows from one slow test class do not slow the next.
+
+CI's test Postgres runs with ``autovacuum=off``, so the rows a ``TestCase``
+rolls back stay on disk until something vacuums them; ``backend/conftest.py``
+does so after each ``slow`` class. The Postgres tests make their own table and
+roll rows back in it, as a ``TestCase`` class does.
+"""
+from types import SimpleNamespace
+from unittest import mock, skipUnless
+
+import conftest
+from django.db import connection, transaction
+from django.test import SimpleTestCase, TransactionTestCase
+
+from boards.tests.suite_isolation import (
+    DEAD_TUPLE_THRESHOLD,
+    is_slow_class_boundary,
+    vacuum_dead_tables,
+)
+
+PROBE = "slow_vacuum_probe"
+
+
+def _item(parent, slow=True):
+    # Not Mock(parent=...): Mock takes `parent` for itself.
+    markers = {"slow": object()} if slow else {}
+    return SimpleNamespace(parent=parent, get_closest_marker=markers.get)
+
+
+class SlowClassBoundaryTests(SimpleTestCase):
+    def test_the_last_test_of_a_slow_class_is_a_boundary(self):
+        self.assertTrue(is_slow_class_boundary(_item("A"), _item("B", slow=False)))
+
+    def test_the_next_test_of_the_same_class_is_not(self):
+        parent = object()
+        self.assertFalse(is_slow_class_boundary(_item(parent), _item(parent)))
+
+    def test_an_unmarked_class_is_not(self):
+        self.assertFalse(is_slow_class_boundary(_item("A", slow=False), _item("B")))
+
+    def test_the_last_test_of_the_session_is_not(self):
+        self.assertFalse(is_slow_class_boundary(_item("A"), None))
+
+
+class TeardownHookTests(SimpleTestCase):
+    """Drives the conftest hook's own generator, with the helper patched."""
+
+    def _run(self, item, nextitem, configured_name):
+        blocker = mock.MagicMock()
+        item.config = SimpleNamespace(
+            stash={
+                conftest._configured_db_name: configured_name,
+                conftest.blocking_manager_key: blocker,
+            }
+        )
+        with mock.patch("boards.tests.suite_isolation.vacuum_dead_tables") as vacuum:
+            hook = conftest.pytest_runtest_teardown(item, nextitem)
+            next(hook)
+            vacuum.assert_not_called()  # not before the class teardown has run
+            with self.assertRaises(StopIteration):
+                next(hook)
+        return vacuum.call_count
+
+    def test_vacuums_at_a_slow_class_boundary(self):
+        self.assertEqual(self._run(_item("A"), _item("B"), "some_other_name"), 1)
+
+    def test_does_nothing_inside_a_class(self):
+        parent = object()
+        self.assertEqual(self._run(_item(parent), _item(parent), "some_other_name"), 0)
+
+    def test_does_nothing_when_no_test_database_was_set_up(self):
+        name = str(connection.settings_dict["NAME"])
+        self.assertEqual(self._run(_item("A"), _item("B"), name), 0)
+
+
+class VacuumOffPostgresTests(SimpleTestCase):
+    def test_does_nothing_on_another_database(self):
+        other = mock.Mock(vendor="sqlite")
+        with mock.patch("django.db.connections", {"default": other}):
+            self.assertEqual(vacuum_dead_tables(), [])
+        other.cursor.assert_not_called()
+
+
+@skipUnless(connection.vendor == "postgresql", "VACUUM and pg_stat_user_tables are PostgreSQL only")
+class VacuumDeadTablesTests(TransactionTestCase):
+    def setUp(self):
+        with connection.cursor() as cursor:
+            cursor.execute(f"CREATE TABLE {PROBE} (n integer)")
+        self.addCleanup(self._drop)
+
+    def _drop(self):
+        with connection.cursor() as cursor:
+            cursor.execute(f"DROP TABLE {PROBE}")
+
+    def _roll_back_rows(self, count):
+        with transaction.atomic():
+            with connection.cursor() as cursor:
+                cursor.execute(f"INSERT INTO {PROBE} SELECT generate_series(1, %s)", [count])
+            transaction.set_rollback(True)
+
+    def _query(self, sql):
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [PROBE])
+            return cursor.fetchone()
+
+    def test_reclaims_rolled_back_rows_without_analyzing(self):
+        self._roll_back_rows(DEAD_TUPLE_THRESHOLD * 5)
+        self.assertGreater(self._query("SELECT pg_relation_size(%s::regclass)")[0], 0)
+
+        self.assertIn(PROBE, vacuum_dead_tables())
+
+        self.assertEqual(self._query("SELECT pg_relation_size(%s::regclass)")[0], 0)
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_stat_clear_snapshot()")
+        self.assertEqual(
+            self._query(
+                "SELECT last_vacuum IS NOT NULL, last_analyze FROM pg_stat_user_tables "
+                "WHERE relname = %s"
+            ),
+            (True, None),
+        )
+        self.assertEqual(
+            self._query("SELECT count(*) FROM pg_stats WHERE tablename = %s"), (0,)
+        )
+        self.assertTrue(connection.get_autocommit())
+
+    def test_leaves_a_table_below_the_threshold_alone(self):
+        self._roll_back_rows(DEAD_TUPLE_THRESHOLD // 2)
+        self.assertNotIn(PROBE, vacuum_dead_tables())
+
+    def test_does_nothing_inside_a_transaction(self):
+        self._roll_back_rows(DEAD_TUPLE_THRESHOLD * 5)
+        with transaction.atomic():
+            self.assertEqual(vacuum_dead_tables(), [])
