@@ -201,7 +201,7 @@ function Transitions({ boardId, card, onBeforeRetry, timeZone, columns }: { boar
     kind: e.kind,
     ts: e.ts,
     actor: e.actor,
-    text: e.kind === "gate" ? gateText(e.data as GateData, columns) : moveText(e.data as MoveData, columns),
+    text: e.kind === "gate" ? gateText(e.data as GateData, columns) : moveText(e.data as MoveData),
     note: e.kind === "move" ? skippedText(e.data as MoveData, columns) : null,
   }));
   if (rows.length === 0) return <p className="text-xs text-fg-tertiary">No recorded transitions.</p>;

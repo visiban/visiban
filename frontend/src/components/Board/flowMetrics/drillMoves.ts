@@ -31,39 +31,43 @@ const subNames = (columns: StageColumns, columnId: number | null | undefined) =>
 
 /**
  * "Build · Review" when the move landed in a split stage, else the column's name. The sub-column is
- * the one the move recorded (#3709); a move from before that reads the column as it is now.
+ * the one the move recorded (#3709); a move without the name shows its position, as
+ * `movementGateNote` does, since today's sub-column there may be another one.
  */
-function landing(name: string, columns: StageColumns, data: MoveData) {
+function landing(name: string, data: MoveData) {
   if (data.to_sub_column_name) return `${name} · ${data.to_sub_column_name}`;
   const gates = data.to_gates_passed;
-  const subs = subNames(columns, data.to_column);
-  if (subs.length < 2 || gates === null || gates === undefined) return name;
-  return `${name} · ${subs[Math.min(gates, subs.length - 1)]}`;
+  if (gates === null || gates === undefined) return name;
+  return `${name} · sub-column ${gates + 1}`;
 }
 
 /** The arrow line for a `move` entry: "Up next → Build · Doing". */
-export function moveText(data: MoveData, columns: StageColumns = []) {
+export function moveText(data: MoveData) {
   const to = data.to_column_name || "a deleted column";
   if (data.movement_type === "archived") return `Archived in ${to}`;
   if (data.movement_type === "unarchived") return `Restored in ${to}`;
-  if (!data.from_column_name) return `Created in ${landing(to, columns, data)}`;
+  if (!data.from_column_name) return `Created in ${landing(to, data)}`;
   if (data.from_column_name === data.to_column_name) return `Changed swimlane in ${to}`;
-  return `${data.from_column_name} → ${landing(to, columns, data)}`;
+  return `${data.from_column_name} → ${landing(to, data)}`;
 }
 
 /**
  * The sub-columns a move skipped as it landed past them (#2753): "via Doing, Review, no time spent
- * there". Null when it landed in the first sub-column, outside a split stage, or before 1.3, and
- * on a swimlane change: that records the card's gate too, but the card skipped nothing. Null too when
- * the recorded sub-column (#3709) is no longer at that position: today's names before it may be others.
+ * there". Null when it landed in the first sub-column or outside a split stage, and on a swimlane
+ * change: that records the card's gate too, but the card skipped nothing. A move with no recorded
+ * sub-column (#3709) numbers them. Null when the recorded one is no longer at that position: today's
+ * names before it may be others.
  */
 export function skippedText(data: MoveData, columns: StageColumns = []) {
-  const subs = subNames(columns, data.to_column);
   const gates = data.to_gates_passed ?? 0;
   if (data.from_column_name && data.from_column_name === data.to_column_name) return null;
-  if (subs.length < 2 || gates <= 0 || data.movement_type === "archived" || data.movement_type === "unarchived") return null;
-  if (data.to_sub_column_name && subs[gates] !== data.to_sub_column_name) return null;
-  const skipped = subs.slice(0, Math.min(gates, subs.length - 1));
+  if (gates <= 0 || data.movement_type === "archived" || data.movement_type === "unarchived") return null;
+  let skipped = Array.from({ length: gates }, (_, i) => `sub-column ${i + 1}`);
+  if (data.to_sub_column_name) {
+    const subs = subNames(columns, data.to_column);
+    if (subs[gates] !== data.to_sub_column_name) return null;
+    skipped = subs.slice(0, gates);
+  }
   return `via ${skipped.join(", ")}, no time spent there`;
 }
 

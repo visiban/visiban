@@ -54,6 +54,10 @@ describe('BoardExportModal', () => {
     ).toBeInTheDocument()
     expect(screen.getByText(EXPORT_FORMAT_HELP.json)).toHaveClass('text-fg-tertiary') // #3586
     expect(screen.queryByText('Card data only, no history')).not.toBeInTheDocument()
+    // Literal, so dropping the notice from the shared constant fails here (#3670).
+    expect(screen.getByText(/does not restore/)).toHaveTextContent(
+      /the done column, limits, sub-columns, blocked status or column order\. Use JSON/,
+    )
   })
 
   it('JSON radio is selected by default', () => {
