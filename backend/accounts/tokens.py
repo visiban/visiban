@@ -70,8 +70,10 @@ class VisibanPasswordResetTokenGenerator(PasswordResetTokenGenerator):
         return super().check_token(user, token)
 
     def check_token(self, user, token):
-        if self._matches(user, token):
-            return True
+        return self._matches(user, token) or self._matches_other_address(user, token)
+
+    def _matches_other_address(self, user, token) -> bool:
+        """Whether *token* was sent to a confirmed address other than the account email."""
         if not user or not token or not user.has_usable_password():
             return False
         return any(
@@ -133,8 +135,9 @@ def _account_address(user) -> str:
 def link_went_to_account_email(user, token) -> bool:
     """Whether *token*, already found valid, is from a link sent to ``user.email``.
 
-    Ask before the new password is saved, which voids the token. Links made
-    before the address was part of the hash count as sent to the account email.
+    Ask before the new password is saved, which voids the token. Anything not
+    recognized as sent to another address counts as sent to the account email,
+    links made before the address was part of the hash included.
 
     An account with no usable password is mailed a link only at a confirmed
     address (``accounts.forms._ResetLinkGateMixin``), and its hash does not say
@@ -142,7 +145,7 @@ def link_went_to_account_email(user, token) -> bool:
     """
     if not user.has_usable_password():
         return _account_address(user) in VisibanPasswordResetTokenGenerator()._verified_addresses(user)
-    return VisibanPasswordResetTokenGenerator()._matches(user, token)
+    return not VisibanPasswordResetTokenGenerator()._matches_other_address(user, token)
 
 
 def verified_suffix(verified: list[str]) -> str:
