@@ -233,14 +233,15 @@ def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
 def _make_primary_row(user_id: int, email: str) -> None:
     """Make the row for *email* the primary one, adding it unverified if there is none.
 
-    For an account with no primary row. ``verified`` is never set here: being
+    For an account with no primary row for another address. ``verified`` is never set here: being
     the account email proves nothing about the mailbox. The caller holds the
     user-row lock.
     """
     from allauth.account.models import EmailAddress
 
     rows = EmailAddress.objects.filter(user_id=user_id)
-    current = rows.filter(email__iexact=email).order_by("-verified", "pk").first()
+    # A row that is already primary stays it: an account has at most one.
+    current = rows.filter(email__iexact=email).order_by("-primary", "-verified", "pk").first()
     if current is not None:
         rows.filter(pk=current.pk).update(primary=True)
     else:
