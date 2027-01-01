@@ -140,7 +140,7 @@ Since 1.3, a top-level `members` array, after `relations`, lists the board's dir
 On JSON import the list is ignored unless the import option `import_members` is `true` (see [Import options](board-import.md#import-options)). With it, each entry is matched by username, case-insensitively, against the same pool as assignees (Rule 5: the importer, people who share a board or group with them, and the target group; any active account for a site admin or an all-content user), never by email.
 
 - A matched person is added with the file's role, except that `admin` is added as `member`: an import never grants admin, so promote people afterwards under **Members**.
-- No membership is written for the importer (who stays the board's admin), for a person with all-content access when a site admin imports, or, when importing into a group, for a person whose group role already gives them that role or higher on the board.
+- No membership is written for the importer (who stays the board's admin), for a person with all-content access when a site admin or a user with all-content access imports, or, when importing into a group, for a person whose group role already gives them that role or higher on the board.
 - Each person added gets the same `board_invite` notification as an ordinary member add, with the same opt-out.
 - `members` must be an array whether or not the option is on (otherwise `400`). With the option on it may hold at most 1,000 entries (otherwise `400` with code `limit_exceeded`); off, its length is not limited, because nothing reads it.
 - Its entries are lenient: one that is not an object, has no username, names a role outside the four, or repeats an earlier username is skipped and counted.

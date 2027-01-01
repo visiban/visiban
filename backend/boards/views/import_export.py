@@ -3645,17 +3645,17 @@ def _import_members(board, importer, group, entries, user_map, counts):
     the instance counts as ``unmatched`` alike.
     Roles are capped at ``_IMPORT_MEMBER_ROLE_CAP``. No row is written for the
     importer, or for someone the board already gives that role or higher
-    (the group's role, or, when a site admin imports, all-content access), the rule invite redemption
-    applies (``invites._would_create_membership``): a direct row outranks the
+    (the group's role, or all-content access when the importer has it or is a site
+    admin), the rule invite redemption applies (``invites._would_create_membership``): a direct row outranks the
     group role, so it would only ever lower or duplicate it. Each person added
     gets the ``board_invite`` notice an ordinary add sends (#2122).
     """
     from ..invites import ROLE_RANK
 
     cap_rank = ROLE_RANK[_IMPORT_MEMBER_ROLE_CAP]
-    # Only a site admin's import leaves these accounts out; for anyone else
-    # they get a row like every other matched person, as adding them on the
-    # Members tab does (#1706).
+    # Only a site admin's or all-content importer's run leaves these accounts
+    # out; for anyone else they get a row like every other matched person, as
+    # adding them on the Members tab does (#1706).
     sees_all_content = importer.is_site_admin or importer.can_access_all_content
     candidates = []
     for name, role in entries:
