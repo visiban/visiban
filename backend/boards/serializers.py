@@ -7986,7 +7986,8 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
         """Return the effective member list for @mention autocomplete and the members panel.
 
         Combines four sources, in precedence order (first writer wins per user):
-          1. Direct BoardMembership rows — authoritative; override any group role.
+          1. Direct BoardMembership rows — decide before any group role. An admin
+             of the board's groups is listed as admin even on a lower row.
           2. Group-inherited memberships — walk the group ancestor chain (capped at
              6 levels) and include each user not already seen from step 1.
           3. Board owner — always included as admin even without an explicit row.
@@ -8054,21 +8055,32 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
                         .filter(group_id__in=ancestor_ids)
                         .select_related("user")
                     )
-                # Same rule as get_board_role: the nearest ancestor group the
-                # user belongs to decides the role, and a stored group role
-                # outside the enum is skipped. A user with any explicit board
-                # row (even an out-of-enum one, listed so admins can remove it)
-                # is already in ``seen`` and keeps that row.
-                from groups.models import GroupMembership as _GMRole
-                rank = {gid: i for i, gid in enumerate(ancestor_ids)}
-                nearest = {}
+                # Same rule as get_board_role: the highest role in the group
+                # chain, and a stored group role outside the enum is skipped. A
+                # user with any explicit board row (even an out-of-enum one,
+                # listed so admins can remove it) is already in ``seen`` and
+                # keeps that row; its role reads admin for a group admin. The
+                # row keeps its id, so an admin can still remove it, as for an
+                # owner below (#1905).
+                from groups.roles import highest_group_role
+
+                from .permissions import explicit_board_role
+                by_user = {}
                 for gm in cached_gms:
-                    if gm.user_id in seen or gm.role not in _GMRole.Role.values:
+                    by_user.setdefault(gm.user_id, {})[gm.group_id] = gm
+                for uid, by_group in by_user.items():
+                    role, source_id = highest_group_role(
+                        ancestor_ids, {gid: gm.role for gid, gm in by_group.items()},
+                    )
+                    if role is None:
                         continue
-                    cur = nearest.get(gm.user_id)
-                    if cur is None or rank.get(gm.group_id, len(rank)) < rank.get(cur.group_id, len(rank)):
-                        nearest[gm.user_id] = gm
-                for uid, gm in nearest.items():
+                    if uid in seen:
+                        # An out-of-enum row stays as stored: it grants nothing.
+                        listed = explicit_board_role(seen[uid]["role"], role)
+                        if listed is not None:
+                            seen[uid] = {**seen[uid], "role": listed}
+                        continue
+                    gm = by_group[source_id]
                     seen[uid] = {"id": None, "user": gm.user, "role": gm.role, "is_moderator": False, "joined_at": gm.joined_at}
 
         # Include the board owner if not already present

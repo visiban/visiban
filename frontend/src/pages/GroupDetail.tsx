@@ -833,7 +833,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
       evt.event === "member.removed"
     ) {
       // Refetch the members list rather than splicing the payload: the list
-      // includes inherited rows and nearest-ancestor dedup, so a full refetch
+      // includes inherited rows and one row per person, so a full refetch
       // is the only way to keep direct/inherited precedence correct (#998).
       // member.removed is emitted on the group channel when an admin removes a
       // member, so the panel converges in real time for other admins (#1051).

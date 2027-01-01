@@ -2,6 +2,7 @@ import inspect
 import logging
 
 from django.conf import settings
+from django.db.models import Exists, OuterRef, Q
 
 from rest_framework.permissions import BasePermission
 
@@ -430,7 +431,8 @@ def _role_before_groups(user, board, explicit_membership):
     # Board owner is implicitly ADMIN even without a BoardMembership row.
     if board.owner_id == user.id:
         return BoardMembership.Role.ADMIN, True
-    # Explicit per-board membership overrides any group-inherited role.
+    # Explicit per-board membership decides before any group-inherited role. The
+    # one exception, an admin of the board's groups, is ``explicit_board_role``.
     if explicit_membership is not None:
         # A stored role outside the allowed set resolves to no access rather
         # than being trusted: ``choices`` is not enforced on save, and the
@@ -492,20 +494,74 @@ def _stamp_resolved_role(board, user, role):
     return role
 
 
-def _nearest_ancestor_role(ancestor_ids, group_roles):
-    """Return the role from the closest ancestor group the user belongs to.
+def _highest_ancestor_role(ancestor_ids, group_roles):
+    """Return the highest role the user holds in the board's group chain, or None.
 
-    ``ancestor_ids`` is ordered nearest-first, so the first hit wins.
+    ``groups.roles.highest_group_role`` is the rule, shared with every other
+    reader of a group role. It ignores a stored role outside the allowed set,
+    the same as an out-of-set board membership role.
+    """
+    from groups.roles import highest_group_role
+
+    return highest_group_role(ancestor_ids, group_roles)[0]
+
+
+def _below_admin(role):
+    """True for a valid stored board role under admin: the rows group admin can raise.
+
+    None (no access, including a row whose role is outside the enum) is not one
+    of them: a malformed row keeps granting nothing.
+    """
+    return role in BoardMembership.Role.values and role != BoardMembership.Role.ADMIN
+
+
+def explicit_board_role(stored_role, group_role):
+    """The role an explicit board row resolves to, given the user's group role.
+
+    An explicit row may give a group member, collaborator or viewer more or
+    less than their group role on one board. It never limits a group admin:
+    they administer the group that holds the board, so a lower row written
+    before they became one is not in effect while they are (the write side is
+    the #1942 floor). None when the stored role is outside the enum.
+    """
+    if stored_role not in BoardMembership.Role.values:
+        return None
+    if group_role == BoardMembership.Role.ADMIN:
+        return BoardMembership.Role.ADMIN
+    return stored_role
+
+
+def group_admin_exists(user, group_path):
+    """``Exists``: *user* is an admin of the group at *group_path* or of an ancestor.
+
+    Annotated onto a query that is made anyway, so the one question an explicit
+    row leaves open costs no query of its own. *group_path* is the relation from
+    the outer model to the board's group (``"group"``, ``"board__group"``). The
+    columns cover the same capped chain ``_group_ancestor_ids`` walks.
     """
     from groups.models import GroupMembership
 
-    allowed = GroupMembership.Role.values
-    for gid in ancestor_ids:
-        # Fail closed: a stored group role outside the allowed set is ignored
-        # rather than trusted, same as an out-of-set board membership role.
-        if group_roles.get(gid) in allowed:
-            return group_roles[gid]
-    return None
+    in_chain, path = Q(), group_path
+    for _ in range(_GROUP_TRAVERSAL_MAX_DEPTH):
+        in_chain |= Q(group_id=OuterRef(f"{path}_id"))
+        path = f"{path}__parent"
+    return Exists(GroupMembership.objects.filter(in_chain, user=user, role=GroupMembership.Role.ADMIN))
+
+
+def _is_group_admin_of_board(user, board, explicit_membership):
+    """Whether *user* administers the board's group chain, from what is already loaded.
+
+    Read from the annotation on the membership row, then from the one
+    ``get_board_for_user`` leaves on the board (used only for the user it was
+    made for), and by a query for a board loaded any other way.
+    """
+    known = getattr(explicit_membership, "_is_group_admin", None)
+    if known is not None:
+        return known
+    user_id, known = getattr(board, "_group_admin_for", (None, None))
+    if known is not None and user_id == user.id:
+        return known
+    return group_derived_board_role(user, board) == BoardMembership.Role.ADMIN
 
 
 def group_derived_board_role(user, board):
@@ -524,7 +580,7 @@ def group_derived_board_role(user, board):
         gm.group_id: gm.role
         for gm in GroupMembership.objects.filter(group_id__in=ancestor_ids, user=user)
     }
-    return _nearest_ancestor_role(ancestor_ids, group_roles)
+    return _highest_ancestor_role(ancestor_ids, group_roles)
 
 
 def group_derived_board_roles(users, board):
@@ -532,7 +588,7 @@ def group_derived_board_roles(users, board):
 
     The ancestor chain is read once and every user's group memberships come
     from a single query, so a 1000-name import into a group costs the same as
-    one name. Each user goes through ``_nearest_ancestor_role``, so the ladder
+    one name. Each user goes through ``_highest_ancestor_role``, so the ladder
     and the fail-closed handling of an unknown stored role stay in one place.
     """
     result = {user.pk: None for user in users}
@@ -553,7 +609,7 @@ def group_derived_board_roles(users, board):
     ).values_list("user_id", "group_id", "role"):
         per_user.setdefault(user_id, {})[group_id] = role
     for user_id, group_roles in per_user.items():
-        result[user_id] = _nearest_ancestor_role(ancestor_ids, group_roles)
+        result[user_id] = _highest_ancestor_role(ancestor_ids, group_roles)
     return result
 
 
@@ -564,15 +620,17 @@ def get_board_role(user, board):
       1. can_access_all_content — always return SITE_ADMIN regardless of explicit membership.
          Note: is_site_admin alone does NOT grant board access; it only gates the /api/admin/* routes.
       2. Board owner — implicitly ADMIN even without a BoardMembership row.
-      3. Explicit BoardMembership — takes priority over any group-inherited role.
+      3. Explicit BoardMembership — takes priority over a group-inherited role, higher
+         or lower, except that an admin of the board's groups stays admin
+         (``explicit_board_role``).
       4. Group-inherited — walk up the group ancestor chain (capped at
          _GROUP_TRAVERSAL_MAX_DEPTH levels to prevent runaway queries on deep
-         trees) and return the first match found.
+         trees) and return the highest role found (``groups.roles``).
 
     Returns None if the user has no access at any level.
 
     The ladder itself is in ``_role_before_groups`` / ``_group_ancestor_ids`` /
-    ``_nearest_ancestor_role``, shared with ``get_board_roles``. What is local
+    ``_highest_ancestor_role``, shared with ``get_board_roles``. What is local
     to this function is only *how* the two membership sources are loaded: one
     board's explicit membership from the prefetch cache or a single live query,
     and the group memberships scoped to that board's ancestors.
@@ -590,13 +648,18 @@ def get_board_role(user, board):
         # Not found in the prefetched list — no explicit per-board membership.
     elif not user.can_access_all_content and board.owner_id != user.id:
         # Only worth a query when the first two rungs cannot already decide it.
+        rows = board.memberships
+        if board.group_id:
+            rows = rows.annotate(_is_group_admin=group_admin_exists(user, "board__group"))
         try:
-            explicit = board.memberships.get(user=user)
+            explicit = rows.get(user=user)
         except BoardMembership.DoesNotExist:
             explicit = None
 
     role, decided = _role_before_groups(user, board, explicit)
     if decided:
+        if board.group_id and _below_admin(role) and _is_group_admin_of_board(user, board, explicit):
+            role = BoardMembership.Role.ADMIN
         return _stamp_resolved_role(board, user, role)
 
     ancestor_ids = _group_ancestor_ids(board)
@@ -615,7 +678,7 @@ def get_board_role(user, board):
         )
     }
     return _stamp_resolved_role(
-        board, user, _nearest_ancestor_role(ancestor_ids, group_roles)
+        board, user, _highest_ancestor_role(ancestor_ids, group_roles)
     )
 
 
@@ -670,14 +733,22 @@ def get_board_roles(user, boards):
         GroupMembership.objects.filter(user=user).values_list("group_id", "role")
     )
 
+    administers_a_group = GroupMembership.Role.ADMIN in group_roles.values()
+
     roles = {}
     for board in boards:
         role, decided = _role_before_groups(
             user, board, memberships_by_board.get(board.pk)
         )
+        # The chain is walked only where it can matter: no explicit row, or a
+        # row below admin while the user is an admin of some group.
         if not decided:
-            role = _nearest_ancestor_role(
+            role = _highest_ancestor_role(
                 _group_ancestor_ids(board), group_roles
+            )
+        elif administers_a_group and _below_admin(role):
+            role = explicit_board_role(
+                role, _highest_ancestor_role(_group_ancestor_ids(board), group_roles)
             )
         roles[board.pk] = _stamp_resolved_role(board, user, role)
     return roles

@@ -14,8 +14,8 @@ boards. Only what the subtree inherits from above the moved group changes,
 from the old parent chain to the new one.
 
 - **People (access).** A person's access to the moved group is the highest of
-  their direct role on it and the role they inherit from the nearest ancestor
-  holding one, the rule ``custom_direct_count`` (#3034) uses. ``lost``: had a
+  their direct role on it and the highest role they inherit from an ancestor
+  (``groups.roles.highest_group_role``). ``lost``: had a
   role, has none after. ``gained``: the reverse. ``role_changed``: a different
   role after (including a direct role now below a newly inherited admin role,
   which the owner ruled tolerated, 2026-12-12). ``unchanged``: the same role.
@@ -57,6 +57,7 @@ from dataclasses import dataclass
 from django.db.models import Q
 
 from .models import _GROUP_TRAVERSAL_MAX_DEPTH, Group, GroupMembership
+from .roles import highest_group_role
 
 # "Unassign now" refuses above this many cards rather than truncating: the
 # confirmation offers keep-and-flag instead (architect review, 4).
@@ -105,21 +106,10 @@ def subtree_levels(group_id):
     return levels
 
 
-def _effective(rank, direct, inherited):
-    """The higher of two roles (either may be None) by ``GROUP_ROLE_RANK``."""
-    if direct is None:
-        return inherited
-    if inherited is None:
-        return direct
-    return direct if rank.get(direct, 0) >= rank.get(inherited, 0) else inherited
-
-
-def _nearest(chain_ids, roles_by_group, user_id):
-    for gid in chain_ids:
-        role = roles_by_group.get(gid, {}).get(user_id)
-        if role is not None:
-            return role
-    return None
+def _role_in_chain(chain_ids, roles_by_group, user_id):
+    return highest_group_role(
+        chain_ids, {gid: roles_by_group.get(gid, {}).get(user_id) for gid in chain_ids},
+    )[0]
 
 
 def compute_access_diff(group, new_parent, *, reader=None, people_only=False):
@@ -138,9 +128,6 @@ def compute_access_diff(group, new_parent, *, reader=None, people_only=False):
     from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED, _group_ancestor_ids, get_board_roles
     from boards.services.reassignment import AccessSnapshot
 
-    from .services import GROUP_ROLE_RANK
-
-    rank = {str(k): v for k, v in GROUP_ROLE_RANK.items()}
     old_chain = _chain_ids(group.parent)
     new_chain = _chain_ids(new_parent)
     levels = subtree_levels(group.pk)
@@ -171,8 +158,8 @@ def compute_access_diff(group, new_parent, *, reader=None, people_only=False):
     lost, gained, changed, unchanged = set(), set(), set(), set()
     old_admin_only = set()
     for uid in people:
-        before = _effective(rank, direct.get(uid), _nearest(old_chain, roles_by_group, uid))
-        after = _effective(rank, direct.get(uid), _nearest(new_chain, roles_by_group, uid))
+        before = _role_in_chain([group.pk, *old_chain], roles_by_group, uid)
+        after = _role_in_chain([group.pk, *new_chain], roles_by_group, uid)
         if before is not None and after is None:
             lost.add(uid)
         elif before is None and after is not None:

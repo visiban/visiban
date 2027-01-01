@@ -33,7 +33,7 @@ Limits and exceptions:
 
 **Watch out:** a change to a user's **group** membership sends no `member.*` frame on the board channel except removal. Joining a group (by invite link or at registration), a role change on a group, and a group ownership transfer are sent only on the [group channel](websocket-group-channel.md#group-channel-since-11).
 
-Every board in that group and its subgroups lists the user, with a role taken from the nearest group they belong to, but no `member.added` or `member.updated` frame announces it:
+Every board in that group and its subgroups lists the user, with the highest role they hold on those groups, but no `member.added` or `member.updated` frame announces it:
 
 - Until a client re-reads `GET /api/v1/boards/{id}/full/`, its roster lacks a user who joined, or shows their old role.
 - A user whose own role changed this way keeps the old `current_user_role` until that re-read, although the server enforces the new role at once and the socket applies it within the [access re-check](websocket-delivery.md#access-re-check-and-eviction) window.
@@ -59,7 +59,7 @@ Three changes to *where a board sits* in the group tree also change its roster w
 Limits and exceptions:
 
 - **A board moved to another group:** The move is `POST /api/v1/boards/{id}/move-group/`, or `PATCH /api/v1/boards/{id}/` with `group`. A user who belongs to both trees shows the role from the old one.
-- **A group re-parented:** The call is `PATCH /api/v1/groups/{id}/` with `parent`. The share-link frames described below are still sent. A user whose nearest group is now a new ancestor shows the role from the old one.
+- **A group re-parented:** The call is `PATCH /api/v1/groups/{id}/` with `parent`. The share-link frames described below are still sent. A user whose highest role now comes from a new ancestor shows the old role.
 - **A group deleted:** The call is `DELETE /api/v1/groups/{id}/`. `group` is `null` in the frame (the board survives as a personal board). Direct board members, the owner and users with all-content access keep their role, because a board membership outranks a group role.
 
 A user whose own role changed this way keeps the old `current_user_role` until that re-read, although the server enforces the new role on their next request. As with a group join, a move can also send `board.updated` and `share_link.updated` for public share links that lapse with an admin role; those frames report the link, not the roster.

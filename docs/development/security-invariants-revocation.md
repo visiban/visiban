@@ -690,7 +690,7 @@ access described in Rule 2.
 - A board role change, removal or direct add, since a direct membership outranks a group-derived role: `BoardViewSet.members` POST for an update or a create, `remove_member`; `boards/admin.py` `BoardMembershipAdmin.save_model` on change and add, `delete_model`, `delete_queryset`.
 - A board owner or group change (`BoardAdmin.save_model`, `BoardViewSet.move_group`, `BoardViewSet.perform_update` when `group` changes).
 - A group role change or removal (`groups/views.py` `GroupViewSet.update_member` PATCH and DELETE).
-- Joining a group, since the nearest group role wins, so a lower role nearer the board lowers it: `JoinGroupView.post` and `groups/invite_registration.py` `_grant_membership` when a membership is created. Board invites never lower a role (`boards/invites.py` `_would_create_membership`).
+- Joining a group, as a check only, since a new membership never lowers a role: `JoinGroupView.post` and `groups/invite_registration.py` `_grant_membership` when a membership is created. Board invites never lower a role (`boards/invites.py` `_would_create_membership`).
 - A group re-parent or delete, for the boards of the subtree (`groups/moves.py` `reparent_group` through `_revoke_lapsed_subtree_share_links`, `GroupViewSet.destroy`).
 - User deletion clears the links the user enabled (`boards/models.py` `clear_share_links_of_deleted_enabler`, a `pre_delete` receiver, since `SET_NULL` alone would leave a link with no recorded enabler).
 

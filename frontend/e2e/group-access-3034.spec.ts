@@ -89,7 +89,7 @@ test('a non-admin has no Access tab', async ({ page }) => {
   await expect(page.getByTestId('group-access-tab')).toHaveCount(0)
 })
 
-test('inherited rows and direct raised or lowered rows read differently', async ({ page }) => {
+test('inherited rows and direct rows above or below the inherited role read differently', async ({ page }) => {
   await mock(page, 'admin', 'light')
   await openAccess(page, 'light')
   const table = page.getByTestId('access-people-table')
@@ -101,8 +101,10 @@ test('inherited rows and direct raised or lowered rows read differently', async 
   await expect(jordan).toContainText('Raised here from Member')
   await expect(jordan).toContainText('raises inherited role')
   const priya = table.getByRole('row', { name: /Priya Desai/ })
-  await expect(priya).toContainText('Lowered here from Member')
-  await expect(priya).toContainText('lowers inherited role')
+  // The inherited role is the one in effect; the stored lower one is the note.
+  await expect(priya.getByText('Member', { exact: true })).toBeVisible()
+  await expect(priya).toContainText('Direct role here: Viewer')
+  await expect(priya).toContainText('below inherited role')
 })
 
 test('Change role shows the below-inherited-admin refusal', async ({ page }) => {
@@ -149,7 +151,7 @@ test('at 1440 the role note and the Change on link stay on one line', async ({ p
   const table = page.getByTestId('access-people-table')
   for (const el of [
     table.getByText('Raised here from Member'),
-    table.getByText('Lowered here from Member'),
+    table.getByText('Direct role here: Viewer'),
     table.getByRole('link', { name: 'Change on Engineering' }),
   ]) {
     // One 12px or 14px line is under 24px tall; a wrapped one is at least twice that.

@@ -57,7 +57,7 @@ def annotate_group_counts(qs):
 
 def _role_rank(field):
     """A ``Case`` mapping a group role column to ``GROUP_ROLE_RANK``; 0 for none or out of set."""
-    from .services import GROUP_ROLE_RANK
+    from .roles import GROUP_ROLE_RANK
 
     return Case(
         *[When(**{field: role}, then=Value(rank)) for role, rank in GROUP_ROLE_RANK.items()],
@@ -70,10 +70,10 @@ def raising_direct_memberships():
     """Direct memberships of ``OuterRef("pk")`` that raise a person above what they inherit (#3034).
 
     The owner's definition of a "custom" group: a direct row counts only when
-    its role ranks above the role of the user's nearest membership in an
-    ancestor (within the capped walk), or when there is no such membership. A
-    row that repeats or lowers an inherited role does not count, so the
-    owner's and a subgroup creator's admin rows count only where they add
+    its role ranks above every role the user holds on an ancestor (within the
+    capped walk), or when there is no such membership: the SQL form of
+    ``groups.roles.highest_group_role``. A row that repeats an inherited role
+    or is below one does not count, so the owner's and a subgroup creator's admin rows count only where they add
     something. One correlated subquery per group through the fixed-width
     parent columns, so no extra queries for a list.
     """
@@ -86,18 +86,16 @@ def raising_direct_memberships():
     in_chain = Q()
     for path in parents:
         in_chain |= Q(group_id=OuterRef(path))
-    depth = Case(
-        *[When(group_id=OuterRef(path), then=Value(i)) for i, path in enumerate(parents, 1)],
-        output_field=IntegerField(),
-    )
-    nearest_inherited = (
+    highest_inherited = (
         GroupMembership.objects.filter(in_chain, user_id=OuterRef("user_id"), role__in=valid)
-        .annotate(_depth=depth).order_by("_depth").values("role")[:1]
+        .annotate(_rank=_role_rank("role")).order_by("-_rank").values("_rank")[:1]
     )
     return (
         GroupMembership.objects.filter(group=OuterRef("pk"), role__in=valid)
-        .annotate(_inherited=Subquery(nearest_inherited))
-        .annotate(_own_rank=_role_rank("role"), _inherited_rank=_role_rank("_inherited"))
+        .annotate(
+            _own_rank=_role_rank("role"),
+            _inherited_rank=Coalesce(Subquery(highest_inherited), 0, output_field=IntegerField()),
+        )
         .filter(_own_rank__gt=F("_inherited_rank"))
     )
 

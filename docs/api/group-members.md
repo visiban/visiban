@@ -20,7 +20,7 @@ List group members. Requires group membership. Returns every direct and inherite
 | `is_inherited` | boolean | `true` when the member's access comes from a parent (ancestor) group rather than a direct membership on this group |
 | `inherited_from` | string / null | Display name of the ancestor group that grants access, when `is_inherited` is `true`; `null` otherwise |
 | `inherited_from_group` | object / null | *(1.3+)* `{ "id": 3, "name": "Acme Corp" }` of the ancestor group that grants access on an inherited row (the same group as `inherited_from`, with its id); `null` on a direct row |
-| `inherited_role` | string / null | *(1.3+)* On a direct row, the role the person would hold from their nearest ancestor membership without this row |
+| `inherited_role` | string / null | *(1.3+)* On a direct row, the highest role the person inherits from an ancestor group |
 | `has_all_content_access` | boolean | Whether the member has all-content access, which resolves to full access and overrides `role` |
 | `is_site_admin` | boolean | Whether the member is a site admin |
 
@@ -30,7 +30,7 @@ List group members. Requires group membership. Returns every direct and inherite
 - **`id`, owner:** a group's owner holds a direct `admin` `GroupMembership` row. It is created with the group and kept by [Transfer ownership](#transfer-ownership) (which requires the new owner to already be a direct admin and keeps the previous owner as one), and the owner's membership cannot be removed or demoted.
 - **`id`, upgrades:** Upgrading restores that row on any group whose owner lacked it, promoting an existing membership or adding one, so the owner's `id` here is not `null` *(1.2+)*.
 - **`id`, site admins:** a site admin with no membership of their own does not appear in this list at all.
-- **`inherited_role`:** the value is `admin`, `member`, `collaborator` or `viewer`, or `null` when they inherit nothing. Compare it with `role` to tell a raised row from a lowered one. Always `null` on an inherited row.
+- **`inherited_role`:** the value is `admin`, `member`, `collaborator` or `viewer`, or `null` when they inherit nothing. `role` is the stored direct role; the role in effect is the higher of the two. Always `null` on an inherited row.
 - **`has_all_content_access`:** Present on every row only when the requesting user is a group admin *(1.3+)*; omitted otherwise.
 - **`is_site_admin`:**
     - Only a site admin can change or remove a site admin's membership ([`PATCH`](#patch-apiv1groupsidmembersuser_id) and `DELETE` answer `403` for anyone else), so clients use it to withhold those controls.
@@ -57,7 +57,7 @@ The same members as `GET /api/v1/groups/{id}/members/`, with the same access rul
 
 Rows are ordered direct members first, then inherited members by ancestor distance (nearest first), and by membership `id` within each.
 
-- A user is listed once: as a direct member if they have a direct row, otherwise from the nearest ancestor whose role grants access.
+- A user is listed once: as a direct member if they have a direct row, otherwise from the ancestor that gives them the highest role (the nearest one, for equal roles).
 - This order differs from the bare list's, which is not guaranteed to be stable.
 - A membership added or removed during a walk shifts the rows after it, as with any offset-paginated endpoint.
 
@@ -72,7 +72,7 @@ Change a member's role. Requires group admin.
 
 Valid roles: `admin`, `member`, `collaborator`, `viewer`
 
-**Response** `200 OK` with the membership `{ "id", "user", "role", "joined_at" }` plus, *(1.3+)*, the same source keys a direct row of `GET .../members/` carries: `is_inherited` (`false`), `inherited_from` and `inherited_from_group` (both `null`) and `inherited_role` (the role the person would hold from their nearest ancestor membership, or `null`). It is the same payload as the `member.updated` frame.
+**Response** `200 OK` with the membership `{ "id", "user", "role", "joined_at" }` plus, *(1.3+)*, the same source keys a direct row of `GET .../members/` carries: `is_inherited` (`false`), `inherited_from` and `inherited_from_group` (both `null`) and `inherited_role` (the highest role the person inherits from an ancestor group, or `null`). It is the same payload as the `member.updated` frame.
 
 Since 1.2, a request body that is not a JSON object returns `400 Bad Request`. A non-numeric `{user_id}` in the path is `404`.
 

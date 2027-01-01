@@ -145,9 +145,9 @@ class GetBoardRolesParityTests(TestCase):
         self.assertEqual(roles[self.plain_board.pk], SITE_ADMIN)
 
     def test_explicit_membership_outranks_group_inherited(self):
-        """An explicit row on the board beats the role the group would confer."""
-        GroupMembership.objects.create(
-            group=self.child, user=self.member, role=BoardMembership.Role.ADMIN,
+        """An explicit row on the board beats the role the group would confer, below group admin."""
+        membership = GroupMembership.objects.create(
+            group=self.child, user=self.member, role=BoardMembership.Role.MEMBER,
         )
         BoardMembership.objects.create(
             board=self.group_board, user=self.member,
@@ -155,16 +155,20 @@ class GetBoardRolesParityTests(TestCase):
         )
         roles = self._assert_parity(self.member, [self.group_board])
         self.assertEqual(roles[self.group_board.pk], BoardMembership.Role.VIEWER)
+        # An admin of the board's groups is an admin of the board.
+        membership.role = BoardMembership.Role.ADMIN
+        membership.save(update_fields=["role"])
+        roles = self._assert_parity(self.member, [self.group_board])
+        self.assertEqual(roles[self.group_board.pk], BoardMembership.Role.ADMIN)
 
-    def test_nearest_group_ancestor_wins(self):
-        """With memberships at two levels, the one closest to the board wins."""
+    def test_highest_group_role_wins(self):
+        """With memberships at two levels, the highest role wins."""
         GroupMembership.objects.create(
             group=self.grandparent, user=self.near_user, role=BoardMembership.Role.ADMIN,
         )
         roles = self._assert_parity(self.near_user, [self.group_board])
-        # near_user is MEMBER on the child group (nearest) and ADMIN three
-        # levels up; the child group decides.
-        self.assertEqual(roles[self.group_board.pk], BoardMembership.Role.MEMBER)
+        # near_user is MEMBER on the child group and ADMIN three levels up.
+        self.assertEqual(roles[self.group_board.pk], BoardMembership.Role.ADMIN)
 
     def test_owner_outranks_an_explicit_lower_membership(self):
         BoardMembership.objects.filter(

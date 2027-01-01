@@ -31,11 +31,11 @@ class ReaderCountTests(_Tree, TestCase):
         for user in (self.inactive, self.wide):
             GroupMembership.objects.create(group=self.platform, user=user, role=GroupMembership.Role.MEMBER)
             _card(self.board, user.username, assignee=user)
-        # Group admin whose explicit board row outranks the inherited admin role.
+        # Group admin whose board row stores an unknown role, so no role on the board.
         self.gadmin = User.objects.create_user(username="gadmin", password="pw")
         GroupMembership.objects.create(group=self.root, user=self.gadmin, role=GroupMembership.Role.ADMIN)
         self.row = BoardMembership.objects.create(
-            board=self.board, user=self.gadmin, role=BoardMembership.Role.MEMBER,
+            board=self.board, user=self.gadmin, role="bogus",
         )
 
     def count(self, user):
@@ -47,8 +47,13 @@ class ReaderCountTests(_Tree, TestCase):
         load = Group.objects.select_related(*_PARENT_CHAIN_RELATED).get
         return compute_access_diff(load(pk=self.team.pk), load(pk=self.backend.pk), **kwargs)
 
-    def test_non_admin_board_row_gets_the_member_list_count(self):
+    def test_reader_without_a_board_role_gets_the_member_list_count(self):
         self.assertEqual(self.count(self.gadmin), LISTED)
+
+    def test_a_lower_board_row_does_not_change_a_group_admins_count(self):
+        self.row.role = BoardMembership.Role.MEMBER
+        self.row.save(update_fields=["role"])
+        self.assertEqual(self.count(self.gadmin), FULL)
 
     def test_board_owner_and_board_admin_get_the_full_count(self):
         self.assertEqual(self.count(self.mover), FULL)

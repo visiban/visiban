@@ -2802,7 +2802,7 @@ export interface Group {
    */
   can_place_boards: boolean;
   /**
-   * #3029: the caller's role here, from the nearest membership in this group
+   * #3029: the caller's role here, the highest membership in this group
    * or its ancestors (what boards in it inherit); "site_admin" for
    * can_access_all_content; null with no membership or on a navigation-only
    * group. Display only. Optional for older servers.
@@ -2877,9 +2877,9 @@ export interface GroupMembership {
    */
   inherited_from_group?: { id: number; name: string } | null;
   /**
-   * #3034: on a direct row, the role the person would hold from their nearest
-   * ancestor membership without it (null when they inherit nothing). Higher
-   * `role` = "raised here", lower = "lowered here". Null on an inherited row.
+   * #3034: on a direct row, the highest role the person inherits from an
+   * ancestor group (null when they inherit nothing). The role in effect is the
+   * higher of `role` and this one. Null on an inherited row.
    */
   inherited_role?: BoardRole | null;
   // Present only for a group admin reader (the members list is otherwise

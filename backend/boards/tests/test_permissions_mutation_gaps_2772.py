@@ -90,7 +90,7 @@ class GroupDerivedBoardRoleTests(TestCase):
         )
         self.assertIsNone(group_derived_board_role(self.user, self._board(self.group)))
 
-    def test_nearest_ancestor_wins(self):
+    def test_highest_ancestor_role_wins(self):
         child = Group.objects.create(name="child", owner=self.owner, parent=self.group)
         GroupMembership.objects.create(
             group=self.group, user=self.user, role=GroupMembership.Role.ADMIN
@@ -100,7 +100,7 @@ class GroupDerivedBoardRoleTests(TestCase):
         )
         self.assertEqual(
             group_derived_board_role(self.user, self._board(child)),
-            GroupMembership.Role.MEMBER,
+            GroupMembership.Role.ADMIN,
         )
 
     def test_parent_role_inherited_when_child_has_none(self):

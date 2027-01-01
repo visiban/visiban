@@ -162,7 +162,7 @@ ANALYTICS_EXTENSIONS.append(delivery_risk)
 | `"admin"` | Board admins, including the owner |
 | `"site_admin"` | Users with all-content access only |
 
-- The summary resolves the caller's board role the way it authorizes the request (all-content access, then owner, then explicit membership, then the nearest group membership) and drops every panel above that role **before calling any panel**. A dropped panel's callable is never invoked.
+- The summary resolves the caller's board role the way it authorizes the request (all-content access, then owner, then group admin, then explicit membership, then the highest group role) and drops every panel above that role **before calling any panel**. A dropped panel's callable is never invoked.
 - **Fail closed:** a callable with no `min_role` (or `None`) is admin-only, and so is one with an invalid value (unknown, miscased or not a string), which also logs a server warning naming the callable. Panels registered before 1.2 are therefore admin-only until their author sets `min_role`.
 - A callable class can set `min_role` as a class attribute. For a bound method, set it on the function in the class body; a bound method object does not accept new attributes.
 - A panel can still narrow its output by checking `request.user`, but needn't gate access itself.

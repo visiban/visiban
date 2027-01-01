@@ -188,15 +188,16 @@ def _explicit_membership_roles(board):
 def _group_inherited_roles(board):
     """Return ``{user_id: role}`` inherited through the board's group chain.
 
-    Mirrors ``boards.permissions._nearest_ancestor_role``: the closest ancestor
-    group the user belongs to wins, and a stored group role outside the enum is
-    skipped. One GroupMembership query (none when the serializer has already
+    The rule is ``groups.roles.highest_group_role``, as in ``get_board_role``:
+    the highest role in the chain wins, and a stored group role outside the
+    enum is skipped. One GroupMembership query (none when the serializer has already
     cached the rows on the board instance, #695/#927).
     """
     if not board.group_id:
         return {}
     from boards.permissions import _group_ancestor_ids
     from groups.models import GroupMembership
+    from groups.roles import highest_group_role
 
     ancestor_ids = _group_ancestor_ids(board)
     if not ancestor_ids:
@@ -206,16 +207,11 @@ def _group_inherited_roles(board):
         rows = GroupMembership.objects.filter(group_id__in=ancestor_ids).only(
             "group_id", "user_id", "role"
         )
-    rank = {gid: i for i, gid in enumerate(ancestor_ids)}
-    allowed = GroupMembership.Role.values
-    best = {}
+    per_user = {}
     for gm in rows:
-        if gm.role not in allowed or gm.group_id not in rank:
-            continue
-        cur = best.get(gm.user_id)
-        if cur is None or rank[gm.group_id] < cur[0]:
-            best[gm.user_id] = (rank[gm.group_id], gm.role)
-    return {uid: role for uid, (_, role) in best.items()}
+        per_user.setdefault(gm.user_id, {})[gm.group_id] = gm.role
+    roles = {uid: highest_group_role(ancestor_ids, by_group)[0] for uid, by_group in per_user.items()}
+    return {uid: role for uid, role in roles.items() if role is not None}
 
 
 def _get_effective_member_ids(board, site_admin_ids=None):
@@ -260,21 +256,26 @@ def _get_assignable_member_ids(board, site_admin_ids=None):
     semantics.  Only admin, member, and collaborator roles are eligible.
 
     Derived from the same ladder as ``get_board_role``.  An explicit
-    BoardMembership row overrides anything inherited from a group, so a user
-    with an explicit row is judged by that row only (a viewer or out-of-enum
-    row excludes them even if a group would have made them a member); the
-    group-inherited role is consulted only for users with no explicit row, and
-    it is the nearest ancestor's role, as in ``get_board_role``.  The board
+    BoardMembership row decides before anything inherited from a group, so a
+    viewer or out-of-enum row excludes a user even if a group would have made
+    them a member. The exception is an admin of the board's groups, whom a
+    lower row does not limit (``boards.permissions.explicit_board_role``). A
+    user with no explicit row is judged by the highest role in the group chain,
+    as in ``get_board_role``.  The board
     owner and site admins are always included (implicit admin-level access).
     """
     from accounts.models import User
     from boards.models import BoardMembership
+    from boards.permissions import explicit_board_role
 
     _VIEWER = BoardMembership.Role.VIEWER
-    allowed = BoardMembership.Role.values
 
     explicit = _explicit_membership_roles(board)
-    eff_ids = {uid for uid, role in explicit.items() if role in allowed and role != _VIEWER}
+    inherited = _group_inherited_roles(board)
+    eff_ids = {
+        uid for uid, role in explicit.items()
+        if explicit_board_role(role, inherited.get(uid)) not in (None, _VIEWER)
+    }
     eff_ids.add(board.owner_id)
     if site_admin_ids is not None:
         eff_ids.update(site_admin_ids)
@@ -282,7 +283,7 @@ def _get_assignable_member_ids(board, site_admin_ids=None):
         eff_ids.update(User.objects.filter(can_access_all_content=True).values_list("id", flat=True))
     eff_ids.update(
         uid
-        for uid, role in _group_inherited_roles(board).items()
+        for uid, role in inherited.items()
         if uid not in explicit and role != _VIEWER
     )
     return eff_ids

@@ -10,6 +10,7 @@ from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
 
 from .models import Group, GroupMembership
+from .roles import highest_group_role
 
 
 def lock_group_subtree_for_delete(group_id):
@@ -261,15 +262,6 @@ def transfer_group_ownership(
         return group
 
 
-#: Group role order, lowest first (#3034). Same order as the board roles in
-#: ``boards.invites.ROLE_RANK``; a role outside the enum ranks 0 and grants nothing.
-GROUP_ROLE_RANK = {
-    GroupMembership.Role.VIEWER: 1,
-    GroupMembership.Role.COLLABORATOR: 2,
-    GroupMembership.Role.MEMBER: 3,
-    GroupMembership.Role.ADMIN: 4,
-}
-
 BELOW_INHERITED_ADMIN_CODE = "below_inherited_admin"
 
 
@@ -307,8 +299,8 @@ def inherited_admin_source(group_id, user_id):
     return None
 
 
-def nearest_inherited_role(group_id, user_id):
-    """The role ``user_id`` holds on the nearest ancestor that lists them, or ``None`` (#3034).
+def highest_inherited_role(group_id, user_id):
+    """The highest role ``user_id`` holds on an ancestor of ``group_id``, or ``None`` (#3034).
 
     What a direct row's ``inherited_role`` reports; only roles that grant
     access count, like the members list.
@@ -321,20 +313,17 @@ def nearest_inherited_role(group_id, user_id):
             group_id__in=ancestor_ids, user_id=user_id, role__in=GroupMembership.Role.values,
         ).values_list("group_id", "role")
     )
-    for ancestor_id in ancestor_ids:
-        if ancestor_id in roles:
-            return roles[ancestor_id]
-    return None
+    return highest_group_role(ancestor_ids, roles)[0]
 
 
 def refuse_role_below_inherited_admin(group_id, user_id, role):
     """Raise ``MembershipChangeRefused`` when ``role`` on ``group_id`` is below an inherited admin.
 
     Security invariants Rule 25 (#3034): a direct group role may not be lower
-    than an admin role the user inherits from an ancestor group. Why: group
-    admin rights count an admin role anywhere in the chain, but board roles
-    are nearest-wins, so such a row would leave the person administering the
-    group while seeing its boards with less. Every writer of
+    than an admin role the user inherits from an ancestor group. Why: the
+    highest role in the chain is the one in effect (``groups.roles``), so such
+    a row would change nothing, and accepting it would tell the admin who
+    wrote it that the person had been limited. Every writer of
     ``GroupMembership.role`` calls this before writing: ``set_member_role``
     (member role change, ownership transfer) and the invite redemptions that
     create a membership (``JoinGroupView``, ``invite_registration._grant_membership``).

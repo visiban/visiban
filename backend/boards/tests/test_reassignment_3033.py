@@ -84,10 +84,12 @@ class ReassignmentRuleTests(TestCase):
             "group_member": ("child", G.MEMBER),
             "group_viewer": ("child", G.VIEWER),
             "parent_admin": ("parent", G.ADMIN),
-            # Nearest ancestor wins: viewer on the child beats admin on the parent.
+            # Highest role wins: viewer on the child, admin on the parent is admin.
             "near_viewer": ("child+parent", None),
-            # An explicit viewer row overrides a group admin role.
+            # An explicit viewer row does not limit a group admin.
             "viewer_over_group": ("viewer+child_admin", None),
+            # It does narrow a group member.
+            "viewer_over_member": ("viewer+child_member", None),
             "nobody": (None, None),
         }
         for name, (kind, role) in cases.items():
@@ -102,9 +104,11 @@ class ReassignmentRuleTests(TestCase):
             elif kind == "child+parent":
                 GroupMembership.objects.create(group=self.child, user=u, role=G.VIEWER)
                 GroupMembership.objects.create(group=self.parent, user=u, role=G.ADMIN)
-            elif kind == "viewer+child_admin":
+            elif kind in ("viewer+child_admin", "viewer+child_member"):
                 BoardMembership.objects.create(board=self.board, user=u, role=R.VIEWER)
-                GroupMembership.objects.create(group=self.child, user=u, role=G.ADMIN)
+                GroupMembership.objects.create(
+                    group=self.child, user=u, role=G.ADMIN if kind.endswith("admin") else G.MEMBER,
+                )
         self.people["site_admin"] = _user("site_admin", can_access_all_content=True)
         self.people["owner"] = self.owner
         # Owner ruling: a deactivated account that still holds a role is flagged.
@@ -143,8 +147,7 @@ class ReassignmentRuleTests(TestCase):
             "card explicit_viewer": REASON_VIEW_ONLY,
             "card explicit_bogus": REASON_NO_ACCESS,
             "card group_viewer": REASON_VIEW_ONLY,
-            "card near_viewer": REASON_VIEW_ONLY,
-            "card viewer_over_group": REASON_VIEW_ONLY,
+            "card viewer_over_member": REASON_VIEW_ONLY,
             "card nobody": REASON_NO_ACCESS,
             "card inactive_member": REASON_NO_ACCESS,
         })
@@ -222,7 +225,8 @@ class QueueEndpointTests(TestCase):
         self.board_a = _board("Alpha", self.admin, group=self.sub)
         other_owner = _user("other")
         # Admin of Eng, but an explicit member row on Beta beats the group role.
-        self.board_b = _board("Beta", other_owner, group=self.sub)
+        # Outside the group: a group admin administers every board in it.
+        self.board_b = _board("Beta", other_owner)
         BoardMembership.objects.create(board=self.board_b, user=self.admin, role=R.MEMBER)
         self.board_hidden = _board("Hidden", other_owner)
         BoardMembership.objects.create(board=self.board_a, user=self.member, role=R.MEMBER)
@@ -706,7 +710,7 @@ class BoardCueEndpointTests(TestCase):
         BoardMembership.objects.create(board=self.board, user=self.explicit_admin, role=R.ADMIN)
         self.group_admin = _user("cue_group_admin")
         GroupMembership.objects.create(group=self.group, user=self.group_admin, role=G.ADMIN)
-        # A group admin whose explicit board row is lower is not a board admin.
+        # A group admin is a board admin whatever an older, lower board row says.
         self.demoted = _user("cue_demoted")
         GroupMembership.objects.create(group=self.group, user=self.demoted, role=G.ADMIN)
         BoardMembership.objects.create(board=self.board, user=self.demoted, role=R.MEMBER)
@@ -740,6 +744,7 @@ class BoardCueEndpointTests(TestCase):
             "owner": self.owner,
             "explicit admin": self.explicit_admin,
             "inherited group admin": self.group_admin,
+            "group admin with a lower explicit row": self.demoted,
             "site admin": self.site_admin,
         }
         for label, user in admins.items():
@@ -757,7 +762,6 @@ class BoardCueEndpointTests(TestCase):
             "member": (self.member, 403),
             "viewer": (self.viewer, 403),
             "collaborator": (self.collaborator, 403),
-            "group admin with a lower explicit row": (self.demoted, 403),
             "no access": (self.outsider, 404),
         }
         for label, (user, status_code) in refused.items():

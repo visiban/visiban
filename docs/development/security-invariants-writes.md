@@ -105,8 +105,8 @@ applies the same rule rather than linking them to accounts.
 
 Card assignees follow a separate scope (#1716). The assignable set for a board is its owner, users with `can_access_all_content`, and members whose resolved role isn't viewer.
 
-- The set follows the same ladder as `get_board_role`: a user with an explicit board membership row is judged by that row alone (a viewer row, or a row whose role is outside the enum, excludes them even if a group would make them a member).
-- A group-inherited role (nearest ancestor group, as in `get_board_role`) applies only to users with no explicit row. A viewer role alone never makes a user assignable.
+- The set follows the same ladder as `get_board_role`: a user with an explicit board membership row is judged by that row (a viewer row, or a row whose role is outside the enum, excludes them even if a group would make them a member), except that a lower row doesn't limit an admin of the board's groups.
+- A group-inherited role below admin (the highest in the group chain, as in `get_board_role`) applies only to users with no explicit row. A viewer role alone never makes a user assignable.
 - The effective member set used for notification recipients follows the same ladder, so an out-of-enum row grants no recipient status either.
 - REST card create and update and the MCP `create_card` and `update_card` username lookup all use this set (`_get_assignable_member_ids`).
 - So does Add child's server-chosen assignee (a swimlane's default team, #2211), through `boards/services/swimlane_team.py` `assignable_boards_by_member`, which applies the same ladder per member and re-checks that the member is active and a member of the board.
@@ -171,7 +171,7 @@ the status filter and the uniform response, not scope.
 - Unknown and inactive ids answer the same `404`.
 - The submitted `role` is also checked to be a string within `BoardMembership.Role.values`.
 - A write that would give the board owner a stored role below `admin` is refused with `400` `board_owner_protected` (#1828).
-- A write that would store a role below `admin` for a user whose group membership (nearest ancestor group, `boards/permissions.py` `group_derived_board_role`) already gives them `admin` is refused with `400` `group_admin_role_floor` for every caller (#1942). A request that leaves the stored role unchanged passes.
+- A write that would store a role below `admin` for a user whose group membership (highest role in the chain, `boards/permissions.py` `group_derived_board_role`) already gives them `admin` is refused with `400` `group_admin_role_floor` for every caller (#1942). A request that leaves the stored role unchanged passes.
 - A site-admin target added by a caller who is not one gets the silent #1706 floor, which stores at least the role the target's group gives on the board.
 
 **Board member add or role change:** other writers of the same floor.

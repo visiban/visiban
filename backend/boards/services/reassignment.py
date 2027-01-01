@@ -10,10 +10,11 @@ no move touches (a direct membership, another group, a role change,
 it clears the moment access is restored or the card is reassigned.
 
 "Assignable" is the ladder of ``boards.utils._get_assignable_member_ids``: an
-explicit ``BoardMembership`` row decides alone (a viewer or out-of-enum row is
-not assignable even if a group would grant more), the board owner and
+explicit ``BoardMembership`` row decides (a viewer or out-of-enum row is not
+assignable even if a group would make them a member; an admin of the board's
+groups is not limited by a lower row), the board owner and
 ``can_access_all_content`` accounts are always assignable, and a user with no
-explicit row is judged by the nearest ancestor group's role. That helper costs
+explicit row is judged by the highest role in the group chain. That helper costs
 two to three queries per board; this module resolves any number of boards in a
 **fixed five queries** (``AccessSnapshot`` plus the card scan), because the
 queue and the digest run over every board a viewer administers. A parity test
@@ -129,8 +130,6 @@ class AccessSnapshot:
         self.inactive_ids = set(
             User.objects.filter(pk__in=list(judged), is_active=False).values_list("pk", flat=True)
         ) if judged else set()
-        self._board_roles = BoardMembership.Role.values
-        self._group_role_values = GroupMembership.Role.values
         self._viewer = BoardMembership.Role.VIEWER
 
     def with_ancestors(self, ancestors):
@@ -159,13 +158,22 @@ class AccessSnapshot:
         return clone
 
     def _inherited_role(self, board_id, user_id):
-        # Nearest ancestor wins; an out-of-enum group role is skipped, as in
-        # boards.utils._group_inherited_roles.
-        for gid in self.ancestors.get(board_id, ()):
-            role = self.group_roles.get(gid, {}).get(user_id)
-            if role is not None and role in self._group_role_values:
-                return role
-        return None
+        from groups.roles import highest_group_role
+
+        chain = self.ancestors.get(board_id, ())
+        return highest_group_role(
+            chain, {gid: self.group_roles.get(gid, {}).get(user_id) for gid in chain},
+        )[0]
+
+    def _member_role(self, board_id, user_id):
+        """The role from the explicit row or the group chain, or None; ``get_board_role``'s rungs 3 and 4."""
+        from boards.permissions import explicit_board_role
+
+        explicit = self.explicit.get(board_id, {})
+        inherited = self._inherited_role(board_id, user_id)
+        if user_id in explicit:
+            return explicit_board_role(explicit[user_id], inherited)
+        return inherited
 
     def reason(self, board_id, user_id):
         """``None`` when *user_id* is assignable on the board, else the reason.
@@ -181,13 +189,7 @@ class AccessSnapshot:
             return REASON_NO_ACCESS
         if user_id == board.owner_id or user_id in self.site_admin_ids:
             return None
-        explicit = self.explicit.get(board_id, {})
-        if user_id in explicit:
-            role = explicit[user_id]
-            if role not in self._board_roles:
-                return REASON_NO_ACCESS
-            return REASON_VIEW_ONLY if role == self._viewer else None
-        role = self._inherited_role(board_id, user_id)
+        role = self._member_role(board_id, user_id)
         if role is None:
             return REASON_NO_ACCESS
         return REASON_VIEW_ONLY if role == self._viewer else None
@@ -207,16 +209,15 @@ class AccessSnapshot:
 
     def _listed_role_reason(self, board_id, user_id):
         # The role a non-site-admin reader sees for the assignee in ``/full/``
-        # members (#1714): owner, explicit row, nearest group role; instance-wide
+        # members (#1714): owner, explicit row, group role; instance-wide
         # accounts with none of these are not listed, so they read as no access.
         board = self.boards.get(board_id)
         if board is None or user_id is None:
             return REASON_NO_ACCESS
         if user_id == board.owner_id:
             return None
-        explicit = self.explicit.get(board_id, {})
-        role = explicit[user_id] if user_id in explicit else self._inherited_role(board_id, user_id)
-        if role is None or (user_id in explicit and role not in self._board_roles):
+        role = self._member_role(board_id, user_id)
+        if role is None:
             return REASON_NO_ACCESS
         return REASON_VIEW_ONLY if role == self._viewer else None
 
@@ -234,8 +235,7 @@ class AccessSnapshot:
         if board is None:
             return set()
         admin = BoardMembership.Role.ADMIN
-        explicit = self.explicit.get(board_id, {})
-        ids = {uid for uid, role in explicit.items() if role == admin}
+        ids = {uid for uid, role in self.explicit.get(board_id, {}).items() if role == admin}
         if board.owner_id is not None:
             ids.add(board.owner_id)
         candidates = {
@@ -244,8 +244,7 @@ class AccessSnapshot:
             for uid in self.group_roles.get(gid, {})
         }
         ids.update(
-            uid for uid in candidates
-            if uid not in explicit and self._inherited_role(board_id, uid) == admin
+            uid for uid in candidates if self._member_role(board_id, uid) == admin
         )
         return ids
 
