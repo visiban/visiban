@@ -93,6 +93,25 @@ describe('App "Fill in" wiring (#2571)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
+  it('offers the board people for a person requirement (#1392)', async () => {
+    vi.mocked(useBoardContext).mockReturnValue({
+      board: {
+        ...board,
+        members: [{ id: 2, role: 'member', joined_at: '', user: { id: 2, username: 'ana', display_name: 'Ana Li', avatar_url: null } }],
+        custom_field_definitions: [{ id: 5, uid: 'f1', name: 'Amount', field_type: 'person', choices: [], position: 0, help_text: '' }],
+      },
+      loading: false, error: null, unavailable: false, retryMoveCard, clearMoveError, forceMoveCard: vi.fn(),
+      moveError: null, updateCard: vi.fn(), reload: vi.fn(),
+    } as never)
+    const user = userEvent.setup()
+    render(<MemoryRouter initialEntries={['/boards/1']}><App /></MemoryRouter>)
+    await screen.findByTestId('board-view')
+    await user.click(screen.getByRole('button', { name: 'inline fill in' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Required to enter Proposal' })
+    await user.click(within(dialog).getByRole('button', { name: /Amount/ }))
+    expect(await screen.findByRole('menuitemradio', { name: /Ana Li/ })).toBeInTheDocument()
+  })
+
   it("the toast's Fill in and move retries the pending move", async () => {
     const user = userEvent.setup()
     const toast = await open()

@@ -83,6 +83,7 @@ Files carry the **username**, never the id, because ids differ between instances
 - Import resolves names with `_resolve_import_users`, as for assignees.
 - An unmatched name in a card or swimlane value leaves the field unset and is counted in the import's `skipped` report.
 - A matched person who isn't a member of the new board is stored and shows as "Former member" until added.
+- Export writes the username of a named person who has left the board or been deactivated, where the app shows "Former member"; only a deleted account exports as `Former member`. Accepted, so that an import can match them again.
 - CSV export writes the username. CSV import doesn't create `person` fields by type inference ([ADR 0018](0018-csv-custom-field-type-inference.md)).
 - An older release can't read the new type, so the implementer decides whether the export `schema_version` must rise. Every earlier version must stay importable.
 

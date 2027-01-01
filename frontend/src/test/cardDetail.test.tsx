@@ -9,6 +9,9 @@ import userEvent from '@testing-library/user-event'
 import { PRIORITY_COLORS, readableTextOn } from '../constants/colors'
 import { todayInTimezone } from '../utils/date'
 import CardDetail from '../components/Card/CardDetail'
+import { PeopleContext } from '../contexts/PeopleContext'
+import { buildPeople } from '../utils/people'
+import type { EffectiveBoardMember } from '../types'
 import { keepUnsaved } from '../components/Card/useLiveCardFields'
 import { pickOption } from './pickOption'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -622,6 +625,16 @@ describe('CardDetail', () => {
       await userEvent.setup().click(line)
       expect(screen.getByRole('tab', { name: /^Comments and history/ })).toHaveAttribute('aria-selected', 'true')
       expect(screen.getByTestId('activity-tab-panel')).toHaveAttribute('data-focus-first', 'true')
+    })
+
+    it('Last activity names a person field value (#1392)', async () => {
+      timeline().mockResolvedValue({ count: 1, next: null, previous: null, counts: COUNTS, results: [{
+        ...movedEntry, kind: 'activity', event_type: 'custom_field_changed',
+        data: { item_text: 'AE', from_value: '', to_value: '3', value_type: 'person' },
+      }] })
+      const people = buildPeople([{ id: 3, role: 'member', joined_at: '', user: { id: 3, username: 'p', display_name: 'Priya Shah' } } as unknown as EffectiveBoardMember])
+      render(<PeopleContext.Provider value={people}><CardDetail {...defaultProps()} /></PeopleContext.Provider>)
+      expect(await screen.findByTestId('card-last-activity')).toHaveTextContent('AE: (none) → Priya Shah')
     })
 
     it('Last activity focuses the newest comment in the thread when the newest activity is a comment (#2905)', async () => {

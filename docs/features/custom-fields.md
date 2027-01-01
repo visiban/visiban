@@ -184,6 +184,7 @@ A person field names one person on the board, such as an account executive or a 
 - **Who you can pick:** board admins, members, collaborators and viewers with an active account. You are listed first. Type to search by name, and use **Clear** to remove the value.
 - **Where it shows:** as text, for example `AE: Priya Shah`, on the card face, the swimlane band and the hover peek. The card panel and the picker also show the person's avatar.
 - **Former member:** if the person leaves the board or their account is deactivated, the field reads **Former member**. The value is kept, so the name comes back if their access does. It still counts as filled.
+- **Export:** an export gives the username of a named person who has left the board or been deactivated, where the app shows **Former member**, so that an import can match them again. Only a deleted account exports as `Former member`.
 - **History:** changes read like `AE: Priya Shah → Former member`.
 - **Filtering and search:** see [Filtering by a person](#filtering-by-a-person). Card search and the Filter panel's field search match the shown name, never a user id. Lane [sorting](swimlane-sorting.md) is by name, A → Z or Z → A.
 

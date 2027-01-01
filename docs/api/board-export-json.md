@@ -61,7 +61,7 @@ Comments (with `comments` on) work the same way since 1.2: each is posted under 
 
 Since 1.2 the payload also carries the board's `custom_fields` schema and each card's `custom_field_values`, keyed by field name. Both are **additive**: `schema_version` stays `2`. JSON import restores both (see [Custom fields on import](board-import.md#custom-fields-on-import)).
 
-Since 1.3, the value of a [person field](board-custom-fields.md#person-fields-since-13) is the person's username, on cards and swimlanes. Ids differ between servers, so the file never carries one. A deleted account is written as `Former member`. A release before 1.3 refuses a file that defines a person field.
+Since 1.3, the value of a [person field](board-custom-fields.md#person-fields-since-13) is the person's username, on cards and swimlanes. Ids differ between servers, so the file never carries one. A person who has left the board or been deactivated is still written as their username, although the app shows them as "Former member", so that an import can match them again. Only a deleted account is written as `Former member`. A release before 1.3 refuses a file that defines a person field.
 
 Since 1.3 each card also carries `custom_field_values_changed_at`, keyed the same way: when each value last changed, as an ISO 8601 timestamp or `null` when unknown. JSON import restores it with the value, so a moved board keeps each dimension's age in state; a missing, malformed or future time imports as `null`.
 
