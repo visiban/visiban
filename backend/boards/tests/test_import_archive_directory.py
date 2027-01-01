@@ -10,7 +10,7 @@ import zipfile
 from unittest import mock
 
 from django.core.files.base import ContentFile
-from django.test import override_settings
+from django.test import SimpleTestCase, override_settings
 
 from boards.import_errors import ImportErrorCode
 from boards.models import Board, CardAttachment
@@ -124,3 +124,25 @@ class ArchiveDirectorySizeTests(_Base):
             with override_settings(IMPORT_ARCHIVE_MAX_ENTRIES=limit):
                 self.assertGreater(board_archive.archive_max_directory_bytes(), 3 * longest * limit)
         self.assertLessEqual(board_archive.archive_max_directory_bytes(), 2 * board_archive.MiB)
+
+
+class EndRecordShapeTests(SimpleTestCase):
+    def test_zipfile_still_returns_the_record_the_check_reads(self):
+        """``_check_directory`` reads ``zipfile``'s private end record; a new Python may change it."""
+        plain = _zip()
+        body, _count, size, offset = _split(plain)
+        for name, data in (("zip", plain), ("zip64", _as_zip64(plain))):
+            with self.subTest(name):
+                hint = (
+                    "zipfile._EndRecData changed in this Python version: "
+                    "update _check_directory in boards/services/board_archive.py."
+                )
+                try:
+                    record = zipfile._EndRecData(io.BytesIO(data))
+                    values = tuple(record[getattr(zipfile, n)] for n in ("_ECD_SIZE", "_ECD_OFFSET"))
+                    location = record[zipfile._ECD_LOCATION]
+                except (AttributeError, IndexError, KeyError, TypeError) as exc:
+                    self.fail(f"{hint} ({exc!r})")
+                self.assertEqual(values, (size, offset), hint)
+                self.assertGreaterEqual(location, len(body), hint)
+        self.assertIsNone(zipfile._EndRecData(io.BytesIO(b"not a zip" * 100)), "zipfile._EndRecData changed")
