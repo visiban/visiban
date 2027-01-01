@@ -525,6 +525,11 @@ describe("filesToTake: text wins over a file beside it (#3661)", () => {
     ["a paragraph that is a web address", { "text/plain": "https://x.example", "text/html": "<p>https://x.example</p>" }, false],
     ["a column of address cells", { "text/html": "<table><tr><td>https://a.example</td></tr><tr><td>https://b.example</td></tr></table>" }, false],
     ["a row of address cells", { "text/html": "<table><tr><td>https://a.example</td><td>https://b.example</td></tr></table>" }, false],
+    ["a row ending in an address that ends in the file's name", { "text/html": "<table><tr><td>Logo</td><td>https://x.example/a%20b.png</td></tr></table>" }, false],
+    ["a wrapped paragraph ending in such an address", { "text/html": "<p>The logo is at\r\nhttps://x.example/a%20b.png</p>" }, false],
+    ["a sentence ending in such an address", { "text/html": "<p>see https://x.example/a%20b.png</p>" }, false],
+    ["a cell holding a path that ends in the file's name", { "text/html": "<table><tr><td>assets/a b.png</td></tr></table>" }, false],
+    ["a paragraph holding a www. address that ends in the file's name", { "text/html": "<p>www.x.example/a%20b.png</p>" }, false],
     ["HTML whose words are a data address", { "text/html": '<a href="x">data:image/png;base64,AAAA</a>' }, true],
     ["HTML whose words are a blob address", { "text/html": "<p>blob:https://x.example/1</p>" }, true],
   ])("%s", (_name, data, taken) => {

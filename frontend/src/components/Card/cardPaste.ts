@@ -80,9 +80,10 @@ const WEB_ADDRESS = /^[a-z][a-z0-9+.-]*:\/\/\S+$/i;
 
 /**
  * A line that only says which file it is: its name, a path ending in it, or the address it was copied
- * from. In the words of HTML a web address is text someone copied (a cell, a paragraph), even one that
- * ends in the file's name: a copied image is HTML with no words. On its own as plain text it is the
- * copied file's address (#3752).
+ * from. In the words of HTML only the bare name or a `file:`, `blob:` or `data:` address counts: a
+ * copied image is HTML with no words, and a web address or a path there is text someone copied. A line
+ * of those words can be a whole row or paragraph, so ending in the name says nothing. A web address on
+ * its own as plain text is the copied file's address (#3752).
  */
 function namesAFile(line: string, names: string[], fromHtml: boolean): boolean {
   let text = line.trim();
@@ -95,6 +96,7 @@ function namesAFile(line: string, names: string[], fromHtml: boolean): boolean {
   }
   // A file system may hand out a name decomposed (NFD) and the clipboard the same name composed.
   text = text.normalize("NFC");
+  if (fromHtml) return names.some((n) => n.normalize("NFC") === text);
   return names.map((n) => n.normalize("NFC")).some((name) => text === name || text.endsWith(`/${name}`) || text.endsWith(`\\${name}`));
 }
 
