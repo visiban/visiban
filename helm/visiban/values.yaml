@@ -386,7 +386,6 @@ backend:
     # Raise it if your migrations legitimately take longer than this to apply.
     lockTimeout: 900
 
-  # Persistent volume for user-uploaded media (attachments, avatars).
   # Existing ServiceAccount for the backend pod, for AWS IRSA or EKS Pod
   # Identity with objectStorage below (#1466). The chart does not create it, and
   # no other pod uses it. Empty renders nothing.
@@ -413,6 +412,7 @@ backend:
     accessKeyIdKey: access-key-id
     secretAccessKeyKey: secret-access-key
 
+  # Persistent volume for user-uploaded media (attachments, avatars).
   mediaPersistence:
     enabled: true
     # helm.sh/resource-policy: keep (#1464): `helm uninstall` leaves this PVC,
