@@ -25,7 +25,7 @@ While you drag, the card tilts slightly and lifts, and the cell under it gets a 
 - Cells that would only warn are not marked. Hovering a marked cell shows the full reason; the cell's tooltip and screen readers hear every missing field.
 - With the keyboard, the pickup announcement says how many will refuse and names every missing field, for example "Card 'Logo lockup' picked up. Review will refuse it: needs Design link." or "Card 'Fix login' picked up. 2 columns will refuse it. Unmet: Design link, Estimate."
 - This is a prediction: the board still checks the move when you drop, and a refusal gives the usual message.
-- A card's **Move to** menu (the only way to move a card on a phone) shows the same reason beside a refusing column's name, and screen readers hear it. You can still pick it; the board checks the move.
+- A card's **Move to** menu (the only way to move a card on a phone) shows the same reason under a refusing column's name, and screen readers hear it. You can still pick it; the board checks the move, and a refusal gives the same message and choices as a drag.
 
 ### Touch screens
 

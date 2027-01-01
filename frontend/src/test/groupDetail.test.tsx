@@ -74,6 +74,7 @@ vi.mock('../api/groups', () => ({
   getSubgroups: vi.fn(),
   getGroupBoards: vi.fn(),
   getGroupDescendantBoardsPaged: vi.fn().mockResolvedValue({ count: 0, offset: 0, page_size: 50, results: [] }),
+  listAllGroups: vi.fn().mockResolvedValue([]),
   createGroupBoard: vi.fn(),
   removeGroupMember: vi.fn(),
   updateGroupMemberRole: vi.fn(),
@@ -118,7 +119,7 @@ vi.mock('../api/auth', () => ({
   }),
 }))
 
-import { transferGroupOwnership, getGroup, getGroupMembers, getSubgroups, getGroupBoards, getGroupDescendantBoardsPaged, updateGroup, setGroupHealthStatus, getGroupHealthHistory, starGroup, unstarGroup, createGroupLabel, updateGroupBoardDefaults, listInviteLinks, createGroupBoard, deleteGroup, removeGroupMember, updateGroupMemberRole, deleteGroupLabel } from '../api/groups'
+import { transferGroupOwnership, getGroup, getGroupMembers, getSubgroups, getGroupBoards, getGroupDescendantBoardsPaged, updateGroup, setGroupHealthStatus, getGroupHealthHistory, starGroup, unstarGroup, createGroupLabel, updateGroupBoardDefaults, listInviteLinks, createGroupBoard, deleteGroup, removeGroupMember, updateGroupMemberRole, deleteGroupLabel, listAllGroups } from '../api/groups'
 import { importBoard } from '../api/boards'
 import { getSiteConfig } from '../api/auth'
 import { announced, expectNoLiveRegionAncestor } from './confirmAnnouncer'
@@ -1025,6 +1026,45 @@ describe('GroupDetail', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete group' }))
     expect(await screen.findByText('Failed to delete group. Please try again.')).toHaveAttribute('role', 'status')
     expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  // #3669: what the page passes to the dialog. The wording and counting are
+  // covered in groupDeleteImpact3669.test.tsx.
+  it('the Delete group dialog says boards are kept and names the subgroups (#3669)', async () => {
+    mockGetGroup.mockResolvedValue({ ...fakeGroup, subgroup_count: 2 })
+    mockGetGroupMembers.mockResolvedValue([{ id: 1, user: fakeUser, role: 'admin', joined_at: '' }])
+    mockGetSubgroups.mockResolvedValue([])
+    mockGetGroupBoards.mockResolvedValue([])
+    mockGetGroupDescendantBoards.mockResolvedValue({ count: 2, offset: 0, page_size: 1, results: [] })
+    vi.mocked(listAllGroups).mockResolvedValueOnce([{ ...fakeGroup, id: 98, parent: fakeGroup.id }, { ...fakeGroup, id: 99, parent: 98 }])
+    renderGroupDetail()
+
+    await openGroupSettings('Danger zone')
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete group' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText(/The 2 boards in the group and its subgroups are not deleted/)).toBeInTheDocument()
+    expect(await within(dialog).findByText('This permanently deletes the group and its 2 subgroups.')).toBeInTheDocument()
+    expect(within(dialog).queryByText(/all its boards/)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    { viewer: 'without all-content access', user: fakeUser, warned: true },
+    { viewer: 'with all-content access', user: { ...fakeUser, can_access_all_content: true }, warned: false },
+  ])('the Delete group dialog of a subgroup tells a viewer $viewer who loses access (#3669)', async ({ user, warned }) => {
+    mockGetGroup.mockResolvedValue({ ...fakeGroup, parent: 50, parent_name: 'Company' })
+    mockGetGroupMembers.mockResolvedValue([{ id: 1, user, role: 'admin', joined_at: '' }])
+    mockGetSubgroups.mockResolvedValue([])
+    mockGetGroupBoards.mockResolvedValue([])
+    mockGetGroupDescendantBoards.mockResolvedValue({ count: 2, offset: 0, page_size: 1, results: [] })
+    renderGroupDetail(undefined, user)
+
+    await openGroupSettings('Danger zone')
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete group' }))
+    const dialog = await screen.findByRole('dialog')
+    const impact = await within(dialog).findByText(/The 2 boards in the group are not deleted/)
+    expect(impact).toHaveTextContent('including a group above this one')
+    if (warned) expect(impact).toHaveTextContent('That may include you.')
+    else expect(impact).not.toHaveTextContent('That may include you.')
   })
 
   describe('Delete group gating (#2129)', () => {

@@ -59,11 +59,20 @@ describe("RichCommentEditor", () => {
     expect(node.className).toContain("[&.ProseMirror-selectednode]:ring-2");
   });
 
-  it("drops a remote image and an unsafe link from parsed content", () => {
-    render(<Harness initial={'![r](https://e.example/a.png) [x](javascript:alert(1)) [ok](https://x.example)'} />);
-    expect(document.querySelector("img")).toBeNull();
+  it("drops a remote image and an unsafe link from pasted content", () => {
+    render(<Harness />);
+    const html = '<p><img src="https://e.example/a.png"> <a href="javascript:alert(1)">x</a> <a href="https://x.example">ok</a></p>';
+    fireEvent.paste(document.querySelector(".tiptap")!, { clipboardData: { files: [], getData: (t: string) => (t === "text/html" ? html : ""), types: ["text/html"] } });
+    expect(document.querySelector("img[src]")).toBeNull();
     const links = document.querySelectorAll("a");
     expect(Array.from(links).map((a) => a.getAttribute("href"))).toEqual(["https://x.example"]);
+  });
+
+  it("shows a stored remote image as Markdown text, so it never loads (#3661)", () => {
+    const stored = "![r](https://e.example/a.png) [x](javascript:alert(1)) [ok](https://x.example)";
+    render(<Harness initial={stored} />);
+    expect(document.querySelector("img, a")).toBeNull();
+    expect(screen.getByRole("combobox")).toHaveValue(stored);
   });
 
   it("the Link button adds a link only for an allowed scheme", async () => {

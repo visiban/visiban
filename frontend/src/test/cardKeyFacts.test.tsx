@@ -997,6 +997,43 @@ describe('first-screen facts and Pinned strip (#2905)', () => {
       expect(screen.getByTestId('card-weight-prompt')).toBeInTheDocument()
     })
 
+    it('a refused Suggested save offers the override in the hint, and it closes the hint (#3663)', async () => {
+      vi.mocked(updateCard)
+        .mockRejectedValueOnce({ response: { status: 409, data: { code: 'weight_limit_exceeded', column_name: 'Review', current_weight: 18, weight_limit: 20, card_weight: 3 } } })
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValueOnce(makeCard({ weight: 3, version: 2 }))
+      const other = [makeCard({ id: 2, weight: 3 }), makeCard({ id: 3, weight: 3 }), makeCard({ id: 4, weight: 8 })]
+      render(<CardDetail {...props(makeCard(), limited({ cards: other, current_user_role: 'admin' }))} />)
+      await userEvent.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Set weight' }))
+      await userEvent.click(within(screen.getByTestId('card-weight-prompt')).getByRole('button', { name: /Suggested 3/ }))
+      // Offered once, beside the refusal in the hint.
+      const raise = await screen.findByRole('button', { name: 'Raise to 3 anyway (admin override)' })
+      expect(screen.getByTestId('card-weight-prompt')).toContainElement(raise)
+      expect(raise).toHaveAccessibleDescription(/Weight limit reached/)
+      await userEvent.click(raise)
+      await waitFor(() => expect(screen.getByTestId('card-weight-prompt-error')).toHaveTextContent("Couldn't raise the weight. Check your connection"))
+      await userEvent.click(screen.getByRole('button', { name: 'Raise to 3 anyway (admin override)' }))
+      await waitFor(() => expect(screen.queryByTestId('card-weight-prompt')).toBeNull())
+      expect(updateCard).toHaveBeenLastCalledWith(1, 1, { weight: 3 }, { reason: undefined })
+      await waitFor(() => expect(document.activeElement?.closest('[data-fact-key="weight"]')).not.toBeNull())
+    })
+
+    it('an assignee gives a reason in the hint, whose own buttons step aside meanwhile (#3663)', async () => {
+      vi.mocked(updateCard).mockRejectedValueOnce({ response: { status: 409, data: { code: 'weight_limit_exceeded', column_name: 'Review', current_weight: 18, weight_limit: 20, card_weight: 3 } } })
+      const other = [makeCard({ id: 2, weight: 3 }), makeCard({ id: 3, weight: 3 })]
+      const mine = makeCard({ created_by: alex, assignee: alex, assigned_by: 3 })
+      render(<CardDetail {...props(mine, limited({ cards: other, current_user_role: 'member', allow_assignee_override: true }))} />)
+      await userEvent.click(within(screen.getByRole('list', { name: 'Key facts' })).getByRole('button', { name: 'Set weight' }))
+      const prompt = within(screen.getByTestId('card-weight-prompt'))
+      await userEvent.click(prompt.getByRole('button', { name: /Suggested 3/ }))
+      await userEvent.click(await prompt.findByRole('button', { name: 'Raise to 3 anyway (assignee override)' }))
+      expect(prompt.getByRole('textbox', { name: 'Reason (required)' })).toHaveFocus()
+      expect(prompt.queryByRole('button', { name: /Suggested|Choose weight|Close/ })).toBeNull()
+      // Escape closes the box, not the hint around it.
+      await userEvent.keyboard('{Escape}')
+      expect(prompt.getByRole('button', { name: 'Close' })).toBeInTheDocument()
+    })
+
     it('Escape closes only the weight hint, not the sheet', async () => {
       const p = props(makeCard(), limited())
       render(<CardDetail {...p} />)

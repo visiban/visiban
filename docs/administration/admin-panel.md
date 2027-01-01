@@ -1,6 +1,7 @@
 # Run your instance from one panel
 
 The admin panel at `/admin` is where site admins manage users, registration, invites, and instance settings.
+You can reload or bookmark it. `/admin/`, with the trailing slash, is a different page: the Django admin, which the bundled nginx configs [limit to listed addresses](secret-rotation.md#admin-interface-access).
 
 **Why it matters:** Most day-to-day admin work (adding a user, closing sign-ups, revoking a leaked invite, turning on maintenance mode) happens here without a shell.
 

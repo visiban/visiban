@@ -18,6 +18,7 @@ vi.mock('../api/groups', () => ({
   getSubgroups: vi.fn(),
   getGroupBoards: vi.fn(),
   getGroupDescendantBoardsPaged: vi.fn().mockResolvedValue({ count: 0, offset: 0, page_size: 50, results: [] }),
+  listAllGroups: vi.fn().mockResolvedValue([]),
   listInviteLinks: vi.fn().mockResolvedValue([]),
   starGroup: vi.fn().mockResolvedValue({}),
   unstarGroup: vi.fn().mockResolvedValue({}),

@@ -1559,7 +1559,7 @@ describe('RichTextEditor exit guard (#3128)', () => {
     expect(sessionStorage.getItem('visiban:description-draft:user-1:card-7')).not.toBeNull()
   })
 
-  it('drops a kept draft equal to the saved text, and never restores into a read-only editor', () => {
+  it('drops a kept draft equal to the saved text, and restores into a read-only editor only to copy (#3662)', () => {
     sessionStorage.setItem(KEY, 'original')
     const fake = makeFakeEditor('original')
     vi.mocked(useEditor).mockReturnValue(fake.editor as unknown as ReturnType<typeof useEditor>)
@@ -1568,9 +1568,14 @@ describe('RichTextEditor exit guard (#3128)', () => {
     expect(sessionStorage.getItem(KEY)).toBeNull()
     unmount()
     sessionStorage.setItem(KEY, 'kept draft')
-    render(<RichTextEditor value="original" onSave={vi.fn()} readOnly draftKey="card-7" />)
-    expect(screen.queryByTestId('tiptap-editor')).not.toBeInTheDocument()
-    expect(sessionStorage.getItem(KEY)).toBe('kept draft')
+    const setEditable = vi.fn()
+    Object.assign(fake.editor, { setEditable })
+    const viewer = render(<RichTextEditor value="original" onSave={vi.fn()} readOnly draftKey="card-7" />)
+    expect(setEditable).toHaveBeenCalledWith(false, false)
+    expect(screen.getByTestId('description-locked')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    viewer.unmount()
+    expect(sessionStorage.getItem(KEY)).toContain('kept draft')
   })
 })
 

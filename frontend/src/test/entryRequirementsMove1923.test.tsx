@@ -96,6 +96,9 @@ describe('entry requirement copy', () => {
     }
     expect(entryNextStep('block')).toBe(ENTRY_NEXT_STEP_INLINE)
     expect(entryNextStep('hard')).toBe(ENTRY_NEXT_STEP_INLINE)
+    // #3663: an admin is never sent to a board admin.
+    expect(entryNextStep('block', undefined, true)).toBe("Change this column's requirements in Column settings.")
+    expect(limitBlockedMessage(axios409(entryError('block')), undefined, true, true)).not.toMatch(/board admin/)
   })
 
   it('adds no next step to an inline entry message when asked not to (#3626)', () => {

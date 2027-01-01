@@ -73,6 +73,14 @@ describe('cards API', () => {
     expect(result).toEqual(card)
   })
 
+  it('updateCard past a limit sends force, and the reason when there is one (#3663)', async () => {
+    mockClient.patch.mockResolvedValue({ data: { id: 1 } })
+    await updateCard(5, 1, { weight: 3 }, {})
+    expect(mockClient.patch).toHaveBeenLastCalledWith('/api/v1/boards/5/cards/1/?force=true', { weight: 3 })
+    await updateCard(5, 2, { weight: 3 }, { reason: 'Rush' })
+    expect(mockClient.patch).toHaveBeenLastCalledWith('/api/v1/boards/5/cards/2/?force=true', { weight: 3, override_reason: 'Rush' })
+  })
+
   it('deleteCard sends delete request', async () => {
     mockClient.delete.mockResolvedValue({})
     await deleteCard(5, 1)
@@ -229,6 +237,14 @@ describe('cards API', () => {
       const result = await unarchiveCard(5, 1)
       expect(mockClient.post).toHaveBeenCalledWith('/api/v1/boards/5/cards/1/unarchive/')
       expect(result).toEqual(card)
+    })
+
+    it('sends force, and the reason when there is one, past a limit (#3663)', async () => {
+      mockClient.post.mockResolvedValue({ data: { id: 1 } })
+      await unarchiveCard(5, 1, {})
+      expect(mockClient.post).toHaveBeenLastCalledWith('/api/v1/boards/5/cards/1/unarchive/?force=true', {})
+      await unarchiveCard(5, 1, { reason: 'Back on' })
+      expect(mockClient.post).toHaveBeenLastCalledWith('/api/v1/boards/5/cards/1/unarchive/?force=true', { override_reason: 'Back on' })
     })
   })
 

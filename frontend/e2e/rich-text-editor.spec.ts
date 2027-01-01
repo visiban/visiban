@@ -519,4 +519,66 @@ test.describe('rich text editor', () => {
     await prompt.getByRole('button', { name: 'Discard' }).click()
     await expect(dialog).toHaveCount(0)
   })
+
+  // #3661: the toolbar editor has no table, so a stored one is edited as Markdown and kept.
+  test('a description with a table keeps it through an edit, a save and a reload', async ({ page }) => {
+    const table = '| Env | Owner |\n| --- | --- |\n| prod | ana |'
+    let stored = `Hosts\n\n${table}`
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/`, async (route) => {
+      if (route.request().method() === 'PATCH') stored = (route.request().postDataJSON() as { description: string }).description
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...CARD, description: stored }) })
+    })
+    // The board load carries the card, so a reload shows what was last stored.
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/full/**`, (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ...BOARD_FULL, cards: BOARD_FULL.cards.map((c) => (c.id === CARD.id ? { ...c, description: stored } : c)) }),
+    }))
+    const dialog = page.locator('[role="dialog"]')
+    const open = async () => {
+      await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+      if (!(await dialog.isVisible())) await page.getByText(CARD.title).first().click()
+      await expect(dialog).toBeVisible({ timeout: 5_000 })
+      await dialog.getByText('Hosts').click()
+      return dialog.getByRole('combobox', { name: 'Description, as Markdown' })
+    }
+
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    const field = await open()
+    await expect(field).toBeFocused()
+    await expect(dialog.getByTestId('markdown-source-note')).toBeVisible()
+    await page.keyboard.type('\n\nedited')
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(field).toHaveCount(0)
+    expect(stored).toBe(`Hosts\n\n${table}\n\nedited`)
+
+    await page.reload()
+    await expect(await open()).toHaveValue(`Hosts\n\n${table}\n\nedited`)
+  })
+
+  // #3662: the editor closes only on a confirmed save.
+  test('a failed save keeps the text in the editor, and Try again saves it', async ({ page }) => {
+    const sent: string[] = []
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/${CARD.id}/`, async (route) => {
+      if (route.request().method() !== 'PATCH') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(CARD) })
+      const { description } = route.request().postDataJSON() as { description: string }
+      sent.push(description)
+      if (sent.length === 1) return route.abort('connectionfailed')
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...CARD, description }) })
+    })
+    const { dialog, editor } = await openDescriptionEditor(page)
+    await editor.click()
+    await page.keyboard.press(END_OF_LINE)
+    await page.keyboard.type(' kept draft')
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+
+    await expect(dialog.getByTestId('description-save-error')).toContainText('Check your connection')
+    await expect(editor).toContainText('kept draft')
+
+    await dialog.getByRole('button', { name: 'Try again' }).click()
+    await expect(editor).toHaveCount(0)
+    await expect(dialog.getByText('kept draft')).toBeVisible()
+    expect(sent).toHaveLength(2)
+    expect(sent[1]).toBe(sent[0])
+  })
 })

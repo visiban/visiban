@@ -1,6 +1,7 @@
 import { useCallback, useId, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useResolvedCardSections } from "../Board/cardSections";
 import { cardSubColumnIndex, currentStopIndex, movesBackWithinColumn, moveStopKey, moveStops, stageSubColumns } from "../../utils/stages";
+import { OUTSIDE_MOVE_EVENT } from "../../utils/outsideMove";
 import { updateCard } from "../../api/cards";
 import CustomFieldQuickEditPopover from "./CustomFieldQuickEditPopover";
 import { useToast } from "../../contexts/useToast";
@@ -476,6 +477,19 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     setFormCloses((n) => n + 1);
   };
 
+  // A move from the palette or a menu closes the form, so its refusal is reported by the board (#3664).
+  // Focus inside the form goes to the Move button; focus anywhere else is left alone. The command palette holds
+  // focus during its own move and restores it to the removed picker afterwards: the focus marks on the form and
+  // the button send that restore to the button (useFocusTrap).
+  useEffect(() => {
+    const close = () => {
+      if (moveFormRef.current?.contains(document.activeElement)) closeMoveForm();
+      else setMoveOpen(false);
+    };
+    window.addEventListener(OUTSIDE_MOVE_EVENT, close);
+    return () => window.removeEventListener(OUTSIDE_MOVE_EVENT, close);
+  }, []);
+
   // The socket dropping while the Move form is open: moves are paused, so close the form
   // (it would otherwise keep a live "Move card" / "Move anyway" on a stale board), clear its
   // error, and hand focus back to the Move button in the commit that remounts it (#2325, #2611).
@@ -910,7 +924,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
         {moveOpen && (
           // data-move-popover (#2571): this form reports a refusal inline, so MoveBlockedToast neither
           // announces it again nor opens its phone summary sheet over it.
-          <div ref={moveFormRef} className="mb-3 space-y-2" data-testid="card-summary-move-form" data-move-popover="">
+          <div ref={moveFormRef} className="mb-3 space-y-2" data-testid="card-summary-move-form" data-move-popover="" data-focus-group={`card-summary-move-${card.id}`}>
             <div className="text-sm font-medium text-fg-secondary">
               Column
               <SelectDropdown
@@ -1015,6 +1029,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
             <button
               type="button"
               ref={moveBtnRef}
+              data-focus-fallback={`card-summary-move-${card.id}`}
               // § Withheld actions: aria-disabled keeps it in the tab order, the reason is in text below.
               aria-disabled={movesPaused || undefined}
               aria-describedby={movesPaused ? "card-summary-moves-paused" : undefined}
