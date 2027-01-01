@@ -119,6 +119,15 @@ class ResetThroughUnconfirmedAccountEmailTests(TestCase):
         row = EmailAddress.objects.get(user=user)
         self.assertEqual((row.verified, row.primary), (False, True))
 
+    def test_a_waiting_email_change_is_withdrawn(self):
+        user = self._account()
+        pending = EmailAddress.objects.create(user=user, email="next@one.example", verified=False, primary=False)
+        User.objects.filter(pk=user.pk).update(pending_email_address=pending)
+        self._reset(ACCOUNT)
+        user.refresh_from_db()
+        self.assertIsNone(user.pending_email_address_id)
+        self.assertEqual(self._methods(user), ({ACCOUNT}, 0))
+
     def test_every_confirmation_mode(self):
         for mode in ("mandatory", "optional", "none"):
             with self.subTest(mode=mode), override_settings(ACCOUNT_EMAIL_VERIFICATION=mode):
