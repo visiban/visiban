@@ -763,6 +763,8 @@ def _serialize_activity(activity):
         "assigned_by": _serialize_user(activity.assigned_by) if activity.assigned_by_id else None,
         # Additive (#2571): see CardActivitySerializer.column_name.
         "column_name": activity.column_name,
+        # Additive (#1392): see CardActivitySerializer.value_type.
+        "value_type": activity.value_type,
     }
 
 

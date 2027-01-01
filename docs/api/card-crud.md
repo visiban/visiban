@@ -392,6 +392,7 @@ Any other field a `PUT` leaves out keeps its current value; it is not reset. Pre
     - `checkbox`: accepts `true`/`false`, `"true"`/`"false"`, `"1"`/`"0"` and `"yes"`/`"no"` and stores `"true"` or `"false"`.
     - `url`: must be an absolute `http://` or `https://` URL. See [URL fields](boards.md#url-fields).
     - `multi_select`: read back as a JSON array *string* (`"[\"web\",\"ios\"]"`). It may be written as that string, as an array of strings, or as one plain choice; every entry must be a current choice or one already on the card. See [Multi-select fields](boards.md#multi-select-fields).
+    - `person` *(since 1.3)*: the id of an active member of the board, viewers included, or the value already on the card. Read back as a string of digits. See [Person fields](board-custom-fields.md#person-fields-since-13).
 - A value may be at most 500 characters; a longer one (a long URL or a long multi-select included) is rejected, not truncated.
 - *(Since 1.3)* A `date` value is stored and read back as `YYYY-MM-DD`, whichever other spelling of the same day the server also accepts (`20260105`, `2026-1-5`, or an ISO week date such as `2026-W02-1` or `2026-W02`, which is that week's Monday).
 - A `number` value keeps the spelling you sent (`"1.50"`, `"1e3"`), except that digit-group underscores and non-ASCII digits are rewritten (`"1_000"` is stored as `"1000"`). The value is still a string.

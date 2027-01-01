@@ -71,7 +71,7 @@ Since 1.2, a request body that is not a JSON object returns `400 Bad Request`. A
 - It is present on every row the requester receives (direct, group-inherited and owner rows), and rows with `role: "site_admin"` are always `true`. Every other requester, a board `admin` included, gets no key: treat an absent key as "not told", and go by `role`.
 - It does not widen who is listed: the all-content users with no role on the board still appear only for a site-admin requester. It is never added to the nested `user` object.
 
-**`is_active` on member rows (since 1.3):** `false` when the member's account is deactivated, so they can't be assigned. Every row carries it for board `admin` and site admin requesters; others don't get the key. `member.*` events never carry it.
+**`is_active` on member rows (since 1.3):** `false` when the member's account is deactivated, so they can't be assigned or named in a [person field](board-custom-fields.md#person-fields-since-13). Every requester gets it on every row. This endpoint's response and `member.*` events never carry it, so keep the value you have. Deactivating an account sends no member event, so an open board shows it on its next load.
 
 **`is_site_admin` on member rows (since 1.2):** each row in the `members` array of `GET /api/v1/boards/{id}/full/` carries a boolean `is_site_admin`, the member's instance-level site-admin flag, the same flag this endpoint and `DELETE` below check.
 

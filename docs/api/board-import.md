@@ -345,6 +345,13 @@ Values (`custom_field_values` on each card and swimlane, keyed by field name) go
 
 Card values follow the `cards` option; swimlane values are structure and always import. Values exported by Visiban are already in stored form and round-trip unchanged.
 
+Since 1.3, a [person field](board-custom-fields.md#person-fields-since-13) value is a username, matched like a card's `assignee`: case-insensitively, among the active people the importer can already see.
+
+- **No match:** the field is left unset and counted in `import_summary.skipped.person_values`.
+- **A match who isn't on the new board** is stored and reads "Former member" until they are added.
+- **History:** a `custom_field_changed` activity with `value_type: "person"` is matched the same way. If either name has no match, both stay as plain text and the marker is dropped.
+- **An id or an email** in the file never matches.
+
 *(1.3+)* A JSON file also restores each swimlane's own field order:
 
 - The board key `per_swimlane_field_order` must be `true` or `false`. A missing or `null` key imports as `false`.
@@ -381,8 +388,8 @@ export writes, so card and swimlane field values survive a CSV round trip.
   Anything else keeps the column text: one cell that does not fit (`n/a`, `1/2`,
   `2026-02-30`, a formula such as `=4`), or fewer than three values. A
   swimlane column counts one value per swimlane, not one per card row, because the export
-  repeats a lane's value on every row. `url`, `dropdown` and `multi_select` are never
-  inferred.
+  repeats a lane's value on every row. `url`, `dropdown`, `multi_select` and
+  `person` are never inferred, so a person column comes back as text usernames.
 
   Inference changes a field's type, never a value: typed cells are stored as written.
   A field's type cannot change once it holds values, so a wrongly typed column cannot be
@@ -490,7 +497,8 @@ The new board, shaped like `GET /api/v1/boards/{id}/`, plus an `import_summary` 
       "colors": 0,
       "assignees": 0,
       "team_members": 0,
-      "board_settings": 0
+      "board_settings": 0,
+      "person_values": 0
     }
   },
   "board": { "id": 512, "uid": "bd_1a2b3c4d5e6f7890", "name": "Imported: Roadmap", "...": "same fields as above" },
@@ -515,6 +523,7 @@ The new board, shaped like `GET /api/v1/boards/{id}/`, plus an `import_summary` 
 - **`import_summary.skipped.*`, base keys:** `cards`, `comments`, `checklist_items`, `label_refs` (label references on cards), `movements`, and `activities`.
 - **`import_summary.skipped.*`, added since 1.3:** `blocks` and `gate_transitions` (block and gate history of live and deleted cards, with `history` off; a blocked card's current block is card state and is written either way, so it is not counted) and `relations` (card relations, with `cards` off). The three are additive keys, `0` on a CSV import.
 - **`import_summary.skipped.*`, names (since 1.3):** `team_members` (swimlane default-team usernames that matched no user the importer can see) and `board_settings` (a `commitment_column`, `swimlane_rollup_field` or `class_of_service_field` name the file does not define, or that is not allowed) are also counted; both are `0` on a CSV import. `board_settings` also counts each swimlane `not_applicable_tracks` entry naming a dimension that no column in the file tracks, which is dropped, and each column `class_wip_limits` entry that is not a choice of the class of service field.
+- **`import_summary.skipped.*`, `person_values` (since 1.3):** person field values, on cards and swimlanes, whose username matched no user the importer can see, so the field was left unset. `0` on a CSV import.
 - **`import_summary.skipped.*`, `colors` (since 1.3):** different from the above: it counts column, swimlane, and label colors that were not hex and were replaced by the default (see [Color values](board-settings.md#color-values)).
 - **`import_summary.skipped.*`, `assignees` (since 1.3):** also different: it counts card `assignee` and checklist item `assignee` names (CSV: the `Assignee` cell) that matched no user the importer can see, so that card or item was imported unassigned. Each reference counts, not each distinct name, and cards and checklist items are counted only when imported (`cards` on, and `checklist` on for items).
 - **`import_summary.skipped.*`, not counted:** items the importer drops regardless of options (a label name with no definition, an activity with an unknown event type).

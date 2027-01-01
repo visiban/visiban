@@ -339,6 +339,21 @@ class PublicTokenAndOwnershipFixtureTests(TestCase):
             hooks._seed_lens_connection(board)
         is_installed.assert_called_once_with("git_lens")
 
+    def test_person_fields_are_seeded_once_on_a_card_and_a_swimlane(self):
+        """#1392: the fuzzed reads return a real person value and history marker."""
+        from boards.models import CardActivity, CustomFieldValue, SwimlaneCustomFieldValue
+
+        _owner, member, _group, board = self._demo()
+        _make_card(_make_column(board), _make_swimlane(board), created_by=member)
+        hooks = _hooks()
+        for _ in range(2):
+            hooks._load_real_ids()
+        for values in (CustomFieldValue, SwimlaneCustomFieldValue):
+            row = values.objects.get(field_definition__board=board)
+            self.assertEqual((row.field_definition.field_type, row.value), ("person", str(member.pk)))
+        self.assertEqual(
+            CardActivity.objects.get(board=board, value_type="person").to_value, str(member.pk))
+
     def test_card_and_children_prefer_rows_owned_by_the_fuzz_user(self):
         from boards.models import CardRelation
 

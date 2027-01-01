@@ -72,6 +72,7 @@ const TYPE_GLYPH: Record<CustomFieldType, ReactNode> = {
   checkbox: "☑",
   url: "↗",
   multi_select: "☰",
+  person: "@",
 };
 
 const RESOLUTION_OPTIONS: { value: DimensionResolution; label: string }[] = [

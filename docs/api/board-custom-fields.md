@@ -77,7 +77,7 @@ import counts the two pools the same way.
 | `id` | integer | yes | Database primary key |
 | `uid` | string | yes | Stable 16-character hex UID |
 | `name` | string | no | Field name; unique within the board |
-| `field_type` | string | no\* | One of `"text"`, `"number"`, `"date"`, `"dropdown"`, `"checkbox"`, `"url"` (see [URL fields](#url-fields)), `"multi_select"` (see [Multi-select fields](#multi-select-fields)) |
+| `field_type` | string | no\* | One of `"text"`, `"number"`, `"date"`, `"dropdown"`, `"checkbox"`, `"url"` (see [URL fields](#url-fields)), `"multi_select"` (see [Multi-select fields](#multi-select-fields)), `"person"` (since 1.3, see [Person fields](#person-fields-since-13)) |
 | `choices` | string[] | no | Permitted values; required and non-empty (at most 100, unique) for `"dropdown"` and `"multi_select"`, rejected for every other type |
 | `position` | integer | yes | Display order; set on create and changed only via `reorder/` |
 | `show_on_card` | boolean | no | Pin the field to the card face |
@@ -190,6 +190,37 @@ A `"multi_select"` field holds any number of the definition's `choices`, on card
   and anything but a JSON array of strings is a `400`. The `custom_field_value_changed` and
   `swimlane_custom_field_value_changed` signals send `old_value`/`new_value` as the
   canonical strings — the whole set, not a per-entry diff.
+
+### Person fields (since 1.3)
+
+A `"person"` field names one person, on card and swimlane fields. The `value` on the wire is that user's id as a string of decimal digits:
+
+```json
+{ "field_definition": 21, "value": "42" }
+```
+
+- **Who can be named:** an active account in the board's member list: the owner, a direct member or a member through the board's groups, viewers included. Access to all content alone does not count.
+- **Anyone else** is a `400` with one message, whether the id is unknown, deactivated or not on the board: `'<name>' must be the id of an active member of this board.` A username or an email is refused the same way.
+- **Repeating the stored value is accepted** even if that person has since left, so a client can send back what it read. They can't be set anywhere else.
+- **A write may send the id as a number.** It is read back as a string. `""` and `null` clear the field.
+- **The value stays** when the person leaves the board, is deactivated or has their account deleted. Group moves that unassign cards don't touch it.
+
+**Showing a name:** look the id up in `members` of `GET /api/v1/boards/{id}/full/`.
+
+- Show the name when that row has a board role (`admin`, `member`, `collaborator` or `viewer`) and `is_active` is not `false`. Otherwise show "Former member".
+- A row with `role: "site_admin"` reaches site admins only and can't be named, so treat it as "Former member" too.
+- Values, events and webhooks never carry the name, so a rename needs no update.
+
+**Yes, but:**
+
+- **Nobody is notified** when a person field is set or changed.
+- **Filtering is up to the client.** There is no server-side filter on custom field values.
+- **Admin-only swimlane fields** work as for every type: values go to board admins only and are left out of events.
+- **Entry requirements** accept `filled` only. A former member counts as filled.
+- **The type can't change** to or from `"person"` once a value exists, so text never becomes a person.
+- **Clients that do not recognize `"person"`** should render the value as plain text, which is a number.
+- **Exports carry the username,** never the id. See [Custom fields on import](board-import.md#custom-fields-on-import).
+- **Extension points:** `CUSTOM_FIELD_VALIDATORS` and `SWIMLANE_CUSTOM_FIELD_VALIDATORS` hooks receive the id string. A replacement must be `""` or the id of an active member of the board. The change signals send the id strings.
 
 ### Number formatting
 

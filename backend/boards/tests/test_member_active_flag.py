@@ -40,12 +40,16 @@ class MemberActiveFlagTests(TestCase):
                     {name for name, row in rows.items() if row["is_active"] is False}, {"maf_gone"},
                 )
 
-    def test_other_readers_get_no_key(self):
+    def test_other_readers_read_it_on_every_row_too(self):
+        """Every board reader, by the owner's ruling on ADR 0037 (#1392)."""
         for role in (R.MEMBER, R.COLLABORATOR, R.VIEWER):
             with self.subTest(role=role):
                 rows = self.rows(self.readers[role])
+                self.assertEqual(
+                    {name: row["is_active"] for name, row in rows.items()},
+                    {name: name != "maf_gone" for name in rows},
+                )
                 self.assertIn("maf_gone", rows)
-                self.assertEqual([name for name, row in rows.items() if "is_active" in row], [])
 
     def test_rows_for_accounts_with_all_content_access_cost_no_query_each(self):
         def count():

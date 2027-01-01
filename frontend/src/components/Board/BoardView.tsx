@@ -766,7 +766,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // A membership frame never carries `is_active` or `has_all_content_access`
   // (#1301), so an admin reader re-reads `/full/` for any subject whose values
   // are not yet in state, even when the frame carries `is_site_admin`. `/full/`
-  // sends `is_active` to board admins and site admins, and sends the
+  // sends `is_active` to every reader (#1392), and sends the
   // all-content flag with it to site admins only, so `is_active` is the one that
   // says whether the row has been read: waiting for the other would make a
   // board admin re-read on every frame.

@@ -130,6 +130,10 @@ class ImportSkippedCountsSerializer(serializers.Serializer):
         "Board settings that name a column or field the file does not define "
         "(commitment column, swimlane rollup field), left unset (#2761)."
     ))
+    person_values = serializers.IntegerField(help_text=(
+        "Person field values, on cards and swimlanes, whose username matched no user "
+        "the importer can see, left unset (#1392)."
+    ))
 
 
 class ImportSummarySerializer(serializers.Serializer):

@@ -2160,6 +2160,16 @@ class CardActivity(models.Model):
         null=True,
         blank=True,  # pragma: no mutate -- schema constant (migration-check)
     )
+    # #1392: what ``from_value`` / ``to_value`` hold on a ``custom_field_changed``
+    # row when it is not plain text. ``person`` (the only value so far) means
+    # user ids. The row keeps only the field's name, so after a rename, or a
+    # delete and recreate with another type, nothing else says that "42" is a
+    # person. NULL on every other row.
+    value_type = models.CharField(
+        max_length=20,  # pragma: no mutate -- schema constant (CustomFieldDefinition.field_type)
+        null=True,
+        blank=True,  # pragma: no mutate -- schema constant (migration-check)
+    )
     # #2551: on a ``planned_released`` row written by the parent's move, the id
     # of that ``CardMovement``. NULL on every other row, on a release with no
     # movement (a column reorder, a Django admin edit) and on rows written
@@ -3291,6 +3301,11 @@ class CustomFieldDefinition(models.Model):
         # entries ordered as in ``choices_json`` (see
         # ``boards.custom_field_types``). The wire value stays a string.
         MULTI_SELECT = "multi_select", "Multi-select"
+        # One person (#1392, ADR 0037). Still text-backed: the value is the
+        # user's id as a decimal string, checked against the board's member
+        # list on write and kept when the person leaves. The database does not
+        # enforce the reference, so every reader has to resolve it.
+        PERSON = "person", "Person"
 
     # EAV with a cap: /full/ joins every card against every value row, so an
     # uncapped field count is a Cartesian blow-up waiting to happen. 500 cards

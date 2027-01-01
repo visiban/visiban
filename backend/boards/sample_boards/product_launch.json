@@ -601,7 +601,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "label_change",
@@ -612,7 +613,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -623,7 +625,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -719,7 +722,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "label_change",
@@ -730,7 +734,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "priority_change",
@@ -741,7 +746,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -752,7 +758,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -763,7 +770,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "comment_added",
@@ -774,7 +782,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -897,7 +906,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "label_change",
@@ -908,7 +918,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "priority_change",
@@ -919,7 +930,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -930,7 +942,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -941,7 +954,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "comment_added",
@@ -952,7 +966,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -963,7 +978,8 @@
           "imported_from_username": null,
           "item_text": "QA sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -974,7 +990,8 @@
           "imported_from_username": null,
           "item_text": "Security sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -985,7 +1002,8 @@
           "imported_from_username": null,
           "item_text": "Docs sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -996,7 +1014,8 @@
           "imported_from_username": null,
           "item_text": "Support sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -1123,7 +1142,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "priority_change",
@@ -1134,7 +1154,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -1145,7 +1166,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -1156,7 +1178,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -1167,7 +1190,8 @@
           "imported_from_username": null,
           "item_text": "QA sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -1178,7 +1202,8 @@
           "imported_from_username": null,
           "item_text": "Security sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -1189,7 +1214,8 @@
           "imported_from_username": null,
           "item_text": "Docs sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -1200,7 +1226,8 @@
           "imported_from_username": null,
           "item_text": "Support sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -1368,7 +1395,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "label_change",
@@ -1379,7 +1407,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "priority_change",
@@ -1390,7 +1419,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -1401,7 +1431,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -1412,7 +1443,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -1423,7 +1455,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_checked",
@@ -1434,7 +1467,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -1445,7 +1479,8 @@
           "imported_from_username": null,
           "item_text": "QA sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -1456,7 +1491,8 @@
           "imported_from_username": null,
           "item_text": "Security sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -1467,7 +1503,8 @@
           "imported_from_username": null,
           "item_text": "Docs sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -1478,7 +1515,8 @@
           "imported_from_username": null,
           "item_text": "Support sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_checked",
@@ -1489,7 +1527,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "comment_added",
@@ -1500,7 +1539,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -1567,7 +1607,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -1578,7 +1619,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -1589,7 +1631,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -1707,7 +1750,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "label_change",
@@ -1718,7 +1762,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "priority_change",
@@ -1729,7 +1774,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -1740,7 +1786,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -1751,7 +1798,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -1762,7 +1810,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -1773,7 +1822,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -1784,7 +1834,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_checked",
@@ -1795,7 +1846,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_checked",
@@ -1806,7 +1858,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "comment_added",
@@ -1817,7 +1870,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -1958,7 +2012,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "label_change",
@@ -1969,7 +2024,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "priority_change",
@@ -1980,7 +2036,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -1991,7 +2048,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -2002,7 +2060,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -2013,7 +2072,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -2024,7 +2084,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -2035,7 +2096,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_checked",
@@ -2046,7 +2108,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "comment_added",
@@ -2057,7 +2120,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -2068,7 +2132,8 @@
           "imported_from_username": null,
           "item_text": "QA sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -2079,7 +2144,8 @@
           "imported_from_username": null,
           "item_text": "Security sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -2090,7 +2156,8 @@
           "imported_from_username": null,
           "item_text": "Docs sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -2101,7 +2168,8 @@
           "imported_from_username": null,
           "item_text": "Support sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -2241,7 +2309,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -2252,7 +2321,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -2263,7 +2333,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -2274,7 +2345,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -2285,7 +2357,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_checked",
@@ -2296,7 +2369,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -2307,7 +2381,8 @@
           "imported_from_username": null,
           "item_text": "QA sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -2318,7 +2393,8 @@
           "imported_from_username": null,
           "item_text": "Security sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -2329,7 +2405,8 @@
           "imported_from_username": null,
           "item_text": "Docs sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -2340,7 +2417,8 @@
           "imported_from_username": null,
           "item_text": "Support sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -2483,7 +2561,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -2494,7 +2573,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -2505,7 +2585,8 @@
           "imported_from_username": null,
           "item_text": "QA sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -2516,7 +2597,8 @@
           "imported_from_username": null,
           "item_text": "Security sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -2527,7 +2609,8 @@
           "imported_from_username": null,
           "item_text": "Docs sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -2538,7 +2621,8 @@
           "imported_from_username": null,
           "item_text": "Support sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -2603,7 +2687,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -2614,7 +2699,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -2699,7 +2785,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -2710,7 +2797,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -2721,7 +2809,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -2848,7 +2937,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "label_change",
@@ -2859,7 +2949,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -2870,7 +2961,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -2881,7 +2973,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -2892,7 +2985,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "block_category_changed",
@@ -2903,7 +2997,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -2914,7 +3009,8 @@
           "imported_from_username": null,
           "item_text": "QA sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -2925,7 +3021,8 @@
           "imported_from_username": null,
           "item_text": "Security sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -2936,7 +3033,8 @@
           "imported_from_username": null,
           "item_text": "Docs sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -2947,7 +3045,8 @@
           "imported_from_username": null,
           "item_text": "Support sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": "2026-03-09T00:00:00+00:00",
@@ -3088,7 +3187,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "label_change",
@@ -3099,7 +3199,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -3110,7 +3211,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -3121,7 +3223,8 @@
           "imported_from_username": null,
           "item_text": "QA sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -3132,7 +3235,8 @@
           "imported_from_username": null,
           "item_text": "Security sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -3143,7 +3247,8 @@
           "imported_from_username": null,
           "item_text": "Docs sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -3154,7 +3259,8 @@
           "imported_from_username": null,
           "item_text": "Support sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -3297,7 +3403,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "priority_change",
@@ -3308,7 +3415,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -3319,7 +3427,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -3330,7 +3439,8 @@
           "imported_from_username": null,
           "item_text": "QA sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -3341,7 +3451,8 @@
           "imported_from_username": null,
           "item_text": "Security sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -3352,7 +3463,8 @@
           "imported_from_username": null,
           "item_text": "Docs sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -3363,7 +3475,8 @@
           "imported_from_username": null,
           "item_text": "Support sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -3432,7 +3545,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "label_change",
@@ -3443,7 +3557,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -3454,7 +3569,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -3465,7 +3581,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -3576,7 +3693,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "label_change",
@@ -3587,7 +3705,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -3598,7 +3717,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -3609,7 +3729,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -3620,7 +3741,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -3631,7 +3753,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_checked",
@@ -3642,7 +3765,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "comment_added",
@@ -3653,7 +3777,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -3802,7 +3927,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -3813,7 +3939,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -3824,7 +3951,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -3835,7 +3963,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_checked",
@@ -3846,7 +3975,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -3857,7 +3987,8 @@
           "imported_from_username": null,
           "item_text": "QA sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -3868,7 +3999,8 @@
           "imported_from_username": null,
           "item_text": "Security sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -3879,7 +4011,8 @@
           "imported_from_username": null,
           "item_text": "Docs sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -3890,7 +4023,8 @@
           "imported_from_username": null,
           "item_text": "Support sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -4035,7 +4169,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "label_change",
@@ -4046,7 +4181,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -4057,7 +4193,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -4068,7 +4205,8 @@
           "imported_from_username": null,
           "item_text": "QA sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -4079,7 +4217,8 @@
           "imported_from_username": null,
           "item_text": "Security sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -4090,7 +4229,8 @@
           "imported_from_username": null,
           "item_text": "Docs sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -4101,7 +4241,8 @@
           "imported_from_username": null,
           "item_text": "Support sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -4168,7 +4309,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -4179,7 +4321,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -4190,7 +4333,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -4273,7 +4417,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -4284,7 +4429,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -4397,7 +4543,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "label_change",
@@ -4408,7 +4555,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -4419,7 +4567,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -4430,7 +4579,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -4441,7 +4591,8 @@
           "imported_from_username": null,
           "item_text": "QA sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -4452,7 +4603,8 @@
           "imported_from_username": null,
           "item_text": "Security sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -4463,7 +4615,8 @@
           "imported_from_username": null,
           "item_text": "Docs sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -4474,7 +4627,8 @@
           "imported_from_username": null,
           "item_text": "Support sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -4615,7 +4769,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -4711,7 +4866,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "label_change",
@@ -4722,7 +4878,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "priority_change",
@@ -4733,7 +4890,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -4744,7 +4902,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -4829,7 +4988,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -4840,7 +5000,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -4851,7 +5012,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -4978,7 +5140,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "label_change",
@@ -4989,7 +5152,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -5000,7 +5164,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -5011,7 +5176,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -5022,7 +5188,8 @@
           "imported_from_username": null,
           "item_text": "QA sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -5033,7 +5200,8 @@
           "imported_from_username": null,
           "item_text": "Security sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -5044,7 +5212,8 @@
           "imported_from_username": null,
           "item_text": "Docs sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -5055,7 +5224,8 @@
           "imported_from_username": null,
           "item_text": "Support sign-off",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -5196,7 +5366,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -5207,7 +5378,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -5218,7 +5390,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -5398,7 +5571,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -5566,7 +5740,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -5577,7 +5752,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -5588,7 +5764,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -5768,7 +5945,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -5936,7 +6114,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -5947,7 +6126,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -5958,7 +6138,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -6138,7 +6319,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -6149,7 +6331,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -6160,7 +6343,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -6340,7 +6524,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -6508,7 +6693,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -6519,7 +6705,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -6530,7 +6717,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -6710,7 +6898,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -6721,7 +6910,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -6732,7 +6922,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -6912,7 +7103,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -7080,7 +7272,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -7091,7 +7284,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -7102,7 +7296,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -7282,7 +7477,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -7450,7 +7646,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -7461,7 +7658,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -7472,7 +7670,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -7652,7 +7851,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -7663,7 +7863,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -7674,7 +7875,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -7854,7 +8056,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -8022,7 +8225,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -8190,7 +8394,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -8201,7 +8406,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -8212,7 +8418,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -8392,7 +8599,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -8403,7 +8611,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -8414,7 +8623,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -8594,7 +8804,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -8605,7 +8816,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -8616,7 +8828,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -8796,7 +9009,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -8964,7 +9178,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -9132,7 +9347,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -9300,7 +9516,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -9468,7 +9685,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -9636,7 +9854,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -9804,7 +10023,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -9972,7 +10192,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -10140,7 +10361,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -10308,7 +10530,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -10476,7 +10699,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -10644,7 +10868,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -10812,7 +11037,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -10980,7 +11206,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -11148,7 +11375,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -11316,7 +11544,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -11484,7 +11713,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -11652,7 +11882,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -11820,7 +12051,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -11988,7 +12220,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -12156,7 +12389,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -12324,7 +12558,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -12335,7 +12570,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -12346,7 +12582,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -12526,7 +12763,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -12694,7 +12932,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -12705,7 +12944,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -12716,7 +12956,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -12896,7 +13137,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -13064,7 +13306,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -13075,7 +13318,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -13086,7 +13330,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -13266,7 +13511,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -13434,7 +13680,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -13445,7 +13692,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -13456,7 +13704,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -13636,7 +13885,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -13647,7 +13897,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -13658,7 +13909,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -13838,7 +14090,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -13849,7 +14102,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -13860,7 +14114,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -14040,7 +14295,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -14208,7 +14464,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -14376,7 +14633,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -14387,7 +14645,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -14398,7 +14657,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -14578,7 +14838,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -14589,7 +14850,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -14600,7 +14862,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -14780,7 +15043,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -14791,7 +15055,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -14802,7 +15067,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -14982,7 +15248,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -15150,7 +15417,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -15161,7 +15429,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -15172,7 +15441,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -15352,7 +15622,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -15363,7 +15634,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -15374,7 +15646,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -15554,7 +15827,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -15722,7 +15996,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -15733,7 +16008,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -15744,7 +16020,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -15924,7 +16201,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -16092,7 +16370,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -16103,7 +16382,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -16114,7 +16394,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -16294,7 +16575,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -16305,7 +16587,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -16316,7 +16599,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -16496,7 +16780,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -16664,7 +16949,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -16675,7 +16961,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -16686,7 +16973,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -16866,7 +17154,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -17034,7 +17323,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -17045,7 +17335,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -17056,7 +17347,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -17236,7 +17528,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -17247,7 +17540,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -17258,7 +17552,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -17438,7 +17733,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -17449,7 +17745,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -17460,7 +17757,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -17640,7 +17938,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -17808,7 +18107,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -17819,7 +18119,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -17830,7 +18131,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -18010,7 +18312,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -18021,7 +18324,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -18032,7 +18336,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -18212,7 +18517,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -18223,7 +18529,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -18234,7 +18541,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -18414,7 +18722,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -18582,7 +18891,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -18593,7 +18903,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -18604,7 +18915,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -18784,7 +19096,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -18952,7 +19265,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -19120,7 +19434,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -19288,7 +19603,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -19456,7 +19772,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -19467,7 +19784,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -19478,7 +19796,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,

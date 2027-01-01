@@ -828,6 +828,7 @@ export const CUSTOM_FIELD_TYPE_LABEL: Record<CustomFieldType, string> = {
   checkbox: "Checkbox",
   url: "URL",
   multi_select: "Multi-select",
+  person: "Person",
 };
 
 /** The level a lane value has reached and its words (#2217); an invalid or empty value is never marked. */

@@ -103,11 +103,11 @@ const FIELD_TYPE_OPTIONS: { value: CustomFieldType; label: string; glyph: ReactN
 ];
 
 const TYPE_LABEL: Record<CustomFieldType, string> = {
-  text: "Text", number: "Number", date: "Date", dropdown: "Dropdown", checkbox: "Checkbox", url: "URL", multi_select: "Multi-select",
+  text: "Text", number: "Number", date: "Date", dropdown: "Dropdown", checkbox: "Checkbox", url: "URL", multi_select: "Multi-select", person: "Person",
 };
 
 const TYPE_GLYPH: Record<CustomFieldType, ReactNode> = {
-  text: "Aa", number: "#", date: "📅", dropdown: <ChevronDownIcon className="w-3.5 h-3.5 inline" />, checkbox: "☑", url: "↗", multi_select: "☰",
+  text: "Aa", number: "#", date: "📅", dropdown: <ChevronDownIcon className="w-3.5 h-3.5 inline" />, checkbox: "☑", url: "↗", multi_select: "☰", person: "@",
 };
 
 /** Types whose definition carries a `choices` list (#1391: dropdown, multi-select). */

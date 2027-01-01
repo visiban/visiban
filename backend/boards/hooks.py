@@ -231,6 +231,10 @@ TEMPLATE_PROVIDERS: list = []
 # 500-character cap; a replacement that is not a JSON array of strings is
 # refused with a 400 rather than stored or silently dropped. The same applies to
 # SWIMLANE_CUSTOM_FIELD_VALIDATORS below.
+# For a "person" definition (#1392) `value` is a user id in decimal digits. A
+# replacement must be "" or the id of an active member of the board; during an
+# import, which has no member list to check, only "" or the value it was given.
+# Both hook lists apply this.
 # Register via: from boards.hooks import CUSTOM_FIELD_VALIDATORS
 #               CUSTOM_FIELD_VALIDATORS.append(my_validator)
 # OSS behaviour is unchanged when this list is empty. Per the stability guarantee
