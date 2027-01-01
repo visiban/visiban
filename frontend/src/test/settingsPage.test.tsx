@@ -266,6 +266,40 @@ describe('ProfileTab', () => {
     expect(onUserUpdated).toHaveBeenCalledWith(updatedUser)
   })
 
+  it('omits an unedited username from the save', async () => {
+    mockUpdateCurrentUser.mockResolvedValueOnce(fakeUser)
+    const user = userEvent.setup()
+    renderSettings()
+    await user.click(saveBtn())
+    await waitFor(() => expect(mockUpdateCurrentUser).toHaveBeenCalledTimes(1))
+    expect(mockUpdateCurrentUser.mock.calls[0][0]).not.toHaveProperty('username')
+  })
+
+  it('sends an edited username, adopts the returned one and does not send it again', async () => {
+    mockUpdateCurrentUser.mockResolvedValue({ ...fakeUser, username: 'stored-name' })
+    const user = userEvent.setup()
+    renderSettings()
+    const input = screen.getByLabelText('Username')
+    await user.clear(input)
+    await user.type(input, 'typed-name')
+    await user.click(saveBtn())
+    await waitFor(() => expect(input).toHaveValue('stored-name'))
+    expect(mockUpdateCurrentUser.mock.calls[0][0]).toHaveProperty('username', 'typed-name')
+    expect(screen.queryByRole('button', { name: 'Save profile' })).not.toBeInTheDocument()
+    await user.click(saveBtn())
+    await waitFor(() => expect(mockUpdateCurrentUser).toHaveBeenCalledTimes(2))
+    expect(mockUpdateCurrentUser.mock.calls[1][0]).not.toHaveProperty('username')
+  })
+
+  it('adopts the returned username while an email change is pending', async () => {
+    mockUpdateCurrentUser.mockResolvedValueOnce({ ...fakeUser, username: 'stored-name', pending_email: 'other@example.com' })
+    const user = userEvent.setup()
+    renderSettings()
+    await user.click(saveBtn())
+    await waitFor(() => expect(screen.getByLabelText('Username')).toHaveValue('stored-name'))
+    expect(screen.queryByRole('button', { name: 'Save profile' })).not.toBeInTheDocument()
+  })
+
   it('shows success message after save', async () => {
     mockUpdateCurrentUser.mockResolvedValueOnce(fakeUser)
     const user = userEvent.setup()

@@ -502,7 +502,7 @@ describe('LoginPage', () => {
     it('account_exists without a provider: a plain error, no connect offer', async () => {
       renderAt('/?auth_error=account_exists')
       expect(await screen.findByTestId('auth-error')).toHaveTextContent(
-        "This email address can't be used for a new account. Sign in to your existing account, or ask your administrator."
+        "This email address can't be used for a new account. If you already have an account, sign in to it. If not, ask your administrator."
       )
       expect(screen.queryByTestId('account-exists-banner')).not.toBeInTheDocument()
       expect(screen.getByLabelText('Password')).toBeInTheDocument()

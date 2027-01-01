@@ -30,7 +30,7 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   demo_read_only: "This demo doesn't create new accounts.",
   // Only reached without a provider to connect; with one, the banner answers.
   account_exists:
-    "This email address can't be used for a new account. Sign in to your existing account, or ask your administrator.",
+    "This email address can't be used for a new account. If you already have an account, sign in to it. If not, ask your administrator.",
 };
 
 /**
@@ -167,7 +167,7 @@ export default function LoginPage({ onLogin }: Props) {
     const authError = searchParams.get("auth_error");
     // Only known provider ids may be named in the banner: these params come
     // from the URL, and a crafted link must not put arbitrary text into a
-    // security message. An unknown id falls back to the generic message.
+    // security message. An unknown id falls back to the code's flat message.
     const knownProvider = (key: string) => {
       const v = searchParams.get(key) ?? "";
       return isProviderId(v) ? v : null;

@@ -364,7 +364,8 @@ Since 1.2, a body that is not a JSON object returns `400 Bad Request`, and a non
 - Username must be 1-150 characters; only letters, digits, and `@/./ +/-/_`
 - Uniqueness is checked case-insensitively (`iexact`), and since 1.2 the username also can't be another active account's email address. Both failures return the same `"That username is already taken."`
 - On success, `must_change_username` is cleared
-- **Changed in 1.2:** changing the username is available from an interactive session only. A request authenticated with a token (a personal access token or the login API token) that sends a different username answers `403 Forbidden` and nothing is written; sending the stored username back unchanged is not a change. An unchanged username is not written, and the response shows the stored name.
+- **Changed in 1.2:** changing the username is available from an interactive session only. A request authenticated with a token (a personal access token or the login API token) that sends a different username answers `403 Forbidden` and nothing is written; sending the stored username back unchanged is not a change.
+- An unchanged username is not written, and the response shows the stored name.
 
 **Response** `200 OK` with the updated user object on success; `400 Bad Request` with `detail` on failure; `403 Forbidden` with `{"detail": "Changing the username is available from an interactive session only."}` when a token credential requests a different username; `429 Too Many Requests` when the per-user `choose_username` throttle (10 requests/minute, shared with a `username` or `email` change on [`PATCH /api/v1/auth/me/`](auth-profile.md#patch-apiv1authme)) is exceeded.
 
