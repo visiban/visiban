@@ -78,7 +78,8 @@ def masked_address(email: str) -> str:
         return text[:1] if text[:1].isascii() and text[:1].isalnum() else ""
 
     masked = f"{first(local)}***@{first(name or domain)}***"
-    return f"{masked}.{ending}" if name and ending.isascii() and ending.isalnum() else masked
+    # A short ending only: a longer one could be read as text.
+    return f"{masked}.{ending}" if name and ending.isascii() and ending.isalpha() and len(ending) <= 8 else masked
 
 
 def _account_addresses(account_email, user_id) -> list[str]:

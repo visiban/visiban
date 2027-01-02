@@ -1009,11 +1009,13 @@ class UserSerializer(serializers.ModelSerializer):
 
         verified_hash = getattr(self, "_verified_password_hash", None)
         requested_email = pending_email or validated_data.get("email")
+        # A blank address counts as a change too.
+        changes_email = pending_email is not None or "email" in validated_data
         renamed_to = new_username
         # One transaction from the locks to the last write, so the password
         # that was accepted is still the stored one when the address changes,
         # and the address and the username are still free.
-        with transaction.atomic() if verified_hash is not None or requested_email or renamed_to else nullcontext():
+        with transaction.atomic() if verified_hash is not None or changes_email or renamed_to else nullcontext():
             if requested_email or renamed_to:
                 # Before the user row, and both names in one call: see
                 # ``signup_lock`` for the order (#3555).
@@ -1032,7 +1034,7 @@ class UserSerializer(serializers.ModelSerializer):
                     raise serializers.ValidationError(
                         {"current_password": [credentials_module.EMAIL_CHANGE_PASSWORD_INCORRECT_MESSAGE]}
                     )
-            if requested_email:
+            if changes_email:
                 # An account without a usable password has no hash to compare
                 # above, so the session is checked for every account. Without a
                 # request there is no session, as in ``email_change_requires_session``.

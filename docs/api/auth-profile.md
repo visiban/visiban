@@ -255,6 +255,7 @@ PATCH /api/v1/auth/me/
 | `403 Forbidden` | The request changes `username` and was authenticated with a token — `{"detail": "Changing the username is available from an interactive session only."}`. |
 | `429 Too Many Requests` | Too many username or email changes — the request changed `username` or `email` and exhausted the per-user budget it shares with `POST /api/v1/auth/choose-username/` |
 | `401 Unauthorized` | Request is not authenticated |
+| `401 Unauthorized` | *(1.3+)* The session ended while a request that changes `email` was in flight, and nothing in the request is applied. On an account with a password, a password changed in that time answers the `400` on `current_password` instead (see `current_password` above). |
 
 The `403` rows also apply to `PATCH` and `PUT /api/v1/auth/user/`. In them, "token" means a personal access token or the login API token, and nothing in the request is applied.
 

@@ -100,7 +100,8 @@ def send_email_change_link(request, address) -> bool:
     """Send a signed-in person the link for an address they are adding or changing to.
 
     Takes the place of allauth's ``send_verification_email_to_address``. False when the allowance is used up: nothing is
-    sent, and links sent earlier still work. A failed send raises.
+    sent, and links sent earlier still work. A failed send raises,
+    unless the caller defers account mail to the commit, which logs it.
     """
     from allauth.account.internal.flows.email_verification import (
         add_email_verification_sent_message,

@@ -856,7 +856,11 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
         return True
 
     def _sign_up_now(self, request, sociallogin):
-        """Create the account and sign it in, as the end of allauth's ``process_signup`` does."""
+        """Create the account and sign it in, as the end of allauth's ``process_signup`` does.
+
+        Then the provider's own follow-up runs, as ``complete_login`` does it: OIDC
+        keeps what its sign-out needs in the session.
+        """
         from allauth.account.adapter import get_adapter as get_account_adapter
         from allauth.socialaccount.internal.flows.signup import complete_social_signup
 
@@ -866,7 +870,9 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
             # Not usable: allauth generates one.
             sociallogin.user.username = ""
         self.save_user(request, sociallogin)
-        return complete_social_signup(request, sociallogin)
+        response = complete_social_signup(request, sociallogin)
+        sociallogin.provider._on_login_processed(request, sociallogin)
+        return response
 
     def pre_social_login(self, request, sociallogin):
         """Route an OAuth callback before allauth decides login vs. signup (#1314).
@@ -1355,6 +1361,23 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
             sociallogin.user.username,
         )
 
+    @staticmethod
+    def _leave_out_addresses_in_use(sociallogin):
+        """Keep another account's address off the new account's list.
+
+        The provider may report several addresses. *check_address* has judged the
+        one the account signs up with; any other one is listed only when no
+        account answers to it (``find_accounts_for_email``).
+        """
+        from .social_connect import find_accounts_for_email
+
+        judged = provider_address(sociallogin)
+        sociallogin.email_addresses = [
+            address
+            for address in sociallogin.email_addresses
+            if address is judged or not find_accounts_for_email(address.email).exists()
+        ]
+
     def create_account(self, request, sociallogin, form=None, *, check_address):
         """Create the OAuth account and redeem its invite in ONE transaction (#1489).
 
@@ -1393,6 +1416,7 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
             with transaction.atomic():
                 self._lock_addresses(sociallogin)
                 check_address()
+                self._leave_out_addresses_in_use(sociallogin)
                 with only_confirmed_addresses_are_taken():
                     return super().save_user(request, sociallogin, form)
 
@@ -1401,6 +1425,7 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
             with transaction.atomic():
                 self._lock_addresses(sociallogin)
                 check_address()
+                self._leave_out_addresses_in_use(sociallogin)
                 with only_confirmed_addresses_are_taken():
                     user = super().save_user(request, sociallogin, form)
                 if not raw_token:

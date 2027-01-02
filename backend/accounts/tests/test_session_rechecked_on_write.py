@@ -23,6 +23,7 @@ from django.test import Client, RequestFactory, TestCase, TransactionTestCase, o
 
 from accounts import adapter, credentials
 from accounts.models import User
+from accounts.serializers import UserSerializer
 from accounts.tests.email_change_helpers import reauthenticate
 from accounts.tests.social_signup_helpers import FRONTEND, callback
 from accounts.tests.test_social_signup_welcome import welcome_settings
@@ -141,8 +142,8 @@ class WriteAfterAResetTests(TestCase):
         SocialAccount.objects.create(user=user, provider="google", uid="uid-7319.58")
         original = credentials.email_change_requires_recent_login
 
-        for mode in MODES:
-            with self.subTest(mode=mode), override_settings(ACCOUNT_EMAIL_VERIFICATION=mode):
+        for mode, email in [*((mode, SECOND) for mode in MODES), ("optional", "")]:
+            with self.subTest(mode=mode, email=email), override_settings(ACCOUNT_EMAIL_VERIFICATION=mode):
                 User.objects.filter(pk=user.pk).update(password="!none")
                 user.refresh_from_db()
                 client = _signed_in(user, provider="google")
@@ -153,7 +154,7 @@ class WriteAfterAResetTests(TestCase):
                     return refused
 
                 with mock.patch.object(credentials, "email_change_requires_recent_login", check_then_reset):
-                    response = client.patch(ME, {"email": SECOND}, content_type="application/json")
+                    response = client.patch(ME, {"email": email}, content_type="application/json")
                 self.assertIn(response.status_code, (401, 403), response.content)
                 user.refresh_from_db()
                 self.assertEqual((user.email, user.pending_email_address_id), (ACCOUNT, None))
@@ -167,6 +168,18 @@ class WriteAfterAResetTests(TestCase):
                 ME, {"email": SECOND}, content_type="application/json"
             )
         self.assertEqual(response.status_code, 200, response.content)
+        user.refresh_from_db()
+        self.assertEqual(user.email, SECOND)
+
+
+class SerializerWithoutARequestTests(TestCase):
+    def test_server_code_changes_the_email_with_no_session_to_check(self):
+        """No HTTP request reaches this: every view passes its request to the serializer."""
+        user = _account(password=None)
+        serializer = UserSerializer(user, data={"email": SECOND}, partial=True)
+        with override_settings(ACCOUNT_EMAIL_VERIFICATION="optional"):
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
         user.refresh_from_db()
         self.assertEqual(user.email, SECOND)
 

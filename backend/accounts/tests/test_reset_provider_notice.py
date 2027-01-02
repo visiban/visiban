@@ -343,6 +343,8 @@ class MaskedAddressTests(SimpleTestCase):
             "9@x.io": "9***@x***.io",
             "call-now@visit-this.site.example": "c***@v***.example",
             "root@localhost": "r***@l***",
+            "a@x.someLongerText": "a***@x***",
+            "a@x.a1b2": "a***@x***",
             "'quoted'@example.com": "***@e***.com",
             "\u00e9a@\u00e9b.\u00e9c": "***@***",
             "": "***@***",
