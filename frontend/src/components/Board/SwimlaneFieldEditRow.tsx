@@ -59,7 +59,7 @@ export default function SwimlaneFieldEditRow({ definition, value, onChange, onIn
         userDateFormat={userDateFormat}
       />
       {/* #2217: follows the draft, so the words change as the value is typed. */}
-      <ThresholdNote definition={definition} value={value} userTimezone={userTimezone} />
+      <ThresholdNote definition={definition} value={value} userTimezone={userTimezone} userDateFormat={userDateFormat} />
       {!isCheckbox && definition.help_text && (
         <p className="text-xs text-fg-tertiary mt-1">{definition.help_text}</p>
       )}

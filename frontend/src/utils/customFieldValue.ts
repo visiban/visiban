@@ -7,10 +7,10 @@
  * field's current type, a missing value) lives in exactly one place.
  */
 import { isPersonId, personName, type PeopleDirectory } from "./people";
-import type { CustomFieldType, FieldDefinitionShape, NumberStyle } from "../types";
+import type { CustomFieldType, FieldDefinitionShape, NumberStyle, ThresholdDirection } from "../types";
 import { PALETTE_COLORS } from "../constants/colors";
 import { resolveChoiceColor, type ChoiceColor } from "../constants/choiceColors";
-import { formatDateStr, todayInTimezone } from "./date";
+import { formatDateStr, isPlausibleDateInput, todayInTimezone } from "./date";
 import { groupDigits, parseExact, parseFiniteExact, toFixedExact, toPlainExact } from "./exactNumber";
 
 /**
@@ -685,33 +685,86 @@ function thresholdMeasure(def: FieldDefinitionShape, rawValue: string, now: Date
   return null;
 }
 
-/** The field's warning and alert thresholds for its type, each `null` when unset. */
-function thresholdPair(def: FieldDefinitionShape): [number | null, number | null] {
-  if (def.field_type === "number") return [def.threshold_warn ?? null, def.threshold_alert ?? null];
-  if (def.field_type === "date") return [def.threshold_warn_days ?? null, def.threshold_alert_days ?? null];
-  return [null, null];
+/** The side a crossed threshold lies on: `"below"` for a value that is too low, `"above"` for one that is too high. */
+export type ThresholdSide = "above" | "below";
+
+/** One configured threshold. `at` is in the units of `basis`: the number itself, signed days from today, or a UTC day number. */
+interface ThresholdBound {
+  level: Exclude<ThresholdLevel, "none">;
+  side: ThresholdSide;
+  basis: "value" | "days" | "date";
+  at: number;
+  /** A fixed date as stored (`YYYY-MM-DD`), for its words. */
+  date?: string;
 }
 
 /**
- * Which threshold a card's value has reached (#1122). Pure: the caller
- * passes `now` and the viewer's timezone, the same "today" `dueState` uses.
+ * The field's thresholds as a list of bounds, alerts first (#1122, #2219).
  *
- * Boundaries are inclusive: `above` marks a value at or over a threshold,
- * `below` one at or under it. Alert wins over warning. For a date field the
- * thresholds are signed day offsets from today, so `below` with alert `0`
- * marks a date that is today or already past.
+ * Each direction is matched by name and anything else yields no bounds, so a
+ * direction added by a newer server gives no mark rather than a wrong one. A
+ * band keeps its bounds only in its own four keys and a fixed date only in its
+ * own two: an older client reads the original keys, finds nulls and draws
+ * nothing. Relative days win if a row somehow holds both kinds, because an old
+ * server that wrote the days knows nothing of the dates beside them.
  */
-export function thresholdLevel(def: FieldDefinitionShape, rawValue: string, now: Date, timeZone: string): ThresholdLevel {
-  const direction = def.threshold_direction ?? "";
-  if (direction === "") return "none";
-  const [warn, alert] = thresholdPair(def);
-  if (warn === null && alert === null) return "none";
-  const measure = thresholdMeasure(def, rawValue, now, timeZone);
-  if (measure === null) return "none";
-  const reached = (t: number | null) => t !== null && (direction === "above" ? measure >= t : measure <= t);
-  if (reached(alert)) return "alert";
-  if (reached(warn)) return "warn";
-  return "none";
+function thresholdBounds(def: FieldDefinitionShape): ThresholdBound[] {
+  const bounds: ThresholdBound[] = [];
+  const add = (level: ThresholdBound["level"], side: ThresholdSide, basis: "value" | "days", at: number | null | undefined) => {
+    if (at !== null && at !== undefined) bounds.push({ level, side, basis, at });
+  };
+  const direction = def.threshold_direction;
+  if (def.field_type === "number") {
+    if (direction === "above" || direction === "below") {
+      add("alert", direction, "value", def.threshold_alert);
+      add("warn", direction, "value", def.threshold_warn);
+    } else if (direction === "band") {
+      add("alert", "below", "value", def.threshold_low_alert);
+      add("alert", "above", "value", def.threshold_high_alert);
+      add("warn", "below", "value", def.threshold_low_warn);
+      add("warn", "above", "value", def.threshold_high_warn);
+    }
+  } else if (def.field_type === "date" && (direction === "above" || direction === "below")) {
+    add("alert", direction, "days", def.threshold_alert_days);
+    add("warn", direction, "days", def.threshold_warn_days);
+    if (bounds.length === 0) {
+      for (const [level, date] of [["alert", def.threshold_alert_date], ["warn", def.threshold_warn_date]] as const) {
+        const at = date ? utcDayOf(date) : null;
+        if (date && at !== null) bounds.push({ level, side: direction, basis: "date", at, date });
+      }
+    }
+  }
+  return bounds;
+}
+
+/** What a value has crossed: how far, and on which side (`null` at level `none`). */
+export interface ThresholdCrossing {
+  level: ThresholdLevel;
+  side: ThresholdSide | null;
+}
+
+const NOT_CROSSED: ThresholdCrossing = { level: "none", side: null };
+
+/**
+ * Which threshold a card's value has reached, and on which side (#1122,
+ * #2219). Pure: the caller passes `now` and the viewer's timezone, the same
+ * "today" `dueState` uses.
+ *
+ * Boundaries are inclusive: an `above` bound marks a value at or over it, a
+ * `below` bound one at or under it, and a band has both. Alert wins over
+ * warning. Relative date thresholds are signed day offsets from today, so
+ * `below` with alert `0` marks a date that is today or already past; a fixed
+ * date compares calendar days, so neither the clock nor the timezone matters.
+ * Draw and word the result from `side`, never from the field's direction: a
+ * band has no single one.
+ */
+export function thresholdCrossing(def: FieldDefinitionShape, rawValue: string, now: Date, timeZone: string): ThresholdCrossing {
+  const bounds = thresholdBounds(def);
+  if (bounds.length === 0) return NOT_CROSSED;
+  const measure = bounds[0].basis === "date" ? utcDayOf(rawValue) : thresholdMeasure(def, rawValue, now, timeZone);
+  if (measure === null) return NOT_CROSSED;
+  const hit = bounds.find((b) => (b.side === "above" ? measure >= b.at : measure <= b.at));
+  return hit ? { level: hit.level, side: hit.side } : NOT_CROSSED;
 }
 
 /** A signed day offset in words: `today`, `3 days from today`, `1 day ago`. */
@@ -724,106 +777,218 @@ function dayOffsetWords(days: number): string {
 
 /**
  * The words for a crossed threshold (#1122), or `""` at level `none`:
- * `Alert: at or above $6,000`, `Warning: 3 days from today or earlier`.
+ * `Alert: at or above $6,000`, `Warning: 3 days from today or earlier`,
+ * `Alert: on or after 03/31/2027` (a fixed date, in the viewer's format).
  * The card chip carries them in its `title` and an `sr-only` suffix (the
  * chevron glyph is `aria-hidden`); the peek and card detail show them.
  * Number thresholds use the field's own prefix / suffix / decimals.
  */
-export function thresholdPhrase(def: FieldDefinitionShape, level: ThresholdLevel): string {
-  if (level === "none") return "";
-  const [warn, alert] = thresholdPair(def);
-  const t = level === "alert" ? alert : warn;
-  if (t === null) return "";
-  const label = level === "alert" ? "Alert" : "Warning";
-  const above = def.threshold_direction === "above";
-  if (def.field_type === "date") {
-    return `${label}: ${dayOffsetWords(t)} or ${above ? "later" : "earlier"}`;
-  }
-  const shown = formatNumberValue(String(t), {
+export function thresholdPhrase(def: FieldDefinitionShape, crossing: ThresholdCrossing, userDateFormat: string): string {
+  const bound = thresholdBounds(def).find((b) => b.level === crossing.level && b.side === crossing.side);
+  if (!bound) return "";
+  const label = bound.level === "alert" ? "Alert" : "Warning";
+  const above = bound.side === "above";
+  if (bound.date !== undefined) return `${label}: on or ${above ? "after" : "before"} ${formatDateStr(bound.date, userDateFormat)}`;
+  if (bound.basis === "days") return `${label}: ${dayOffsetWords(bound.at)} or ${above ? "later" : "earlier"}`;
+  const shown = formatNumberValue(String(bound.at), {
     prefix: def.number_prefix, suffix: def.number_suffix, decimals: def.number_decimals,
   });
   return `${label}: at or ${above ? "above" : "below"} ${shown}`;
 }
 
-/** The Thresholds block of a settings field form (#1122): inputs kept as typed text so an invalid entry can be shown and corrected. */
-export interface ThresholdDraft {
-  direction: "" | "above" | "below";
-  warn: string;
-  alert: string;
+/** The text inputs of the Thresholds block, one slot each. */
+export type ThresholdInput =
+  | "warn" | "alert"
+  | "lowAlert" | "lowWarn" | "highWarn" | "highAlert"
+  | "warnDate" | "alertDate";
+
+/**
+ * The Thresholds block of a settings field form (#1122): inputs kept as typed
+ * text so an invalid entry can be shown and corrected. Every shape has its own
+ * slots (#2219), so looking at another one never loses what was typed; only
+ * the checked direction and basis are validated and saved.
+ */
+export interface ThresholdDraft extends Record<ThresholdInput, string> {
+  direction: ThresholdDirection;
+  /** The last direction that was not Off: Off keeps that layout, disabled. */
+  shape: Exclude<ThresholdDirection, "">;
+  /** Date fields: whether `warn`/`alert` (days from today) or `warnDate`/`alertDate` are in use. */
+  basis: "days" | "date";
 }
 
-export const EMPTY_THRESHOLD_DRAFT: ThresholdDraft = { direction: "", warn: "", alert: "" };
+export const EMPTY_THRESHOLD_DRAFT: ThresholdDraft = {
+  direction: "", shape: "above", basis: "days",
+  warn: "", alert: "",
+  lowAlert: "", lowWarn: "", highWarn: "", highAlert: "",
+  warnDate: "", alertDate: "",
+};
 
 export function thresholdDraftFrom(d: FieldDefinitionShape): ThresholdDraft {
-  const [warn, alert] = thresholdPair(d);
+  const text = (v: number | string | null | undefined) => (v === null || v === undefined ? "" : String(v));
+  const isDate = d.field_type === "date";
+  const isNumber = d.field_type === "number";
+  const direction = d.threshold_direction ?? "";
+  const warn = text(isNumber ? d.threshold_warn : isDate ? d.threshold_warn_days : null);
+  const alert = text(isNumber ? d.threshold_alert : isDate ? d.threshold_alert_days : null);
+  const warnDate = text(isDate ? d.threshold_warn_date : null);
+  const alertDate = text(isDate ? d.threshold_alert_date : null);
   return {
-    direction: d.threshold_direction ?? "",
-    warn: warn === null ? "" : String(warn),
-    alert: alert === null ? "" : String(alert),
+    direction,
+    shape: direction || "above",
+    // The same precedence as `thresholdBounds`.
+    basis: warn === "" && alert === "" && (warnDate !== "" || alertDate !== "") ? "date" : "days",
+    warn, alert,
+    lowAlert: text(isNumber ? d.threshold_low_alert : null),
+    lowWarn: text(isNumber ? d.threshold_low_warn : null),
+    highWarn: text(isNumber ? d.threshold_high_warn : null),
+    highAlert: text(isNumber ? d.threshold_high_alert : null),
+    warnDate, alertDate,
   };
+}
+
+/**
+ * The draft after the admin picks another direction (#2219). Above and Below
+ * share one pair. Entering the band offers that pair as the matching side when
+ * the side is still empty; leaving it takes the chosen side's values when it
+ * has any. Off changes nothing but the direction.
+ */
+export function withThresholdDirection(draft: ThresholdDraft, direction: ThresholdDirection): ThresholdDraft {
+  if (direction === "") return { ...draft, direction };
+  const next: ThresholdDraft = { ...draft, direction, shape: direction };
+  const empty = (...slots: ThresholdInput[]) => slots.every((k) => draft[k].trim() === "");
+  if (direction === "band" && draft.shape === "above" && empty("highWarn", "highAlert")) {
+    return { ...next, highWarn: draft.warn, highAlert: draft.alert };
+  }
+  if (direction === "band" && draft.shape === "below" && empty("lowWarn", "lowAlert")) {
+    return { ...next, lowWarn: draft.warn, lowAlert: draft.alert };
+  }
+  if (direction === "above" && draft.shape === "band" && !empty("highWarn", "highAlert")) {
+    return { ...next, warn: draft.highWarn, alert: draft.highAlert };
+  }
+  if (direction === "below" && draft.shape === "band" && !empty("lowWarn", "lowAlert")) {
+    return { ...next, warn: draft.lowWarn, alert: draft.lowAlert };
+  }
+  return next;
 }
 
 /** Bounds shared with the server (`THRESHOLD_VALUE_MAX`, `THRESHOLD_DAYS_MAX`). */
 export const THRESHOLD_VALUE_MAX = 1e15;
 export const THRESHOLD_DAYS_MAX = 3650;
 
+/** What is wrong with a threshold draft: the message, and the inputs it is about. */
+export interface ThresholdDraftError {
+  message: string;
+  inputs: ThresholdInput[];
+  /** The date is only half typed: no error to show while its input still has focus. */
+  partialDate?: boolean;
+}
+
 /**
  * Check a threshold draft against the server's rules; returns the message to
- * show, or `null` when the draft is valid. Mirrors `validate_thresholds`, so
- * an invalid entry blocks Save instead of round-tripping to a 400.
+ * show and the inputs to mark, or `null` when the draft is valid. Mirrors
+ * `validate_thresholds`, so an invalid entry blocks Save instead of
+ * round-tripping to a 400. Only the checked direction and basis are read.
  */
-export function thresholdDraftError(isDate: boolean, draft: ThresholdDraft): string | null {
+export function thresholdDraftError(isDate: boolean, draft: ThresholdDraft): ThresholdDraftError | null {
   if (draft.direction === "") return null;
-  const parse = (text: string): number | null | undefined => {
-    const t = text.trim();
-    if (t === "") return null;
-    if (isDate && !/^[-+]?\d+$/.test(t)) return undefined;
-    const n = Number(t);
-    if (!Number.isFinite(n)) return undefined;
-    const max = isDate ? THRESHOLD_DAYS_MAX : THRESHOLD_VALUE_MAX;
-    return Math.abs(n) <= max ? n : undefined;
-  };
-  const warn = parse(draft.warn);
-  const alert = parse(draft.alert);
-  if (warn === undefined || alert === undefined) {
-    return isDate ? `Enter whole days from -${THRESHOLD_DAYS_MAX} to ${THRESHOLD_DAYS_MAX}.` : "Enter a number.";
+  const above = draft.direction === "above";
+
+  if (isDate && draft.basis === "date") {
+    const { warnDate, alertDate } = draft;
+    const partial = (["warnDate", "alertDate"] as const).filter((k) => draft[k] !== "" && !isPlausibleDateInput(draft[k]));
+    if (partial.length > 0) return { message: "Enter a full date.", inputs: partial, partialDate: true };
+    if (warnDate === "" && alertDate === "") return { message: "Enter a warning or an alert threshold.", inputs: ["warnDate"] };
+    // Plausible dates are canonical `YYYY-MM-DD`, so text order is calendar order.
+    if (warnDate !== "" && alertDate !== "" && !(above ? alertDate > warnDate : alertDate < warnDate)) {
+      return { message: `The alert date must be ${above ? "after" : "before"} the warning date.`, inputs: ["alertDate"] };
+    }
+    return null;
   }
-  if (warn === null && alert === null) return "Enter a warning or an alert threshold.";
-  if (warn !== null && alert !== null) {
-    const beyond = draft.direction === "above" ? alert > warn : alert < warn;
-    if (!beyond) return `The alert threshold must be ${draft.direction} the warning threshold.`;
+
+  const band = draft.direction === "band";
+  const slots: ThresholdInput[] = band ? ["lowAlert", "lowWarn", "highWarn", "highAlert"] : ["warn", "alert"];
+  const max = isDate ? THRESHOLD_DAYS_MAX : THRESHOLD_VALUE_MAX;
+  const value = (k: ThresholdInput): number | null => (draft[k].trim() === "" ? null : Number(draft[k].trim()));
+  const bad = slots.filter((k) => {
+    const n = value(k);
+    return n !== null && ((isDate && !/^[-+]?\d+$/.test(draft[k].trim())) || !Number.isFinite(n) || Math.abs(n) > max);
+  });
+  if (bad.length > 0) {
+    return { message: isDate ? `Enter whole days from -${THRESHOLD_DAYS_MAX} to ${THRESHOLD_DAYS_MAX}.` : "Enter a number.", inputs: bad };
+  }
+
+  if (!band) {
+    const [warn, alert] = [value("warn"), value("alert")];
+    if (warn === null && alert === null) return { message: "Enter a warning or an alert threshold.", inputs: ["warn"] };
+    if (warn !== null && alert !== null && !(above ? alert > warn : alert < warn)) {
+      return { message: `The alert threshold must be ${draft.direction} the warning threshold.`, inputs: ["alert"] };
+    }
+    return null;
+  }
+
+  const [lowAlert, lowWarn, highWarn, highAlert] = slots.map((k) => value(k));
+  const noLow = lowAlert === null && lowWarn === null;
+  const noHigh = highAlert === null && highWarn === null;
+  if (noLow && noHigh) return { message: "Enter at least one low and one high threshold.", inputs: ["lowAlert", "highAlert"] };
+  if (noLow) return { message: "Enter a low threshold, or choose Above.", inputs: ["lowAlert"] };
+  if (noHigh) return { message: "Enter a high threshold, or choose Below.", inputs: ["highAlert"] };
+  if (lowAlert !== null && lowWarn !== null && lowAlert >= lowWarn) {
+    return { message: "The low alert must be below the low warning.", inputs: ["lowAlert"] };
+  }
+  if (highAlert !== null && highWarn !== null && highAlert <= highWarn) {
+    return { message: "The high alert must be above the high warning.", inputs: ["highAlert"] };
+  }
+  const innerLow: ThresholdInput = lowWarn !== null ? "lowWarn" : "lowAlert";
+  const innerHigh: ThresholdInput = highWarn !== null ? "highWarn" : "highAlert";
+  if ((value(innerLow) as number) >= (value(innerHigh) as number)) {
+    return { message: "Low thresholds must be below high thresholds.", inputs: [innerLow, innerHigh] };
   }
   return null;
 }
 
-/**
- * The threshold half of a settings save. Off sends the direction and four
- * nulls (so turning thresholds off clears stored values); a non-number /
- * non-date type sends no keys, keeping those requests exactly as before
- * #1122. Returns `null` when the draft is invalid — the caller refuses to save.
- */
-export function thresholdPayload(
-  fieldType: string,
-  draft: ThresholdDraft
-): {
-  threshold_direction?: "" | "above" | "below";
+/** The threshold keys of a create or update request. */
+export interface ThresholdPayload {
+  threshold_direction?: ThresholdDirection;
   threshold_warn?: number | null;
   threshold_alert?: number | null;
   threshold_warn_days?: number | null;
   threshold_alert_days?: number | null;
-} | null {
-  const isNumber = fieldType === "number";
+  threshold_low_alert?: number | null;
+  threshold_low_warn?: number | null;
+  threshold_high_warn?: number | null;
+  threshold_high_alert?: number | null;
+  threshold_warn_date?: string | null;
+  threshold_alert_date?: string | null;
+}
+
+/**
+ * The threshold half of a settings save: the checked shape's values and an
+ * explicit null for every other key, because the server refuses a mix of
+ * shapes. Off sends only nulls (so turning thresholds off clears stored
+ * values); a non-number / non-date type sends no keys, keeping those requests
+ * exactly as before #1122. Returns `null` when the draft is invalid — the
+ * caller refuses to save.
+ */
+export function thresholdPayload(fieldType: string, draft: ThresholdDraft): ThresholdPayload | null {
   const isDate = fieldType === "date";
-  if (!isNumber && !isDate) return {};
+  if (fieldType !== "number" && !isDate) return {};
   if (thresholdDraftError(isDate, draft) !== null) return null;
-  const on = draft.direction !== "";
-  const num = (text: string) => (on && text.trim() !== "" ? Number(text.trim()) : null);
+  const band = draft.direction === "band";
+  const oneSided = draft.direction === "above" || draft.direction === "below";
+  const fixed = isDate && oneSided && draft.basis === "date";
+  const num = (inUse: boolean, text: string) => (inUse && text.trim() !== "" ? Number(text.trim()) : null);
   return {
     threshold_direction: draft.direction,
-    threshold_warn: isNumber ? num(draft.warn) : null,
-    threshold_alert: isNumber ? num(draft.alert) : null,
-    threshold_warn_days: isDate ? num(draft.warn) : null,
-    threshold_alert_days: isDate ? num(draft.alert) : null,
+    threshold_warn: num(oneSided && !isDate, draft.warn),
+    threshold_alert: num(oneSided && !isDate, draft.alert),
+    threshold_warn_days: num(oneSided && isDate && !fixed, draft.warn),
+    threshold_alert_days: num(oneSided && isDate && !fixed, draft.alert),
+    threshold_low_alert: num(band, draft.lowAlert),
+    threshold_low_warn: num(band, draft.lowWarn),
+    threshold_high_warn: num(band, draft.highWarn),
+    threshold_high_alert: num(band, draft.highAlert),
+    threshold_warn_date: fixed ? draft.warnDate || null : null,
+    threshold_alert_date: fixed ? draft.alertDate || null : null,
   };
 }
 
@@ -838,8 +1003,8 @@ export const CUSTOM_FIELD_TYPE_LABEL: Record<CustomFieldType, string> = {
   person: "Person",
 };
 
-/** The level a lane value has reached and its words (#2217); an invalid or empty value is never marked. */
-export function laneThreshold(definition: FieldDefinitionShape, value: string, valid: boolean, timeZone: string): { level: ThresholdLevel; phrase: string } {
-  const level = valid && value !== "" ? thresholdLevel(definition, value, new Date(), timeZone) : "none";
-  return { level, phrase: thresholdPhrase(definition, level) };
+/** What a lane value has crossed and its words (#2217); an invalid or empty value is never marked. */
+export function laneThreshold(definition: FieldDefinitionShape, value: string, valid: boolean, timeZone: string, userDateFormat: string): ThresholdCrossing & { phrase: string } {
+  const crossing = valid && value !== "" ? thresholdCrossing(definition, value, new Date(), timeZone) : NOT_CROSSED;
+  return { ...crossing, phrase: thresholdPhrase(definition, crossing, userDateFormat) };
 }

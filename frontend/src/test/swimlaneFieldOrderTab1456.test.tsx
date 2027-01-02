@@ -50,7 +50,7 @@ const DEFS = NAMES.map((name, i) => ({
   id: i + 1, uid: `sfuid000000${i + 1}`, name, field_type: 'text', choices: [], position: i, show_on_row: false,
   is_admin_only: false, is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null,
   number_style: 'plain', choice_colors: {}, threshold_direction: '', threshold_warn: null, threshold_alert: null,
-  threshold_warn_days: null, threshold_alert_days: null, created_at: '',
+  threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '',
   band_visibility: i < 2 ? 'band' : i < 4 ? 'details' : 'hidden',
 })) as SwimlaneCustomFieldDefinition[]
 

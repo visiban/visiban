@@ -757,7 +757,7 @@ describe('SwimlaneRow — number rollup (#2275)', () => {
     id: 7, uid: 'cfuid007', name: 'Amount', field_type: 'number', choices: [],
     position: 0, show_on_card: false, is_required: false, help_text: '',
     number_prefix: '$', number_suffix: 'k', number_decimals: null, number_style: 'plain' as const, choice_colors: {},
-    threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01T00:00:00Z',
+    threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '2026-01-01T00:00:00Z',
   }
   const doneColumns: Column[] = [columns[0], { ...columns[1], is_done: true }]
   const valued = (id: number, value: string, column = 10) =>

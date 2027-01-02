@@ -3,7 +3,7 @@ import type { Card, CustomFieldDefinition } from "../../types";
 import { colorForPriority, readableTextOn } from "../../constants/colors";
 import { formatDueDate, formatRelativeTime } from "../../utils/date";
 import { colorChipStyle } from "../../utils/colorContrast";
-import { formatCustomFieldValue, isValidForType, thresholdLevel, thresholdPhrase } from "../../utils/customFieldValue";
+import { formatCustomFieldValue, isValidForType, thresholdCrossing, thresholdPhrase } from "../../utils/customFieldValue";
 import { usePeople } from "../../contexts/PeopleContext";
 import ThresholdMark from "./ThresholdMark";
 import { PROVIDER_LABELS } from "../../utils/externalRef";
@@ -270,8 +270,8 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
           .map((d) => {
             const v = card.custom_field_values.find((cv) => cv.field_definition === d.id);
             if (!v || v.value === "") return null;
-            const level = thresholdLevel(d, v.value, new Date(), userTimezone);
-            return level === "none" ? null : { id: d.id, level, direction: d.threshold_direction, text: `${d.name}: ${thresholdPhrase(d, level)}` };
+            const crossing = thresholdCrossing(d, v.value, new Date(), userTimezone);
+            return crossing.level === "none" ? null : { id: d.id, ...crossing, text: `${d.name}: ${thresholdPhrase(d, crossing, userDateFormat)}` };
           })
           .filter((m): m is NonNullable<typeof m> => m !== null);
         if (marked.length === 0) return null;
@@ -280,7 +280,7 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
             {marked.map((m, i) => (
               <span key={m.id} className="inline-flex max-w-full items-center gap-1">
                 {i > 0 && <span aria-hidden="true">·</span>}
-                <ThresholdMark level={m.level} direction={m.direction} />
+                <ThresholdMark level={m.level} side={m.side} />
                 <span className="min-w-0">{m.text}</span>
               </span>
             ))}
@@ -322,7 +322,7 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
             if (!v || v.value === "") return null;
             const raw = isValidForType(d, v.value) ? formatCustomFieldValue(d, v.value, userDateFormat, people) : v.value;
             // #1122: a crossed threshold is spelled out in words here.
-            const phrase = thresholdPhrase(d, thresholdLevel(d, v.value, new Date(), userTimezone));
+            const phrase = thresholdPhrase(d, thresholdCrossing(d, v.value, new Date(), userTimezone), userDateFormat);
             const text = phrase ? `${raw} (${phrase})` : raw;
             const help = (d.help_text || "").trim();
             return {

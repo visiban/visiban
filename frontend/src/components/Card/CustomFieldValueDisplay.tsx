@@ -133,7 +133,7 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
     // keeps min-w-0 + truncate, and py-0.5 must stay >= the 2px focus ring.
     const spanClass = `inline-flex items-center gap-1 min-w-0 max-w-full ${wrapFull ? "flex-wrap " : ""}${band ? "text-sm" : "text-xs px-1.5 py-0.5 rounded border border-line overflow-hidden"} ${className ?? ""}`;
     // #2217: a crossed threshold, on the band only. The words go in the title, the reveal's tooltip and an sr-only suffix.
-    const { level, phrase } = band ? laneThreshold(definition, value, valid, userTimezone) : { level: "none" as const, phrase: "" };
+    const { level, side, phrase } = band ? laneThreshold(definition, value, valid, userTimezone, userDateFormat) : { level: "none" as const, side: null, phrase: "" };
     const marked = level !== "none";
     const fullTitle = `${definition.name}: ${displayText}${phrase ? ` (${phrase})` : ""}${adminOnly ? " · Only board admins can see this" : ""}`;
     // #2943: on the one-line band the reveal's tooltip carries the full value, so the pieces inside
@@ -167,7 +167,7 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
           <ChoiceBadge colorKey={colorKey} wrap={wrapFull}>{bandText(20)}</ChoiceBadge>
         ) : together(
           <>
-            <ThresholdMark level={level} direction={definition.threshold_direction ?? ""} />
+            <ThresholdMark level={level} side={side} />
             <span className={`${band ? `text-fg ${marked ? "font-semibold" : "font-medium"}` : "text-fg-secondary"} ${clip}`} data-threshold-level={marked ? level : undefined}>
               {bandText(20)}
             </span>
@@ -251,12 +251,12 @@ function GridValue({ definition, value, userDateFormat, userTimezone, className 
     return <span className={`inline-flex min-w-0 max-w-full ${className ?? ""}`}><ChoiceBadge colorKey={colorKey} className="max-w-full" title={displayText}>{displayText}</ChoiceBadge></span>;
   }
   const dot = valid && definition.field_type === "dropdown" ? <ChoiceDot choice={value} /> : null;
-  const { level, phrase } = laneThreshold(definition, value, valid, userTimezone);
+  const { level, side, phrase } = laneThreshold(definition, value, valid, userTimezone, userDateFormat);
   return (
     <span className={`inline-flex items-baseline gap-1 min-w-0 max-w-full ${className ?? ""}`} title={phrase ? `${displayText} (${phrase})` : displayText}>
       {dot}
       {/* The mark is an SVG with no baseline of its own, so it centers on the row instead of sitting on the text's baseline. */}
-      {level !== "none" && <span className="self-center inline-flex shrink-0"><ThresholdMark level={level} direction={definition.threshold_direction ?? ""} /></span>}
+      {level !== "none" && <span className="self-center inline-flex shrink-0"><ThresholdMark level={level} side={side} /></span>}
       <span className={`min-w-0 break-words ${level !== "none" ? "font-semibold" : ""}`} data-threshold-level={level !== "none" ? level : undefined}>{displayText}</span>
       {phrase && <span className="sr-only">, {phrase}</span>}
     </span>

@@ -213,7 +213,7 @@ describe("SummaryWidgetTable (#2664)", () => {
 
 describe("Threshold marks in a Summary widget (#2221)", () => {
   const markBoard = {
-    ...board, custom_field_definitions: [{ ...seats, threshold_direction: "above", threshold_warn: 50, threshold_alert: 100, threshold_warn_days: null, threshold_alert_days: null }, region],
+    ...board, custom_field_definitions: [{ ...seats, threshold_direction: "above", threshold_warn: 50, threshold_alert: 100, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null }, region],
   } as unknown as BoardFull;
   const result = res(1, [g("column", 10, 120, 6), g("column", 11, 60, 2)]);
 

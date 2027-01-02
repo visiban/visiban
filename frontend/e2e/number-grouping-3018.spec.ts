@@ -10,7 +10,7 @@ import { BOARD_FULL, CARD, SWIMLANE } from './fixtures/board'
 const base = {
   choices: [], show_on_card: true, show_on_row: false, is_admin_only: false, is_required: false, help_text: '',
   choice_colors: {}, threshold_direction: '', threshold_warn: null, threshold_alert: null,
-  threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01T00:00:00Z',
+  threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '2026-01-01T00:00:00Z',
 }
 const money = { number_prefix: '$', number_suffix: '', number_decimals: null, number_style: 'currency' }
 const deal = { ...base, ...money, id: 920, uid: 'cfuid0000920', name: 'Deal value', field_type: 'number', position: 0 }

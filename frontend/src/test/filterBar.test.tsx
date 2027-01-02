@@ -701,7 +701,7 @@ describe('FilterBar — URL custom fields (#1390)', () => {
     const board = makeBoard()
     board.custom_field_definitions = [{
       id: 7, uid: 'cfuid007', name: 'Docs', field_type: 'url', choices: [], position: 0,
-      show_on_card: true, is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '',
+      show_on_card: true, is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '',
     }]
     const onChange = vi.fn()
     render(
@@ -724,7 +724,7 @@ describe('FilterBar — number operator entries (#2357)', () => {
     const board = makeBoard()
     board.custom_field_definitions = [{
       id: 9, uid: 'cfuid009', name: 'Estimate', field_type: 'number', choices: [], position: 0,
-      show_on_card: true, is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '',
+      show_on_card: true, is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '',
     }]
     return board
   }
@@ -804,7 +804,7 @@ describe('FilterBar — multi-select custom fields (#1391)', () => {
     board.custom_field_definitions = [{
       id: 8, uid: 'cfuid008', name: 'Platforms', field_type: 'multi_select',
       choices: ['web', 'ios'], position: 0, show_on_card: true, is_required: false,
-      help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '',
+      help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '',
     }]
     return board
   }
@@ -859,7 +859,7 @@ describe('FilterBar — choice color dots (#1391)', () => {
       id: 9, uid: 'cfuid009', name: 'Severity', field_type: fieldType,
       choices: ['Low', 'High'], position: 0, show_on_card: true, is_required: false,
       help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const,
-      choice_colors: { High: 'red' }, threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '',
+      choice_colors: { High: 'red' }, threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '',
     }]
     return b
   }
@@ -902,7 +902,7 @@ describe('FilterBar — Escape in the search input (#1860)', () => {
 // "Matching any" chip opens the Filter panel at the And/Or switch; the chip's × still removes it.
 describe('FilterBar — read-only boxes and the Matching any chip open their editors (#3050)', () => {
   const defs = () => [
-    { id: 9, uid: 'cfuid009', name: 'Estimate', field_type: 'number', choices: [], position: 0, show_on_card: true, is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '' },
+    { id: 9, uid: 'cfuid009', name: 'Estimate', field_type: 'number', choices: [], position: 0, show_on_card: true, is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '' },
     { id: 4, uid: 'cfuid004', name: 'Security', field_type: 'dropdown', choices: ['A'], position: 1, show_on_card: false, is_dimension: true },
   ]
   const boardWith = () => ({ ...makeBoard(), custom_field_definitions: defs() }) as unknown as BoardFull

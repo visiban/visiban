@@ -12,7 +12,7 @@ test.describe('Threshold marks on swimlane fields (#2217)', () => {
     id, uid: `sfuid0002217${id}`, name, field_type: 'number', choices: [], position: id, show_on_row: false,
     is_admin_only: false, is_required: false, help_text: '', number_prefix: '$', number_suffix: '', number_decimals: null,
     number_style: 'plain', choice_colors: {}, band_visibility,
-    threshold_direction: 'above', threshold_warn: 5000, threshold_alert: 6000, threshold_warn_days: null, threshold_alert_days: null,
+    threshold_direction: 'above', threshold_warn: 5000, threshold_alert: 6000, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null,
     created_at: '2026-01-01T00:00:00Z',
   })
 

@@ -10,7 +10,7 @@ const field = {
   id: 7, uid: 'cfuid0000007', name: 'Security review', field_type: 'dropdown', choices: ['Pending', 'Approved'],
   position: 0, show_on_card: false, is_required: false, help_text: '', number_prefix: '', number_suffix: '',
   number_decimals: null, number_style: 'plain', choice_colors: {}, threshold_direction: '', threshold_warn: null,
-  threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01T00:00:00Z',
+  threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '2026-01-01T00:00:00Z',
   has_values: true, is_dimension: true, choice_resolutions: { Approved: 'satisfied' }, field_set: null,
 }
 const board = { ...BOARD_FULL, custom_field_definitions: [field] } as unknown as typeof BOARD_FULL

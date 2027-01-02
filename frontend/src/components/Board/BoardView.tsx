@@ -5835,6 +5835,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // #3492: the pointer that opened Settings is gone once the switch is on; focus the checklist heading instead.
         restoreFocusTo={() => document.querySelector<HTMLElement>("[data-card-checklist-toggle]")}
         isAdmin={isAdmin}
+        userDateFormat={userDateFormat}
         onPreviewAsMember={canPreview ? () => setShowPreviewPicker(true) : undefined}
         computedValues={computedValues}
         summaryWidgetsOpenAdd={summaryWidgetsOpen.openAdd}

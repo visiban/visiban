@@ -1,22 +1,23 @@
-import type { ThresholdDirection } from "../../types";
-import type { ThresholdLevel } from "../../utils/customFieldValue";
+import type { ThresholdLevel, ThresholdSide } from "../../utils/customFieldValue";
 
 interface Props {
   level: ThresholdLevel;
-  direction: ThresholdDirection;
+  /** The side crossed, from `thresholdCrossing`; never the field's direction, which a band does not have. */
+  side: ThresholdSide | null;
 }
 
 /**
  * The threshold chevron for a custom-field value (#1122): `›` at warning,
- * `»` at alert, pointing left for a "below" threshold. A 12px inline SVG on
+ * `»` at alert, pointing left for a value that is too low (a "below" threshold, or the low
+ * side of a band). A 12px inline SVG on
  * `currentColor`, never a font glyph and never a hue (frontend/CLAUDE.md §
  * Threshold marks): red and amber on the card face mean urgency and
  * priority. Always `aria-hidden` — the words travel in the surrounding
  * text, `title` or `sr-only` suffix.
  */
-export default function ThresholdMark({ level, direction }: Props) {
-  if (level === "none" || direction === "") return null;
-  const flip = direction === "below" ? "scale(-1 1) translate(-12 0)" : undefined;
+export default function ThresholdMark({ level, side }: Props) {
+  if (level === "none" || side === null) return null;
+  const flip = side === "below" ? "scale(-1 1) translate(-12 0)" : undefined;
   return (
     <svg
       viewBox="0 0 12 12"

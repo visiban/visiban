@@ -13,9 +13,8 @@ import type { BoardFull, Card, CustomFieldDefinition } from "../types";
 import { isOverdue } from "./cardUrgency";
 import { userDisplayName } from "../types";
 import { buildPeople } from "./people";
-import { chipValueText, formatCustomFieldValue, isValidForType, thresholdLevel, thresholdPhrase } from "./customFieldValue";
-import type { ThresholdLevel } from "./customFieldValue";
-import type { ThresholdDirection } from "../types";
+import { chipValueText, formatCustomFieldValue, isValidForType, thresholdCrossing, thresholdPhrase } from "./customFieldValue";
+import type { ThresholdLevel, ThresholdSide } from "./customFieldValue";
 import { formatDueDate } from "./date";
 import { activeDueDate } from "./plannedFields";
 import { cardSubColumnIndex, isGatedStage, isPinnedValueField, stageSubColumns } from "./stages";
@@ -52,7 +51,7 @@ export interface KeyFact {
    * renderer draws the same `ThresholdMark` as the card-face chip. The words
    * are already in `label`, `staticLabel` and `title`.
    */
-  threshold?: { level: Exclude<ThresholdLevel, "none">; direction: ThresholdDirection };
+  threshold?: { level: Exclude<ThresholdLevel, "none">; side: ThresholdSide };
   /**
    * #2905: an editor's "nothing here yet" button (dashed). `assign-me` and `set-weight` run an action in the sheet;
    * `add-due` only jumps to the field. A viewer's empty fact is a plain "Not set" and has no `empty`.
@@ -248,8 +247,8 @@ export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now =
     const visible = `${def.name} ${shortValue}`;
     // Same level and words as the card-face chip (#1122), so a threshold reads
     // the same on the board and in the sheet.
-    const level = thresholdLevel(def, entry.value, now, userTimezone);
-    const phrase = thresholdPhrase(def, level);
+    const { level, side } = thresholdCrossing(def, entry.value, now, userTimezone);
+    const phrase = thresholdPhrase(def, { level, side }, userDateFormat);
     const words = phrase ? `, ${phrase}` : "";
     facts.push({
       key: `field-${def.id}`,
@@ -258,8 +257,8 @@ export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now =
       label: `${visible}${words}${shown === shortValue ? "" : `, full value ${shown}`}. Go to ${def.name}`,
       staticLabel: `${def.name}: ${shown}${words}`,
       title: phrase ? `${def.name}: ${shown} (${phrase})` : `${def.name}: ${shown}`,
-      ...(level !== "none" && def.threshold_direction
-        ? { threshold: { level, direction: def.threshold_direction } }
+      ...(level !== "none" && side !== null
+        ? { threshold: { level, side } }
         : {}),
     });
   }

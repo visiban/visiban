@@ -104,7 +104,7 @@ export default function CustomFieldEditRow({ definition, value, disabled, onSave
       )}
       {/* #1122: a crossed threshold in words, beside the read-only display
           and the editable input alike. Neutral text: no hue. */}
-      <ThresholdNote definition={definition} value={value} userTimezone={userTimezone} />
+      <ThresholdNote definition={definition} value={value} userTimezone={userTimezone} userDateFormat={userDateFormat} />
       {!isCheckbox && definition.help_text && (
         <p className="text-xs text-fg-muted mt-1">{definition.help_text}</p>
       )}

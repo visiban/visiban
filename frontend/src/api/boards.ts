@@ -497,6 +497,12 @@ export const createCustomFieldDefinition = (boardId: number, data: {
   threshold_alert?: number | null;
   threshold_warn_days?: number | null;
   threshold_alert_days?: number | null;
+  threshold_low_alert?: number | null;
+  threshold_low_warn?: number | null;
+  threshold_high_warn?: number | null;
+  threshold_high_alert?: number | null;
+  threshold_warn_date?: string | null;
+  threshold_alert_date?: string | null;
   /** #1921: a dimension dropdown (a track). */
   is_dimension?: boolean;
   choice_resolutions?: Record<string, DimensionResolution>;
@@ -506,7 +512,7 @@ export const createCustomFieldDefinition = (boardId: number, data: {
 export const updateCustomFieldDefinition = (
   boardId: number,
   fieldId: number,
-  data: Partial<Pick<CustomFieldDefinition, "name" | "field_type" | "choices" | "help_text" | "show_on_card" | "number_prefix" | "number_suffix" | "number_decimals" | "number_style" | "choice_colors" | "is_dimension" | "choice_resolutions" | "threshold_direction" | "threshold_warn" | "threshold_alert" | "threshold_warn_days" | "threshold_alert_days">> & {
+  data: Partial<Pick<CustomFieldDefinition, "name" | "field_type" | "choices" | "help_text" | "show_on_card" | "number_prefix" | "number_suffix" | "number_decimals" | "number_style" | "choice_colors" | "is_dimension" | "choice_resolutions" | "threshold_direction" | "threshold_warn" | "threshold_alert" | "threshold_warn_days" | "threshold_alert_days" | "threshold_low_alert" | "threshold_low_warn" | "threshold_high_warn" | "threshold_high_alert" | "threshold_warn_date" | "threshold_alert_date">> & {
     /** #3489: `{old choice: new choice}` on a dimension; the server updates the cards holding the old name. */
     choice_renames?: Record<string, string>;
   }
@@ -546,13 +552,19 @@ export const createSwimlaneCustomFieldDefinition = (boardId: number, data: {
   threshold_alert?: number | null;
   threshold_warn_days?: number | null;
   threshold_alert_days?: number | null;
+  threshold_low_alert?: number | null;
+  threshold_low_warn?: number | null;
+  threshold_high_warn?: number | null;
+  threshold_high_alert?: number | null;
+  threshold_warn_date?: string | null;
+  threshold_alert_date?: string | null;
 }) =>
   client.post<SwimlaneCustomFieldDefinition>(`/api/v1/boards/${boardId}/swimlane-custom-fields/`, data).then((r) => r.data);
 
 export const updateSwimlaneCustomFieldDefinition = (
   boardId: number,
   fieldId: number,
-  data: Partial<Pick<SwimlaneCustomFieldDefinition, "name" | "field_type" | "choices" | "help_text" | "show_on_row" | "is_admin_only" | "number_prefix" | "number_suffix" | "number_decimals" | "number_style" | "choice_colors" | "band_visibility" | "threshold_direction" | "threshold_warn" | "threshold_alert" | "threshold_warn_days" | "threshold_alert_days">>
+  data: Partial<Pick<SwimlaneCustomFieldDefinition, "name" | "field_type" | "choices" | "help_text" | "show_on_row" | "is_admin_only" | "number_prefix" | "number_suffix" | "number_decimals" | "number_style" | "choice_colors" | "band_visibility" | "threshold_direction" | "threshold_warn" | "threshold_alert" | "threshold_warn_days" | "threshold_alert_days" | "threshold_low_alert" | "threshold_low_warn" | "threshold_high_warn" | "threshold_high_alert" | "threshold_warn_date" | "threshold_alert_date">>
 ) =>
   client.patch<SwimlaneCustomFieldDefinition>(`/api/v1/boards/${boardId}/swimlane-custom-fields/${fieldId}/`, data).then((r) => r.data);
 

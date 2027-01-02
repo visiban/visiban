@@ -2659,7 +2659,7 @@ describe('BoardSettingsModal — Swimlane rollup field (#2275)', () => {
   const numberDef = (id: number, name: string, field_type: CustomFieldDefinition['field_type'] = 'number'): CustomFieldDefinition => ({
     id, uid: `cf${id}`, name, field_type, choices: [], position: id, show_on_card: false, is_required: false, help_text: '',
     number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {},
-    threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '',
+    threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '',
   })
   const withFields = { ...fakeBoard, custom_field_definitions: [numberDef(1, 'Amount'), numberDef(2, 'Notes', 'text'), numberDef(3, 'Seats')] }
 

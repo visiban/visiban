@@ -10,7 +10,7 @@ const spend = {
   id: 910, uid: 'cfuid0000910', name: 'Spend', field_type: 'number', choices: [], position: 0, show_on_card: true,
   is_required: false, help_text: '', number_prefix: '$', number_suffix: '', number_decimals: null, choice_colors: {},
   threshold_direction: 'above', threshold_warn: 5000, threshold_alert: 6000,
-  threshold_warn_days: null, threshold_alert_days: null,
+  threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null,
   created_at: '2026-01-01T00:00:00Z',
 }
 

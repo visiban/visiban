@@ -23,7 +23,7 @@ function def(id: number, field_type: CustomFieldType, extra: Partial<CustomField
     show_on_card: false, is_required: false, help_text: "",
     number_prefix: "", number_suffix: "", number_decimals: null, number_style: "custom",
     choice_colors: {}, threshold_direction: "off", threshold_warn: null, threshold_alert: null,
-    threshold_warn_days: null, threshold_alert_days: null, created_at: "2026-01-01T00:00:00Z",
+    threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: "2026-01-01T00:00:00Z",
     ...extra,
   } as CustomFieldDefinition;
 }

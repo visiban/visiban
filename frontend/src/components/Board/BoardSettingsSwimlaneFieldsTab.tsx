@@ -36,6 +36,8 @@ interface Props {
   board: BoardFull;
   isAdmin: boolean;
   onFieldsUpdated: (definitions: SwimlaneCustomFieldDefinition[]) => void;
+  /** The viewer's date format, for a fixed-date threshold (#2219). */
+  userDateFormat?: string;
   /**
    * #1418 — the same optimistic board PATCH the Rules-tab toggles use
    * (`useBoard.updateBoardSettings`). Omitted → the row-chip names setting
@@ -180,7 +182,7 @@ function formFromDefinition(d: SwimlaneCustomFieldDefinition): FormState {
  * control, a *hard* type lock instead of a soft warning, and different caps.
  * A shared component would carry every one of those as a conditional.
  */
-export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onFieldsUpdated, onUpdateBoardSettings, bandSlots, onSetPerLaneOrder, onUpdateSwimlane, initialSwimlaneId }: Props) {
+export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, userDateFormat = "MM/DD/YYYY", onFieldsUpdated, onUpdateBoardSettings, bandSlots, onSetPerLaneOrder, onUpdateSwimlane, initialSwimlaneId }: Props) {
   const [fields, setFields] = useState<SwimlaneCustomFieldDefinition[]>(
     () => [...board.swimlane_custom_field_definitions].sort((a, b) => a.position - b.position)
   );
@@ -636,6 +638,7 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
                   <FieldEditPanel
                     form={form}
                     setForm={setForm}
+                    userDateFormat={userDateFormat}
                     typeLocked={fieldHasValues(def.id)}
                     addChoice={addChoice}
                     removeChoice={removeChoice}
@@ -665,6 +668,7 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
           <FieldEditPanel
             form={form}
             setForm={setForm}
+            userDateFormat={userDateFormat}
             typeLocked={false}
             addChoice={addChoice}
             removeChoice={removeChoice}
@@ -944,6 +948,7 @@ function FieldRow({ def, editing, dragDisabled, dragHint, bandNote = false, show
 interface FieldEditPanelProps {
   form: FormState;
   setForm: React.Dispatch<React.SetStateAction<FormState>>;
+  userDateFormat: string;
   /** True once any swimlane holds a value — the type becomes unchangeable. */
   typeLocked: boolean;
   addChoice: () => void;
@@ -965,7 +970,7 @@ interface FieldEditPanelProps {
 }
 
 function FieldEditPanel({
-  form, setForm, typeLocked,
+  form, setForm, userDateFormat, typeLocked,
   addChoice, removeChoice, updateChoice, moveChoice,
   pasteListOpen, setPasteListOpen, pasteListText, setPasteListText, applyPastedChoices,
   isNew, formError, saving, onSave, onCancel, onDelete,
@@ -1044,6 +1049,7 @@ function FieldEditPanel({
         <ThresholdFields
           isDate={form.field_type === "date"}
           draft={form.thresholds}
+          userDateFormat={userDateFormat}
           shownOn="swimlanes"
           onChange={(next) => setForm((f) => ({ ...f, thresholds: next }))}
         />

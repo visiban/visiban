@@ -104,6 +104,8 @@ const ROLE_OPTIONS = ROLES.map((r) => ({
 interface Props {
   board: BoardFull;
   isAdmin: boolean;
+  /** The viewer's date format, for fixed-date thresholds in the two field tabs (#2219). */
+  userDateFormat?: string;
   /** #1851 — the board's computed value definitions. Omitted: no Swimlane values or Summary widgets section. */
   computedValues?: ComputedValueDefinitionsState;
   /** #2664 — open the Summary widgets section's Add form on mount (with `initialTab="summary-widgets"`). */
@@ -303,7 +305,7 @@ function RoleTooltip() {
   );
 }
 
-export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab, initialSetting, initialStaleColumnId, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings: updateBoardSettingsRaw, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, bandSlots, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, webhookTakeOverReturn = null, restoreFocusTo, onColumnUpdated, initialEntryColumnId, initialSwimlaneId, computedValues, summaryWidgetsOpenAdd = false, summaryWidgetsEditId, onSummaryWidgetSelfRemove, onPreviewAsMember }: Props) {
+export default function BoardSettingsModal({ board, isAdmin, userDateFormat, onClose, initialTab, initialSetting, initialStaleColumnId, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings: updateBoardSettingsRaw, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, bandSlots, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, webhookTakeOverReturn = null, restoreFocusTo, onColumnUpdated, initialEntryColumnId, initialSwimlaneId, computedValues, summaryWidgetsOpenAdd = false, summaryWidgetsEditId, onSummaryWidgetSelfRemove, onPreviewAsMember }: Props) {
   // The Child cards switch (#1104): the server refuses a flip while card links
   // depend on the flag (400). Say why, instead of the silent revert the
   // sibling switches do.
@@ -1541,6 +1543,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
             <BoardSettingsFieldsTab
               board={board}
               isAdmin={isAdmin}
+              userDateFormat={userDateFormat}
               onFieldsUpdated={(definitions) => onFieldsUpdated?.(definitions)}
             />
             </DemoInert>
@@ -1565,6 +1568,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
             <BoardSettingsSwimlaneFieldsTab
               board={board}
               isAdmin={isAdmin}
+              userDateFormat={userDateFormat}
               onFieldsUpdated={(definitions) => onSwimlaneFieldsUpdated?.(definitions)}
               onUpdateBoardSettings={onUpdateBoardSettings}
               // #1456: the raw write, which resolves with the error; the tab shows its own, so no toast.
