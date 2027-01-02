@@ -7,6 +7,8 @@ import { getPageActions } from '../utils/pageActions'
 import { importBoard } from '../api/boards'
 import { importGroup } from '../api/groups'
 import GroupsPage from '../pages/GroupsPage'
+import { ToastProvider } from '../contexts/ToastContext'
+import DemoWriteBlockedToast from '../components/Board/DemoWriteBlockedToast'
 
 // #3441: the Groups page opens Home's Import dialog, under Home's rule.
 vi.mock('../components/Layout/Navbar', () => ({ default: () => <header /> }))
@@ -54,12 +56,13 @@ function Where() { const l = useLocation(); return <output data-testid="where">{
 function renderPage(over: Partial<ShellNavData> = {}, entry = '/groups') {
   const value: ShellNavData = { ...EMPTY_SHELL_NAV_DATA, groups: GROUPS, addGroup: vi.fn(), addBoard: vi.fn(), ...over }
   render(
-    <MemoryRouter initialEntries={[entry]}>
+    <ToastProvider><MemoryRouter initialEntries={[entry]}>
       <ShellNavDataContext.Provider value={value}>
         <Where />
+        <DemoWriteBlockedToast />
         <Routes><Route path="*" element={<GroupsPage user={user} onLogout={() => {}} onUserUpdated={() => {}} />} /></Routes>
       </ShellNavDataContext.Provider>
-    </MemoryRouter>,
+    </MemoryRouter></ToastProvider>,
   )
   return value
 }
@@ -106,6 +109,28 @@ describe('Groups page Import (#3441)', () => {
     act(() => getPageActions()[0].run())
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(getPageActions()[0].disabledReason).toBeTruthy()
+  })
+
+  it.each([
+    ['wide', false, {}],
+    ['empty state', false, { groups: [] }],
+    ['phone drill-down', true, {}],
+  ])('demo mode: activating the disabled Import shows the reason in the demo toast (%s) (#3660)', (_n, isPhone, over) => {
+    demo = true
+    phone = isPhone
+    renderPage(over)
+    open()
+    expect(screen.getByTestId('demo-write-blocked-toast')).toHaveTextContent("boards can't be imported here")
+    open()
+    expect(screen.getAllByTestId('demo-write-blocked-toast')).toHaveLength(1)
+    expect(screen.queryByRole('dialog', { name: 'Import' })).toBeNull()
+  })
+
+  it('outside demo mode Import opens the dialog and shows no toast (#3660)', () => {
+    renderPage()
+    open()
+    expect(screen.getByRole('dialog', { name: 'Import' })).toBeInTheDocument()
+    expect(screen.queryByTestId('demo-write-blocked-toast')).toBeNull()
   })
 
   it('the palette command opens the dialog and is then disabled', () => {

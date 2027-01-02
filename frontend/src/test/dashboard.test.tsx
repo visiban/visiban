@@ -74,6 +74,8 @@ import { getPageActions } from '../utils/pageActions'
 import type { TrelloImportPreview } from '../types'
 import { flagsWrapper } from './instanceFlagsWrapper'
 import { findFilledAlert } from './findAlert'
+import { ToastProvider } from '../contexts/ToastContext'
+import DemoWriteBlockedToast from '../components/Board/DemoWriteBlockedToast'
 
 const mockListBoards = listAllBoards as ReturnType<typeof vi.fn>
 const mockListGroups = listAllGroups as ReturnType<typeof vi.fn>
@@ -616,6 +618,54 @@ describe('Dashboard — hosted demo (#1179)', () => {
     await user.click(newBoard)
     await user.click(importBtn)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('Dashboard — a disabled demo control explains itself on activation (#3660)', () => {
+  const renderDemo = (demo: boolean) => render(
+    <MemoryRouter>
+      <ToastProvider><DemoWriteBlockedToast /><Dashboard user={fakeUser} onLogout={vi.fn()} onUserUpdated={vi.fn()} /></ToastProvider>
+    </MemoryRouter>,
+    { wrapper: flagsWrapper({ demo_mode: demo }) }
+  )
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockListBoards.mockResolvedValue([])
+    mockListGroups.mockResolvedValue([])
+  })
+
+  it('first-run Import and Create a board show the demo toast, no dialog; repeat taps leave one toast', async () => {
+    const user = userEvent.setup()
+    renderDemo(true)
+    await user.click(await screen.findByRole('button', { name: /^Import a board/ }))
+    expect(await screen.findByTestId('demo-write-blocked-toast')).toHaveTextContent("boards can't be imported here")
+    await user.click(screen.getByRole('button', { name: /^Import a board/ }))
+    expect(screen.getAllByTestId('demo-write-blocked-toast')).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: /^Create a board/ }))
+    expect(await screen.findByTestId('demo-write-blocked-toast')).toHaveTextContent("boards can't be created here")
+    expect(screen.getAllByTestId('demo-write-blocked-toast')).toHaveLength(1)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('New board and New group show their reasons in the toast', async () => {
+    mockListBoards.mockResolvedValue([{ id: 1, name: 'Alpha', description: '', owner: fakeUser, group: null, group_name: null, member_count: 1, is_starred: false, created_at: '', updated_at: '' } as never])
+    mockListGroups.mockResolvedValue([{ id: 1, name: 'G', slug: 'g', parent: null, parent_name: null, owner: fakeUser, member_count: 1, board_count: 0, navigation_only: false } as never])
+    const user = userEvent.setup()
+    renderDemo(true)
+    await user.click((await screen.findAllByRole('button', { name: /^New board\./ }))[0])
+    expect(await screen.findByTestId('demo-write-blocked-toast')).toHaveTextContent("boards can't be created here")
+    await user.click(screen.getByRole('button', { name: /^New group\./ }))
+    expect(await screen.findByTestId('demo-write-blocked-toast')).toHaveTextContent("groups can't be created here")
+    expect(screen.getAllByTestId('demo-write-blocked-toast')).toHaveLength(1)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('outside the demo Import opens the dialog and shows no toast', async () => {
+    const user = userEvent.setup()
+    renderDemo(false)
+    await user.click(await screen.findByRole('button', { name: /^Import a board/ }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(screen.queryByTestId('demo-write-blocked-toast')).not.toBeInTheDocument()
   })
 })
 

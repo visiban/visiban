@@ -19,6 +19,7 @@ import CreateGroupModal from "../components/Group/CreateGroupModal";
 import ImportDialogs from "../components/Board/ImportDialogs";
 import { useInstanceFlags } from "../contexts/InstanceFlagsContext";
 import { DEMO_IMPORT_REASON } from "../constants/demoCopy";
+import { explainDemoRefusal } from "../utils/demoRefusal";
 import { publishPageActions } from "../utils/pageActions";
 import { useShellNavData } from "../contexts/ShellNavContext";
 import { useDropUnreadableGroup } from "../hooks/useDropUnreadableGroup";
@@ -235,7 +236,7 @@ export default function GroupsPage({ user, onLogout, onUserUpdated }: {
     <Button
       variant="secondary"
       className={`[@media(pointer:coarse)]:min-h-11 ${demoMode ? "opacity-40 cursor-not-allowed" : ""}`}
-      onClick={() => { if (!demoMode) setImporting(true); }}
+      onClick={() => { if (demoMode) explainDemoRefusal(DEMO_IMPORT_REASON); else setImporting(true); }}
       {...(demoMode ? { "aria-disabled": true, "aria-label": `Import. ${DEMO_IMPORT_REASON}`, title: DEMO_IMPORT_REASON } : {})}
     >
       Import

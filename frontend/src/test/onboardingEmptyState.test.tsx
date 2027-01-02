@@ -43,14 +43,14 @@ describe('OnboardingEmptyState (#2474)', () => {
     expect(onImport).toHaveBeenCalledOnce()
   })
 
-  it('hosted demo: create and import are aria-disabled with the reason and do nothing', async () => {
+  it('hosted demo: create and import are aria-disabled with the reason and hand the click to the page, which refuses it (#3660)', async () => {
     const onCreateBoard = vi.fn()
     const user = userEvent.setup()
     render(<OnboardingEmptyState onCreateBoard={onCreateBoard} onJoinGroup={vi.fn()} onImport={vi.fn()} disabledReason="Demo only" />)
     const blank = screen.getByRole('button', { name: 'Create a board. Demo only' })
     expect(blank).toHaveAttribute('aria-disabled', 'true')
     await user.click(blank)
-    expect(onCreateBoard).not.toHaveBeenCalled()
+    expect(onCreateBoard).toHaveBeenCalledOnce()
     expect(screen.getByRole('button', { name: 'I have an invite link' })).not.toHaveAttribute('aria-disabled')
   })
 })

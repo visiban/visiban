@@ -24,7 +24,7 @@ interface Props {
  */
 export default function OnboardingEmptyState({ name, onCreateBoard, onJoinGroup, onImport, adminContact, disabledReason, importDisabledReason }: Props) {
   const disabled = Boolean(disabledReason);
-  const guard = (fn: () => void) => () => { if (!disabled) fn(); };
+  // #3660: no click guard. A disabled control still activates, and the page's handler refuses it with the reason (the demo toast).
   const disabledProps = (label: string, reason = disabledReason) =>
     disabled ? { "aria-disabled": true as const, "aria-label": `${label}. ${reason}`, title: reason ?? undefined, className: "opacity-40 cursor-not-allowed" } : {};
   return (
@@ -52,9 +52,9 @@ export default function OnboardingEmptyState({ name, onCreateBoard, onJoinGroup,
         <div className="mt-3 flex flex-wrap gap-2">
           {/* One action, one label: the create modal is the template picker, and its default is a plain Kanban board.
               The owner approved merging the spec's "Start from a template" and "Blank board" into this one action (2026-11-21, #2474). */}
-          <Button variant="secondary" onClick={guard(onCreateBoard)} {...disabledProps("Create a board")}>Create a board</Button>
+          <Button variant="secondary" onClick={onCreateBoard} {...disabledProps("Create a board")}>Create a board</Button>
           {onImport && (
-            <Button variant="secondary" onClick={guard(onImport)} {...disabledProps("Import a board", importDisabledReason ?? disabledReason)}>Import a board (Visiban or Trello)</Button>
+            <Button variant="secondary" onClick={onImport} {...disabledProps("Import a board", importDisabledReason ?? disabledReason)}>Import a board (Visiban or Trello)</Button>
           )}
         </div>
       </section>

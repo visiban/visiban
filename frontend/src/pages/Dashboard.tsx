@@ -19,6 +19,7 @@ import { Button, CardHeading, FilterPill, ListRow, ListWell, OverviewLayout, Pag
 import type { StatusTone } from "../components/Page";
 import { HEALTH_STATUS_LABELS } from "../constants/healthStatus";
 import type { Board, Group, User } from "../types";
+import { explainDemoRefusal } from "../utils/demoRefusal";
 import { DEMO_IMPORT_REASON, DEMO_NEW_BOARD_REASON, DEMO_NEW_GROUP_REASON, DEMO_STAR_REASON } from "../constants/demoCopy";
 import { useInstanceFlags } from "../contexts/InstanceFlagsContext";
 import { useShellNavData } from "../contexts/ShellNavContext";
@@ -424,9 +425,10 @@ export default function Dashboard({ user, onLogout, onUserUpdated, onStarToggled
   const clauses = summaryClauses(summary);
   const phone = phoneSummary(summary);
 
-  const requestNewBoard = () => { if (!demoMode) setCreatingBoard(true); };
-  const requestImport = () => { if (!demoMode) setImportingBoard(true); };
-  const requestNewGroup = () => { if (!demoMode) setShowCreateGroup(true); };
+  // #3660: in the demo these explain themselves in the toast; the disabled look alone is invisible on touch.
+  const requestNewBoard = () => { if (demoMode) explainDemoRefusal(DEMO_NEW_BOARD_REASON); else setCreatingBoard(true); };
+  const requestImport = () => { if (demoMode) explainDemoRefusal(DEMO_IMPORT_REASON); else setImportingBoard(true); };
+  const requestNewGroup = () => { if (demoMode) explainDemoRefusal(DEMO_NEW_GROUP_REASON); else setShowCreateGroup(true); };
   const demoNewGroup = demoMode ? { "aria-disabled": true as const, "aria-label": `New group. ${DEMO_NEW_GROUP_REASON}`, title: DEMO_NEW_GROUP_REASON, className: "opacity-40 cursor-not-allowed" } : {};
   const demoNew = demoMode ? { "aria-disabled": true as const, "aria-label": `New board. ${DEMO_NEW_BOARD_REASON}`, title: DEMO_NEW_BOARD_REASON, className: "opacity-40 cursor-not-allowed" } : {};
   const demoCreateGroup = demoMode ? { ...demoNewGroup, "aria-label": `Create a group. ${DEMO_NEW_GROUP_REASON}` } : demoNewGroup;
