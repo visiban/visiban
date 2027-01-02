@@ -450,7 +450,8 @@ access described in Rule 2.
 - When the account had no usable password before the reset (read from the locked row before the save), the account email and every verified address on the account (oldest first, at most ten) are sent a notice after commit, one message per address (`accounts/no_password_notices.py` `notify_verified_addresses_of_first_password`).
 - `finalize_password_reset` passes the flag to `finalize_password_change`, which sends it once, and the `password_reset` signal backstop doesn't repeat it. A first password set by the signed-in user is covered by the Password change sources row.
 - Connected sign-in providers (`SocialAccount` rows) are kept. When there are any, the account email and every verified address (the same recipients) are told their display names and that Settings, then Security, disconnects one. Never the provider account's id, username or email.
-    - An account that already had a password gets this as its own notice (`notify_addresses_of_reset_with_providers`); a first password set from a reset link names the providers in the first-password notice, so there is one message per address.
+- Other confirmed addresses are kept too, apart from the exception below. When the account has more than one address a reset can be sent to, each message lists the others, masked (`masked_address`), and says that the `/accounts/email/` page removes one. The list isn't capped, unlike the recipients.
+    - An account that already had a password gets both lists in one notice of its own (`notify_addresses_of_reset`); a first password set from a reset link puts them in the first-password notice, so there is one message per address.
     - It is sent once per reset, whichever of the REST serializer, allauth's form and the `password_reset` signal backstop finalizes it. A password change doesn't send it (`accounts/tests/test_reset_provider_notice.py`).
     - Exception (#3601): `disconnect_providers_of_unused_account` deletes them, with no notice, when email verification is mandatory, the account has never signed in and it has no verified address. These are allauth's own conditions. It runs in all three helpers named here (`accounts/tests/test_reset_unused_account_providers_3601.py`). An administrator who disables password sign-in leaves them in place.
     - Exception: a reset link sent to the account email (`User.email`) while that address isn't confirmed keeps only that address. `keep_only_unconfirmed_account_email` deletes every other `EmailAddress` row, confirmed or not, and the provider links, in every email verification mode. The providers' names are read before the removal and mailed to the account email (`notify_account_email_of_removed_providers`). The account email stays unconfirmed (`accounts/tests/test_reset_unconfirmed_account_email.py`).
@@ -533,6 +534,7 @@ access described in Rule 2.
 - `VisibanEmailView.post` checks `accounts/credentials.py` `session_recently_authenticated` and otherwise raises allauth's `ReauthenticationRequired`, which `AccountMiddleware` turns into a redirect to `/accounts/reauthenticate/`.
 - That page confirms the password only: `ACCOUNT_REAUTHENTICATION_METHODS` leaves allauth's emailed code out, so `/accounts/reauthenticate/code/` and its confirm page answer 403 to a signed-in user (`accounts/tests/test_recent_authentication_3599.py`).
 - For an account with no usable password, which has nothing to confirm on that page, the same two actions need the recent provider sign-in above (`session_recently_signed_in_by_provider`).
+- "Add" also needs the account's own email to be confirmed (`accounts/forms.py` `VisibanAddEmailForm`), in every `EMAIL_VERIFICATION` mode. An account with a blank email can add its first address. Changing the account email in Settings doesn't depend on it, so an account on an install without mail can still change its address (`accounts/tests/test_add_address_needs_confirmed_email.py`).
 - Without one `VisibanEmailView.post` adds an error message and redirects back to the page with nothing added or changed (#1932, `accounts/tests/test_email_change_recent_login.py` `ManageEmailPageRecentLoginTests`).
 - Its other actions (re-send verification, remove) add no address and aren't gated.
 - "Recent" is allauth's own window, `ACCOUNT_REAUTHENTICATION_TIMEOUT` (left at its default, 300 seconds): a sign-in recorded by allauth's flows within that window counts. Those flows are its HTML password login, a social-provider login, a reset from key, or the reauthenticate page.
@@ -560,6 +562,7 @@ access described in Rule 2.
 **Account address (allauth `EmailAddress` row):**
 
 - Password reset (`accounts/forms.py`), sign-in matching (`accounts/social_connect.py` `find_accounts_for_email`) and account notices read these rows.
+- Sign-in matching (`find_accounts_for_email`) counts `User.email`, a primary row and a confirmed row. A row that only waits for confirmation, a pending email change included, is no match, so a first provider sign-up with that address creates the account and keeps the provider's confirmation (`accounts/email_confirmation.py` `only_confirmed_addresses_are_taken`). The waiting row can't be confirmed after that: `settle_confirmed_address` answers `409` (`accounts/tests/test_unconfirmed_address_match.py`).
 - A move of `User.email` to another address, on any route that saves the column, is reconciled: the `post_save` receiver `notify_previous_email` (`accounts/signals.py`) calls `reconcile_addresses_after_email_write`.
 - That deletes the previous primary row and any row for the previous address, makes the row for the new address the primary one, and withdraws a pending change (#3343).
 - The new address always has a row, added unverified if there is none.
@@ -573,6 +576,21 @@ access described in Rule 2.
 - Every password change, reset, administrator-set password and operator reset (`accounts/credentials.py` `finalize_password_change`, `require_password_change_after_admin_set`, `revoke_credentials_after_operator_reset`) calls `withdraw_unconfirmed_addresses`.
 - That withdraws a pending email change and deletes every other unconfirmed secondary row. Confirmed addresses and the row for the account email stay (#3345, `accounts/tests/test_password_withdraws_unconfirmed_3345.py`).
 - A reset through an account email that isn't confirmed also deletes the confirmed secondary addresses (`accounts/email_change.py` `keep_only_account_email`; see "Password reset" above).
+
+**Provider link and address writes:** the session is checked again when they are written.
+
+- A request is authenticated when it starts. Each path that adds a way into the signed-in account then calls `accounts/credentials.py` `lock_session_user` in the transaction that writes: it locks the user row and compares the session's auth hash with the stored row. A password change or reset, or a deactivation, that committed in between refuses the write.
+- It returns nothing for a missing session, hash or account, and the caller then writes nothing.
+
+| Path | Where | Answer when the session has ended |
+|---|---|---|
+| Provider connect callback | `accounts/adapter.py` `_connect_for_current_session`, which also refuses a pending forced change | Redirect to the SPA |
+| "Add" on `/accounts/email/` | `accounts/views.py` `VisibanEmailView.post` | Redirect to the page, which asks for a sign-in |
+| "Make Primary" there | `VisibanEmailView._action_primary` | The same |
+| Email change, direct or pending | `accounts/serializers.py` `UserSerializer.update` | `401` or `403`; with a password, `400` on `current_password` |
+
+- Paths without a session to compare: a confirmation link (`settle_confirmed_address` re-reads the address row under the same lock, and a withdrawn row is not found), a provider sign-in that confirms the account's own email, and the superuser-only Django admin forms.
+- Tests: `accounts/tests/test_session_rechecked_on_write.py`.
 
 **Sign-in provider connect:** routes.
 

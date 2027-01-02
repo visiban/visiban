@@ -200,9 +200,9 @@ A `default_board_id` the user is not a member of returns `400 Bad Request`, whic
 **Notices for accounts without a password** (**added in 1.2**) — on an account with no usable password (identity-provider sign-in only), these events send short notices:
 
 - **Address added or confirmed** (on the `/accounts/email/` page, through `POST /api/v1/auth/registration/verify-email/`, or as a pending change with email confirmation required): a notice goes to the account's current email, never to the added address. At most one such notice is sent per account per hour. A confirmation that changes the account's email sends only the previous-address notice above.
-- **First password set** (through `POST /api/v1/auth/password/reset/confirm/`, `POST /api/v1/auth/change-password/` or `POST /api/v1/auth/password/change/`): the account's email address and every verified address on the account (at most ten in all) receive a notice, one message each. When it was set from a reset link, the notice also names the connected sign-in providers (**added in 1.3**).
+- **First password set** (through `POST /api/v1/auth/password/reset/confirm/`, `POST /api/v1/auth/change-password/` or `POST /api/v1/auth/password/change/`): the account's email address and every verified address on the account (at most ten in all) receive a notice, one message each. When it was set from a reset link, the notice also names the connected sign-in providers (**added in 1.3**). It lists the account's other addresses in masked form (**added in 1.3**).
 
-Apart from those provider names, the notices contain fixed text only, and a failed send does not fail the request. Accounts with a password get neither notice; after a [password reset](auth-login.md#forgot-password) they get one only if a sign-in provider is connected.
+Apart from those provider names and masked addresses, the notices contain fixed text only, and a failed send does not fail the request. Accounts with a password get neither notice; after a [password reset](auth-login.md#forgot-password) they get one only if a sign-in provider is connected or the account has another address.
 
 **Changing `email` when verification is mandatory** — when the instance requires email confirmation and `email` differs from the current address (ignoring case), the request still returns `200 OK`, but:
 

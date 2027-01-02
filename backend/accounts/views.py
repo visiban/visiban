@@ -2831,6 +2831,17 @@ class VisibanEmailView(AllauthEmailView):
                     message=credentials.EMAIL_CHANGE_RECENT_LOGIN_REQUIRED_MESSAGE,
                 )
                 return HttpResponseRedirect(self.get_success_url())
+        if "action_add" in request.POST:
+            # The form's checks and the insert run in the transaction that holds
+            # the user row. A session that has ended since the request started
+            # adds nothing, and the page it is sent to asks it to sign in.
+            # The mail goes out after the commit.
+            from .adapter import account_mail_deferred_to_commit
+
+            with transaction.atomic(), account_mail_deferred_to_commit():
+                if credentials.lock_session_user(request) is None:
+                    return HttpResponseRedirect(self.get_success_url())
+                return super().post(request, *args, **kwargs)
         return super().post(request, *args, **kwargs)
 
     def _action_send(self, request, *args, **kwargs):
@@ -2862,7 +2873,8 @@ class VisibanEmailView(AllauthEmailView):
         if email_address:
             with transaction.atomic(), account_mail_deferred_to_commit():
                 lock_signup_email(email_address.email)
-                credentials.lock_user_row(request.user)
+                if credentials.lock_session_user(request) is None:
+                    return HttpResponseRedirect(self.get_success_url())
                 if email_collides_with_identifier(email_address.email, exclude_pk=request.user.pk):
                     get_adapter(request).add_message(
                         request, messages.ERROR, message=EMAIL_TAKEN_MESSAGE

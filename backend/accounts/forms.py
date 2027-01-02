@@ -108,11 +108,37 @@ def same_address(a: str, b: str) -> bool:
     return bool(a) and a.lower() == b.lower() and a.upper() == b.upper()
 
 
+CONFIRM_ACCOUNT_EMAIL_FIRST_MESSAGE = (
+    "Confirm your account email before you add another address. "
+    "To use a different account email, change it in Settings, then Profile."
+)
+
+
 class VisibanAddEmailForm(AddEmailForm):
     """allauth's "Add" form on ``/accounts/email/``.
 
     Uses the email-change limit (``accounts.confirmation_mail``).
+
+    An address can be added once the account's own email is confirmed. Before
+    that the account email can still be confirmed from the same page or changed
+    in Settings, which needs no mail while confirmation is optional or off. An
+    account with no email may add its first address.
     """
+
+    def clean_email(self):
+        email = super().clean_email()
+        self._check_account_email_is_confirmed()
+        return email
+
+    def _check_account_email_is_confirmed(self):
+        # Read from the stored row: the view holds its lock.
+        account_email = (
+            get_user_model().objects.filter(pk=self.user.pk).values_list("email", flat=True).first()
+        )
+        if account_email is None or (
+            account_email.strip() and not _has_verified_email(self.user, account_email.strip())
+        ):
+            raise forms.ValidationError(CONFIRM_ACCOUNT_EMAIL_FIRST_MESSAGE)
 
     def save(self, request):
         from allauth.account.models import EmailAddress

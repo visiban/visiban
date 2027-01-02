@@ -12,6 +12,7 @@ from django.core.validators import EmailValidator
 from django.db import transaction
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
+from rest_framework.exceptions import NotAuthenticated
 
 from .adapter import answer_signup_for_address_in_use, clear_login_lockout
 from .credentials import finalize_password_reset
@@ -1031,6 +1032,15 @@ class UserSerializer(serializers.ModelSerializer):
                     raise serializers.ValidationError(
                         {"current_password": [credentials_module.EMAIL_CHANGE_PASSWORD_INCORRECT_MESSAGE]}
                     )
+            if requested_email:
+                # An account without a usable password has no hash to compare
+                # above, so the session is checked for every account. Without a
+                # request there is no session, as in ``email_change_requires_session``.
+                from . import credentials as credentials_module
+
+                request = self.context.get("request")
+                if request is not None and credentials_module.lock_session_user(request) is None:
+                    raise NotAuthenticated()
             if validated_data.get("email"):
                 self._recheck_email_is_free(instance, validated_data["email"])
             if renamed_to:

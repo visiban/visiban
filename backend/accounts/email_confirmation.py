@@ -19,6 +19,9 @@ allauth and dj-rest-auth get the same answer through ``allauth_setting``.
 built, so nothing here may import a model, or allauth, at module level.
 """
 
+import contextlib
+import contextvars
+
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
@@ -110,10 +113,32 @@ def email_confirmation_required():
     return effective_email_verification() == MANDATORY
 
 
+_only_confirmed_rows_count = contextvars.ContextVar("visiban_only_confirmed_rows_count", default=False)
+
+
+@contextlib.contextmanager
+def only_confirmed_addresses_are_taken():
+    """Let a new account list its addresses unless another account has confirmed them.
+
+    allauth leaves an address off a new account when any other account lists it,
+    confirmed or not, and would then drop the provider's confirmation with it.
+    Its ``strict`` value skips only the confirmed ones. That is the rule
+    ``social_connect.find_accounts_for_email`` applies before the account is
+    created. Limited to this block, because the value also changes what
+    allauth's own sign-up form answers.
+    """
+    token = _only_confirmed_rows_count.set(True)
+    try:
+        yield
+    finally:
+        _only_confirmed_rows_count.reset(token)
+
+
 def allauth_setting(name, default):
     """``ALLAUTH_SETTING_GETTER``: how allauth, and dj-rest-auth through it, read their settings.
 
-    Every setting but the confirmation mode is read as allauth reads it itself.
+    Every setting but the confirmation mode is read as allauth reads it itself,
+    apart from the one ``only_confirmed_addresses_are_taken`` sets.
 
     Outside a request the mode is ``mandatory``, and the database is never
     queried: allauth's system checks read it during ``check``, image builds and
@@ -121,6 +146,8 @@ def allauth_setting(name, default):
     the strict answer, so the check that sign-up asks for an email address runs
     on every install, whatever its site setting says today.
     """
+    if name == "ACCOUNT_PREVENT_ENUMERATION" and _only_confirmed_rows_count.get():
+        return "strict"
     if name != _SETTING:
         return getattr(settings, name, default)
     configured = configured_email_verification()

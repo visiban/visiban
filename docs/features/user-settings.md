@@ -34,7 +34,7 @@ If your account signs in only with an identity provider, Visiban also sends thes
 - **An address is added or confirmed:** your current address gets an email.
 - **A password is first set** (from a password reset link, or by you while signed in): your account's address and every confirmed address on the account get an email.
 
-Neither notice includes the other addresses.
+The first never shows the address that was added. The second lists your other addresses with most letters hidden.
 
 ### When the instance requires verified email
 

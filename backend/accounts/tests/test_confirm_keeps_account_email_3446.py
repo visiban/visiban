@@ -120,12 +120,14 @@ class ConfirmSecondaryAddressTests(TestCase):
         self.assertFalse(EmailAddress.objects.exists())
 
     def test_address_added_on_the_manage_email_page(self):
+        # Adding an address needs a confirmed account email.
+        EmailAddress.objects.create(user=self.user, email=ACCOUNT, verified=True)
         self.client.force_login(self.user)
         reauthenticate(self.client, PASSWORD)
         self.client.post("/accounts/email/", {"action_add": "", "email": SECOND})
         self._confirm_ok(EmailAddress.objects.get(user=self.user, email=SECOND))
         self.assertEqual(self.user.email, ACCOUNT)
-        self.assertEqual(_rows(self.user), {(ACCOUNT, True, False), (SECOND, False, True)})
+        self.assertEqual(_rows(self.user), {(ACCOUNT, True, True), (SECOND, False, True)})
 
 
 class EveryAccountTests(TestCase):

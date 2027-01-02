@@ -98,7 +98,7 @@ Nothing changes for SSO sign-in or the reset email sent from the app.
 
 The templates are in `backend/templates/`. They are **not a stable extension point**: their names, blocks and markup can change in any release. That directory is searched before any app's templates, so an enterprise or custom override must add its own directory to `TEMPLATES[0]["DIRS"]` ahead of it (prepend the entry); a template in an app's `templates/` folder is no longer picked up for a page listed here.
 
-**Connected sign-in providers** (**added in 1.3**) — a reset keeps the account's connected providers (Google, GitHub, GitLab or OIDC). If there are any, the account's email address and its verified addresses get a message that names them and says to disconnect any the owner doesn't recognize in **Settings → Security**. An account with no connected provider gets no such message. The same message is sent when an administrator sets a new password for another account, or when a password is reset from the command line; `changepassword` also prints the names of the connected providers.
+**Connected sign-in providers** (**added in 1.3**) — a reset keeps the account's connected providers (Google, GitHub, GitLab or OIDC). If there are any, the account's email address and its verified addresses get a message that names them and says to disconnect any the owner doesn't recognize in **Settings → Security**. When the account has more than one address, the message also lists the others with most letters hidden, and says where to remove one. An account with no connected provider and no other address gets no such message. The same message is sent when an administrator sets a new password for another account, or when a password is reset from the command line; `changepassword` also prints the names of the connected providers.
 
 There are two exceptions. In both, the owner can connect a provider again after signing in:
 
@@ -283,6 +283,8 @@ After the upgrade to 1.3, someone who signed in just before it signs in again. U
 The same five-minute provider sign-in applies when a user without a password adds or changes an email address, in **Settings → Profile** and on the backend's `/accounts/email/` page. Outside it, Settings asks them to sign out, sign in again with their provider, and change the address straight away. Users with a password confirm it as before.
 
 On `/accounts/email/`, the account's own email address can be removed only when it is the account's only address.
+
+*(Changed in 1.3)* Another address can be added there once the account's own email address is confirmed.
 
 <a id="generic-oidc"></a>
 

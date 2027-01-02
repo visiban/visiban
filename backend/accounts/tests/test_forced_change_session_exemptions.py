@@ -31,6 +31,7 @@ from allauth.socialaccount.adapter import get_adapter
 from allauth.socialaccount.internal.flows.login import complete_login, pre_social_login
 from allauth.socialaccount.models import SocialAccount, SocialLogin
 from django.conf import settings
+from django.contrib.auth import HASH_SESSION_KEY
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.sessions.middleware import SessionMiddleware
@@ -684,6 +685,7 @@ class SsoRoundTripTests(TestCase):
         # A recent sign-in, so the connect is not sent to reauthenticate (#1710).
         from allauth.account.internal.flows.login import record_authentication
 
+        request.session[HASH_SESSION_KEY] = user.get_session_auth_hash()
         record_authentication(request, user, method="password", reauthenticated=True)
         response = complete_login(request, _sociallogin(request, uid="gh-clear", process="connect"))
         self.assertEqual(urlsplit(response["Location"]).path, "/settings")

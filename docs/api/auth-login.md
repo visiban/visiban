@@ -91,7 +91,7 @@ A failed OAuth (or invite-gated registration) flow redirects the browser to the 
 | `invite_not_for_registration` | **Added in 1.2** — in invite-only mode, the invite token is a group or board invite that cannot create accounts. |
 | `signup_closed` | Registration is closed for this instance. |
 | `oauth_failed` | **Added in 1.2** — generic fallback for an OAuth signup that could not complete automatically. |
-| `account_exists` | **Added in 1.2** — the provider's email already belongs to an active account. *(1.3+)* On a first sign-in with a verified address, also sent, without `provider`, when the address is another account's username or is otherwise [in use](auth-registration.md#an-address-that-is-already-in-use). |
+| `account_exists` | **Added in 1.2** — the provider's email already belongs to an active account. *(1.3+)* An address that only waits for confirmation on another account doesn't count. On a first sign-in with a verified address, also sent, without `provider`, when the address is another account's username or is otherwise [in use](auth-registration.md#an-address-that-is-already-in-use). |
 | `account_exists_provider` | **Added in 1.2** — as `account_exists`, but the account has no password and signs in with another provider, named by `via=<id>`. |
 | `email_unverified` | **Added in 1.3** — the account must confirm its email address before it can sign in. |
 
@@ -187,7 +187,7 @@ Set a new password using the token from the reset email. **No authentication req
 
 **Response** `200 OK { "detail": "Password has been reset with the new password." }` on success; `400 Bad Request` on invalid/expired token or mismatched passwords; `429 Too Many Requests` when the per-IP `password_reset_confirm` throttle (10 requests/hour) is exceeded.
 
-When the account has connected sign-in providers, they stay connected (except in the two cases below), and the account's email address and every verified address (at most ten in all) are sent a notice that names them (**added in 1.3**). The response does not change.
+When the account has connected sign-in providers, they stay connected (except in the two cases below), and the account's email address and every verified address (at most ten in all) are sent a notice that names them (**added in 1.3**). When the account has more than one address a reset can be sent to, the notice also lists the others in masked form, such as `j***@e***.com`, and it is sent without any connected provider too. The response does not change.
 
 With email confirmation required, a reset on an account that has never signed in and has no verified address disconnects its sign-in providers instead. The owner can connect a provider again after signing in.
 

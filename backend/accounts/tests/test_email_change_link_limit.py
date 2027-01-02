@@ -90,7 +90,8 @@ class ManageEmailPageTests(EmailChangeLinkTestCase):
         reauthenticate(self.page, PASSWORD)
 
     def post(self, action, email=NEW):
-        response = self.page.post("/accounts/email/", {"email": email, action: ""})
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.page.post("/accounts/email/", {"email": email, action: ""})
         self.assertEqual(response.status_code, 302)
 
     def test_an_added_address_gets_its_link_after_a_registration(self):

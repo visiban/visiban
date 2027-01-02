@@ -267,6 +267,10 @@ class SocialConnectStaleRowTests(TestCase):
         request._messages = FallbackStorage(request)
         # AuthenticationMiddleware hands views a SimpleLazyObject (#3146).
         request.user = SimpleLazyObject(lambda: request_user)
+        # The hash the session was given when this copy of the account was current.
+        from django.contrib.auth import HASH_SESSION_KEY
+
+        request.session[HASH_SESSION_KEY] = request_user.get_session_auth_hash()
         # A recent sign-in, so the connect is not sent to reauthenticate (#1710).
         from allauth.account.internal.flows.login import record_authentication
 
@@ -281,15 +285,9 @@ class SocialConnectStaleRowTests(TestCase):
         sociallogin.state = {"process": "connect"}
         return complete_login(request, sociallogin)
 
-    def test_connect_keeps_concurrent_password_change(self):
-        from allauth.socialaccount.models import SocialAccount
-
-        stale = User.objects.get(pk=self.user.pk)
-        _commit_concurrent_change(self.user.pk, password=OTHER_PASSWORD)
-        self._connect(stale)
-        self.assertTrue(
-            SocialAccount.objects.filter(user_id=self.user.pk, provider="github").exists()
-        )
+    def test_connect_refused_after_a_concurrent_password_change(self):
+        """The change ended the session: nothing is linked and the new password stays."""
+        self._assert_connect_refused(password=OTHER_PASSWORD)
         self.assertTrue(User.objects.get(pk=self.user.pk).check_password(OTHER_PASSWORD))
 
     def _assert_connect_refused(self, **change):

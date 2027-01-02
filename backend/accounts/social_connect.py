@@ -162,6 +162,14 @@ def safe_return_path(value) -> str | None:
 def find_accounts_for_email(email: str):
     """Every account that answers to ``email``, ignoring case only.
 
+    An account answers to its own email (``User.email``), to the primary row of
+    its address list and to every address it has confirmed. An address that is
+    only listed, waiting for confirmation (one added on ``/accounts/email/``, or
+    a pending email change), is not a match: nobody has shown yet that it
+    belongs to that account. Once another account has confirmed the address,
+    the link for the waiting row is refused (``email_change.
+    settle_confirmed_address``), so an address is confirmed on one account at most.
+
     Deliberately NOT allauth's ``assess_unique_email``: that checks only
     ``EmailAddress`` rows with an exact match, so it misses admin-created users
     (``User.email`` set, no ``EmailAddress`` row) and any case variant. Both
@@ -177,7 +185,11 @@ def find_accounts_for_email(email: str):
     value = (email or "").strip()
     if not value:
         return get_user_model().objects.none()
-    via_email_address = EmailAddress.objects.filter(email__iexact=value).values("user_id")
+    via_email_address = (
+        EmailAddress.objects.filter(email__iexact=value)
+        .filter(Q(verified=True) | Q(primary=True))
+        .values("user_id")
+    )
     return (
         get_user_model()
         .objects.filter(Q(email__iexact=value) | Q(pk__in=via_email_address))

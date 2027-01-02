@@ -564,17 +564,18 @@ def send_previous_address_notice(user_id: int, previous_email: str) -> None:
 
 
 def send_fixed_text_notice(
-    user_id: int, recipient: str, template: str, connection=None, *, provider_names=()
+    user_id: int, recipient: str, template: str, connection=None, *, provider_names=(), other_addresses=()
 ) -> None:
     """Mail one fixed-text account notice to *recipient*.
 
     *template* names a ``<template>_subject.txt`` / ``<template>_message.txt``
-    pair rendered with the site name and *provider_names* (display names of
-    sign-in providers, ``accounts.social_connect.linked_provider_names``) as the
-    only context values, so no user-chosen string reaches an address the account
-    may have picked.
+    pair rendered with the site name, *provider_names* (display names of
+    sign-in providers, ``accounts.social_connect.linked_provider_names``) and
+    *other_addresses* (``accounts.no_password_notices.masked_address``) as the
+    only context values, so no readable user-chosen string reaches an address the
+    account may have picked.
     One recipient per message, so the account's addresses are never shown to
-    each other. Never raises: a notice is sent after the change it reports has
+    each other in full. Never raises: a notice is sent after the change it reports has
     committed, and a mail failure must not turn that change into an error.
     Failures are logged by user id and exception type only, never by address.
     Shared by the previous-address notice above and by
@@ -593,7 +594,11 @@ def send_fixed_text_notice(
     logger = logging.getLogger(__name__)
     if not recipient:
         return
-    context = {"site_name": SITE_NAME, "provider_names": list(provider_names)}
+    context = {
+        "site_name": SITE_NAME,
+        "provider_names": list(provider_names),
+        "other_addresses": list(other_addresses),
+    }
     owns_connection = connection is None
     try:
         if owns_connection:

@@ -24,9 +24,10 @@ from __future__ import annotations
 
 import time
 
-from django.contrib.auth import get_user_model
+from django.contrib.auth import HASH_SESSION_KEY, get_user_model
 from django.contrib.auth.hashers import check_password
 from django.db import transaction
+from django.utils.crypto import constant_time_compare
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.request import Request
 
@@ -46,6 +47,35 @@ def lock_user_row(user):
     read.
     """
     return get_user_model().objects.select_for_update().get(pk=user.pk)
+
+
+def lock_session_user(request):
+    """Lock the signed-in account's row, or return None when *request*'s session has ended.
+
+    A request is authenticated once, when it starts. A password change or reset,
+    or a deactivation, that commits after that ends the session, because the
+    session auth hash is derived from the stored row. A path that adds a way
+    into the account (a provider link or an address) calls this in the
+    transaction that writes it, so that the write and every credential change
+    run one after the other and the session is compared with the row as it is
+    now. On None the caller writes nothing.
+
+    The hash compared is the one in the session, not one computed from
+    ``request.user``, which a caller may have read again. No session, no hash in
+    it, no account or an inactive one is None as well. Must be called inside
+    ``transaction.atomic()``.
+    """
+    session = getattr(request, "session", None)
+    user = getattr(request, "user", None)
+    session_hash = session.get(HASH_SESSION_KEY) if session is not None else None
+    if not session_hash or getattr(user, "pk", None) is None:
+        return None
+    locked = get_user_model().objects.select_for_update().filter(pk=user.pk).first()
+    if locked is None or not locked.is_active:
+        return None
+    if not constant_time_compare(session_hash, locked.get_session_auth_hash()):
+        return None
+    return locked
 
 
 # Not worded "current password": the SPA attaches a message that says so to the
@@ -577,12 +607,14 @@ def finalize_password_reset(user, *, first_password=False, through_account_email
     email that is not confirmed yet, which also removes the other addresses
     (``keep_only_unconfirmed_account_email``); providers that rule removes are
     named to the account email. The owner is told
-    which ones are connected and where to disconnect one, once per reset,
-    whichever route or signal finalizes it. An account with none gets no such
-    notice.
+    which ones are connected and where to disconnect one, and which other
+    addresses are on the account, once per reset,
+    whichever route or signal finalizes it. An account with no provider and no
+    other address gets no such notice.
 
     *first_password* is as for ``finalize_password_change``, which sends that
-    notice; after a reset it names the providers too, so one message covers both.
+    notice; it names the other addresses, and after a reset the providers too, so
+    one message covers both.
 
     *through_account_email* is false when the link went to another address
     confirmed on the account (``accounts.tokens.link_went_to_account_email``,
@@ -590,7 +622,7 @@ def finalize_password_reset(user, *, first_password=False, through_account_email
     """
     from .no_password_notices import (
         notify_account_email_of_removed_providers,
-        notify_addresses_of_reset_with_providers,
+        notify_addresses_of_reset,
         reset_provider_names,
     )
 
@@ -602,7 +634,7 @@ def finalize_password_reset(user, *, first_password=False, through_account_email
         provider_names = reset_provider_names(user)
         finalize_password_change(user, first_password=first_password)
         if not first_password:
-            notify_addresses_of_reset_with_providers(user, provider_names)
+            notify_addresses_of_reset(user, provider_names)
 
 
 def revoke_credentials_after_operator_reset(user):
@@ -626,7 +658,7 @@ def revoke_credentials_after_operator_reset(user):
     (``finalize_password_reset``).
     """
     from .no_password_notices import (
-        notify_addresses_of_reset_with_providers,
+        notify_addresses_of_reset,
         reset_provider_names,
     )
 
@@ -637,7 +669,7 @@ def revoke_credentials_after_operator_reset(user):
         withdraw_unconfirmed_addresses(user)
         disconnect_providers_of_unused_account(user)
         # After the withdrawal, so the recipients are the addresses that remain.
-        notify_addresses_of_reset_with_providers(user, reset_provider_names(user))
+        notify_addresses_of_reset(user, reset_provider_names(user))
 
 
 def require_password_change_after_admin_set(user):
@@ -662,7 +694,7 @@ def require_password_change_after_admin_set(user):
     kept.
     """
     from .no_password_notices import (
-        notify_addresses_of_reset_with_providers,
+        notify_addresses_of_reset,
         reset_provider_names,
     )
 
@@ -676,4 +708,4 @@ def require_password_change_after_admin_set(user):
         withdraw_unconfirmed_addresses(user)
         if user.has_usable_password():
             disconnect_providers_of_unused_account(user)
-            notify_addresses_of_reset_with_providers(user, reset_provider_names(user))
+            notify_addresses_of_reset(user, reset_provider_names(user))

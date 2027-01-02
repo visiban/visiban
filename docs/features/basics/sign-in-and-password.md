@@ -20,7 +20,7 @@ Sign in with your username or email and password, or with a provider button if y
 2. Enter your **Email** and click **Send reset link**.
 3. Open the link in the email and set a new password of at least 12 characters.
 
-If you also sign in with a provider such as Google or GitHub, it stays connected. You get an email that lists your connected providers; disconnect any you don't recognize in **Settings → Security**.
+If you also sign in with a provider such as Google or GitHub, it stays connected. You get an email that lists your connected providers; disconnect any you don't recognize in **Settings → Security**. If your account has other email addresses, the email lists them too, with most letters hidden. To remove one, sign in and open the `/accounts/email/` page of your Visiban address.
 
 If you never confirmed your account's email address, a reset link sent to it disconnects your providers and removes your other addresses. Sign in with the new password and add them again. To keep them next time, confirm your email address.
 

@@ -77,7 +77,7 @@ class ResetThroughUnconfirmedAccountEmailTests(TestCase):
         )
 
     def test_the_whole_flow_over_http(self):
-        """Register, add and confirm a second address, then reset through the account email."""
+        """Register, confirm a second address on the account, then reset through the account email."""
         earlier = APIClient()
         with self.captureOnCommitCallbacks(execute=True):
             response = earlier.post("/api/v1/auth/registration/", {
@@ -87,8 +87,7 @@ class ResetThroughUnconfirmedAccountEmailTests(TestCase):
         user = User.objects.get(username="owner")
         earlier.force_login(user)
         reauthenticate(earlier, PASSWORD)
-        with self.captureOnCommitCallbacks(execute=True):
-            earlier.post("/accounts/email/", {"email": SECOND, "action_add": ""})
+        EmailAddress.objects.create(user=user, email=SECOND)
         key = EmailConfirmationHMAC(EmailAddress.objects.get(user=user, email=SECOND)).key
         response = APIClient().post("/api/v1/auth/registration/verify-email/", {"key": key})
         self.assertEqual(response.status_code, 200, response.content)
