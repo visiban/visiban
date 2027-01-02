@@ -230,6 +230,7 @@ server {
     # still unread, to the named location that counts and proxies it. limit_conn
     # there is the number of such bodies one account may have in transit.
     location = /api/v1/boards/import/ {
+        auth_request /_visiban_body_check;
         client_max_body_size 266M;
         auth_request /_visiban_body_check;
         auth_request_set $visiban_body_account $upstream_http_x_visiban_account;
