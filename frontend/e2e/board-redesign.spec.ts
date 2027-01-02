@@ -171,15 +171,18 @@ test.describe('board redesign baseline', () => {
         await page.getByTestId('lanes-menu-trigger').click()
         await page.getByRole('dialog', { name: 'Lanes' }).getByRole('button', { name: 'Collapse all' }).click()
         await page.keyboard.press('Escape')
+        // The header's own padding puts its dividers up to 2.5px off the cells' at three or more.
+        const header = await lefts(page.getByTestId('column-sub-count'))
+        expect(header).toHaveLength(count)
         const strips = page.getByTestId(`swimlane-strip-cell-${split.id}`)
         await expect(strips).toHaveCount(REDESIGN_BOARD.swimlanes.length)
         for (let i = 1; i < count; i++) {
           const dividers = await lefts(strips.getByTestId('swimlane-strip-sub-divider'))
           const own = dividers.filter((_, j) => j % (count - 1) === i - 1)
           expect(own).toHaveLength(REDESIGN_BOARD.swimlanes.length)
-          console.log(`#2411 ${count} subs, divider ${i}: strip ${own.join()} expanded ${expanded[i - 1].join()}`)
           own.forEach((x, lane) => {
             expect(Math.abs(x - expanded[i - 1][lane])).toBeLessThanOrEqual(0.5)
+            expect(Math.abs(x - header[i])).toBeLessThanOrEqual(count === 2 ? 0.5 : 3)
             expect(x).toBe(own[0])
           })
         }

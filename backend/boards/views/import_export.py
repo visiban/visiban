@@ -142,13 +142,14 @@ def _exported_thresholds(d):
     """The band and fixed-date keys of a field definition, as its shape allows (#2219).
 
     During a rolling deploy an instance without these columns can turn a field
-    off, switch a band to ``above``, or add day offsets, and leave the new
-    columns filled. Import refuses such a file whole, so a value that does not
-    fit the row's shape is written as null.
+    off, switch a band to ``above``, add day offsets or retype an empty field,
+    and leave the new columns filled. Import refuses such a file whole, so a
+    value that does not fit the row's type and shape is written as null.
     """
-    band = d.threshold_direction == "band"
+    band = d.field_type == "number" and d.threshold_direction == "band"
     dated = (
-        d.threshold_direction in ("above", "below")
+        d.field_type == "date"
+        and d.threshold_direction in ("above", "below")
         and d.threshold_warn_days is None
         and d.threshold_alert_days is None
     )

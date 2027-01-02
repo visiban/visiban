@@ -354,6 +354,8 @@ class ThresholdShapeBase:
             ("date", FIXED, {"threshold_direction": ""}, {}),
             ("date", FIXED, {"threshold_warn_days": 3},
              {"threshold_direction": "above", "threshold_warn_days": 3}),
+            # An empty field retyped there keeps its dates on what is now a number field.
+            ("date", FIXED, {"field_type": "number", **above}, above),
         )
         for field_type, body, left_behind, expected in cases:
             with self.subTest(left_behind=left_behind):
