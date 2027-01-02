@@ -722,7 +722,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   // `group/card` is named so an outer `group` (a column, a lane) can never apply it to every card inside.
   // #2924: the Dense row sits inside the body's 10 px padding, so 34 px clears the 44 px ⋯ exactly (44 from the card's
   // inner edge); the other faces keep the full `pr-11`.
-  // #3328: a Compact card narrower than 165 px on touch (ordinary columns floor at a 148 px card, two-way sub-columns ~153)
+  // #3328: a Compact card about 167 px or less (content box 165 px) on touch (ordinary columns floor at a 148 px card, two-way sub-columns ~153)
   // has no room for pl-5 + pr-11 beside the flag, ⇄ and owner. There the ⋯ goes (tap opens the detail, a long press the
   // summary with Edit, Shift+F10 the menu) and the reserves shrink: pl-3 keeps the selection box, pr-0 frees the ⋯ lane.
   const menuPad = !menuEnabled ? "" : denseRow ? " [@media(pointer:coarse)]:pr-[34px]" : " [@media(pointer:coarse)]:pr-11";

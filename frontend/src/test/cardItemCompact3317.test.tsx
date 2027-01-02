@@ -62,6 +62,12 @@ const renderDeal = (card: Card, props: Partial<React.ComponentProps<typeof CardI
 )
 
 describe('Compact row content (#3317)', () => {
+  it('names the card container and carries the narrow-pad queries on a Compact root (#3328)', () => {
+    const { container } = render(<CardItem card={makeCard()} compact onSelect={() => {}} />)
+    expect(container.querySelector('[class*="[container:card/inline-size]"]')).not.toBeNull()
+    expect(container.innerHTML).toContain('[@container_card_(max-width:165px)]:!pl-3')
+  })
+
   it('the accessible name starts with the title and carries state, values, +N contents and the owner, in DOM order', () => {
     renderDeal(fullDeal())
     const group = screen.getByRole('group')

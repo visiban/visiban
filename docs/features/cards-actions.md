@@ -51,7 +51,7 @@ Right-click a card to act on it without opening it: open its editable summary (*
 
 - **Mouse:** right-click a card.
 - **Keyboard:** focus a card and press the <kbd>Menu</kbd> key or <kbd>Shift+F10</kbd>, or press <kbd>V</kbd> to open it with **Move to…** already open. The arrow keys go from card to card ([Moving between cards](keyboard-shortcuts.md#move-between-cards)).
-- **Touch screen:** tap the **⋯ More actions** button. It shows on every card. **On a tablet**, pressing and holding a card picks it up to drag it; lift your finger without moving it and the card's read-only summary opens instead (see [Card peek](cards.md#card-peek)). **On a phone** (below 600 px), press and hold a card, then lift without moving, to open the card, the same as a tap.
+- **Touch screen:** tap the **⋯ More actions** button. It shows on every card, except a Compact card narrower than about 167 px on a touch screen, where a tap opens the card and press-and-hold opens its summary. Copy link to card is not available there (#3755). **On a tablet**, pressing and holding a card picks it up to drag it; lift your finger without moving it and the card's read-only summary opens instead (see [Card peek](cards.md#card-peek)). **On a phone** (below 600 px), press and hold a card, then lift without moving, to open the card, the same as a tap.
 
 **Which cards it acts on:** right-click a card that is part of your current selection and the menu acts on every selected card. Right-click any other card and it acts on that one card only, without changing your selection; that card is outlined while the menu is open.
 

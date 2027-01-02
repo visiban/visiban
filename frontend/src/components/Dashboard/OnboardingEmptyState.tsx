@@ -11,7 +11,7 @@ interface Props {
   onImport?: () => void;
   /** The admin's name or contact, when the instance exposes one (#2474). Nothing exposes it yet. */
   adminContact?: string | null;
-  /** Hosted demo: create and import are refused by the server; shown aria-disabled with the reason. */
+  /** Hosted demo: create and import are refused by the server; shown aria-disabled with the reason. The control still fires `onCreateBoard`/`onImport` (#3660), so each handler must refuse when a reason is given. */
   disabledReason?: string | null;
   /** Reason for Import when it differs (demo copy names "imported"); defaults to `disabledReason`. */
   importDisabledReason?: string | null;
