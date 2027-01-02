@@ -1,0 +1,206 @@
+"""Which other addresses stay when the account email is written directly.
+
+Rule: ``accounts.email_change.reconcile_addresses_after_email_write``. An
+account email that is not confirmed is the only address of the account.
+"""
+
+from allauth.account.models import EmailAddress, EmailConfirmationHMAC
+from django.core.cache import cache
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from rest_framework.test import APIClient
+
+from accounts.models import User
+from accounts.tests.email_change_helpers import (
+    PROFILE_PATHS,
+    PasswordConfirmingAPIClient,
+    reauthenticate,
+)
+from accounts.tests.test_admin_user_form_concurrent_edits import (
+    _PLAIN_STATIC,
+    _ROW_VERSION_RE,
+    _form_data,
+)
+
+FIRST = "first@one.example"
+SECOND = "second@two.example"
+THIRD = "third@three.example"
+WAITING = "waiting@four.example"
+PASSWORD = "pass12345678"  # gitleaks:allow -- test-only fixture password
+
+
+class OtherAddressesTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self._account()
+
+    def _account(self):
+        User.objects.filter(username="owner").delete()
+        self.user = User.objects.create_user(username="owner", email=FIRST, password=PASSWORD)
+        EmailAddress.objects.create(user=self.user, email=FIRST, primary=True, verified=True)
+        self.second = EmailAddress.objects.create(user=self.user, email=SECOND, verified=True)
+
+    def _rows(self):
+        return set(
+            EmailAddress.objects.filter(user=self.user).values_list("email", "primary", "verified")
+        )
+
+    def _patch(self, email, path=PROFILE_PATHS[0]):
+        client = PasswordConfirmingAPIClient(password=PASSWORD)
+        client.force_login(self.user)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = client.patch(path, {"email": email}, format="json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.user.refresh_from_db()
+        return response.json()
+
+    def _save(self, email):
+        self.user.email = email
+        self.user.save(update_fields=["email"])
+
+    def _track(self, email):
+        row = EmailAddress.objects.create(user=self.user, email=email)
+        self.user.pending_email_address = row
+        self.user.save(update_fields=["pending_email_address"])
+        return row
+
+    def test_changing_away_and_back_keeps_only_the_account_email(self):
+        for mode in ("optional", "none"):
+            for path in PROFILE_PATHS:
+                with self.subTest(mode=mode, path=path), override_settings(
+                    ACCOUNT_EMAIL_VERIFICATION=mode
+                ):
+                    self._account()
+                    self._patch(THIRD, path)
+                    self.assertEqual(self._rows(), {(THIRD, True, False)})
+                    self._patch(FIRST, path)
+                    self.assertEqual(self._rows(), {(FIRST, True, False)})
+
+    @override_settings(ACCOUNT_EMAIL_VERIFICATION="optional")
+    def test_an_address_the_account_confirmed_keeps_the_others(self):
+        EmailAddress.objects.create(user=self.user, email=THIRD, verified=True)
+        EmailAddress.objects.create(user=self.user, email=WAITING)
+        self._patch(SECOND.upper())
+        self.assertEqual(
+            self._rows(), {(SECOND, True, True), (THIRD, False, True), (WAITING, False, False)}
+        )
+
+    @override_settings(ACCOUNT_EMAIL_VERIFICATION="optional")
+    def test_a_row_waiting_for_confirmation_is_no_confirmed_address(self):
+        EmailAddress.objects.create(user=self.user, email=THIRD)
+        EmailAddress.objects.create(user=self.user, email=WAITING)
+        self._patch(THIRD)
+        self.assertEqual(self._rows(), {(THIRD, True, False)})
+
+    def test_a_removed_address_cannot_be_confirmed_by_its_earlier_link(self):
+        waiting = EmailAddress.objects.create(user=self.user, email=WAITING)
+        key = EmailConfirmationHMAC(waiting).key
+        self._save(THIRD)
+        response = APIClient().post(
+            "/api/v1/auth/registration/verify-email/", {"key": key}, format="json"
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(self._rows(), {(THIRD, True, False)})
+
+    def test_letter_case_alone_removes_nothing(self):
+        before = self._rows()
+        self._save(FIRST.upper())
+        self.assertEqual(self._rows(), before)
+        EmailAddress.objects.filter(user=self.user, email=FIRST).update(verified=False)
+        self._save(FIRST.title())
+        self.assertEqual(self._rows(), {(FIRST, True, False), (SECOND, False, True)})
+
+    @override_settings(ACCOUNT_EMAIL_VERIFICATION="optional")
+    def test_clearing_the_email_keeps_the_others_until_a_new_one_is_set(self):
+        self._patch("")
+        self.assertEqual(self._rows(), {(SECOND, False, True)})
+        self._patch(THIRD)
+        self.assertEqual(self._rows(), {(THIRD, True, False)})
+
+    @override_settings(ACCOUNT_EMAIL_VERIFICATION="optional")
+    def test_clearing_the_email_then_setting_a_confirmed_one(self):
+        EmailAddress.objects.create(user=self.user, email=THIRD, verified=True)
+        self._patch("")
+        self._patch(SECOND)
+        self.assertEqual(self._rows(), {(SECOND, True, True), (THIRD, False, True)})
+
+    def test_a_pending_change_ends_with_the_removed_rows(self):
+        for new_email in (THIRD, WAITING):
+            with self.subTest(new_email=new_email):
+                self._account()
+                self._track(WAITING)
+                self._save(new_email)
+                self.assertIsNone(self.user.pending_email_address_id)
+                self.user.refresh_from_db()
+                self.assertIsNone(self.user.pending_email_address_id)
+                self.assertEqual(self._rows(), {(new_email, True, False)})
+
+    def test_another_account_keeps_its_addresses(self):
+        other = User.objects.create_user(username="other", email="o@five.example")
+        EmailAddress.objects.create(user=other, email="o2@five.example", verified=True)
+        self._save(THIRD)
+        self.assertEqual(EmailAddress.objects.filter(user=other).count(), 1)
+
+    @_PLAIN_STATIC
+    def test_the_django_admin_user_form_in_every_mode(self):
+        admin = User.objects.create_superuser("root", "root@example.com", PASSWORD)
+        for mode in ("mandatory", "optional", "none"):
+            for email, expected in (
+                (THIRD, {(THIRD, True, False)}),
+                (SECOND, {(SECOND, True, True), (WAITING, False, False)}),
+            ):
+                with self.subTest(mode=mode, email=email), override_settings(
+                    ACCOUNT_EMAIL_VERIFICATION=mode
+                ):
+                    self._account()
+                    EmailAddress.objects.create(user=self.user, email=WAITING)
+                    self.client.force_login(admin)
+                    url = reverse("admin:accounts_user_change", args=[self.user.pk])
+                    version = _ROW_VERSION_RE.search(self.client.get(url).content.decode()).group(1)
+                    response = self.client.post(
+                        url, _form_data(self.user, email=email, row_version=version)
+                    )
+                    self.assertEqual(response.status_code, 302)
+                    self.assertEqual(self._rows(), expected)
+
+    @override_settings(ACCOUNT_EMAIL_VERIFICATION="mandatory")
+    def test_a_change_that_waits_for_its_link_keeps_the_others(self):
+        self.assertEqual(self._patch(THIRD)["pending_email"], THIRD)
+        self.assertEqual(
+            self._rows(), {(FIRST, True, True), (SECOND, False, True), (THIRD, False, False)}
+        )
+        response = APIClient().post(
+            "/api/v1/auth/registration/verify-email/",
+            {"key": EmailConfirmationHMAC(self.user.pending_email_address).key},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, THIRD)
+        self.assertEqual(self._rows(), {(THIRD, True, True), (SECOND, False, True)})
+
+    @override_settings(ACCOUNT_EMAIL_VERIFICATION="mandatory")
+    def test_switching_to_a_confirmed_address_keeps_the_others(self):
+        EmailAddress.objects.create(user=self.user, email=THIRD, verified=True)
+        self._patch(SECOND)
+        self.assertEqual(self.user.email, SECOND)
+        self.assertEqual(self._rows(), {(SECOND, True, True), (THIRD, False, True)})
+
+    @override_settings(ACCOUNT_EMAIL_VERIFICATION="optional")
+    def test_make_primary_refuses_an_unconfirmed_address_next_to_a_confirmed_one(self):
+        """So allauth's own flow needs no removal of its own."""
+        EmailAddress.objects.create(user=self.user, email=THIRD)
+        before = self._rows()
+        self.client.force_login(self.user)
+        reauthenticate(self.client, PASSWORD)
+        self.client.post("/accounts/email/", {"email": THIRD, "action_primary": ""})
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, FIRST)
+        self.assertEqual(self._rows(), before)
+        self.client.post("/accounts/email/", {"email": SECOND, "action_primary": ""})
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, SECOND)
+        self.assertEqual(
+            self._rows(), {(SECOND, True, True), (FIRST, False, True), (THIRD, False, False)}
+        )

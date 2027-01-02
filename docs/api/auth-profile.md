@@ -195,7 +195,7 @@ A `default_board_id` the user is not a member of returns `400 Bad Request`, whic
 - A case-only change, or an account that had no address, sends nothing.
 - A failed send does not undo or fail the change.
 
-**The previous address leaves the account** (**changed in 1.3**) — the same change removes the previous address from the account's list of addresses, so password reset and sign-in matching no longer recognize it, and withdraws a change still waiting for confirmation. The new address becomes the primary one, unconfirmed unless the account had already confirmed it. The exception is **Make Primary** on the `/accounts/email/` page, which keeps the other address, if it was confirmed, as a secondary one until it is removed there, and leaves a pending change pending.
+**The previous address leaves the account** (**changed in 1.3**) — the same change removes the previous address from the account's list of addresses, so password reset and sign-in matching no longer recognize it, and withdraws a change still waiting for confirmation. The new address becomes the primary one, unconfirmed unless the account had already confirmed it. If it is unconfirmed, every other address on the account is removed too, confirmed or not; if the account had already confirmed it, the others stay. Clearing the address keeps the others. The exception is **Make Primary** on the `/accounts/email/` page, which keeps the other address, if it was confirmed, as a secondary one until it is removed there, and leaves a pending change pending.
 
 **Notices for accounts without a password** (**added in 1.2**) — on an account with no usable password (identity-provider sign-in only), these events send short notices:
 

@@ -197,6 +197,15 @@ def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
     still awaiting confirmation is withdrawn, so it cannot later replace the
     address just written.
 
+    When the account had not confirmed the new address, no other address stays,
+    confirmed or not: an account with an unconfirmed email has no second
+    address, the rule ``forms.VisibanAddEmailForm`` applies when one is added.
+    An unconfirmed one goes too, because its link could still be opened. When
+    the new address was already confirmed here, or the email is now blank, the
+    others stay. The ``set_as_primary`` case above needs no such step: allauth's
+    "Make Primary" takes an unconfirmed address only on an account that has no
+    confirmed one.
+
     A new address without a row gets one, unverified: writing the column proves
     nothing about the mailbox. It is needed because allauth makes the next
     address the user confirms the primary one, and copies it to ``User.email``,
@@ -209,6 +218,7 @@ def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
     from django.db.models import Q
 
     from .credentials import lock_user_row
+    from .forms import _has_verified_email
 
     rows = EmailAddress.objects.filter(user_id=user.pk)
     with transaction.atomic():
@@ -225,6 +235,9 @@ def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
         rows.filter(stale).exclude(email__iexact=new_email).delete()
         if new_email:
             _make_primary_row(user.pk, new_email)
+            # The same question the add form asks about the account email.
+            if not _has_verified_email(user, new_email):
+                keep_only_account_email(user.pk, new_email)
         # Last, so that a tracked row just made primary is kept and only the
         # pointer to it is cleared.
         cancel_email_change(user)

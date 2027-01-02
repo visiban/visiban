@@ -284,7 +284,7 @@ The same five-minute provider sign-in applies when a user without a password add
 
 On `/accounts/email/`, the account's own email address can be removed only when it is the account's only address.
 
-*(Changed in 1.3)* Another address can be added there once the account's own email address is confirmed.
+*(Changed in 1.3)* Another address can be added there once the account's own email address is confirmed. When the account's email is changed directly to an address the account hasn't confirmed, in **Settings → Profile** or in the Django admin, its other addresses are removed.
 
 <a id="generic-oidc"></a>
 
