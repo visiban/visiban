@@ -44,6 +44,8 @@ const BLOCK = /^(?:address|article|aside|blockquote|caption|dd|details|dialog|di
 /** Stand-ins while the text is built: the edge of a block, and a `<br>`. */
 const EDGE = "\uE000";
 const BR = "\uE001";
+/** A space inside `<pre>`, out of reach of the space trimming around those marks. */
+const PRE_SPACE = "\uE002";
 
 /** `textContent`, but with a mark at each block and line break and a tab between cells. */
 function wordsOf(node: Node, pre: boolean): string {
@@ -52,7 +54,7 @@ function wordsOf(node: Node, pre: boolean): string {
     // Indentation between a table's rows and cells is not part of any cell.
     if (!text.trim() && /^(?:table|thead|tbody|tfoot|tr)$/.test(node.parentElement?.localName ?? "")) return "";
     // Outside <pre> the source's own line breaks and indentation are only spacing.
-    return pre ? text : text.replace(/[ \t\r\n\f]+/g, " ");
+    return pre ? text.replace(/ /g, PRE_SPACE) : text.replace(/[ \t\r\n\f]+/g, " ");
   }
   if (!(node instanceof Element)) return "";
   const tag = node.localName;
@@ -71,7 +73,8 @@ export function textOfHtml(html: string): string {
     .replace(/ *(?:\uE000 *)+/g, EDGE)
     .replace(/ *\uE001 */g, BR)
     .replace(/^[ \uE000\uE001]+|[ \uE000\uE001]+$/g, "")
-    .replace(/[\uE000\uE001]/g, "\n");
+    .replace(/[\uE000\uE001]/g, "\n")
+    .replaceAll(PRE_SPACE, " ");
 }
 
 /** An address only a file has: on this machine, or inside the page it was copied from. */
@@ -96,7 +99,8 @@ function namesAFile(line: string, names: string[], fromHtml: boolean): boolean {
   }
   // A file system may hand out a name decomposed (NFD) and the clipboard the same name composed.
   text = text.normalize("NFC");
-  if (fromHtml) return names.some((n) => n.normalize("NFC") === text);
+  // The words of HTML have their runs of spaces collapsed, so the name is compared the same way.
+  if (fromHtml) return names.some((n) => n.normalize("NFC").replace(/[ \t\r\n\f]+/g, " ").trim() === text);
   return names.map((n) => n.normalize("NFC")).some((name) => text === name || text.endsWith(`/${name}`) || text.endsWith(`\\${name}`));
 }
 

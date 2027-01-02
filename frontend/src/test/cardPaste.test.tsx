@@ -545,6 +545,12 @@ describe("filesToTake: text wins over a file beside it (#3661)", () => {
     expect(filesToTake(transfer({ "text/plain": text }, [new File(["x"], fileName)]))).toHaveLength(1);
   });
 
+  // #3752: the words of HTML have their runs of spaces collapsed, so the name is compared the same way.
+  it("takes a file with two spaces in its name when the HTML names it", () => {
+    const data = { "text/html": "<a href='file:///a'>a  b.png</a>" };
+    expect(filesToTake(transfer(data, [new File(["x"], "a  b.png")]))).toHaveLength(1);
+  });
+
   // #3752: what the Markdown field is given when the clipboard has HTML and no plain text.
   it.each<[string, string, string]>([
     ["paragraphs", "<p>First line</p><p>Second line</p>", "First line\nSecond line"],
@@ -553,6 +559,8 @@ describe("filesToTake: text wins over a file beside it (#3661)", () => {
     ["cells and rows", "<table>\n <tr>\n  <th>Env</th>\n  <th>Owner</th>\n </tr>\n <tr>\n  <td><p>prod</p></td>\n  <td><p>ana</p></td>\n </tr>\n</table>", "Env\tOwner\nprod\tana"],
     ["an empty first cell", "<table><tr><td>a</td></tr><tr><td></td><td>b</td></tr></table>", "a\n\tb"],
     ["preformatted text", "<pre>if x:\n    y</pre>", "if x:\n    y"],
+    ["preformatted text beside a line break", "<pre>if x:<br>    y</pre>", "if x:\n    y"],
+    ["an indented first preformatted line", "<pre>    x = 1\n    y = 2</pre>", "    x = 1\n    y = 2"],
     ["inline elements and a comment", "<!--StartFragment--><b>bold</b> and <i>not</i>", "bold and not"],
     ["only an image", '<p> <img src="a.png" alt="s"> </p>', ""],
   ])("reads the words of HTML: %s", (_name, html, text) => {
