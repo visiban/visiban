@@ -52,6 +52,18 @@ describe('PhoneBoard re-renders only what changed (#3375)', () => {
     expect(count.faces).toEqual(new Set([1, 3]))
   })
 
+  it('draws Compact rows on a phone, and a layout switch redraws every lane (#3331)', () => {
+    const { rerender } = render(board())
+    expect(screen.queryByTestId('card-compact-row')).toBeNull()
+    count.lanes = []
+    rerender(board({ compact: true }))
+    expect(screen.getAllByTestId('card-compact-row')).toHaveLength(3)
+    expect(new Set(count.lanes)).toEqual(new Set([1, 2]))
+    count.lanes = []
+    rerender(board({ compact: true }))
+    expect(count.lanes).toEqual([])
+  })
+
   it('still opens and selects the right card', () => {
     render(board())
     fireEvent.click(document.querySelector('[data-card-id="2"]')!)

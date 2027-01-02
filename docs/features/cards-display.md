@@ -85,7 +85,7 @@ Empty cells show a dashed border to indicate they are valid drop targets even wh
 
 ## Card layout
 
-The **Card layout** control in the toolbar's **View** menu switches between two display modes; the menu explains it. Layout sets how cards are arranged, and [Card density](#card-density) sets how much each shows, plus Compact row height and width (above). On a phone (below 600 px) cards are never Compact, so the layout choice applies on wider screens only and density always applies.
+The **Card layout** control in the toolbar's **View** menu switches between two display modes; the menu explains it. Layout sets how cards are arranged, and [Card density](#card-density) sets how much each shows, plus Compact row height and width (above). On a phone (below 600 px) Compact is one card across in one-line rows of at least 46 px (the touch target), and density barely changes them. The choice is stored per browser, so a phone where you picked Compact now shows Compact rows; pick **Expanded** in **View** to go back.
 
 | Mode | Description |
 |---|---|

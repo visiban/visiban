@@ -73,7 +73,7 @@ for (const width of [390, 320]) {
   })
 }
 
-// The phone board draws full cards only, so Compact is measured at phone card widths on a desktop board.
+// Compact is also measured at phone card widths on a desktop board.
 for (const width of [390, 320, 214]) {
   test(`Compact at ${width}px: one line, and nothing leaves the row`, async ({ page }) => {
     await open(page, { compact: true })

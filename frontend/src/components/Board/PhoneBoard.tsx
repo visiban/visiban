@@ -72,6 +72,8 @@ interface Props {
   contextTargetCardId?: number | null;
   onCardUpdated?: (card: Card) => void;
   density?: CardDensity;
+  /** #3331: the Compact card layout pref, honored on a phone as one card across in 46px rows. */
+  compact?: boolean;
   userTimezone?: string;
   currentUserId?: number;
   userDateFormat?: string;
@@ -240,7 +242,7 @@ const ACTION_BTN = "inline-flex items-center justify-center min-h-11 px-3 text-s
 
 interface PhoneLaneCardsProps extends Pick<Props,
   "boardId" | "canEdit" | "canModifyOthers" | "isAdmin" | "selectedCardIds" | "highlightedCardId" | "currentCardId" | "contextTargetCardId" |
-  "onCardClick" | "onToggleCardSelection" | "onOpenCardMenu" | "onCardUpdated" | "density" | "userTimezone" | "currentUserId" | "userDateFormat" |
+  "onCardClick" | "onToggleCardSelection" | "onOpenCardMenu" | "onCardUpdated" | "density" | "compact" | "userTimezone" | "currentUserId" | "userDateFormat" |
   "staleness_threshold_days" | "stale_warning_pct" | "customFieldDefinitions" | "entryUnmetByCard" | "moveRefusedIds" | "exampleCardUids"> {
   /** The lane's cards to draw, in order. */
   cards: Card[];
@@ -262,7 +264,7 @@ function samePhoneLane(prev: PhoneLaneCardsProps, next: PhoneLaneCardsProps): bo
 /** One lane's card list, memoized (#3375): PhoneBoard re-renders with every board update, its lanes only when theirs changed. */
 const PhoneLaneCards = memo(function PhoneLaneCards({
   cards, emptyText, column, lane, gateNames, boardId, canEdit, canModifyOthers = false, isAdmin, selectedCardIds, highlightedCardId, currentCardId,
-  contextTargetCardId, onCardClick, onToggleCardSelection, onOpenCardMenu, onCardUpdated, density, userTimezone, currentUserId, userDateFormat,
+  contextTargetCardId, onCardClick, onToggleCardSelection, onOpenCardMenu, onCardUpdated, density, compact, userTimezone, currentUserId, userDateFormat,
   staleness_threshold_days, stale_warning_pct, customFieldDefinitions, entryUnmetByCard, moveRefusedIds, exampleCardUids,
 }: PhoneLaneCardsProps) {
   return (
@@ -282,6 +284,7 @@ const PhoneLaneCards = memo(function PhoneLaneCards({
             openOnHold
             onToggleSelection={canEdit && currentCardId == null ? onToggleCardSelection : undefined}
             density={density}
+            compact={compact}
             userTimezone={userTimezone}
             currentUserId={currentUserId}
             userDateFormat={userDateFormat}
@@ -324,7 +327,7 @@ export default function PhoneBoard({
   tip,
   columns, swimlanes, cards, boardId, canEdit, canModifyOthers = false, filteredCardIds, collapsedSwimlaneIds, onToggleSwimlane,
   selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onOpenCardMenu,
-  contextTargetCardId, onCardUpdated, density, userTimezone, currentUserId, userDateFormat,
+  contextTargetCardId, onCardUpdated, density, compact, userTimezone, currentUserId, userDateFormat,
   staleness_threshold_days, staleCounts, onShowColumnStale, onShowColumnUnmet, unmetFilterColumnId = null, reveal = null, showColumnRules = false, stale_warning_pct, customFieldDefinitions, entryUnmetByCard, moveRefusedIds, exampleCardUids,
   isAdmin = false, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, perSwimlaneFieldOrder = false, allColumns, onEditFieldOrder, onManageSwimlaneFields, boardColors, limitFlags, members, swimlaneFieldDefinitions, intakeColumnId = null,
   onCardAdded, onColumnUpdated, onRequestDeleteColumn, onSwimlaneUpdated, onSwimlaneDeleted,
@@ -995,6 +998,7 @@ export default function PhoneBoard({
                   onOpenCardMenu={onOpenCardMenu}
                   onCardUpdated={onCardUpdated}
                   density={density}
+                  compact={compact}
                   userTimezone={userTimezone}
                   currentUserId={currentUserId}
                   userDateFormat={userDateFormat}

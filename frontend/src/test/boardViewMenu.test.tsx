@@ -52,7 +52,7 @@ describe('BoardViewMenu', () => {
     await user.click(trigger())
     const sheet = within(screen.getByRole('dialog', { name: 'View' }))
     expect(sheet.getByRole('group', { name: 'Card density' })).toHaveAccessibleDescription('How much each card shows.')
-    expect(sheet.getByRole('group', { name: 'Card layout' })).toHaveAccessibleDescription('Applies on wider screens only.')
+    expect(sheet.getByRole('group', { name: 'Card layout' })).toHaveAccessibleDescription('Compact: one-line cards, one across.')
   })
 
   it('says density sets the row height and card width while the layout is Compact (#3099, #3317)', async () => {
