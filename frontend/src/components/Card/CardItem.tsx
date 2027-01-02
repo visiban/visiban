@@ -722,8 +722,12 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   // `group/card` is named so an outer `group` (a column, a lane) can never apply it to every card inside.
   // #2924: the Dense row sits inside the body's 10 px padding, so 34 px clears the 44 px ⋯ exactly (44 from the card's
   // inner edge); the other faces keep the full `pr-11`.
+  // #3328: a Compact card narrower than 165 px on touch (ordinary columns floor at a 148 px card, two-way sub-columns ~153)
+  // has no room for pl-5 + pr-11 beside the flag, ⇄ and owner. There the ⋯ goes (tap opens the detail, a long press the
+  // summary with Edit, Shift+F10 the menu) and the reserves shrink: pl-3 keeps the selection box, pr-0 frees the ⋯ lane.
   const menuPad = !menuEnabled ? "" : denseRow ? " [@media(pointer:coarse)]:pr-[34px]" : " [@media(pointer:coarse)]:pr-11";
-  const selectionPad = `${onSelect ? ` [@media(pointer:coarse)]:pl-5 ${selected ? "pl-5" : "group-focus-visible/card:pl-5 group-has-[:focus-visible]/card:pl-5"}` : ""}${menuPad}`;
+  const narrowPad = !compact ? "" : `${onSelect ? " [@media(pointer:coarse)]:[@container_card_(max-width:165px)]:!pl-3" : ""}${menuEnabled ? " [@media(pointer:coarse)]:[@container_card_(max-width:165px)]:!pr-0" : ""}`;
+  const selectionPad = `${onSelect ? ` [@media(pointer:coarse)]:pl-5 ${selected ? "pl-5" : "group-focus-visible/card:pl-5 group-has-[:focus-visible]/card:pl-5"}` : ""}${menuPad}${narrowPad}`;
   // The title's and parent line's room for the menu on a selected or focused card: 7rem, but never so much that less
   // than about 6rem is left (#3498). On a ~150 px card the fixed 7rem left no text width, one letter per line. The
   // floor is the 44 px ⋯ itself. % resolves against the card body, so cards from ~228 px up keep the full 7rem.
@@ -1710,7 +1714,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       // A selected card drops its bg-primary-emphasis/20 fill while an aging tint is shown:
       // the fill under the tint pulled the badge to 3.7:1 (#1841). The
       // selection ring alone still marks it.
-      className={`group group/card bg-surface rounded-md select-none transition-[color,background-color,border-color,box-shadow,transform,outline-color] border z-0 motion-reduce:transition-none
+      className={`group group/card ${compact ? "[container:card/inline-size] " : ""}bg-surface rounded-md select-none transition-[color,background-color,border-color,box-shadow,transform,outline-color] border z-0 motion-reduce:transition-none
         ${compact || menuEnabled ? "[@media(pointer:coarse)]:min-h-[46px]" : ""}
         relative
         ${readOnly ? "cursor-default" : `cursor-pointer ${compact ? "" : "hover:-translate-y-px "}hover:z-20`}
@@ -1802,7 +1806,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
           onTouchStart={(e) => e.stopPropagation()}
           // #3317: on a Compact row the fine-pointer ⋯ floats over value 2 / +N, left of the owner (px-2 + 18 px avatar +
           // 6 px gap = 2rem), centered on the row, so it never covers the owner; it is absolute, so the title never reflows.
-          className={`absolute ${compact ? "top-1/2 -translate-y-1/2 right-8 [@media(pointer:coarse)]:translate-y-0" : "top-0.5 right-0.5"} z-10 w-6 h-6 [@media(pointer:coarse)]:top-0 [@media(pointer:coarse)]:right-0 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 items-center justify-center rounded-full text-fg-secondary hover:text-fg hidden [@media(hover:hover)]:group-hover:flex group-focus-within:flex [@media(pointer:coarse)]:flex focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+          className={`absolute ${compact ? "top-1/2 -translate-y-1/2 right-8 [@media(pointer:coarse)]:translate-y-0" : "top-0.5 right-0.5"} z-10 w-6 h-6 [@media(pointer:coarse)]:top-0 [@media(pointer:coarse)]:right-0 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 items-center justify-center rounded-full text-fg-secondary hover:text-fg hidden [@media(hover:hover)]:group-hover:flex group-focus-within:flex [@media(pointer:coarse)]:flex focus:outline-none focus:ring-2 focus:ring-primary-emphasis${compact ? " [@media(pointer:coarse)]:[@container_card_(max-width:165px)]:!hidden" : ""}`}
         >
           <span aria-hidden="true" className="w-6 h-6 [@media(pointer:coarse)]:w-7 [@media(pointer:coarse)]:h-7 rounded-full bg-surface-hover border border-line-strong flex items-center justify-center leading-none">⋯</span>
         </button>

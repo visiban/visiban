@@ -101,6 +101,43 @@ test.describe('touch long-press opens the read-only summary (#2920)', () => {
     expect(moves).toHaveLength(0)
   })
 
+  // #3328: a Compact card under 165 px on touch hides the ⋯, so tap and hold are the routes to its actions. The card
+  // root is now a size container; the fixed summary must still open fully on screen.
+  test.describe('a 148 px Compact card on touch (#3328)', () => {
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem('user:prefs:card-layout', 'compact'))
+    })
+    const narrow = async (page: Page) => {
+      const s = await setup(page)
+      await s.card.evaluate((el) => { el.style.width = '148px'; el.style.minWidth = '148px'; el.style.maxWidth = '148px' })
+      const box = await s.card.boundingBox()
+      return { ...s, at: { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 } }
+    }
+    test('a tap opens the detail', async ({ page }) => {
+      const { cdp, at, card } = await narrow(page)
+      await expect(card.getByTestId('card-more-actions')).toBeHidden()
+      await touch(cdp, 'touchStart', at)
+      await page.waitForTimeout(60)
+      await touch(cdp, 'touchEnd')
+      await expect(page.getByRole('dialog', { name: /./ })).toBeVisible()
+      await expect(page.getByRole('dialog', { name: /^Card summary:/ })).toHaveCount(0)
+    })
+    test('a 600 ms hold opens the summary fully on screen', async ({ page }) => {
+      const { cdp, at } = await narrow(page)
+      await touch(cdp, 'touchStart', at)
+      await page.waitForTimeout(600)
+      await touch(cdp, 'touchEnd')
+      const summary = page.getByRole('dialog', { name: /^Card summary:/ })
+      await expect(summary).toBeVisible()
+      const box = (await summary.boundingBox())!
+      const vp = page.viewportSize()!
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      expect(box.y).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width).toBeLessThanOrEqual(vp.width)
+      expect(box.y + box.height).toBeLessThanOrEqual(vp.height)
+    })
+  })
+
   test('Edit in the long-press summary is a 44px target', async ({ page }) => {
     const { cdp, at } = await setup(page)
     await touch(cdp, 'touchStart', at)

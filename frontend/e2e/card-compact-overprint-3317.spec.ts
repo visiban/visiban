@@ -53,9 +53,9 @@ async function setWidth(card: import('@playwright/test').Locator, w: number) {
 }
 
 // The title's floor yields only to the flag, ⇄ and owner (about 70 px with gaps) and the row's padding (18 px; touch 64 more).
-const floorAt = (w: number, floor: number, touch: boolean) => Math.max(0, Math.min(floor, w - 18 - (touch ? 64 : 0) - 70))
+const floorAt = (w: number, floor: number, touch: boolean) => Math.max(0, Math.min(floor, w - 18 - (touch ? (w < 168 ? 12 : 64) : 0) - 70))
 const CASES = [
-  ...[108, 168, 248, 280, 320, 357].map((w) => ({ density: 'standard', w, floor: 120, height: 30 })),
+  ...[108, 148, 153, 167, 168, 248, 280, 320, 357].map((w) => ({ density: 'standard', w, floor: 120, height: 30 })),
   ...[192, 214, 236].map((w) => ({ density: 'dense', w, floor: 104, height: 26 })),
   // Comfortable's row is 36 px tall (it was never asserted before).
   ...[320, 357].map((w) => ({ density: 'comfortable', w, floor: 120, height: 36 })),
@@ -64,10 +64,8 @@ const CASES = [
 for (const touch of [false, true]) {
   test.describe(touch ? 'coarse pointer (touch)' : 'fine pointer (mouse)', () => {
     if (touch) test.use({ hasTouch: true, isMobile: true })
-    // On touch the row reserves pl-5 and pr-11, so a 108 px card's 26 px content box cannot hold the flag, ⇄ and
-    // owner at all; touch adds 4rem to every minimum card width, so only a sub-column could be that narrow there.
-    // Touch at 108 px is deferred, see the follow-up issue.
-    for (const c of CASES.filter((x) => !touch || x.w >= 168)) {
+    // #3328: under 168 px the touch reserves shrink (pl-3, pr-0) and the ⋯ hides, so the row fits at 108 / 148 / 153 / 167.
+    for (const c of CASES) {
       test(`${c.density} ${c.w} px: one line, no overlap, owner last and inside, title floor`, async ({ page }) => {
         await openCompact(page, { width: 1440, density: c.density })
         const card = page.locator(`[data-card-id="${DEAL.id}"]`)
@@ -80,8 +78,14 @@ for (const touch of [false, true]) {
         expect(res.shown.some((id) => id === 'card-needs-reassignment' || id === 'card-reassign-short-form')).toBe(true)
         // +N must show once a value is hidden and the row can hold it beside the floor, the never-dropping flag, ⇄ and owner
         // (the planner's numbers: floor + 70 + the 22 px `+N` and its gap) inside the card's padding (18, touch 64 more).
-        if (res.hiddenValue && c.w - 18 - (touch ? 64 : 0) >= c.floor + 70 + 22) expect(res.more).toBe(true)
-        if (touch) expect(res.cardHeight).toBeGreaterThanOrEqual(46)
+        if (res.hiddenValue && c.w - 18 - (touch ? (c.w < 168 ? 12 : 64) : 0) >= c.floor + 70 + 22) expect(res.more).toBe(true)
+        if (touch) {
+          expect(res.cardHeight).toBeGreaterThanOrEqual(46)
+          // ⋯ More actions is hidden under 168 px on touch and back at 168 (#3328).
+          const more = card.getByTestId('card-more-actions')
+          if (c.w < 168) await expect(more).toBeHidden()
+          else await expect(more).toBeVisible()
+        }
         else expect(Math.round(res.cardHeight)).toBe(c.height)
       })
     }
