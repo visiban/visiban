@@ -1,2 +1,3 @@
 - Checks that read a request's path always use the path the request is routed on.
 - The next and previous links of the card timeline and the deprecated `set_collapsed` link header are built from the routed path too, and a provider sign-in to an existing account clears the pending invite from the session.
+- A provider sign-in URL carries the pending invite only when it starts a registration or is the second try after a canceled or failed sign-in, so a plain sign-in no longer writes an unused invite token into server logs and browser history.

@@ -27,16 +27,18 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
 };
 
 /**
- * Build an OAuth redirect URL with the invite this tab holds, if any.
+ * Build an OAuth redirect URL, adding the invite this tab holds when the
+ * sign-in is a registration or the second try of one.
  *
  * The backend makes the invite in this URL the pending one, and none when the
- * URL has none. So the token goes along on the Sign in form too: that is where
- * a sign-in that was canceled or failed at the provider comes back to, and the
- * second try has to carry the invite again. An existing account never uses it.
+ * URL has none, so a second try after a sign-in that was canceled or failed at
+ * the provider has to carry the invite again. A plain sign-in does not: an
+ * existing account never uses it, and a token in the URL ends up in server
+ * logs and browser history.
  */
-function oauthUrl(provider: string): string {
+function oauthUrl(provider: string, withInvite: boolean): string {
   const base = providerLoginUrl(provider);
-  const token = sessionStorage.getItem("invite_token");
+  const token = withInvite ? sessionStorage.getItem("invite_token") : null;
   return token ? `${base}&invite_token=${encodeURIComponent(token)}` : base;
 }
 
@@ -100,6 +102,9 @@ export default function LoginPage({ onLogin }: Props) {
   });
   const [hasInviteToken, setHasInviteToken] = useState(() => !!sessionStorage.getItem("invite_token"));
   const [banner, setBanner] = useState<LoginBanner | null>(null);
+  // Set when a provider sign-in came back canceled or failed: the next try
+  // starts the same registration and has to carry its invite again.
+  const [retryingProvider, setRetryingProvider] = useState(false);
 
   useEffect(() => {
     try {
@@ -156,6 +161,7 @@ export default function LoginPage({ onLogin }: Props) {
       void navigate("/", { replace: true });
     } else if (authError) {
       setError(AUTH_ERROR_MESSAGES[authError] ?? AUTH_ERROR_FALLBACK);
+      if (authError === "oauth_canceled" || authError === "oauth_failed") setRetryingProvider(true);
       // Clear dead invite tokens on token-specific errors.
       if (authError.startsWith("invite_")) {
         sessionStorage.removeItem("invite_token");
@@ -170,8 +176,10 @@ export default function LoginPage({ onLogin }: Props) {
 
   const labelFor = (id: string) => providerLabel(id, providers?.oidc_name);
 
+  const withInvite = mode === "register" || retryingProvider;
+
   const startOAuth = (provider: string) => {
-    window.location.href = oauthUrl(provider);
+    window.location.href = oauthUrl(provider, withInvite);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -443,7 +451,7 @@ export default function LoginPage({ onLogin }: Props) {
                   // Google brand guidelines require a white button with dark text — intentional
                   // exception to the site's slate palette. See https://developers.google.com/identity/branding-guidelines
                   <a
-                    href={oauthUrl("google")}
+                    href={oauthUrl("google", withInvite)}
                     className="flex items-center justify-center gap-3 bg-white text-slate-900 hover:bg-slate-100 font-medium py-2.5 px-4 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                   >
                     <ProviderIcon id="google" className="w-5 h-5" />
@@ -452,7 +460,7 @@ export default function LoginPage({ onLogin }: Props) {
                 )}
                 {providers.github && (
                   <a
-                    href={oauthUrl("github")}
+                    href={oauthUrl("github", withInvite)}
                     className="flex items-center justify-center gap-3 bg-surface-hover text-fg font-medium py-2.5 px-4 rounded hover:bg-surface-active transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                   >
                     <ProviderIcon id="github" className="w-5 h-5" />
@@ -461,7 +469,7 @@ export default function LoginPage({ onLogin }: Props) {
                 )}
                 {providers.gitlab && (
                   <a
-                    href={oauthUrl("gitlab")}
+                    href={oauthUrl("gitlab", withInvite)}
                     className="flex items-center justify-center gap-3 bg-warning-bg text-on-warning font-medium py-2.5 px-4 rounded hover:bg-warning-bg-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                   >
                     <ProviderIcon id="gitlab" className="w-5 h-5" />
@@ -470,7 +478,7 @@ export default function LoginPage({ onLogin }: Props) {
                 )}
                 {providers.oidc && (
                   <a
-                    href={oauthUrl("oidc")}
+                    href={oauthUrl("oidc", withInvite)}
                     className="flex items-center justify-center gap-3 bg-surface-hover text-fg font-medium py-2.5 px-4 rounded hover:bg-surface-active transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                   >
                     Continue with {providers.oidc_name ?? "SSO"}
