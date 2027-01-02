@@ -4867,28 +4867,29 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [phoneColumnId, setPhoneColumnId] = useState<number | null>(null);
   // #3317: Compact cards that draw a mark (overdue, due soon, stale, needs a new owner) are on screen, so the one-time
   // note that explains the marks may show. The same reads the card face makes: a Done column or an archived card is
-  // never overdue or due soon, and a planned child's date is inactive (#2371). The phone board ignores the Compact pref
-  // (it draws Expanded faces), so there the note would explain marks that are not on screen, and claiming the visit
-  // would retire it on the account before the viewer ever meets Compact on a desktop.
+  // never overdue or due soon, and a planned child's date is inactive (#2371). #3331: the phone board draws Compact
+  // rows too, but only the column it shows, so on a phone only that column's cards count (else the note would be
+  // spent on marks nobody sees).
   const compactMarksOnScreen = useMemo(() => {
-    if (isPhone || view !== "board" || !cardsShown || cardLayout !== "compact") return false;
+    if (view !== "board" || !cardsShown || cardLayout !== "compact") return false;
     const doneIds = new Set(board.columns.filter((c) => c.is_done).map((c) => c.id));
     const now = Date.now();
     return board.cards.some((c) => {
       if (c.archived_at || hiddenColumnIds.has(c.column) || collapsedColumnIds.has(c.column)) return false;
+      if (isPhone && c.column !== phoneColumnId) return false;
       if (filteredCardIds !== null && !filteredCardIds.has(c.id)) return false;
       if (needsReassignment?.has(c.id)) return true;
       if (doneIds.has(c.column)) return false;
       const kind = classifyCardUrgency({ due_date: activeDueDate(c), closed: false, is_stale: false, last_moved_at: null }, now)?.kind;
       return c.is_stale || kind === "overdue" || kind === "due-soon";
     });
-  }, [isPhone, view, cardsShown, cardLayout, board.columns, board.cards, hiddenColumnIds, collapsedColumnIds, filteredCardIds, needsReassignment]);
+  }, [isPhone, phoneColumnId, view, cardsShown, cardLayout, board.columns, board.cards, hiddenColumnIds, collapsedColumnIds, filteredCardIds, needsReassignment]);
   // #3494: the dimensions and child cards tips anchor only under a column whose cards draw the concept: chips need
   // a pinned dimension outside Compact and Dense (tracks have their own chips and tip), a child count needs the full face.
   const { dimensionsByColumn, childCardColumnIds } = useMemo(() => {
     const dimensionsByColumn = new Map<number, string[]>();
     const childCardColumnIds = new Set<number>();
-    const compact = !isPhone && cardLayout === "compact";
+    const compact = cardLayout === "compact";
     if (view !== "board" || compact || effectiveCardDensity === "dense") return { dimensionsByColumn, childCardColumnIds };
     const columnById = new Map(board.columns.map((c) => [c.id, c]));
     for (const card of board.cards) {
@@ -4903,7 +4904,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       if (names.length > 0) dimensionsByColumn.set(card.column, names);
     }
     return { dimensionsByColumn, childCardColumnIds };
-  }, [view, isPhone, cardLayout, effectiveCardDensity, cardSections.dimensions, board.columns, board.cards, board.custom_field_definitions, filteredCardIds, shownCollapsedSwimlaneIds, renderHiddenSwimlaneIds]);
+  }, [view, cardLayout, effectiveCardDensity, cardSections.dimensions, board.columns, board.cards, board.custom_field_definitions, filteredCardIds, shownCollapsedSwimlaneIds, renderHiddenSwimlaneIds]);
   const firstMeet = useFirstMeetMessage({
     board,
     currentUser,
@@ -6971,6 +6972,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               onCardClick={handleCardClick}
               onCardUpdated={onCardDetailUpdated}
               density={effectiveCardDensity}
+              compact={cardLayout === "compact"}
               userTimezone={userTimezone}
               currentUserId={currentUser?.id}
               userDateFormat={userDateFormat}

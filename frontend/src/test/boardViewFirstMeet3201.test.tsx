@@ -518,11 +518,28 @@ describe('BoardView — compact marks note wiring (#3317)', () => {
     expect(mockDismiss).not.toHaveBeenCalledWith('tip_compact_marks')
   })
 
-  it('on a phone (Expanded faces whatever the pref) no note shows and the tip is not retired on the account', async () => {
+  it('on a phone Compact cards are drawn too, so the note shows and retires the tip (#3331)', async () => {
     phone.on = true
     localStorage.setItem('user:prefs:card-layout', 'compact')
+    // Column 10 is the one the phone shows first.
+    renderBoard('viewer', { user: viewer(), cards: [{ ...OVERDUE, column: 10 } as Card] })
+    const note = await screen.findByTestId('moved-here-tip_compact_marks')
+    expect(note).toHaveTextContent('Card marks')
+    await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('tip_compact_marks'))
+  })
+
+  it('on a phone a mark in a column that is not shown does not spend the note', async () => {
+    phone.on = true
+    localStorage.setItem('user:prefs:card-layout', 'compact')
+    renderBoard('viewer', { user: viewer(), cards: [{ ...OVERDUE, column: 11 } as Card] })
+    await act(async () => { await Promise.resolve() })
+    expect(screen.queryByTestId('moved-here-tip_compact_marks')).toBeNull()
+    expect(mockDismiss).not.toHaveBeenCalledWith('tip_compact_marks')
+  })
+
+  it('on a phone with Expanded cards no note shows', async () => {
+    phone.on = true
     renderBoard('viewer', { user: viewer(), cards: [OVERDUE] })
-    // Let the visit's first-meet claim settle before asserting it never claimed this tip.
     await act(async () => { await Promise.resolve() })
     expect(screen.queryByTestId('moved-here-tip_compact_marks')).toBeNull()
     expect(mockDismiss).not.toHaveBeenCalledWith('tip_compact_marks')

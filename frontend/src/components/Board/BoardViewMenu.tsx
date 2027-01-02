@@ -166,7 +166,7 @@ export default function BoardViewMenu(props: Props) {
   useDropdownEscape(open, close, returnFocusRef, 25);
   // #3126: a phone sheet dims the page, so it is modal: Tab stays inside, and focus goes back to the trigger.
   const phone = props.phone === true;
-  // Phone copy: no M or Y hint and no aria-keyshortcuts (no keyboard), and "Applies on wider screens only".
+  // Phone copy: no M or Y hint and no aria-keyshortcuts (no keyboard), and a phone layout hint (#3331).
   const phoneCopy = phone;
   useFocusTrap(panelRef, open && phone, () => returnFocusRef.current);
 
@@ -362,8 +362,8 @@ export default function BoardViewMenu(props: Props) {
         <div className="flex border border-line-strong rounded overflow-hidden">
           {DENSITIES.map((d, i) => segment(d.label, density === d.value, () => onDensityChange(d.value), i === 0))}
         </div>
-        {/* #3317: in Compact, density sets the row height and the minimum card width (so how many sit across). Phones
-            (the `phone` sheet) ignore the layout pref (PhoneBoard passes no `compact`), so the usual hint applies there. */}
+        {/* #3317: in Compact, density sets the row height and the minimum card width (so how many sit across). On a phone
+            (#3331) Compact is one card across in 46px rows, so density barely changes it and the usual hint applies. */}
         <p id={`${id}-density-hint`} className={SECTION_HINT}>
           {cardLayout === "compact" && !phoneCopy ? "Row height and width of each one-line card." : "How much each card shows."}
         </p>
@@ -376,7 +376,7 @@ export default function BoardViewMenu(props: Props) {
           {segment("Compact", cardLayout === "compact", () => onCardLayoutChange("compact"), false)}
         </div>
         <p id={`${id}-layout-hint`} className={SECTION_HINT}>
-          {phoneCopy ? "Applies on wider screens only." : "Expanded: the full card, one per row. Compact: one-line cards, as many across as the column fits."}
+          {phoneCopy ? "Compact: one-line cards, one across." : "Expanded: the full card, one per row. Compact: one-line cards, as many across as the column fits."}
         </p>
       </div>
 
