@@ -172,13 +172,13 @@ These are Django's `DATA_UPLOAD_MAX_NUMBER_FILES`, `DATA_UPLOAD_MAX_NUMBER_FIELD
 
 *(Changed in 1.3)* A body over the reverse proxy's limit (35 MB in the bundled Compose nginx; the Helm chart derives it from the upload and import size caps) is refused by the proxy, which answers its own `413`, before it reaches the API.
 
-*(Changed in 1.3)* The bundled proxies check credentials before they accept a large body. A request under `/api/` with a body of 1 MB or more, or a chunked one, gets the proxy's own `401` unless it carries a valid session or token. Outside `/api/`, a body over 1 MB gets a `413`.
+*(Changed in 1.3)* The bundled proxies check credentials before they accept a large body. A request under `/api/` with a body of 1 MB or more, or a chunked one, gets the proxy's own `401` unless it carries a valid session or token. Outside `/api/`, a body over 1 MB gets a `413`, as it does on the board analytics routes under `/api/` (on Helm, only while `backend.analyticsProcess.enabled` is on, the default) (see [Large request bodies](../administration/limits-import.md#large-request-bodies)).
 
 *(Changed in 1.3)* A `multipart/form-data` part whose RFC 2231 `filename*` names a codec Python cannot decode text with (`hex`, `base64`) is a `400` with `{"detail": "Multipart form parse error - unsupported charset in a part header."}` (Django 5.2.19 and later decode or ignore such a codec themselves).
 
 ### Rate limits
 
-Requests are throttled per client with DRF throttles. A request over its limit answers `429 Too Many Requests` with `{"detail": "Request was throttled. Expected available in N seconds."}` and a `Retry-After` header (seconds); wait that long before retrying.
+Requests are throttled per client with DRF throttles. A request over its limit answers `429 Too Many Requests` with `{"detail": "Request was throttled. Expected available in N seconds."}` and a `Retry-After` header (seconds); wait that long before retrying. The reverse proxy's `429` for [too many large uploads at once](../administration/limits-import.md#large-request-bodies) has no JSON body and no `Retry-After`.
 
 Every endpoint counts against two defaults unless its page names a tighter scope:
 

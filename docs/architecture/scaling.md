@@ -229,7 +229,7 @@ location /ws/ {
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection "upgrade";
-    proxy_set_header Host $host;
+    proxy_set_header Host $http_host;  # keeps the port
     proxy_set_header Daphne-Root-Path "";
     proxy_read_timeout 86400;  # Keep WebSocket connections alive
 }

@@ -1,0 +1,1 @@
+- `docker-compose.prod.yml` keeps the backend's temporary upload, import and export files on a new disk volume, `upload-tmp`, instead of in memory. No new setting is needed. The import sizing guidance now gives the space an import with files needs.

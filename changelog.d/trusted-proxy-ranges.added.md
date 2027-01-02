@@ -1,0 +1,1 @@
+- Optional setting `TRUSTED_PROXY_RANGES` (Helm `backend.settings.trustedProxyRanges`): the backend reads `X-Forwarded-For` only on connections from the listed addresses. Unset, nothing changes.

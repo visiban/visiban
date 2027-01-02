@@ -47,6 +47,45 @@ def parse_num_proxies(raw: str | None) -> int:
     return int(value)
 
 
+def parse_trusted_proxy_ranges(raw: str | None) -> tuple | None:
+    """Parse the ``TRUSTED_PROXY_RANGES`` env var strictly.
+
+    Unset or blank is ``None``: ``X-Forwarded-For`` is read on every connection.
+    Anything else must be a comma-separated list of addresses and CIDR ranges. A
+    value that is not refuses to boot, because skipping an entry would silently
+    change whose header is read.
+    """
+    if raw is None or not raw.strip():
+        return None
+    try:
+        return tuple(ipaddress.ip_network(entry.strip()) for entry in raw.split(","))
+    except ValueError as exc:
+        raise ImproperlyConfigured(
+            f"TRUSTED_PROXY_RANGES={raw!r} is not a comma-separated list of IP addresses "
+            f"and CIDR ranges: {exc}."
+        ) from exc
+
+
+def peer_may_forward(meta) -> bool:
+    """True when the peer in ``meta`` may say which client it forwards.
+
+    ``TRUSTED_PROXY_RANGES`` unset (``None``) trusts every peer. Once it is set,
+    a peer with no address or one that does not parse is not trusted.
+    """
+    from django.conf import settings
+
+    ranges = getattr(settings, "TRUSTED_PROXY_RANGES", None)
+    if ranges is None:
+        return True
+    try:
+        peer = ipaddress.ip_address(meta.get("REMOTE_ADDR") or "")
+    except ValueError:
+        return False
+    # A dual-stack socket reports an IPv4 peer as ::ffff:a.b.c.d.
+    peer = getattr(peer, "ipv4_mapped", None) or peer
+    return any(peer in network for network in ranges)
+
+
 def rate_limit_ident(address):
     """The key a per-address rate limit counts *address* under.
 
@@ -85,7 +124,10 @@ def get_client_ip(request) -> str:
     appends. Keeping this identical to DRF is the point (#1180): the admin
     allowlist, the invite audit log and allauth's rate limits must key on the
     same address as the DRF throttles, or two controls disagree about who the
-    client is. Falls back to REMOTE_ADDR for direct connections.
+    client is. Falls back to REMOTE_ADDR for direct connections, and for a peer
+    outside ``TRUSTED_PROXY_RANGES`` when that is set. ``TrustedProxyMiddleware``
+    drops the header for DRF in that case; the check is repeated here because the
+    MCP server calls this without Django's middleware.
 
     Three deliberate, safe divergences from DRF's own ``get_ident`` (the first
     re-checked by completeness-check, #1180; the second corrected in #1852,
@@ -115,7 +157,7 @@ def get_client_ip(request) -> str:
 
     xff = request.META.get("HTTP_X_FORWARDED_FOR")
     num_proxies = api_settings.NUM_PROXIES
-    if xff and num_proxies:
+    if xff and num_proxies and peer_may_forward(request.META):
         addrs = xff.split(",")
         return addrs[-min(num_proxies, len(addrs))].strip()
     return request.META.get("REMOTE_ADDR", "unknown")

@@ -227,6 +227,7 @@ Adding `localhost` (or `*`, `127.0.0.1`, and the other catch-all or loopback ent
 | `webhooks.dispatcher.networkPolicy.denyCIDRs` / `denyCIDRsIPv6` | RFC 1918, `100.64.0.0/10`, link-local, loopback; IPv6 ULA, link-local, loopback | Ranges the public-egress rule excludes |
 | `webhooks.dispatcher.networkPolicy.allowedCIDRs` | `[]` | CIDRs allowed even inside a denied range: private webhook targets and external datastores |
 | `backend.settings.numProxies` | unset (renders `2` with the ingress enabled and a `ClusterIP` frontend Service, otherwise the backend default of `1`) | `NUM_PROXIES`: trusted proxy hops that append to `X-Forwarded-For` |
+| `backend.settings.trustedProxyRanges` | `""` | `TRUSTED_PROXY_RANGES`: ranges whose `X-Forwarded-For` the backend reads; empty reads it on every connection (added in 1.3). See [Accept the header only from your proxies](../administration/configuration-network.md#accept-the-header-only-from-your-proxies) |
 | `backend.settings.shareBoardCacheTtlSeconds` | unset (the backend default of `15`) | `SHARE_BOARD_CACHE_TTL_SECONDS`: seconds the anonymous share-link board view is cached (added in 1.3) |
 | `backend.settings.dimensionMatrixCacheTtlSeconds` | unset (the backend default of `120`) | `DIMENSION_MATRIX_CACHE_TTL_SECONDS`: cache lifetime, in seconds, for dimension matrix cursor pages (added in 1.3) |
 | `backendAutoscaling.enabled` | `false` | Renders a backend HorizontalPodAutoscaler (CPU utilization) (added in 1.3) |
@@ -253,6 +254,7 @@ Adding `localhost` (or `*`, `127.0.0.1`, and the other catch-all or loopback ent
 | `postgresql.auth.password` | `visiban` | Database password; you must set your own |
 | `backend.image.tag` | current release tag (e.g. `vX.Y.Z`) | Backend image tag — bumped by `scripts/release.sh` on every release |
 | `frontend.cacheSizeLimit` | `4Gi` | Most disk the frontend pod may use for uploads and responses in transit (added in 1.3). Empty means no limit. See [Large request bodies](../administration/limits-import.md#large-request-bodies) |
+| `frontend.adminSignInRate` | `""` | Limit on Django admin sign-in attempts per client address, such as `5r/m`; empty means no limit in nginx (added in 1.3). See [Limit admin sign-in attempts](../administration/helm-operations.md#limit-admin-sign-in-attempts) |
 | `frontend.image.tag` | current release tag (e.g. `vX.Y.Z`) | Frontend image tag — bumped by `scripts/release.sh` on every release |
 | `postgresql.enabled` | `true` | Use bundled PostgreSQL 17; set `false` to use `externalDatabase` (any [supported major](../administration/upgrade.md#supported-postgresql-versions)) |
 | `postgresql.subchartEnabled` | `false` | Removed in chart 0.8.0. Must stay `false`; `true` fails the render |

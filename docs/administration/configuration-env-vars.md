@@ -29,6 +29,7 @@ Only the first three are required. The rest default to safe local values, but pr
 | `EMAIL_VERIFICATION` | No | Email verification mode: `optional`, `none`, or `mandatory`. Unset (default) leaves it to the site admin setting |
 | `SECURE_HSTS_SECONDS` | No | HTTP Strict-Transport-Security max-age in seconds (default: `0` in development; `31536000`, 1 year, in production when `DEBUG=false`) |
 | `DJANGO_ADMIN_ALLOWED_IPS` | No | Comma-separated IPs and/or CIDR ranges (e.g. `10.0.0.0/8`) allowed to reach `/admin/` |
+| `TRUSTED_PROXY_RANGES` | No | Comma-separated IPs and CIDR ranges of the proxies whose `X-Forwarded-For` the backend reads (default: every connection). Helm: `backend.settings.trustedProxyRanges`. See [Accept the header only from your proxies](configuration-network.md#accept-the-header-only-from-your-proxies) <span class="vb-version" title="Added in 1.3">1.3+</span> |
 | `OIDC_CLIENT_ID` | No | OIDC provider client ID, for generic OIDC / OpenID Connect SSO (e.g. Keycloak, Authentik) |
 | `OIDC_CLIENT_SECRET` | No | OIDC provider client secret |
 | `OIDC_SERVER_URL` | No | OIDC issuer URL, e.g. `https://idp.example.com/realms/my-realm` |

@@ -1,0 +1,1 @@
+- The bundled nginx configs and the Helm chart pass the port in the `Host` header of WebSocket connections when it is not 80 or 443. Compose: re-run `./init-prod.sh` and recreate `nginx`.

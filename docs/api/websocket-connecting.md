@@ -29,7 +29,7 @@ There are two ways to authenticate the handshake:
 
 *Changed in 1.3:* being listed in `ALLOWED_HOSTS` no longer accepts an origin on another port, or an `http` origin for an `https` server. The server takes its own port from the `Host` header, so this holds when the proxy passes the port there.
 
-**Behind a proxy:** forward `Host` with its port (nginx: `$http_host`) and set `X-Forwarded-Proto` on `/ws/` as on `/api/`. The bundled nginx and Helm chart forward `Host` without the port, which the server reads as the default port, so on a port other than 80 or 443, list the public origin with its port.
+**Behind a proxy:** forward `Host` with its port (nginx: `$http_host`) and set `X-Forwarded-Proto` on `/ws/` as on `/api/`. The bundled nginx and Helm chart do this, leaving out ports 80 and 443. A Compose nginx config rendered before 1.3 forwards `Host` without the port until you re-run `./init-prod.sh` and recreate `nginx`. The server reads a missing port as the default port, so if any proxy in the path drops or changes it and you serve on a port other than 80 or 443, list the public origin with its port.
 
 An `Origin` that includes credentials, a path, a query, or a fragment, or more than one `Origin` header, is refused.
 

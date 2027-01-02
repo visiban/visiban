@@ -22,6 +22,23 @@ Create a default fully qualified app name.
 {{- end }}
 
 {{/*
+NUM_PROXIES (#1180, #1951), or nothing when the backend keeps its default of 1.
+An explicit operator value always wins. When it is unset, the chart's Ingress is
+enabled and the frontend Service is ClusterIP (so traffic only reaches it through
+the ingress), the hop count is two: this chart's frontend nginx appends one
+X-Forwarded-For entry and the ingress controller in front of it appends another.
+`kindIs "invalid"` is how a template sees YAML null (and a key missing under
+--reuse-values).
+*/}}
+{{- define "visiban.numProxies" -}}
+{{- if not (kindIs "invalid" .Values.backend.settings.numProxies) -}}
+{{- .Values.backend.settings.numProxies | int -}}
+{{- else if and ((.Values.ingress | default dict).enabled) (eq ((.Values.frontend.service | default dict).type | default "ClusterIP") "ClusterIP") -}}
+2
+{{- end -}}
+{{- end }}
+
+{{/*
 Chart label
 */}}
 {{- define "visiban.chart" -}}

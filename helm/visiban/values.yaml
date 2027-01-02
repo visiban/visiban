@@ -288,6 +288,13 @@ backend:
     # clients share one per-IP rate-limit bucket; too high and the backend
     # trusts more X-Forwarded-For entries than your proxy chain appends.
     numProxies: null
+    # Comma-separated IPs and CIDR ranges of the proxies that connect to the
+    # backend (TRUSTED_PROXY_RANGES): here, the frontend pods. When set, the
+    # backend reads X-Forwarded-For only on a connection from one of them and
+    # otherwise uses the connection's own address. Empty (default) reads it from
+    # every connection. Pod addresses change, so use the range they come from. An
+    # entry that is not an address or a range stops the backend from starting.
+    trustedProxyRanges: ""
     # SHARE_BOARD_CACHE_TTL_SECONDS (#2380): seconds the anonymous share-link
     # board view is cached. null (default) renders nothing, so the backend keeps
     # its own default of 15. A whole number; 0 or a negative value turns the
@@ -483,6 +490,15 @@ frontend:
   # replaces a pod that goes over it, instead of letting the node fill up.
   # Each board import can take 266 MB. "" = no limit.
   cacheSizeLimit: 4Gi
+
+  # Limit on sign-in attempts at the Django admin (POST /admin/login/) per client
+  # address, as an nginx rate such as "5r/m"; two more are allowed at once. ""
+  # (default) = no limit in nginx. Off by default because an address is not always
+  # one person: where a load balancer or node hides client addresses, everyone
+  # shares one, and one client could use up the limit for every admin. Turn it on
+  # when the request log shows real client addresses. The address is read from
+  # X-Forwarded-For with backend.settings.numProxies.
+  adminSignInRate: ""
 
   # Pod- and container-level securityContext for the frontend (nginx)
   # Deployment (#1224), matching the hardening in templates/valkey.yaml

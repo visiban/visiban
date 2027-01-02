@@ -1,0 +1,1 @@
+- Optional Helm value `frontend.adminSignInRate` limits sign-in attempts at `/admin/` per client address, such as `5r/m`. It is off by default.

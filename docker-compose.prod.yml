@@ -107,13 +107,18 @@ services:
     # `exec backend cat /tmp/visiban_admin_password` found nothing and a fresh
     # install had no way to its first login. It is idempotent (a no-op once a
     # site admin exists), so running it on every start is safe.
-    command: ["sh", "-c", "python manage.py ensure_site_admin && exec daphne -b 0.0.0.0 -p 8000 visiban.asgi:application"]
+    #
+    # The find removes upload files (Django names them tmp*.upload*) an earlier
+    # container left behind when it was killed. An hour is longer than any request, and another copy of this service
+    # may be using the same volume.
+    command: ["sh", "-c", "find /var/tmp -mindepth 1 -maxdepth 1 -type f -name 'tmp*.upload*' -mmin +60 -delete || true; python manage.py ensure_site_admin && exec daphne -b 0.0.0.0 -p 8000 visiban.asgi:application"]
     restart: unless-stopped
     read_only: true
     security_opt:
       - no-new-privileges:true
+    # Small files only, such as the one-time admin password. Uploads use TMPDIR.
     tmpfs:
-      - /tmp
+      - /tmp:size=64m
     env_file:
       - .env
     environment:
@@ -121,12 +126,17 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD must be set in .env}@valkey:6379/0
       REDIS_CACHE_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD must be set in .env}@valkey:6379/1
       DEBUG: "false"
+      # Uploads, imports and exports are written here while a request runs: on
+      # disk (the upload-tmp volume), not in memory. /var/tmp because it exists in
+      # the image with mode 1777, which a new volume copies.
+      TMPDIR: /var/tmp
       # Read by the healthcheck below. Set explicitly (not only via env_file) so
       # a DOMAIN exported in the shell but missing from .env fails closed here
       # instead of as a KeyError in the probe that keeps nginx from starting.
       DOMAIN: ${DOMAIN:?DOMAIN must be set in .env}
     volumes:
       - mediafiles:/app/media
+      - upload-tmp:/var/tmp
       # See backend-init's comment above (#1228). Read-only: this container
       # never writes STATIC_ROOT itself, only reads what backend-init wrote.
       - staticfiles:/app/staticfiles:ro
@@ -413,6 +423,8 @@ volumes:
   pgdata:
   frontend-dist:
   mediafiles:
+  # Temporary files of running uploads, imports and exports. Nothing to back up.
+  upload-tmp:
   # Shared between backend-init (writes, via collectstatic) and backend
   # (reads, read-only) — see backend-init's comment above (#1228).
   staticfiles:

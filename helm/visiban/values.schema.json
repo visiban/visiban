@@ -307,6 +307,10 @@
               "type": ["integer", "null"],
               "minimum": 0
             },
+            "trustedProxyRanges": {
+              "description": "TRUSTED_PROXY_RANGES: comma-separated IPs and CIDR ranges of the proxies that connect to the backend. When set, X-Forwarded-For is read only on connections from them. Empty: read on every connection.",
+              "type": "string"
+            },
             "shareBoardCacheTtlSeconds": {
               "description": "SHARE_BOARD_CACHE_TTL_SECONDS (#2380): seconds the anonymous share-link board view is cached. null (default) renders nothing, so the backend keeps its own default of 15. 0 or a negative value turns the cache off.",
               "type": ["integer", "null"]
@@ -475,6 +479,11 @@
           "description": "sizeLimit of the emptyDir nginx writes uploads and responses in transit to. Empty: no limit.",
           "type": "string",
           "pattern": "^([0-9]+(Mi|Gi|M|G))?$"
+        },
+        "adminSignInRate": {
+          "description": "nginx rate limit on POST /admin/login/ per client address, such as 5r/m. Empty: no limit in nginx.",
+          "type": "string",
+          "pattern": "^([1-9][0-9]*r/[sm])?$"
         },
         "securityContext": {
           "description": "Pod- and container-level securityContext for the frontend (nginx) Deployment (#1224). Passed through with toYaml -- the chart is not the authority on the PodSecurityContext/SecurityContext schema.",
