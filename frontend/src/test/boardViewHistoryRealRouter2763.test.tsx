@@ -402,7 +402,6 @@ describe('BoardView filter-my-cards only where the filter bar is drawn (#3543)',
     ['Analytics', '/boards/1?view=analytics', 'analytics-view'],
     ['History', '/boards/1?view=history', 'movement-history-view'],
     ['Children', '/boards/1?show=children', 'children-mode-view'],
-    ['Relations', '/boards/1?layout=relations', 'relations-view'],
     ['Lens', '/boards/1', 'lens-view'],
   ])('%s: not offered, the event changes nothing, and no filter bar is open on return', async (name, url, stub) => {
     if (name === 'Lens') vi.mocked(getLensConnection).mockResolvedValue({ id: 1, provider: 'gitlab', repo_slug: 'acme/widgets' } as never)
@@ -420,6 +419,7 @@ describe('BoardView filter-my-cards only where the filter bar is drawn (#3543)',
   it.each([
     ['Cards', '/boards/1', 'col-10'],
     ['Matrix', '/boards/1?layout=matrix', 'matrix-view'],
+    ['Relations', '/boards/1?layout=relations', 'relations-view'],
   ])('%s mode: offered, and the filter applies with the bar open at once', async (_name, url, stub) => {
     mountProbed(url)
     expect(await screen.findByTestId(stub)).toBeInTheDocument()
