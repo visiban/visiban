@@ -282,4 +282,5 @@ class ActionLogTests(TestCase):
         self.assertEqual(self.rows(), [])
 
     def test_django_admin_records_set_and_clear_only(self):
+        type(self.admin).objects.filter(pk=self.admin.pk).update(is_staff=True, is_superuser=True)
         self.assert_transitions(self.admin_save, AdminActionLog.Source.DJANGO_ADMIN)

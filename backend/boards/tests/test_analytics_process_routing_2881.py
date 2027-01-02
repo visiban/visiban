@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 from django.test import SimpleTestCase
-from django.urls import resolve
+from django.urls import Resolver404, resolve
 
 from boards.services.analytics_admission import ANALYTICS_PROCESS_ACTIONS, ANALYTICS_PROCESS_PATH_REGEX
 from boards.views import BoardViewSet
@@ -146,6 +146,22 @@ class RouteSetTests(SimpleTestCase):
                 self.assertIs(match.func.cls, BoardViewSet)
                 self.assertEqual(match.func.actions.get("get"), name)
                 self.assertTrue(pattern.match(path))
+
+    def test_an_id_the_proxies_do_not_route_is_not_found(self):
+        # The regex reads ASCII digits only. Django must read ids the same way,
+        # or the main process would serve a gated action the proxies missed.
+        pattern = re.compile(ANALYTICS_PROCESS_PATH_REGEX)
+        for board_id in ("\u0664\u0662", "\uff14\uff12", "4\u0662"):
+            for suffix in ANALYTICS_PROCESS_ACTIONS.values():
+                path = f"/api/v1/boards/{board_id}/{suffix}/"
+                with self.subTest(path=path):
+                    self.assertIsNone(pattern.match(path))
+                    # The API catch-all answers unknown paths with a JSON 404.
+                    try:
+                        match = resolve(path)
+                    except Resolver404:
+                        continue
+                    self.assertIsNot(getattr(match.func, "cls", None), BoardViewSet)
 
     def test_ungated_and_neighboring_paths_do_not_match(self):
         pattern = re.compile(ANALYTICS_PROCESS_PATH_REGEX)

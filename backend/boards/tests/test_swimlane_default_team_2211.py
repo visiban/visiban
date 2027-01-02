@@ -203,6 +203,7 @@ class TeamWriteTests(TeamFixture):
         from django.contrib import admin as dj_admin
         from django.test import RequestFactory
 
+        type(self.owner).objects.filter(pk=self.owner.pk).update(is_staff=True, is_superuser=True)
         ma = BoardMembershipAdmin(BoardMembership, dj_admin.site)
         req = RequestFactory().post("/")
         req.user = self.owner
@@ -216,6 +217,7 @@ class TeamWriteTests(TeamFixture):
         from django.contrib import admin as dj_admin
         from django.test import RequestFactory
 
+        type(self.owner).objects.filter(pk=self.owner.pk).update(is_staff=True, is_superuser=True)
         ma = BoardMembershipAdmin(BoardMembership, dj_admin.site)
         req = RequestFactory().post("/")
         req.user = self.owner

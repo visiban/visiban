@@ -35,12 +35,14 @@ This page lists what an integration can see. The [project changelog](https://git
 ### Changed in 1.3
 
 - **MCP transport:** `GET /mcp` answers `405` (1.2 answered with an event stream that carried no messages), and `subscriptions/listen` is not served. See [Transport](mcp.md#transport).
+- **WebSockets:** a handshake that carries an `Origin` header must match a listed origin or the server's own scheme, host and port; `ALLOWED_HOSTS` alone no longer accepts one. The server's own port is the one in `Host`; the bundled nginx and Helm chart send none. See [Connecting](websocket-connecting.md#connecting).
 - **Token scopes:** granting `mcp:read` or `mcp:write` needs an interactive session, and a scoped token needs both `read` and `write` to open a WebSocket. See [Access tokens](auth-tokens.md).
 - **Superuser only:** granting all-content access, and `PATCH /api/v1/admin/email-settings/`.
 - **Group moves:** changing `parent` needs admin of a current ancestor that is also over the new parent, or of the top-level group when none is, or all-content access. Owning the group is not enough. Any admin of a top-level group can move it.
 - **Groups:** deleting or transferring one needs an admin membership on it, and ownership can't go to a deactivated user (`400`).
 - **Boards out of groups:** moving one needs group admin or all-content access (`403`).
 - **Owners and group admins:** removing or demoting a board owner answers `400` `board_owner_protected`. A board role below the one an admin holds through the group answers `400` `group_admin_role_floor`.
+- **Requests that wait:** a request to change members, roles, invites, a board's group or an account is checked again when its turn comes. A caller who lost the needed role or was deactivated in the meantime gets `403`, and nothing is written. See [1.3 behavior changes](../administration/upgrade/1.3-behavior.md).
 - **Validation order:** a caller whose role is too low now gets `403`, not `400` with field errors, on board, column, swimlane, label and field writes, card create and move, and group ownership transfer.
 - **Archived cards:** `POST` and `PATCH` on comments, attachments, checklist items, relations and links answer `404`, as do parent and Needed changes. Deleting them still works.
 - **Email confirmation:** confirming the first address of an account with a blank `email` answers `409` `email_in_use` when another account uses it. See [verify-email](auth-registration.md#post-apiv1authregistrationverify-email).
@@ -75,13 +77,18 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Assigning people:** only a site admin can assign a user with all-content access who isn't on the board or is listed as a viewer. Anyone else gets `400` (`not_assignable` in bulk reassignment). Current assignees are kept. Member rows of `GET /api/v1/boards/{id}/full/` carry `is_active` for every reader, and `has_all_content_access` for site admins only. See [Who you can assign](card-crud.md#who-you-can-assign).
 - **Group roles:** the highest role in a group chain applies to role fields, and a group admin is an admin of every board in the group. See [Current user role](group-crud.md#current-user-role-current_user_role).
 - **Provider sign-in limit:** `POST /accounts/<provider>/login/`, `POST /accounts/google/login/token/` and `POST /accounts/oidc/<provider_id>/logout/` count toward the `provider_sign_in` limit and answer `429` above it. See [Rate limits](index.md#rate-limits).
-- **Import with files:** with file uploads off, no file is stored and `import_summary.files.uploads_disabled` is `true`. An oversized zip entry list is refused with `archive_too_many_entries`. See [Import with files](board-import.md#import-with-files-since-13).
+- **Import with files:** with file uploads off, no file is stored and `import_summary.files.uploads_disabled` is `true`. An oversized zip entry list is refused with `archive_too_many_entries`. A server that cannot hold the files answers `503` `import_storage_unavailable`. See [Import with files](board-import.md#import-with-files-since-13).
+- **Imports running at once:** the JSON, CSV, Trello and group imports answer `429` `import_busy` with `Retry-After: 60` when 4 are already running on the site, or 2 for the same account. See [Import boards](board-import.md#post-apiv1boardsimport).
 - **Signing out:** `POST /api/v1/auth/logout/` refuses a personal access token with `403`. A session and the login token sign out as before. See [Log out](authentication.md#post-apiv1authlogout).
 - **Browsers on another origin:** can read `Content-Disposition` and `Retry-After`.
 - **Change feed:** answers `410 cursor_expired`, not an empty page, when events you could have read were pruned.
 - **Invite-link list:** `GET /api/v1/admin/invite-links/` returns only the 50 most recent past links, plus every pending one.
 - **Custom field values:** dates and numbers are stored in a canonical form, including values written earlier.
 - **CSV import:** refuses a file with more than 100 columns or 1,000 distinct assignees.
+- **Display names:** a new `display_name` (profile, or `name` on the Welcome step) with control characters or line breaks is refused with `400`.
+- **Rate limits:** addresses in one IPv6 /64 count as one client, and `POST /api/v1/auth/password/reset/` sends a recipient at most 5 mails an hour (the response doesn't change).
+- **Closed registration:** `POST /api/v1/auth/registration/` answers `403` without checking the submitted fields.
+- **Ids in URLs:** read as the digits `0` to `9` only, in REST and WebSocket paths. An id in any other digit characters answers `404`.
 - **JSON only:** API endpoints no longer render an HTML page. An `Accept` header that allows only `text/html` answers `406`, and `?format=api` answers `404` (board export still returns CSV for it). See [Common conventions](index.md#common-conventions).
 - **Attachment downloads:** `/media/` responses send `Cache-Control: private, no-store`.
 

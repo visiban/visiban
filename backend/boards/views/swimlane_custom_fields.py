@@ -74,7 +74,7 @@ class SwimlaneCustomFieldDefinitionViewSet(viewsets.ModelViewSet):
 
     # See BoardViewSet.lookup_value_regex — same fix, own `pk` segment: without
     # it a non-numeric id is a 500 rather than a 404.
-    lookup_value_regex = r"\d+"
+    lookup_value_regex = r"[0-9]+"
 
     # Explicitly enumerate the global default permission chain (#989/#1050) so an
     # accidental change to DEFAULT_PERMISSION_CLASSES cannot silently drop the auth

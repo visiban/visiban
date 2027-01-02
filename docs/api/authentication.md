@@ -109,7 +109,7 @@ No role or existing credential is needed. A body with no `password` returns `400
 - **Email address not confirmed:** sent only when the password is right. *Changed in 1.3:* it also emails a confirmation link to the account's email address, at most one every 3 minutes and 5 an hour per address. Links sent earlier keep working. An account with no email gets no link. No other `400` here has a `code`. See [which address must be confirmed](../administration/authentication.md#which-address-must-be-confirmed).
 - **Locked out:**
     - Either of two rates tripped:
-        - the per-account rate (5 failed attempts / 5 min; failures by username and by email count together, and a lockout tripped through one identifier blocks the other)
+        - the per-account rate (5 failed attempts / 5 min; failures by username and by email count together, and a lockout tripped through one identifier blocks the other). *Changed in 1.3:* the [Django admin sign-in page](../administration/django-admin.md#failed-sign-ins) counts in the same limit
         - the per-IP rate (10 failed attempts / min from that IP, across ANY accounts). *Changed in 1.3:* IPv6 addresses are counted per `/64` network.
     - Both return the same message, so the response does not say which (see [Rate limiting](../architecture/deployment.md#rate-limiting)).
     - While either is active the correct password is refused too, even for an account that never failed but shares an IP (e.g. behind a NAT) with one that tripped the per-IP rate.

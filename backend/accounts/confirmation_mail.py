@@ -19,6 +19,9 @@ own.
 Registrations also keep allauth's own ``confirm_email`` limit, one mail per
 address and cooldown. Nothing else uses it.
 
+Password-reset mail has an allowance of its own, ``LINKS_PER_HOUR`` per
+recipient (``claim_reset_mail``).
+
 allauth hashes the address before it becomes a cache key, and nothing in this
 module logs one.
 """
@@ -33,7 +36,7 @@ from visiban.mail import database_released_while_sending
 
 logger = logging.getLogger(__name__)
 
-# Per address and hour, for each of the three kinds separately.
+# Per address and hour, for each of the four kinds separately.
 LINKS_PER_HOUR = 5
 
 # Requests handled at the same time in one process. A request above it is
@@ -118,6 +121,15 @@ def claim_public_mail(email) -> bool:
 def claim_resend(email) -> bool:
     """Whether the resend endpoint may send *email* a link now."""
     return _claim_cooldown("resend", email) and claim_public_mail(email)
+
+
+def claim_reset_mail(email) -> bool:
+    """Whether a password-reset request may still mail *email* this hour.
+
+    Its own allowance, so reset requests and confirmation links don't use up
+    each other's.
+    """
+    return _claim("reset_hour", email, f"{LINKS_PER_HOUR}/h/key")
 
 
 def send_link(request, address) -> None:

@@ -569,21 +569,13 @@ class SpoolMemoryBudgetTests(TestCase):
         upload = SimpleUploadedFile("b.zip", _zip(_board_json([]), files=blobs), content_type="application/zip")
         archive = board_archive.ImportArchive(upload)
         self.addCleanup(archive.close)
-        with mock.patch.object(board_archive, "_SPOOL_MEMORY_BYTES", 64), \
-                mock.patch.object(board_archive, "_SPOOL_MEMORY_TOTAL_BYTES", 100):
+        with mock.patch.object(board_archive, "_SPOOL_MEMORY_TOTAL_BYTES", 100):
             archive.validate()
         self.assertEqual(len(archive.files), 6)
-        in_memory = [size for size, spool in archive.files.values() if not spool._rolled]
-        on_disk = [size for size, spool in archive.files.values() if spool._rolled]
-        # 45-byte files: two fit in 100 bytes; the third would pass it.
-        self.assertEqual(len(in_memory), 2)
-        self.assertLessEqual(sum(in_memory), 100)
-        self.assertEqual(len(on_disk), 4)
-        # Rolled spools still hold the verified bytes.
-        for size, spool in archive.files.values():
-            self.assertEqual(len(spool.read()), size)
-            spool.seek(0)
-        self.assertLessEqual(archive._in_memory, 100)
+        # 270 bytes of files against a 100-byte budget: the shared spool is on disk.
+        self.assertTrue(archive._spool._rolled)
+        for data in blobs:
+            self.assertEqual(archive.open_file(hashlib.sha256(data).hexdigest(), "text/plain").read(), data)
 
 
 class ExportMissingStoredFileTests(_Base):

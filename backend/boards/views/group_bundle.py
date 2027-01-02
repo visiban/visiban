@@ -44,6 +44,8 @@ from . import import_export as single
 
 BUNDLE_MARKER = "visiban-group"
 BUNDLE_VERSION = 1
+#: The top-level keys of a bundle that an import reads.
+_BUNDLE_KEYS = frozenset({"bundle", "bundle_version", "group", "boards", "default_child_boards", "links"})
 #: Boards in one bundle, checked on both sides before any per-board work.
 MAX_BOARDS = 20
 
@@ -478,6 +480,7 @@ def _bundle_summary(plan, names, results, *, links_imported, defaults_dropped):
     }
 
 
+@single._holds_import_slot
 def import_group_bundle(request, *, create_group, group_data):
     """``POST /groups/import/``: a new top-level group from a group export.
 
@@ -510,9 +513,11 @@ def import_group_bundle(request, *, create_group, group_data):
     if not ((file.name or "").lower().endswith(".json") or "json" in (file.content_type or "")):
         return _refuse("Unsupported file format. Upload a .json group export.", ImportErrorCode.UNSUPPORTED_FORMAT)
 
-    data, error = single._load_json_upload(file)
+    data, error = single._load_json_upload(file, keys=_BUNDLE_KEYS)
     if error is not None:
         return error
+    if isinstance(data, dict) and isinstance(data.get("boards"), list):
+        data["boards"] = [single._keep_keys(board, single._IMPORT_DOCUMENT_KEYS) for board in data["boards"]]
     plan = _plan_bundle(data, request.user)
     if isinstance(plan, Response):
         return plan

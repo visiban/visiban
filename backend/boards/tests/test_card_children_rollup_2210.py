@@ -435,6 +435,7 @@ class AdminChildPingTests(_RollupFixture, TestCase):
 
         self._setup_rollup()
         self.site = django_admin.site
+        type(self.owner).objects.filter(pk=self.owner.pk).update(is_staff=True, is_superuser=True)
         self.request = RequestFactory().post("/")
         self.request.user = self.owner
         self.kids = sorted(CardParentLink.objects.filter(parent=self.parent).values_list("child_id", flat=True))

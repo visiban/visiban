@@ -33,7 +33,7 @@ from visiban import cache_outage
 # Same fixture as boards/tests/test_cache_outage_1465.py: port 1 refuses at once.
 UNREACHABLE_REDIS_CACHES = {
     "default": {
-        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "BACKEND": "visiban.cache_format.JSONRedisCache",
         "LOCATION": "redis://127.0.0.1:1/1",
         "OPTIONS": {"socket_connect_timeout": 0.5, "socket_timeout": 0.5},
     }

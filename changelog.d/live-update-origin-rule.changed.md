@@ -1,0 +1,1 @@
+Live updates in the browser now connect only from a listed origin or the server's own scheme, host and port. The server takes that port from the Host header, which the bundled nginx and Helm chart send without one. If you serve Visiban on a port other than 80 or 443, list the origin with its port in CORS_ALLOWED_ORIGINS or CSRF_TRUSTED_ORIGINS.

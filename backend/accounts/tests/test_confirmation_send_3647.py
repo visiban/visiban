@@ -132,7 +132,8 @@ class UnsentLinkTests(Base, TestCase):
 class DjangoAdminFormInputTests(TestCase):
     def test_a_refused_change_is_not_saved_without_the_form(self):
         model_admin = admin.site._registry[SiteSetting]
-        request = mock.Mock()
+        root = User.objects.create_superuser(username="form_root", password="pw", email="form_root@example.com")
+        request = mock.Mock(user=root)
         with mock.patch("accounts.admin.change_refusal", return_value="Refused."), self.assertRaises(
             AttributeError
         ):

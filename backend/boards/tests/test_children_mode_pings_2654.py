@@ -395,6 +395,7 @@ class AdminChildShownPingTests(_Fixture):
 
         super().setUp()
         self.site = django_admin.site
+        type(self.owner).objects.filter(pk=self.owner.pk).update(is_staff=True, is_superuser=True)
         self.request = RequestFactory().post("/")
         self.request.user = self.owner
 

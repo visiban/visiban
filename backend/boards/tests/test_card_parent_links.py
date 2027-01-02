@@ -255,6 +255,7 @@ class ContainerDeleteLinkTests(_LinkFixture, TestCase):
     def setUp(self):
         self._setup_boards()
         CardParentLink.objects.create(parent=self.parent, child=self.child)
+        type(self.owner).objects.filter(pk=self.owner.pk).update(is_staff=True, is_superuser=True)
         self.request = RequestFactory().post("/")
         self.request.user = self.owner
 
@@ -454,6 +455,7 @@ class FlagFlipRefusalTests(_LinkFixture, TestCase):
 
     def test_django_admin_save_refuses_the_flip(self):
         """ON over live child links stays refused; OFF over live parent links saves (#2446)."""
+        type(self.owner).objects.filter(pk=self.owner.pk).update(is_staff=True, is_superuser=True)
         request = RequestFactory().post("/")
         request.user = self.owner
         self.cboard.cards_can_have_children = True

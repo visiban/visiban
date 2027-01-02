@@ -52,7 +52,7 @@ from ..models import (
     Swimlane,
 )
 from ..permissions import (
-    GROUP_ANCESTOR_SELECT_RELATED, SITE_ADMIN,
+    SITE_ADMIN,
     explicit_board_role,
     get_board_role,
     group_derived_board_role,
@@ -88,7 +88,8 @@ from ..utils import create_template_columns, resolve_board_template
 from ._helpers import (
     CONTAINER_CHANGED_409, WEIGHT_LIMITS_409, annotate_board_counts, blocked_peers_of, get_board_for_user,
     get_accessible_boards_queryset, lock_board_row_or_404, lock_container_cascade,
-    publish_blocked_peers, require_present_or_404,
+    publish_blocked_peers, require_board_admin_reread, require_board_owner_reread,
+    require_present_or_404,
 )
 from .analytics import _ADMISSION_RESPONSES, BoardAnalyticsMixin, _analytics_slot, _rendered
 from .import_export import BoardImportExportMixin
@@ -469,7 +470,7 @@ class BoardViewSet(
     # derives every `board_pk` segment under boards_router (columns,
     # swimlanes, labels, cards, custom-fields) from *this* viewset's
     # lookup_value_regex, so setting it here also fixes those nested routes.
-    lookup_value_regex = r"\d+"
+    lookup_value_regex = r"[0-9]+"
 
     # Explicitly enumerate the global default permission chain (#989) so that
     # any future @action(permission_classes=[...]) override is visibly diffed
@@ -733,6 +734,10 @@ class BoardViewSet(
             # applies only the fields the request sent; fields another
             # request changed while this one waited keep their values.
             board.refresh_from_db()
+            if "group" in serializer.validated_data:
+                # A group change decides who can reach the board, so the
+                # caller's board role is read again under the lock (Rule 35).
+                require_board_admin_reread(self.request.user, board)
             # The group rule was checked against the pre-lock snapshot; check
             # it again against the row as it is now (#1655).
             serializer.recheck_group_under_lock(board)
@@ -1325,6 +1330,9 @@ class BoardViewSet(
             # Queued behind another delete of this board: nothing is left to
             # delete, so answer 404 rather than a second board.deleted.
             require_present_or_404(Board.objects.filter(pk=board.pk))
+            # The account and the board's owner are read again under the lock
+            # (security invariants Rule 35).
+            require_board_owner_reread(request.user, board)
             # The group the board is in when it is deleted, read from the row
             # the lock above holds: ``board`` came from get_object() before the
             # lock, so a move-group that committed meanwhile would make
@@ -1540,18 +1548,13 @@ class BoardViewSet(
             # delete answers 404 instead of a 500 from save(update_fields=...)
             # matching no row.
             lock_board_row_or_404(board, no_key=True)
+            # Re-derive the caller's standing under the board lock (#1865): the
+            # role above was read before it, and a role change or removal that
+            # held the lock first has committed by now. The account is re-read
+            # too: request.user carries the active and all-content flags read at
+            # sign-in.
+            require_board_admin_reread(request.user, board)
             if request.method == "POST":
-                # Re-derive the caller's standing under the board lock (#1865):
-                # the role above was read before it, and a role change or
-                # removal that held the lock first has committed by now. The
-                # link records its enabler, and must not be issued to one who
-                # no longer qualifies. The account is re-read too: request.user
-                # carries the active and all-content flags read at sign-in.
-                from ..services.share_links import share_enabler_has_standing
-                fresh = Board.objects.select_related(GROUP_ANCESTOR_SELECT_RELATED).get(pk=board.pk)
-                fresh_user = User.objects.filter(pk=request.user.pk).first()
-                if not share_enabler_has_standing(fresh_user, fresh):
-                    raise PermissionDenied
                 body = request.data
                 # A JSON body that parses to a non-object (e.g. `true` or a bare
                 # number/string/array) previously reached `.get()` unguarded —
@@ -1692,12 +1695,15 @@ class BoardViewSet(
             # queued, which would send board.deleted to a group the board had
             # already left and leave the real old group unnotified.
             old_group_id = locked.group_id
+            # Board admin is judged again too, now that the row is held: a
+            # move changes who can reach the board (Rule 35).
+            actor, _role = require_board_admin_reread(request.user, board)
             if old_group_id is not None and old_group_id != board.group_id:
                 # Leaving a group (to personal or to another group) needs
                 # admin standing on the group being left, judged against the
                 # locked row: board admin alone is not enough. Rule 6.
                 from groups.views import require_group_admin_to_leave
-                require_group_admin_to_leave(request.user, old_group_id, board.group_id)
+                require_group_admin_to_leave(actor, old_group_id, board.group_id)
             board.save(update_fields=["group", "updated_at"])
             board_id = board.id
             # Before the revocation below records any frame (#3062).
@@ -2739,13 +2745,22 @@ class BoardViewSet(
             # board delete. Without it, a role update queued behind a board
             # delete fell back to an INSERT whose board FK failed at COMMIT.
             lock_board_row_or_404(board, no_key=True)
+            # The caller, judged again on fresh rows now that the lock is held
+            # (Rule 35): the change this request waited for may have removed or
+            # demoted them. ``actor`` and ``actor_role`` replace what was read
+            # before the lock from here on.
+            actor, actor_role = require_board_admin_reread(request.user, board)
+            if target_user.is_site_admin and request.user.is_site_admin and not actor.is_site_admin:
+                # The checks above let a site admin through; this caller is no
+                # longer one.
+                raise PermissionDenied("Cannot modify a site admin's board membership.")
             membership, created = BoardMembership.objects.get_or_create(
                 board=board, user=target_user, defaults=defaults
             )
             if created and (
                 member_role != BoardMembership.Role.ADMIN
                 and existing is not None
-                and not (target_user.is_site_admin and not request.user.is_site_admin)
+                and not (target_user.is_site_admin and not actor.is_site_admin)
                 and group_derived_board_role(target_user, board) == BoardMembership.Role.ADMIN
             ):
                 # The row seen before the lock was removed while this request
@@ -2758,7 +2773,7 @@ class BoardViewSet(
                 # while this request waited is judged here, on the locked row:
                 # the refusal for a site admin's membership, and the role
                 # floor, must hold on this path too (#1706).
-                if target_user.is_site_admin and not request.user.is_site_admin:
+                if target_user.is_site_admin and not actor.is_site_admin:
                     raise PermissionDenied("Cannot modify a site admin's board membership.")
                 # A row created while this request waited keeps its stored role
                 # when the request did not name one.
@@ -2815,10 +2830,10 @@ class BoardViewSet(
             # Thread the resolved role and board into the serializer context
             # so to_representation does not re-issue ``get_board_role`` to
             # decide whether to strip ``is_moderator`` (#992) — the action
-            # already resolved the role at the top of the function.
+            # resolved the role under the lock above.
             membership_data = BoardMembershipSerializer(
                 membership,
-                context={"role": role, "board": board, "request": request},
+                context={"role": actor_role, "board": board, "request": request},
             ).data
             # The role in effect, as the member list shows it: a row below admin
             # stays as stored, and does not limit an admin of the board's groups.
@@ -2830,7 +2845,7 @@ class BoardViewSet(
             # response or the stored event payload, so a site-admin target and
             # an ordinary one produce the same shape (#1706). The flag is read
             # from the user, so it is dropped here rather than by role alone.
-            if not request.user.is_site_admin:
+            if not actor.is_site_admin:
                 membership_data = {
                     k: v for k, v in membership_data.items() if k != "is_site_admin"
                 }
@@ -2911,6 +2926,10 @@ class BoardViewSet(
             # (members) and a board delete, and answers 404 once the board is
             # gone instead of persisting an event row for it.
             lock_board_row_or_404(board, no_key=True)
+            # The caller, judged again under the lock, as in ``members`` (Rule 35).
+            actor, _role = require_board_admin_reread(request.user, board)
+            if target_user.is_site_admin and not actor.is_site_admin:
+                raise PermissionDenied("Cannot remove a site admin from a board.")
             BoardMembership.objects.filter(board=board, user=target_user).delete()
             # Off every lane team on this board too (#2211). The swimlane
             # payloads are not re-broadcast: the Edit Swimlane modal filters

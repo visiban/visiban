@@ -143,6 +143,7 @@ The parent's board may have `cards_can_have_children` set to `false`. Such a boa
 | `400` | `unsupported_bundle_version` | The file's `bundle_version` is one this server does not read. |
 | `400` | `invalid_options` | `group_id` or `options` was sent. |
 | `429` | `throttled` | The `board_import` rate limit is spent. |
+| `429` | `import_busy` | Too many imports are [running at once](board-import.md#post-apiv1boardsimport) on the site or for your account. Retry after `Retry-After` (60 seconds). |
 
 A problem in one board is reported as `Board at index 1: ...` with that board's code.
 

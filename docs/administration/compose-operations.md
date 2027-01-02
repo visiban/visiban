@@ -324,7 +324,7 @@ docker run -it --rm -v "$(pwd)/certbot/conf:/etc/letsencrypt" \
    docker compose -f docker-compose.prod.yml exec backend python manage.py shell -c "from django.core.cache import cache; cache.set('healthcheck', 'ok'); print(cache.get('healthcheck'))"
    ```
 
-3. **`ALLOWED_HOSTS` missing your domain.** A handshake is refused with `403` if its `Origin` matches neither `CORS_ALLOWED_ORIGINS` / `CSRF_TRUSTED_ORIGINS` nor an exact host in `ALLOWED_HOSTS`. Confirm `ALLOWED_HOSTS=yourdomain.com` is set in `.env`. If `ALLOWED_HOSTS` uses `*` or a leading-dot entry, list your public origin in `CORS_ALLOWED_ORIGINS` instead.
+3. **The page's origin isn't accepted.** A handshake is refused with `403` unless its `Origin` is in `CORS_ALLOWED_ORIGINS` or `CSRF_TRUSTED_ORIGINS`, or matches the scheme, host and port the server receives. List your public origin (for example `https://yourdomain.com`, with the port if it isn't 80 or 443) in `CORS_ALLOWED_ORIGINS` in `.env`. See [Connecting](../api/websocket-connecting.md#connecting).
 
 4. **Nginx not proxying `/ws/`.** Confirm the nginx container started cleanly and that its config has the WebSocket location block:
    ```bash

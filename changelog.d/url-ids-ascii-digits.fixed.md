@@ -1,0 +1,1 @@
+- Ids in API and WebSocket URLs are read as the digits `0` to `9` only. An id written with any other digit characters now answers `404`, as any other malformed id does.

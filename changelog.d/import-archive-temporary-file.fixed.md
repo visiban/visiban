@@ -1,0 +1,1 @@
+Importing a board from a `.zip` with many files now keeps them in one temporary file instead of one open file each, so large imports work where the server allows few open files. If the server's temporary storage is full or unavailable, the import answers `503` `import_storage_unavailable` instead of `500`.

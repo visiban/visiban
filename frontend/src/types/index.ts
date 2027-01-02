@@ -3804,6 +3804,7 @@ export type ImportErrorCode =
   | 'archive_invalid'
   | 'archive_file_refused'
   | 'import_busy'
+  | 'import_storage_unavailable'
   | 'import_daily_limit'
   // The archive's files would pass the board's or the site's storage budget
   // (the same codes as the attachment upload).

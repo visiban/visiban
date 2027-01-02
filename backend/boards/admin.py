@@ -25,6 +25,7 @@ from .permissions import SITE_ADMIN, group_derived_board_role
 from .admin_mixins import ContainerChangedAdminMixin
 from .services import setting_changes
 from visiban.colors import ColorAdminFormMixin
+from visiban.admin_actor import AtomicBulkDeleteMixin, require_current_admin_actor
 from visiban.admin_row_version import RowVersionAdminMixin, RowVersionField, RowVersionFormMixin
 from .services.cards import (
     counted_weight, enforce_column_limits, lock_board_for_card_write, lock_card_cell_entry,
@@ -1696,9 +1697,16 @@ class BoardAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, admin.ModelAd
 
             if not lock_group_for_board_placement(obj.group_id):
                 raise Http404("The selected group no longer exists.")
+        if not change:
+            # That lock can be waited for, so the acting account is judged
+            # again here too (Rule 35).
+            require_current_admin_actor(request, Board, "add")
         if change:
             # Board row first (#1602; see _lock_board_for_admin_save).
             _lock_board_for_admin_save(obj.pk)
+            # The form carries the owner and the group, so the acting account
+            # is judged again once the lock is held (Rule 35).
+            require_current_admin_actor(request, Board, "change")
             # The group the board is leaving, read from the locked row rather
             # than ``obj`` (the form's target), as perform_update does (#1684).
             old_group_id = (
@@ -1874,6 +1882,8 @@ class BoardAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, admin.ModelAd
                 entry_columns=Column.objects.filter(board_id=obj.pk),
                 boards=Board.objects.filter(pk=obj.pk),
             )
+            # The acting account, judged again once the locks are held (Rule 35).
+            require_current_admin_actor(request, Board, "delete")
             _require_present_for_admin(Board.objects.filter(pk=obj.pk))
             # The group the board is in when it is deleted, read from the row
             # the lock above now holds rather than from ``obj``: ``obj`` was
@@ -1925,6 +1935,7 @@ class BoardAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, admin.ModelAd
                 entry_columns=Column.objects.filter(board__in=queryset.values("pk")),
                 boards=Board.objects.filter(pk__in=queryset.values("pk")),
             )
+            require_current_admin_actor(request, Board, "delete")
             # Capture identifiers before delete — post-delete each instance's pk is cleared.
             # Read through a fresh query, not by iterating ``queryset``: the
             # admin action has already evaluated it (to build the confirmation
@@ -2000,7 +2011,9 @@ class BoardMembershipAdminForm(RowVersionFormMixin, forms.ModelForm):
 
 
 @admin.register(BoardMembership)
-class BoardMembershipAdmin(RowVersionAdminMixin, _BoardEventAdminMixin, admin.ModelAdmin):
+class BoardMembershipAdmin(
+    AtomicBulkDeleteMixin, RowVersionAdminMixin, _BoardEventAdminMixin, admin.ModelAdmin
+):
     """Admin for BoardMembership that broadcasts mutations (see CardAdmin for rationale).
 
     A save writes only the fields the administrator changed, and a form
@@ -2028,6 +2041,10 @@ class BoardMembershipAdmin(RowVersionAdminMixin, _BoardEventAdminMixin, admin.Mo
         nothing; the change view's transaction holds the locks until commit.
         """
         stored_board_id = None
+        if not change:
+            _lock_board_for_admin_save(obj.board_id)
+            # The acting account, judged again once the lock is held (Rule 35).
+            require_current_admin_actor(request, BoardMembership, "add")
         if change:
             # Both boards the save touches, in one pk-ordered statement: the
             # stored board (the form may move the membership off it) and the
@@ -2043,6 +2060,7 @@ class BoardMembershipAdmin(RowVersionAdminMixin, _BoardEventAdminMixin, admin.Mo
                     .values_list("pk", flat=True)
                 )
             _lock_board_for_admin_save(obj.board_id, BoardMembership, obj.pk)
+            require_current_admin_actor(request, BoardMembership, "change")
             stored = BoardMembership.objects.get(pk=obj.pk)
             self.check_row_version(form, stored)
             self.keep_unchanged_fields(obj, form, stored)
@@ -2056,6 +2074,10 @@ class BoardMembershipAdmin(RowVersionAdminMixin, _BoardEventAdminMixin, admin.Mo
         board_id = obj.board_id
         user_id = obj.user_id
         with transaction.atomic():
+            # The mixin takes the same locks again; held here first so the
+            # acting account is judged under them (Rule 35).
+            _lock_board_for_admin_save(board_id, BoardMembership, obj.pk)
+            require_current_admin_actor(request, BoardMembership, "delete")
             super().delete_model(request, obj)
             # Off the board's lane teams, as the REST removal does (#2211), so
             # a re-added member does not return to a team silently.
@@ -2067,6 +2089,8 @@ class BoardMembershipAdmin(RowVersionAdminMixin, _BoardEventAdminMixin, admin.Mo
         with transaction.atomic():
             pairs = set(queryset.values_list("board_id", "user_id"))
             board_ids = {board_id for board_id, _ in pairs}
+            self._lock_boards_then_rows(queryset)
+            require_current_admin_actor(request, BoardMembership, "delete")
             super().delete_queryset(request, queryset)
             for board_id, user_id in pairs:
                 remove_from_board_teams(board_id, user_id)

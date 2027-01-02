@@ -1,4 +1,5 @@
 """Tests for accounts views: CurrentUserView, ChangePasswordView, AuthProvidersView."""
+from django.core.cache import cache
 from django.test import TestCase, Client as DjangoTestClient, override_settings
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -265,6 +266,8 @@ class ChangePasswordValidatorTests(TestCase):
     """
 
     def setUp(self):
+        # Rate-limit counts live in the shared cache and outlast a test.
+        cache.clear()
         self.user = User.objects.create_user(username="pwval_user", password="OldPassword123!")
         self.client = APIClient()
         self.client.force_login(self.user)

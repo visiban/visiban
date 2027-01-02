@@ -141,11 +141,12 @@ def lock_group_for_child_write(group_id) -> bool:
     answers 404), and a delete behind it waits and then cascades what it
     wrote. Must run inside ``transaction.atomic()``.
 
-    Callers (and ``lock_group_row``'s) check the caller's admin standing
-    before taking this lock, so a demotion committing in between can still
-    let one write through. Accepted: an invite's sender standing is
-    re-checked at preview and redemption (#1490), so such a write cannot
-    admit anyone the demoted admin could no longer invite.
+    The label writers check the caller's admin standing before taking this
+    lock only, so a demotion committing in between can still let one label
+    write through. Accepted because a label gives nobody access. A write that
+    does (a member, a role, an invite, a board's or a subgroup's place) judges
+    the caller again after its lock, with
+    ``groups.views.require_group_admin_reread`` (security invariants, Rule 35).
     """
     return lock_group_for_board_placement(group_id)
 
@@ -180,6 +181,30 @@ class GroupGone(GroupTransferError):
 
     def __init__(self):
         super().__init__("This group no longer exists.")
+
+
+class GroupTransferForbidden(GroupTransferError):
+    """The person asking may not transfer the group, judged under its locks."""
+
+
+def _require_transfer_actor(actor, *, owner_initiated):
+    """Raise unless ``actor``'s account, as stored now, may still ask for a transfer.
+
+    Called with the group row held (security invariants, Rule 35). The owner
+    route needs an active account (the caller's ``expected_owner_id`` carries
+    the ownership itself); the administrator route needs an active superuser.
+    ``groups.moves.SYSTEM`` is no person and has no account to read.
+    """
+    from .moves import SYSTEM
+
+    if actor is SYSTEM:
+        return
+    account = get_user_model().objects.filter(pk=getattr(actor, "pk", None), is_active=True).first()
+    if account is None or not (owner_initiated or account.is_superuser):
+        raise GroupTransferForbidden(
+            "Only the group owner can transfer ownership." if owner_initiated
+            else "Only a superuser can transfer ownership here."
+        )
 
 
 def transfer_group_ownership(
@@ -219,7 +244,10 @@ def transfer_group_ownership(
     ``transaction.on_commit`` callback inside their own ``atomic`` block.
     Raises ``GroupGone`` (a ``GroupTransferError``) when the group no longer
     exists, e.g. a transfer that queued on the row lock behind a delete of
-    the group (#1719); the REST view answers it with 404. ``actor`` is a
+    the group (#1719); the REST view answers it with 404. Raises
+    ``GroupTransferForbidden`` (also a ``GroupTransferError``; the REST view
+    answers 403) when ``actor``'s account may no longer ask for the transfer,
+    judged once the group row is held. ``actor`` is a
     ``User`` or ``groups.moves.SYSTEM``; ``None`` raises ``ValueError``, as in
     ``set_member_role``.
     """
@@ -256,6 +284,7 @@ def transfer_group_ownership(
             raise GroupGone()
         if expected_owner_id is not None and group.owner_id != expected_owner_id:
             raise GroupTransferError("Only the group owner can transfer ownership.")
+        _require_transfer_actor(actor, owner_initiated=require_admin_role)
 
         # Walk the chain again from the locked rows. A move that committed
         # since the first read can put a group that is not locked in it: stop

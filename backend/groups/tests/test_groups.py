@@ -28,7 +28,7 @@ class GroupCRUDTests(TestCase):
         self.assertIn(self.group.id, ids)
 
     def test_nonnumeric_group_id_on_detail_route_returns_json_404(self):
-        """#1202 — GroupViewSet.lookup_value_regex = r"\\d+" means a
+        """#1202 — GroupViewSet.lookup_value_regex = r"[0-9]+" means a
         non-numeric id segment under /groups/ never matches the router at
         all, so it falls through to ApiNotFoundView's JSON 404 instead of
         reaching the view (and, before the digit constraint, potentially
@@ -686,7 +686,7 @@ class JoinGroupViewTests(TestCase):
         Covers every GroupViewSet detail-action url_path, not just the
         originally-reported "star" (schemathesis case KEVGL2, seed
         5006854264336111242) — the router's ordering fix (main) closes the
-        instance, and GroupViewSet.lookup_value_regex = r"\\d+" (#1202) closes
+        instance, and GroupViewSet.lookup_value_regex = r"[0-9]+" (#1202) closes
         the bug class regardless of ordering.
         """
         action_names = [

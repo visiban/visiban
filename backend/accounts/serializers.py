@@ -36,6 +36,7 @@ from .validators import (
     normalize_username_field_validators,
     registration_email_in_use,
     username_collides_with_email,
+    validate_display_name,
 )
 
 
@@ -244,7 +245,11 @@ class SocialSignupSerializer(serializers.Serializer):
     # unknown ones). Whether the username and email are free is checked by the
     # view, after the registration mode and the invite.
     signup_id = serializers.CharField(help_text="The `signup_id` from the GET response.")
-    name = serializers.CharField(max_length=150, help_text="Saved as the account's display name.")
+    name = serializers.CharField(
+        max_length=150,
+        validators=[validate_display_name],
+        help_text="Saved as the account's display name.",
+    )
     username = serializers.CharField(max_length=150, validators=[UsernameFormatValidator()])
     email = serializers.EmailField(max_length=254, help_text="Always saved unverified.")
 
@@ -858,6 +863,10 @@ class UserSerializer(serializers.ModelSerializer):
         # Checked in to_internal_value; never a column to write.
         attrs.pop("current_password", None)
         return super().validate(attrs)
+
+    def validate_display_name(self, value):
+        current = self.instance.display_name if self.instance is not None else None
+        return validate_display_name(value, current=current)
 
     def validate_email(self, value):
         """Format check, plus: no blanking the address when verification is mandatory (#1273).

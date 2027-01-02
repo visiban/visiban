@@ -36,7 +36,7 @@ User = get_user_model()
 # once; the short timeouts only bound the test if something does answer.
 UNREACHABLE_REDIS_CACHES = {
     "default": {
-        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "BACKEND": "visiban.cache_format.JSONRedisCache",
         "LOCATION": "redis://127.0.0.1:1/1",
         "OPTIONS": {"socket_connect_timeout": 0.5, "socket_timeout": 0.5},
     }
@@ -275,7 +275,7 @@ def _record_connects(testcase):
 @override_settings(
     CACHES={
         "default": {
-            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "BACKEND": "visiban.cache_format.JSONRedisCache",
             "LOCATION": f"redis://{_BLACKHOLE_HOST}:6379/1",
             "OPTIONS": settings_module._redis_cache_options(
                 settings_module.REDIS_CACHE_SOCKET_CONNECT_TIMEOUT_DEFAULT,

@@ -193,7 +193,7 @@ A single transaction therefore only nears the limit when it writes events on tho
 Valkey holds only short-lived state, and every key is written with a TTL. Nothing in Valkey is a system of record: PostgreSQL is.
 
 - **Channels layer** (db 0): WebSocket groups.
-- **Django cache** (db 1): rate-limit counters, single-use WebSocket tickets, Git lens fetch locks, filter caches and, if you set a cache `SESSION_ENGINE`, sessions.
+- **Django cache** (db 1): rate-limit counters, single-use WebSocket tickets, Git lens fetch locks, filter caches and, if you set a cache `SESSION_ENGINE`, sessions. Since 1.3, entries are JSON under keys that start with `json:`.
 
 Without a ceiling, Valkey grows until the container or pod is OOM-killed, which drops every WebSocket connection. Visiban therefore ships a ceiling and an eviction policy in all three deployments:
 

@@ -19,9 +19,10 @@ from ..permissions import GROUP_ANCESTOR_SELECT_RELATED
 from ..services import public_share, share_cache
 from ..services.share_links import revoke_lapsed_share_links, share_enabler_has_standing
 from ..serializers import PublicBoardSerializer
+from visiban.utils import NetworkIdentThrottleMixin
 
 
-class ShareLinkThrottle(SimpleRateThrottle):
+class ShareLinkThrottle(NetworkIdentThrottleMixin, SimpleRateThrottle):
     """Rate-limit unauthenticated reads of public share-link boards.
 
     Scope 'share_link' maps to DEFAULT_THROTTLE_RATES['share_link'] in settings

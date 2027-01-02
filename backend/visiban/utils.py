@@ -1,3 +1,5 @@
+import ipaddress
+
 from django.core.exceptions import ImproperlyConfigured
 
 
@@ -43,6 +45,32 @@ def parse_num_proxies(raw: str | None) -> int:
             "(1 for the bundled nginx alone)."
         )
     return int(value)
+
+
+def rate_limit_ident(address):
+    """The key a per-address rate limit counts *address* under.
+
+    An IPv6 client usually holds a whole /64, so its addresses count together
+    (as allauth's own limits do). An IPv4-mapped address counts as the IPv4
+    one. Anything that is not an address is returned as it is. For limits only:
+    allowlists and logs need the exact address.
+    """
+    try:
+        parsed = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if parsed.version == 4:
+        return address
+    if parsed.ipv4_mapped:
+        return str(parsed.ipv4_mapped)
+    return str(ipaddress.IPv6Address(int(parsed) >> 64 << 64))
+
+
+class NetworkIdentThrottleMixin:
+    """A DRF throttle that keys on ``rate_limit_ident`` of the client address."""
+
+    def get_ident(self, request):
+        return rate_limit_ident(super().get_ident(request))
 
 
 def get_client_ip(request) -> str:

@@ -40,6 +40,21 @@ The account created by `ensure_site_admin` starts with `must_change_password` se
     Accounts created through the site-admin panel's API (`POST /api/v1/admin/users/`) are recorded the same way, with source `admin_api` and who created them. The demo seed writes no entry: it runs only with `DEMO_MODE=true`, and the demo's hourly reset empties the log.
 - **Adding a user:** a user created here with a password must choose their own password the first time they sign in, the same as one created from the site-admin panel. Adding a user with a password is recorded in the admin action log; the password itself is not. A user created with password sign-in disabled is not asked to create one.
 
+## Failed sign-ins
+
+Since 1.3 the admin sign-in page counts wrong passwords against the same limit as the web app and the API: 5 in 5 minutes per account, and 10 a minute per client address. While the limit is in force the page refuses the correct password too, with the message **Too many failed login attempts. Try again later.**
+
+To get back in:
+
+- **Wait 5 minutes.**
+- **Reset the password**, if [email](email.md) is configured. A reset clears the account's limit.
+- **Ask another site admin** to [clear the lockout](admin-panel.md#clear-lockout). For a superuser account, only a superuser can.
+- **From the server**, when no one else can. This clears the account's limit and nothing else:
+
+    ```bash
+    python manage.py shell -c "from accounts.adapter import clear_login_lockout; from accounts.models import User; clear_login_lockout(None, User.objects.get(username='NAME'))"
+    ```
+
 ## Deactivating users
 
 Clearing **Active** on a user deletes their Personal Access Tokens and API token, revokes their pending invite links, and *(1.2+)* turns off any public board share link they turned on, the same as deactivating them from the site-admin panel.

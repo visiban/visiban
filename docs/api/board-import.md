@@ -11,6 +11,8 @@ Creates a new board, atomically, from a Visiban JSON or CSV export file sent as 
 
 **Rate limit:** 10 imports/hour per authenticated user (scope: `board_import`). Exceeding the limit returns `429 Too Many Requests`.
 
+**Imports running at once** *(since 1.3)*: the site runs up to 4 JSON, CSV, Trello and group imports at the same time, counted together and across all users, Trello previews included. One account runs at most 2 of them at the same time. A further one is answered `429` with code `import_busy` and `Retry-After: 60` before its file is read; it still counts toward the rate limit. Zip imports have their own limit of 2 (see [Import with files](#import-with-files-since-13)).
+
 **Import limits:** per import, JSON or CSV:
 
 - up to 5,000 cards (*raised in 1.3*; the same as the [Trello importer](board-import-trello.md#post-apiv1boardsimporttrello));
@@ -140,6 +142,7 @@ A refusal returns `{"detail": "...", "code": "<code>"}`. `400` unless noted.
 | `board_storage_quota_exceeded`, `instance_storage_quota_exceeded` | The files would exceed the board or instance [storage budget](../administration/limits-attachments.md#storage-budgets). A file attached to several cards counts once for each card, although one copy is stored, so the charge can be larger than the archive's files. |
 | `import_daily_limit` | The importer's rolling 24-hour `IMPORT_USER_DAILY_BYTES` allowance is used up |
 | `import_busy` | `429 Too Many Requests` with `Retry-After: 60`: the instance already runs its maximum of concurrent archive imports. |
+| `import_storage_unavailable` | `503 Service Unavailable` with `Retry-After: 60`: the server could not hold the archive's files (disk full or no free file handle). |
 | `storage_unavailable` | `503 Service Unavailable`: the server keeps files in a bucket and [file storage is unavailable](index.md#file-storage-unavailable-503). |
 
 **Yes, but:**
@@ -546,6 +549,8 @@ Since 1.3 every error body is `{"detail": "...", "code": "..."}` (the `ImportErr
 | `403 Forbidden` | `{"detail": "...", "code": "permission_denied"}` | `group_id` was supplied for a group the caller can see but is not an admin of (since 1.2) |
 | `404 Not Found` | `{"detail": "...", "code": "not_found"}` | `group_id` does not match a group that exists and is visible to the caller |
 | `429 Too Many Requests` | `{"detail": "...", "code": "throttled"}` | The `board_import` rate limit was exceeded. |
+| `429 Too Many Requests` | `{"detail": "...", "code": "import_busy"}` | Too many imports are [running at once](#post-apiv1boardsimport), on the site or for your account. Retry after `Retry-After`. |
+| `503 Service Unavailable` | `{"detail": "...", "code": "import_storage_unavailable"}` | *(Zip imports only)* The server could not hold the [archive's files](#import-with-files-since-13). Retry after `Retry-After` (60 seconds). |
 
 Limits and exceptions:
 
@@ -568,6 +573,7 @@ Limits and exceptions:
 | `limit_exceeded` | `400` | A count cap is exceeded |
 | `invalid_options` | `400` | `options` (native) or `mapping` (Trello) is invalid. |
 | `invalid_name` | `400` | `name` is invalid (too long, a NUL character, or not a string). |
+| `import_busy` | `429` | Too many imports are running on the site or for your account. Retry after `Retry-After`. |
 | `invalid_mode` | `400` | Trello only: not exactly one of `?dry_run=true` and `?confirm=true`. |
 | `file_mismatch` | `400` | Trello only: on `confirm`, `file_sha256` does not match the uploaded file. |
 | `group_bundle` | `400` | Native import only: the file is a [group export](groups.md#group-import), or has a `bundle` or `bundle_version` key |

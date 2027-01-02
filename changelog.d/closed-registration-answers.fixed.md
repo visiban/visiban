@@ -1,0 +1,1 @@
+- With registration closed, the register endpoint now answers `403` before it checks any field. A leftover route under `/api/v1/auth/registration/` that answered `500` now sends the browser to the app.

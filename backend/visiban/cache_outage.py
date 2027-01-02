@@ -48,6 +48,8 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 
+from visiban.utils import NetworkIdentThrottleMixin
+
 logger = logging.getLogger(__name__)
 
 # Only "the cache cannot be reached" counts as an outage. A ResponseError (a
@@ -102,9 +104,13 @@ class FailOpenOnCacheOutageMixin:
             return True
 
 
-class FailOpenAnonRateThrottle(FailOpenOnCacheOutageMixin, AnonRateThrottle):
+class FailOpenAnonRateThrottle(
+    FailOpenOnCacheOutageMixin, NetworkIdentThrottleMixin, AnonRateThrottle
+):
     """DRF's ``AnonRateThrottle`` (scope ``anon``), open during a cache outage."""
 
 
-class FailOpenUserRateThrottle(FailOpenOnCacheOutageMixin, UserRateThrottle):
+class FailOpenUserRateThrottle(
+    FailOpenOnCacheOutageMixin, NetworkIdentThrottleMixin, UserRateThrottle
+):
     """DRF's ``UserRateThrottle`` (scope ``user``), open during a cache outage."""

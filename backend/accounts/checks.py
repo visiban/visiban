@@ -400,14 +400,12 @@ def check_pending_action_extra_exempt_views_not_oss_gated(app_configs, **kwargs)
 
 @checks.register(checks.Tags.security)
 def check_wildcard_allowed_hosts(app_configs, **kwargs):
-    """Warn when browser WebSockets would be refused for lack of a listed origin (#1697).
+    """Warn when wildcard hosts are used and no public origin is listed (#1697).
 
-    The WebSocket Origin check (``accounts.ws_origin``) no longer applies ``*``
-    or leading-dot ``ALLOWED_HOSTS`` entries; a present Origin must equal a
-    configured origin or an exact ``ALLOWED_HOSTS`` host. An install that
-    relies on a pattern entry and lists no exact public host or non-loopback origin in
-    ``CORS_ALLOWED_ORIGINS`` / ``CSRF_TRUSTED_ORIGINS`` would have every browser
-    WebSocket refused after upgrading, so this flags exactly that setup. A
+    The WebSocket Origin check (``accounts.ws_origin``) accepts a listed origin
+    or the handshake's own origin (scheme and ``Host``). An install that relies
+    on a pattern ``ALLOWED_HOSTS`` entry and lists no origin therefore depends
+    on every proxy forwarding the page's ``Host`` header, port included. A
     Warning, not an Error: the rest of the app works, and failing
     ``manage.py check`` on an existing install would turn an upgrade into an
     outage. Skipped when ``DEBUG`` is on.
@@ -429,7 +427,7 @@ def check_wildcard_allowed_hosts(app_configs, **kwargs):
         # An empty or wildcard host never matches a real Origin.
         return bool(host) and "*" not in host and host not in loopback
 
-    # An exact public ALLOWED_HOSTS entry still matches browser origins.
+    # An exact public ALLOWED_HOSTS entry names the address people browse to.
     # Classified by the same normalizer the matcher uses.
     if any(is_public(exact_host(h)) for h in hosts if h):
         return []
@@ -442,11 +440,12 @@ def check_wildcard_allowed_hosts(app_configs, **kwargs):
     return [
         checks.Warning(
             "ALLOWED_HOSTS uses a wildcard entry and no public origin is listed, "
-            "so browser WebSocket connections will be refused.",
+            "so browser WebSocket connections work only if every proxy forwards "
+            "the page's Host header, port included.",
             hint=(
                 "List your public origin (for example https://boards.example.com) "
-                "in CORS_ALLOWED_ORIGINS or CSRF_TRUSTED_ORIGINS, or list exact "
-                "hostnames in ALLOWED_HOSTS. If intended, silence with the "
+                "in CORS_ALLOWED_ORIGINS or CSRF_TRUSTED_ORIGINS. If intended, "
+                "silence with the "
                 "SILENCED_SYSTEM_CHECKS=accounts.W002 environment variable "
                 "(Helm: backend.settings.silencedSystemChecks). "
                 "See docs/api/websocket-connecting.md."
