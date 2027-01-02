@@ -87,7 +87,7 @@ Limits and exceptions:
 - **`MCP_ALLOWED_HOSTS`:** comma-separated, checked against the `Host` header as DNS-rebinding protection. See [MCP Server API](../api/mcp.md).
     - Set it explicitly when `ALLOWED_HOSTS` is `*`, because a wildcard cannot serve as the allowlist.
     - When set, it takes precedence over `ALLOWED_HOSTS`.
-- **`MCP_THROTTLE_COMPUTE_RATE`:** the expensive reads are `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `list_computed_values` and `board://{board_id}`; the limit is spent on top of the baseline.
+- **`MCP_THROTTLE_COMPUTE_RATE`:** the expensive reads are `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `throughput_forecast`, `list_computed_values` and `board://{board_id}`; the limit is spent on top of the baseline.
 - **`MCP_THROTTLE_PREAUTH_RATE`:** once an IP is over budget, all of its requests (valid ones too) are refused until the window slides. See [Failed authentication limit](../api/mcp.md#failed-authentication-limit-per-ip).
 - **`WEBHOOKS_ENABLED`:** the dispatcher must also run. Tuning is in [Webhook limits](limits-webhooks.md#webhooks).
 

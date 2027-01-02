@@ -115,7 +115,7 @@ Select **When will cards finish?** or **How many by a date?** to see what your r
 - **Provisional:** cards finished on fewer than 20 different days, so the result can still change a lot.
 - **Limits:** it treats days as independent, so it understates slumps and bursts that last for weeks. It has not been tested against past results.
 
-**Yes, but:** a parent filter counts that parent's cards on this board only. A forecast for a parent card across boards is not built, and neither is an MCP tool for it.
+**Yes, but:** a parent filter counts that parent's cards on this board only. A forecast for a parent card across boards is not built. The MCP [`throughput_forecast`](../api/mcp-flow-tools.md#throughput_forecast) tool answers both questions for one board (1.3), without the parent filter.
 
 The result clears when you change the question, a filter or the date range, or select **Refresh**. The same history always gives the same answer.
 

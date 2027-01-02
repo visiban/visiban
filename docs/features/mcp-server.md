@@ -78,7 +78,7 @@ Claude also offers custom connectors, added in its settings rather than in this 
 
 Once connected, Claude Desktop lists Visiban as an MCP server with:
 
-- **Tools** — `list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `list_computed_values`, and, if your token carries `mcp:write`, `create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`, `set_dimension_plan`
+- **Tools** — `list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `throughput_forecast`, `list_computed_values`, and, if your token carries `mcp:write`, `create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`, `set_dimension_plan`
 - **Resources** — the `board` and `card` resource templates (`board://{board_id}`, `card://{card_id}`)
 
 **Watch out:** if the server doesn't appear, check that the URL includes `/mcp`, the token is prefixed `Bearer ` (not `Token `), and `MCP_SERVER_ENABLED` is set on the backend.
@@ -94,6 +94,7 @@ Once connected, Claude Desktop lists Visiban as an MCP server with:
 | `board_flow_metrics` | Cycle time p50/p85/p95, weekly throughput, WIP per column and blocked time over a window, optionally for one swimlane and one label (*1.3*) | any | `mcp:read` |
 | `aging_cards` | Cards sitting in their current column longer than a percentile of that column's historical dwell time, optionally for one swimlane and one label (*1.3*) | any | `mcp:read` |
 | `needs_attention` | The Analytics page's Needs attention list: blocked, past the cycle-time p85, or stalled, optionally for one swimlane and one label (*1.3*) | any | `mcp:read` |
+| `throughput_forecast` | When the next N cards will be finished, or how many will be finished by a date, from the board's recent pace, optionally for one swimlane and one label (*1.3*) | any | `mcp:read` |
 | `list_computed_values` | The board's [computed values](computed-values.md): each definition with its total, average, minimum, maximum or count per swimlane (*1.3*) | any | `mcp:read` |
 | `create_card` | Create a card in a column/swimlane cell; enforces WIP/weight limits and entry requirements | admin, member | `mcp:read` + `mcp:write` |
 | `move_card` | Move a card to a new column/swimlane/position; enforces WIP/weight limits and [entry requirements](entry-requirements.md) | admin, member | `mcp:read` + `mcp:write` |
@@ -109,7 +110,7 @@ Once connected, Claude Desktop lists Visiban as an MCP server with:
 - A tool call can't override: there is no `force`, so a limit an admin could override in the web app acts as hard, and an entry-requirements column in **Block** acts as **Hard**.
 - A refused call returns a structured error (`wip_limit_exceeded`, `wip_hard_blocked`, `weight_limit_exceeded`, their `swimlane_` forms, `class_wip_limit_exceeded`, `class_wip_hard_blocked`, or `entry_requirements_unmet`) and the card does not move.
 
-The three flow tools answer "how is work moving?" from the flow service behind the [flow metrics](flow-metrics.md) (definitions in the [flow metric definitions](../development/flow-metric-definitions.md)).
+The four flow tools answer "how is work moving?" from the flow service behind the [flow metrics](flow-metrics.md) (definitions in the [flow metric definitions](../development/flow-metric-definitions.md)).
 
 **What each tool returns:**
 
@@ -117,11 +118,12 @@ The three flow tools answer "how is work moving?" from the flow service behind t
 - Its `blocked_summary` is the REST `metrics/blocked` response, reasons ranked by blocked time as on the Analytics page.
 - `aging_cards` has no REST or web counterpart; it uses the same dwell service as the heatmap. There is no second dwell comparison per sub-column; each card names the sub-column it is aging in (`sub_column`: `uid`, `name`, and `is_wait` when its time there counts as waiting: the last sub-column, unless [the column counts it as work](sub-columns.md#last-sub-column-work); null outside a column with sub-columns, *1.3*). `aging_cards` follows the [planned-child rule](analytics.md#flow-metric-definitions): a planned child is never aging, and a released one is measured from its release (*1.3*).
 - `needs_attention` (*1.3*) is the REST `metrics/attention` response, the Analytics page's Needs attention list, for the same days and filters.
+- `throughput_forecast` (*1.3*) is the REST `metrics/forecast` response for one board: send exactly one of `cards` or `by_date`. It returns counts and dates only, and takes no `parent_id`.
 
 **Filters and date ranges:**
 
-- All three take two optional filters, `swimlane_id` and `label_id` (*1.3*), which match the Analytics page's **Swimlane** and **Label** filters; they take no `parent_id`.
-- `board_flow_metrics` and `needs_attention` take `window_days` (default 90) for a rolling window, or `from_date` and `to_date` (`YYYY-MM-DD`, at most 366 days, *1.3*) for a date range like the Analytics page's, never both.
+- All four take two optional filters, `swimlane_id` and `label_id` (*1.3*), which match the Analytics page's **Swimlane** and **Label** filters; they take no `parent_id`.
+- `board_flow_metrics`, `needs_attention` and `throughput_forecast` take `window_days` (default 90) for a rolling window, or `from_date` and `to_date` (`YYYY-MM-DD`, at most 366 days, *1.3*) for a date range like the Analytics page's, never both.
 - `aging_cards` has a fixed 90-day history and takes no range but takes `percentile` (default 85).
 
 **Reading the results:** a percentile is `null` when there are too few samples (p50 needs 5, p85 7, p95 20), and throughput counts whole Monday-to-Sunday weeks only, so a window under 35 days always has a `null` weekly median. `null` means "not enough data", never zero. Block reasons and card titles in the results are free text written by board members.
@@ -146,7 +148,7 @@ Both resources are read-only and require only the `mcp:read` scope. See [API Ref
 
 ## Rate limiting
 
-Every tool call and resource read counts against a per-token limit (`300/min` by default, configurable via `MCP_THROTTLE_READ_RATE`). `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `list_computed_values` and `board://{board_id}` also count against a tighter, second limit for expensive reads (`30/min` by default, `MCP_THROTTLE_COMPUTE_RATE`).
+Every tool call and resource read counts against a per-token limit (`300/min` by default, configurable via `MCP_THROTTLE_READ_RATE`). `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `throughput_forecast`, `list_computed_values` and `board://{board_id}` also count against a tighter, second limit for expensive reads (`30/min` by default, `MCP_THROTTLE_COMPUTE_RATE`).
 
 - Limits are per token, not per IP. A separate per-IP cap, `MCP_THROTTLE_PREAUTH_RATE`, applies only to failed authentication attempts.
 - Limits hold across every backend replica.

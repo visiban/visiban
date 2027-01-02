@@ -52,7 +52,7 @@ A successful call has `isError: false` and its payload in `structuredContent.res
 - **`invalid_override_reason`:** the reason was not a string, was over 500 characters, or held a NUL byte.
 - **`invalid_version`:** `version` (on `move_card` and `update_card` since 1.3) is schema-typed as an integer, so this is not currently reachable.
 - **`invalid_position`:** `position` is schema-typed as an integer, so this is not currently reachable.
-- **`analytics_busy`, `analytics_timeout`, `analytics_too_large`:** returned by `board_flow_metrics`, `aging_cards` and `needs_attention`. *Added in 1.3.* These codes and settings follow the 1.0+ compatibility rules.
+- **`analytics_busy`, `analytics_timeout`, `analytics_too_large`:** returned by `board_flow_metrics`, `aging_cards`, `needs_attention` and `throughput_forecast`. *Added in 1.3.* These codes and settings follow the 1.0+ compatibility rules.
 - **`analytics_busy`:** the limit is `ANALYTICS_MAX_CONCURRENT`. The tools never wait for a slot: call again in a few seconds. Body: `{"code": "analytics_busy", "detail": "..."}`.
 - **`analytics_timeout`:** the limit is `ANALYTICS_MAX_SECONDS`, and the call was stopped. Calling again with the same arguments most likely takes as long; an administrator raises the limit. Body: `{"code": "analytics_timeout", "detail": "..."}`.
 - **`analytics_too_large`:** the limit is `ANALYTICS_MAX_MOVEMENTS`. Calling again does not help; an administrator raises the limit. Body: `{"code": "analytics_too_large", "detail": "..."}`.
@@ -64,7 +64,7 @@ A successful call has `isError: false` and its payload in `structuredContent.res
 - **`card_not_blocked`:** a `blocks` relation to another card is not a manual block and is not cleared by `unblock_card`. Added in 1.3.
 - **`internal_error`:** should not occur; report it as a bug.
 - **`maintenance_mode`:** only ever returned by the [write tools](mcp-card-tools.md) (`create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`, `set_dimension_plan`). Added in 1.2.
-- **`maintenance_mode`, reads:** the read tools (`list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `list_computed_values`, `board_flow_metrics`, `aging_cards`, `needs_attention`) keep working regardless.
+- **`maintenance_mode`, reads:** the read tools (`list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `list_computed_values`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `throughput_forecast`) keep working regardless.
 - **`throttled`:** carries a `retry_after` (seconds), see [Rate limiting](mcp.md#rate-limiting). Added in 1.2.
 - **`validation_error`:** includes an `errors` object keyed by field name, e.g. an `assignee` username or label name that does not resolve to an assignable board member/label.
 - **`validation_error`, NUL:** an `assignee`, `labels`, `label` or `priority` argument that contains a NUL (0x00) character is refused before any lookup.
