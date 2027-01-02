@@ -1,6 +1,7 @@
 """The throughput forecast's pure function (#1100): a stable contract with no board in it."""
 
 import ast
+import datetime
 import sys
 from pathlib import Path
 
@@ -171,3 +172,24 @@ class HistoryFloorTests(SimpleTestCase):
                 self.assertEqual((found.histogram, found.runs, found.runs_beyond_horizon), ((), 0, 0))
                 self.assertEqual(found.sampled_days, len(sample))
                 self.assertEqual(found.finished, sum(sample))
+
+
+class QuestionErrorsTests(SimpleTestCase):
+    """``question_errors`` (#3547): the rule REST and MCP share, including the absent-input case (#1075)."""
+
+    TODAY = datetime.date(2026, 7, 15)
+
+    def errors(self, has_cards, by_date):
+        return forecast.question_errors(has_cards=has_cards, by_date=by_date, today=self.TODAY)
+
+    def test_neither_and_both_are_refused(self):
+        message = {"non_field_errors": "Send exactly one of cards and by_date."}
+        self.assertEqual(self.errors(False, None), message)
+        self.assertEqual(self.errors(True, self.TODAY + datetime.timedelta(days=1)), message)
+
+    def test_horizon_edges(self):
+        for offset, ok in ((-1, False), (0, False), (1, True), (365, True), (366, False)):
+            with self.subTest(offset=offset):
+                found = self.errors(False, self.TODAY + datetime.timedelta(days=offset))
+                self.assertEqual(found == {}, ok)
+        self.assertEqual(self.errors(True, None), {})

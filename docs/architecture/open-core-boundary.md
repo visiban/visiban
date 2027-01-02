@@ -50,7 +50,7 @@ Enterprise is what is left: features that people will not build and maintain the
 | Per-swimlane analytics (basic) | OSS | Teams managing work per client/swimlane need row-level visibility | #341 |
 | Analytics: heatmap, stalled cards, per-swimlane velocity, heatmap CSV export | OSS | Shipped. Seeing where work piles up passes the small-team test. See [Analytics (split)](#analytics-split) | #1750, #341 |
 | Flow charts (cycle time, throughput and weekly run chart, cumulative flow diagram, WIP age, CFD bottleneck highlight) | OSS | Same reasoning; ruled 2026-11-02. Shipped in 1.3 (#448). See [Analytics (split)](#analytics-split) | #1750, #448 |
-| Throughput forecasting, one board or one card | OSS | Same reasoning as the flow charts; ruled 2026-11-21. One board shipped in 1.3; a parent card across boards and an MCP tool are not built. See [Analytics (split)](#analytics-split) | #1100, #3546, #3547 |
+| Throughput forecasting, one board or one card | OSS | Same reasoning as the flow charts; ruled 2026-11-21. One board shipped in 1.3; a parent card across boards is not built. The read-only MCP tool shipped in 1.3 (#3547). See [Analytics (split)](#analytics-split) | #1100, #3546, #3547 |
 | Cross-period comparison, scheduled analytics reports, `ANALYTICS_EXTENSIONS` panels | Enterprise | Reporting and extension layer beyond what a team needs to see its own flow | #1750 |
 | Forecasting across a set of boards | Enterprise | Subject is a group, workspace or board set, not a card or a board | #1100 |
 | Single-swimlane focus mode | OSS | Core navigation for boards with many swimlanes | #340 |
@@ -357,6 +357,7 @@ Per-assignee throughput and SLA tracking are unaffected. *Note (2026-12-21):* SL
 - *Superseded:* this replaces an earlier "not decided here" note in this section and the planned-enterprise "analytics tools" entry in the MCP section below.
 - The ruling covers only these two read-only tools; forecasting and any other analytics surface are not widened by it.
 - *Note (2026-11-21):* a read-only forecast MCP tool is OSS under the forecasting ruling above.
+- *Note (2027-01-02):* the read-only forecast MCP tool, `throughput_forecast`, ships in the OSS core (#3547). It returns the OSS REST `metrics/forecast` payload, minus the `parent_id` filter.
 - *Note (2026-11-30):* a third read-only tool, `needs_attention`, ships in the OSS core. It returns the same payload as the OSS REST `metrics/attention` endpoint.
 
 The OSS analytics summary exposes an `ANALYTICS_EXTENSIONS` registration point (`boards/hooks.py`) so enterprise can add panels without modifying OSS view files. The summary returns the panels in `extension_panels`, and the Summary tab renders `stats`, `table` and `series` panels below the swimlane table (see the [payload contract](../api/board-analytics.md#extension-panel-payload)).

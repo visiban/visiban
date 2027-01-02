@@ -26,7 +26,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Groups:** paged `members/`, `boards/`, `subgroups/`, `labels/` and `invite-links/` lists, each under a `paged/` path.
 - **Group ownership:** [transfer-ownership](group-members.md#transfer-ownership) accepts an admin whose role comes from a parent group and adds them to the group as a direct admin, with `member.added` or `member.updated` on the [group channel](websocket-group-channel.md#group-channel-since-11). For the group owner, `members/` and `members/paged/` carry `is_active`.
 - **Admin:** last sign-in and a `status` filter on the user list, a token lifetime policy, and revoking another user's legacy token.
-- **MCP:** `board_flow_metrics`, `aging_cards`, `needs_attention` and `list_computed_values`, plus sub-column support on `move_card` (see [MCP flow tools](mcp-flow-tools.md)).
+- **MCP:** `board_flow_metrics`, `aging_cards`, `needs_attention`, `throughput_forecast` and `list_computed_values`, plus sub-column support on `move_card` (see [MCP flow tools](mcp-flow-tools.md)).
 - **Provider sign-in:** [`POST /api/v1/auth/providers/{provider}/login/`](auth-login.md#post-apiv1authprovidersproviderlogin) returns the provider's URL, and `GET /api/v1/auth/providers/` now sets the CSRF cookie it needs.
 - **Person fields:** custom field type `person` on cards and swimlanes, `value_type` on `custom_field_changed` activities, and `import_summary.skipped.person_values`. See [Person fields](board-custom-fields.md#person-fields-since-13).
 - **Health and presets:** `health_status`, `effective_health_status` and `health_status_source` on boards and groups, and `default_preset` on [boards](board-crud.md).

@@ -205,9 +205,9 @@ Two limits stack on every call:
 | Bucket | Applies to | Default | Setting |
 |---|---|---|---|
 | Baseline (read) | Every tool call and every resource read | `300/min` per token | `MCP_THROTTLE_READ_RATE` |
-| Compute | `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `list_computed_values` and `board://{board_id}` only, **in addition to** the baseline limit above | `30/min` per token | `MCP_THROTTLE_COMPUTE_RATE` |
+| Compute | `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `throughput_forecast`, `list_computed_values` and `board://{board_id}` only, **in addition to** the baseline limit above | `30/min` per token | `MCP_THROTTLE_COMPUTE_RATE` |
 
-A call to `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `list_computed_values` or `board://{board_id}` spends a unit from **both** buckets; every other tool/resource spends only the baseline unit.
+A call to `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `throughput_forecast`, `list_computed_values` or `board://{board_id}` spends a unit from **both** buckets; every other tool/resource spends only the baseline unit.
 
 **Watch out:** There is no `DEBUG`-time bypass: unlike the REST throttle rates, these apply in local development too, since a runaway agent loop is exactly what the compute bucket exists to catch.
 
@@ -295,8 +295,9 @@ Tool arguments, results and errors:
 <a id="board_flow_metrics"></a>
 <a id="aging_cards"></a>
 <a id="needs_attention"></a>
+<a id="throughput_forecast"></a>
 <a id="list_computed_values"></a>
-- [Read flow metrics and computed values with MCP tools](mcp-flow-tools.md): Read flow metrics, aging cards, the needs-attention list and computed values.
+- [Read flow metrics and computed values with MCP tools](mcp-flow-tools.md): Read flow metrics, aging cards, the needs-attention list, throughput forecasts and computed values.
 
 <a id="result-envelope"></a>
 - [Read MCP tool error results](mcp-errors.md): Handle a failed tool call: the result envelope and notes on individual codes.
@@ -377,7 +378,7 @@ Most errors also carry a human-readable `detail`. Exactly seven codes do not: `w
 
 The MCP surface is a public contract from 1.2 and follows the same compatibility rules as the REST API from 1.0 onward. It is **not** experimental.
 
-- **Tool names** (`list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `create_card`, `move_card`, `update_card`, `archive_card`, and since 1.3 `block_card`, `unblock_card`, `set_dimension_plan`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `list_computed_values`) and **resource URIs** (`board://{board_id}`, `card://{card_id}`) are never removed or renamed in a minor or patch release.
+- **Tool names** (`list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `create_card`, `move_card`, `update_card`, `archive_card`, and since 1.3 `block_card`, `unblock_card`, `set_dimension_plan`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `throughput_forecast`, `list_computed_values`) and **resource URIs** (`board://{board_id}`, `card://{card_id}`) are never removed or renamed in a minor or patch release.
 - **Argument schemas** change additively only: new arguments are optional with a sensible default, and an existing argument is never removed, renamed, made required, or given a different type.
 - **Results and error payloads** only gain fields; existing fields keep their name and type. The error `code` values listed under [Tool errors](#tool-errors) are never removed.
 - A tool or resource that must go away is marked deprecated here for at least one minor release, and removal needs a major version bump.

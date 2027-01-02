@@ -1,4 +1,4 @@
-# Read flow metrics and computed values with MCP tools
+# Read flow metrics, forecasts and computed values with MCP tools
 
 Ask how work is flowing on a board, which cards need attention, and what the computed values are.
 
@@ -127,7 +127,28 @@ The Analytics page's **Needs attention** list: live cards outside done that are 
 - `items_total` is the number listed before the cut; `sampled` is `true` when it exceeds `limit`.
 - `cards`: one `{uid, id, title, archived, assignee, swimlane: {id, name}}` per listed item. `assignee` is the MCP user shape `{username, display_name}` or `null`, never REST's user id and avatar.
 
-The three flow tools follow the [stability rules](mcp.md#stability-and-versioning): names and existing result keys are never removed. Result keys may be added.
+## `throughput_forecast`
+
+> **Added in 1.3**
+
+A forecast from the board's own recent pace, for one of two questions: **when will the next N cards be finished**, or **how many cards will be finished by a date**. It replays the daily finished-card counts at random and reports what happened in 50, 85 and 95% of the runs.
+
+- It is the REST [`GET /boards/{id}/metrics/forecast/`](board-flow-metrics.md#get-apiv1boardsidmetricsforecast) response for `days=window_days` and the same filters, built by the same function from the same loader and the same daily series, so the two agree for the same inputs. The one difference is the type of the dates: the tool returns each as a `YYYY-MM-DD` string, as the REST JSON does.
+- It returns counts and dates only: no card, user or label data, so it is no broader than REST for the same person.
+- All board roles; `mcp:read`; compute bucket.
+
+**Arguments:** `board_id` (integer, required); exactly one of `cards` (integer 1 to 10,000: when will this many cards be finished?) and `by_date` (`YYYY-MM-DD`, from tomorrow to 365 days from today in the board's time zone: how many cards will be finished by the end of that day?); `window_days`, `from_date`, `to_date`, `swimlane_id`, `label_id` as on `board_flow_metrics`. REST's `parent_id` and `exclude_external_blocks` filters are not offered: a forecast for one parent card's children is REST-only for now.
+
+**Errors:** `board_not_found`, `validation_error` (neither or both of `cards` and `by_date` is `non_field_errors`: "Send exactly one of cards and by_date."), and `analytics_busy`, `analytics_timeout`, `analytics_too_large` (see [Tool errors](mcp.md#tool-errors)). It never waits for an analytics slot.
+
+**Returns:** `{window_days, from_date, to_date, swimlane_id, label_id, window, definition, question, as_of, cards, by_date, history, sample, minimum, finish_dates, card_counts, histogram, runs, runs_beyond_horizon, horizon_days}`.
+
+- `question` is `when` (for `cards`) or `how_many` (for `by_date`). `as_of` is today in the board's time zone.
+- `finish_dates` (for `when`) holds `p50`, `p85` and `p95` as dates, each `null` when that share of runs did not finish within `horizon_days` (365). `card_counts` (for `how_many`) holds the count that share of runs reached *at least*, so `p85` is smaller than `p50`. The field that does not match the question is `null`.
+- `history` is `insufficient` (no numbers: the sample needs 14 days and 5 days with a finish, as `minimum` says), `limited` (fewer than 20 days with a finish) or `ok`.
+- `sample` is `{first_day, last_day, days, finished, finish_days}`. `histogram` is `[{start, end, runs}]`. The same history always gives the same answer.
+
+The flow tools follow the [stability rules](mcp.md#stability-and-versioning): names and existing result keys are never removed. Result keys may be added.
 
 ## `list_computed_values`
 

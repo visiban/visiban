@@ -142,7 +142,7 @@ Not covered, and why:
 | `group_by=custom_field` | The load-test board has no custom fields |
 | `movements` with `parent_id` | No fixture has linked cards with movement history |
 | `group_by=parent` and `metrics/*?parent_id=` ([#2754](https://gitlab.com/visiban/visiban/-/issues/2754)) | The load-test board has no parent links, and the linked board's cards have no movement history, so no fixture has parent-linked flow data to group or filter |
-| MCP `board_flow_metrics` and `aging_cards` | The job doesn't set `MCP_SERVER_ENABLED`, and the script has no MCP client |
+| MCP `board_flow_metrics`, `aging_cards`, `needs_attention` and `throughput_forecast` | The job doesn't set `MCP_SERVER_ENABLED`, and the script has no MCP client |
 | Multi-user contention for the analytics slot | Needs one token per user, which only the [exit run](nightly-load-test-exit-run.md#exit-run-absolute-bars-for-the-analytics-beta-exit--2588) provisions |
 | A gated-stage board | No new scenario needed: the load-test board has had a gated stage since [#2405](https://gitlab.com/visiban/visiban/-/issues/2405) (three sub-columns on "Doing", with gate transitions), so every `flow_*`, summary and analytics scenario on it already runs the gated path |
 
@@ -150,5 +150,5 @@ Not covered, and why:
 
 - **`group_by=custom_field`:** adding custom fields changes the board every other budget on it was derived from.
 - **`movements` with `parent_id`:** the linked board's cards are bulk-created with no movement history, and the load-test board has no parent links. The page would be empty.
-- **MCP `board_flow_metrics` and `aging_cards`:** whoever adds one must stay under `MCP_THROTTLE_COMPUTE_RATE` (30 a minute by default, with no `DEBUG` bypass).
+- **MCP `board_flow_metrics`, `aging_cards`, `needs_attention` and `throughput_forecast`:** whoever adds one must stay under `MCP_THROTTLE_COMPUTE_RATE` (30 a minute by default, with no `DEBUG` bypass).
 - **Multi-user contention:** the exit run covers the burst, manually. The nightly runs at `ANALYTICS_MAX_CONCURRENT=2`, not the shipped 1.

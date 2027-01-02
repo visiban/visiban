@@ -422,7 +422,7 @@ A shorter `days` range helps only where the request's held history follows the r
 
 The main movement-history load is refused up front, from a bounded count of its rows, before that history is read. Some later steps of a request are still counted as their rows are read, so they can be refused part-way through, after reading up to the limit.
 
-A range longer than 90 days gets an earlier check still, on `analytics` and on the `metrics/*` range endpoints (`cycle-time`, `swimlanes`, `throughput`, `cumulative-flow` without `date`, `wip-age`, `dwell`, `attention`, `overview` and `forecast`, and also the MCP `board_flow_metrics` and `needs_attention` tools). The movements dated inside the range are counted first, and when they alone are over the limit the request is refused before its history is read. The exception is a range longer than 90 days with no `swimlane_id`, `label_id` or `parent_id`.
+A range longer than 90 days gets an earlier check still, on `analytics` and on the `metrics/*` range endpoints (`cycle-time`, `swimlanes`, `throughput`, `cumulative-flow` without `date`, `wip-age`, `dwell`, `attention`, `overview` and `forecast`, and also the MCP `board_flow_metrics`, `needs_attention` and `throughput_forecast` tools). The movements dated inside the range are counted first, and when they alone are over the limit the request is refused before its history is read. The exception is a range longer than 90 days with no `swimlane_id`, `label_id` or `parent_id`.
 
 When an admitted request runs longer than the server allows (`ANALYTICS_MAX_SECONDS`,
 45 seconds by default, counted from when it got its slot):
