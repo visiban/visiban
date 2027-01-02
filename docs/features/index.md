@@ -271,7 +271,7 @@ Usernames are unique regardless of case: if someone is already `alice`, you can'
 
 > **Added in 1.2**
 
-If your account signs in only with an identity provider, Visiban also emails your current address when another address is added to or confirmed on your account, and when a password is first set on it, from a password reset link or by you while signed in, it emails your account's address and every confirmed address on the account. Neither notice includes the other addresses.
+If your account signs in only with an identity provider, Visiban also emails your current address when another address is added to or confirmed on your account, and when a password is first set on it, from a password reset link or by you while signed in, it emails your account's address and every confirmed address on the account. The notice about an added address includes no other addresses; the first-password notice lists the account's other addresses in shortened form (changed in 1.2.2). So does the notice sent after a password reset on an account with a password.
 
 If you never confirmed your account's email address, a password reset link sent to it disconnects your sign-in providers and removes your other addresses (changed in 1.2.2). Sign in with the new password and add them again. To keep them next time, confirm your email address.
 
