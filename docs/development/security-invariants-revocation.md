@@ -177,7 +177,7 @@ re-checks.
 - Under it the actor's standing is read again (still active and a site admin, else `403` with the permission check's `detail`).
 - The target is refused when it is the last active site admin (`400`, the same `detail` the unlocked check returns).
 - Changes are applied one at a time, each judged against the state the previous one committed (`accounts/tests/test_admin_site_admin_floor_1956.py`, whose interleaving cases run on PostgreSQL).
-- A change that can't lower the count (granting, `must_change_password`) keeps the single-row `lock_user_row`.
+- A change that can't lower the count (granting, `must_change_password`) keeps the single-row `lock_user_row`. The actor's standing is read again under that lock too ([Rule 35](security-invariants-roles.md#rule-35-an-access-write-judges-the-caller-under-its-lock)).
 - `set_site_admin --revoke` is the break-glass route and isn't guarded.
 
 **Superuser status change (model save):**
@@ -195,7 +195,7 @@ re-checks.
 - The last-active-site-admin refusal on deactivation, and the last-active-superuser and last-active-site-admin refusals on removing superuser status, are specific to the form.
 - The API path doesn't use those branches: the API judges its own last-active-site-admin floor under the same lock set (see the "Admin API (last active site admin)" row).
 - The guards run on an active-to-inactive or superuser-to-non-superuser transition only, so saving an already-inactive account isn't refused (an intentional difference from the API, which evaluates every `is_active=false` request).
-- `save_model` repeats the checks under one pk-ordered lock on the target and the active site-admin and superuser rows.
+- `save_model` repeats the checks under one pk-ordered lock on the target, the actor and the active site-admin and superuser rows, and reads the actor's staff access and permission again there.
 - The shell and management commands are the only unguarded routes.
 - In the admin API, a superuser account's `is_active`, `can_access_all_content` and `must_change_password` are changed by superusers only. The refusal is a `400` with a `detail`, re-checked on the locked row.
 - That API guard is `accounts/admin_views.py` `superuser_target_refusal`, used by `AdminUserDetailView.patch`, `AdminUserDeactivateView.post` and `AdminUserClearLockoutView.post`, which clears the sign-in lockout.
@@ -522,6 +522,9 @@ access described in Rule 2.
 - The notice is `accounts/no_password_notices.py` `notify_primary_of_address_change`, deferred with `on_commit`. It is skipped when the confirmation moved `User.email`, since the previous-address notice below reaches that mailbox.
 - It applies in every `EMAIL_VERIFICATION` mode (`accounts/tests/test_no_password_account_notices.py`).
 - The reset gate (`accounts/forms.py` `_ResetLinkGateMixin`) is the same in every `EMAIL_VERIFICATION` mode: reset mail goes only to `User.email`, confirmed or not, or to an address confirmed on the account, compared without regard to letter case. `EMAIL_VERIFICATION=none` installs therefore keep password reset (`accounts/tests/test_email_change_reauth.py`, `accounts/tests/test_password_reset_addresses.py`).
+- A reset mail that can't be sent is logged by exception class only, and the request answers as it does for an address no account uses (`_reset_mail_failure_logged`).
+- Reset mail has an allowance per recipient (`accounts/confirmation_mail.py` `claim_reset_mail`), claimed in the same gate for both forms, and by allauth's notice for an address no account uses. A request over it answers like any other.
+- A limit keyed on the client address counts an IPv6 /64 as one client (`visiban/utils.py` `rate_limit_ident`): DRF throttles take `NetworkIdentThrottleMixin`, the MCP failed-lookup limiter calls the helper, and allauth does the same itself. Allowlists and logs keep the exact address.
 
 **Account email change:** the `/accounts/email/` page.
 

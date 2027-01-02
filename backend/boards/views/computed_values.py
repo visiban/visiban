@@ -140,7 +140,7 @@ def _save_with_consistent_grouping(serializer):
 class ComputedValueDefinitionViewSet(viewsets.ModelViewSet):
     """CRUD for a board's computed value definitions; writes need admin."""
 
-    lookup_value_regex = r"\d+"
+    lookup_value_regex = r"[0-9]+"
     permission_classes = [
         IsAuthenticated,
         MustNotHavePendingPasswordChange,

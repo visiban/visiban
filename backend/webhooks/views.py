@@ -145,7 +145,7 @@ class WebhookSubscriptionViewSet(viewsets.ViewSet):
         MustNotHavePendingUsernameChange,
         TokenHasScope,
     ]
-    lookup_value_regex = r"\d+"
+    lookup_value_regex = r"[0-9]+"
     pagination_class = None
 
     # ── access ───────────────────────────────────────────────────────────────

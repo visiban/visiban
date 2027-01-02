@@ -7241,6 +7241,10 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
             return
         request = self.context.get("request")
         user = getattr(request, "user", None)
+        if reread:
+            # The caller's account as stored now, like the group below (Rule 35);
+            # None (gone or inactive) is refused by both checks.
+            user = User.objects.filter(pk=getattr(user, "pk", None), is_active=True).first()
         if value is not None:
             # The target is judged FIRST, with the uniform 400. Were the leave
             # check (a 403) first, a caller without leave standing would get

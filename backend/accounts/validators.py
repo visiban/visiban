@@ -17,6 +17,7 @@ checklist item authorship, ...) for the rest of the run.
 """
 
 import re
+import unicodedata
 
 from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -282,3 +283,27 @@ def normalize_username_field_validators(field):
     ]
     if not any(isinstance(v, UsernameFormatValidator) for v in field.validators):
         field.validators.append(UsernameFormatValidator())
+
+
+DISPLAY_NAME_MESSAGE = "Enter a name without line breaks or control characters."
+
+
+def is_single_line_text(value: str) -> bool:
+    """False for a control character or a line or paragraph separator.
+
+    Format characters (``Cf``) stay allowed: emoji sequences and some scripts
+    need the zero-width joiner.
+    """
+    return not any(unicodedata.category(char) in ("Cc", "Zl", "Zp") for char in value)
+
+
+def validate_display_name(value: str, *, current: str | None = None) -> str:
+    """Refuse a new display name that is not one line of text.
+
+    *current* is the stored name. Sending it back unchanged is accepted, so an
+    account saved before this rule can still be edited. With no stored name
+    (a new account) the rule always applies.
+    """
+    if value != current and not is_single_line_text(value):
+        raise DjangoValidationError(DISPLAY_NAME_MESSAGE, code="invalid_display_name")
+    return value

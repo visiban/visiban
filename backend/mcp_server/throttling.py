@@ -319,7 +319,9 @@ class PreAuthFailureLimiter:
 
     @staticmethod
     def _key(ip):
-        return f"mcp_preauth_fail:{ip}"
+        from visiban.utils import rate_limit_ident
+
+        return f"mcp_preauth_fail:{rate_limit_ident(ip)}"
 
     def blocked(self, ip):
         """Return seconds to retry after if ``ip`` is over budget, else None."""

@@ -95,6 +95,8 @@ export function describeTrelloError(err: unknown, mode: "preview" | "confirm"): 
         text: detail ?? "This file is too large for this server. Ask your administrator about the upload limit.",
       };
     case 429: {
+      // Too many imports running on the site, not this user's hourly limit.
+      if (detail && (res.data as { code?: unknown }).code === "import_busy") return { tone: "warning", text: detail };
       const header = res.headers?.["retry-after"];
       const wait = formatMinutes(header !== undefined ? Number(header) : null);
       return {

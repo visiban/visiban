@@ -232,7 +232,7 @@ What happens:
 | `400 Bad Request` | The invite link has expired (`code: "invite_expired"`, `"This invite link has expired."`) — the only invite-token failure with its own distinct code |
 | `400 Bad Request` | `invite_token` is a group or board invite that cannot create accounts |
 | `400 Bad Request` | Email already registered (only with email confirmation not required, see [above](#an-address-that-is-already-in-use)), passwords do not match, or password too short |
-| `403 Forbidden` | Registration is `"closed"` — no new accounts can be created |
+| `403 Forbidden` | Registration is `"closed"` — no new accounts can be created. *(1.3+)* Answered before any field is checked |
 | `403 Forbidden` *(1.3+)* | A web page on an origin the instance does not trust sent the request (`code: "untrusted_origin"`) |
 | `409 Conflict` (`invite_already_redeemed`, 1.1+) | The same email previously redeemed this multi-use invite link |
 | `429 Too Many Requests` | Per-IP `register` throttle exceeded (10 requests/minute) |
@@ -300,7 +300,7 @@ Creates the account.
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `signup_id` | string | Yes | From the `GET`. |
-| `name` | string | Yes | Up to 150 characters. Saved as `display_name`. |
+| `name` | string | Yes | Up to 150 characters, with no control characters or line breaks. Saved as `display_name`. |
 | `username` | string | Yes | Up to 150 characters: letters, numbers, and `@` `.` `+` `-` `_`. Not another account's username or an active account's email. |
 | `email` | string | Yes | A valid email address, up to 254 characters. Always saved as unverified, even if unchanged. |
 
@@ -344,7 +344,7 @@ Drops the pending sign-up.
 
 ### `POST /api/v1/auth/registration/verify-email/`
 
-Two other routes under `/api/v1/auth/registration/` are browser redirects, not part of the API contract: `account-confirm-email/<key>/` (redirects a stale emailed link to the SPA's `/confirm-email/<key>` page) and `account-email-verification-sent/` (an empty placeholder). Don't call them from a client; use `verify-email` instead.
+Two other routes under `/api/v1/auth/registration/` are browser redirects, not part of the API contract: `account-confirm-email/<key>/` (redirects a stale emailed link to the SPA's `/confirm-email/<key>` page) and `account-email-verification-sent/` (redirects to the app; before 1.3 it answered `500`). Don't call them from a client; use `verify-email` instead.
 
 Confirm an email address from the key in a confirmation link. The link in the email opens the SPA's `/confirm-email/<key>` page, which calls this endpoint. Used both for signup confirmation and for confirming an [email change](auth-profile.md#patch-apiv1authme).
 

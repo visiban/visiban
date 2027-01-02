@@ -576,7 +576,8 @@ else:
     # from REDIS_URL or you want to use the same DB (which is fine for dev).
     CACHES = {
         "default": {
-            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            # Django's RedisCache storing JSON; see visiban/cache_format.py.
+            "BACKEND": "visiban.cache_format.JSONRedisCache",
             "LOCATION": _REDIS_CACHE_URL,
             # Bounded sockets so a black-holed Valkey raises instead of
             # hanging every request (#1465); see _redis_cache_options.

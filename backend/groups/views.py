@@ -27,7 +27,7 @@ from visiban.request_shape import (
     require_json_object,
 )
 from visiban.parsers import LimitedMultiPartParser
-from visiban.utils import get_client_ip
+from visiban.utils import NetworkIdentThrottleMixin, get_client_ip
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
@@ -182,21 +182,38 @@ def _require_group_admin(user, group):
     raise PermissionDenied(_("You must be a group admin to perform this action."))
 
 
+def _account_as_stored(user):
+    """``user``'s active account row read now, or ``None`` when it is gone or inactive."""
+    from django.contrib.auth import get_user_model
+
+    return get_user_model().objects.filter(pk=getattr(user, "pk", None), is_active=True).first()
+
+
 def require_group_admin_reread(user, group):
-    """Judge ``user`` against ``group`` as stored now, not as loaded earlier.
+    """Judge ``user`` against ``group`` as both are stored now; return the account row.
 
     ``user_is_group_admin`` walks the ``parent`` chain cached on the instance
     it is given, so an instance loaded before a write transaction can name an
-    ancestor the group has since left. The placement paths call this inside
-    the transaction, after the group lock, to read the group (and so its
-    parent chain) again before judging the caller.
+    ancestor the group has since left, and ``request.user`` carries the account
+    flags read at authentication. The board placement paths and every write of
+    a group's members or invites call this inside the transaction, after the
+    group lock and before the write (security invariants, Rules 6 and 35), so a
+    role or account change this request waited for is seen. It is a fresh read,
+    not a lock: no account or membership row is locked while the group row is
+    held, which keeps the order recorded in ``groups.services``.
+
+    Raises 404 when the group is gone, and the group-admin 403 when the account
+    is missing, inactive or no longer an admin of the group or an ancestor.
     """
     from rest_framework.exceptions import NotFound
 
     fresh = Group.objects.filter(pk=group.pk).first()
     if fresh is None:
         raise NotFound
-    _require_group_admin(user, fresh)
+    account = _account_as_stored(user)
+    # None is not a group admin, so it gets the same 403.
+    _require_group_admin(account, fresh)
+    return account
 
 
 def _is_owner_with_admin_membership(user, group):
@@ -810,7 +827,7 @@ class GroupViewSet(viewsets.ModelViewSet):
     # prefix — e.g. groups/join/<token>/ — from being swallowed by a detail
     # route (groups/<pk>/star/, /boards/, /members/, ...) whenever the token
     # or path segment happens to match an action name (#1202).
-    lookup_value_regex = r"\d+"
+    lookup_value_regex = r"[0-9]+"
 
     # Explicitly enumerate the global default permission chain (#989) so that
     # any future @action(permission_classes=[...]) override is visibly diffed
@@ -1063,6 +1080,10 @@ class GroupViewSet(viewsets.ModelViewSet):
                 # reloaded state: a concurrent move could deepen it between
                 # validation and save (#1690).
                 parent = serializer.recheck_create_parent_under_lock(parent)
+                # The creator becomes the subgroup's owner and admin, so their
+                # standing above it is judged again on the reloaded chain
+                # (security invariants, Rule 35).
+                _require_group_admin(_account_as_stored(self.request.user), parent)
             group = serializer.save(owner=self.request.user)
             # A status sent on create is a change from nothing (#2242).
             record_if_changed(group, change_model=GroupHealthChange, from_status=None, user=self.request.user)
@@ -1612,8 +1633,12 @@ class GroupViewSet(viewsets.ModelViewSet):
                 # Deleted by a request this one queued behind.
                 return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
             owner_id, parent_id = locked
-            if owner_id != request.user.pk and not getattr(request.user, "can_access_all_content", False):
-                # Ownership moved while this delete queued on the lock.
+            # The account is read again: the one on the request carries the
+            # flags it had when the request started (security invariants
+            # Rule 35).
+            account = _account_as_stored(request.user)
+            if account is None or (owner_id != account.pk and not account.can_access_all_content):
+                # Also covers ownership that moved while this delete queued.
                 return Response(
                     {"detail": "Only the group owner can delete this group."},
                     status=status.HTTP_403_FORBIDDEN,
@@ -1641,7 +1666,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             fresh = Group.objects.select_related(*_PARENT_CHAIN_RELATED).filter(pk=gid).first()
             refusal = (
                 _SUBGROUP_DELETE_NEEDS_ABOVE if fresh is None
-                else _subgroup_delete_refusal(request.user, fresh, holds_boards=bool(subtree_board_ids))
+                else _subgroup_delete_refusal(account, fresh, holds_boards=bool(subtree_board_ids))
             )
             if refusal:
                 return Response({"detail": refusal}, status=status.HTTP_403_FORBIDDEN)
@@ -1987,6 +2012,7 @@ class GroupViewSet(viewsets.ModelViewSet):
                     return Response({"detail": str(exc), "code": exc.code}, status=status.HTTP_400_BAD_REQUEST)
                 if locked is None:
                     raise NotFound
+                self._recheck_member_change(request, group, locked)
                 GroupMembership.objects.filter(pk=locked.pk).delete()
                 # A removed admin's links must not linger as active (#1510).
                 _revoke_lapsed_admin_invite_links(target_user, group)
@@ -2080,10 +2106,8 @@ class GroupViewSet(viewsets.ModelViewSet):
             # does a change whose membership was removed meanwhile. The row
             # is re-read under its lock and only ``role`` is written, so the
             # instance read before the lock cannot overwrite a concurrent
-            # change. Admin standing was checked before the lock; a demotion
-            # landing in between can let this one change through, accepted
-            # because invite senders' standing is re-checked at preview and
-            # redemption.
+            # change. The caller's own standing is judged again below, under
+            # the same lock: a demotion this request waited for refuses it.
             # The helper takes the admins' and the target's account rows, then
             # the group row (``FOR NO KEY UPDATE``, which also queues behind a
             # group delete and then finds the group gone, so a missing group
@@ -2099,6 +2123,7 @@ class GroupViewSet(viewsets.ModelViewSet):
                 return Response({"detail": str(exc), "code": exc.code}, status=status.HTTP_400_BAD_REQUEST)
             if membership is None:
                 raise NotFound
+            self._recheck_member_change(request, group, membership)
             # The one writer of a membership's role (#3036): sends
             # group_member_role_changed on commit when the role changed.
             previous_role = membership.role
@@ -2142,6 +2167,21 @@ class GroupViewSet(viewsets.ModelViewSet):
     # ------------------------------------------------------------------
     # Subgroups
     # ------------------------------------------------------------------
+
+    @staticmethod
+    def _recheck_member_change(request, group, membership):
+        """Judge the caller again once ``membership`` is locked (security invariants, Rule 35).
+
+        The same two rules ``update_member`` applies before the locks: group
+        admin, and a site admin's membership is changed only by a site admin.
+        Both the caller and the target are read from rows loaded after the
+        locks were granted. Raises a 403; nothing has been written yet.
+        """
+        from rest_framework.exceptions import PermissionDenied
+
+        account = require_group_admin_reread(request.user, group)
+        if membership.user.is_site_admin and not account.is_site_admin:
+            raise PermissionDenied("Cannot modify a site admin's group membership.")
 
     def _subgroups_queryset(self, request, group):
         """Return ``(subgroups, serializer_context)`` for ``subgroups`` and ``subgroups_paged``.
@@ -2714,7 +2754,12 @@ class GroupViewSet(viewsets.ModelViewSet):
         # The rules live in ``transfer_group_ownership`` so the Django admin
         # action applies the same ones.
         from django.db import transaction
-        from .services import GroupGone, GroupTransferError, transfer_group_ownership
+        from .services import (
+            GroupGone,
+            GroupTransferError,
+            GroupTransferForbidden,
+            transfer_group_ownership,
+        )
         with transaction.atomic():
             try:
                 # ``require_active``: a deactivated admin cannot act for the
@@ -2729,6 +2774,11 @@ class GroupViewSet(viewsets.ModelViewSet):
             except GroupGone:
                 # Queued on the row lock behind a delete of the group (#1719).
                 return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+            except GroupTransferForbidden as exc:
+                # The account was deactivated while this request waited: the
+                # 403 the check above gives. A changed owner keeps its
+                # documented 400 below.
+                raise PermissionDenied(str(exc))
             except GroupTransferError as exc:
                 return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
             # Re-fetch through ``get_queryset`` so the ``_member_count``,
@@ -2838,13 +2888,12 @@ class GroupViewSet(viewsets.ModelViewSet):
             # a group delete answers 404 instead of failing the invite's
             # deferred group foreign key at COMMIT (a 500), and two creates
             # serialize on it, so they cannot both read a count of 4 below.
-            # It does not block the FOR KEY SHARE writers (labels, star, role
-            # change, board placement). Admin standing was checked before
-            # this lock; a demotion landing in between can let this one
-            # create through, which is accepted because the link's sender
-            # standing is re-checked at preview and redemption (#1490).
+            # It does not block the FOR KEY SHARE writers (labels, star,
+            # board placement). A role change takes this same lock, so one
+            # this request waited for is seen by the re-check below.
             if not lock_group_row(group.pk):
                 return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+            require_group_admin_reread(request.user, group)
             # POST — create a new invite link (max 5 active per group)
             # Active count excludes consumed single-use links — they are dead weight —
             # and emailed links (#731), which have their own cap in
@@ -2957,6 +3006,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             # 404, not a 500 from the invite's deferred foreign key (#1719).
             if Group.objects.select_for_update().filter(pk=group.pk).first() is None:
                 return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+            require_group_admin_reread(request.user, group)
             # An invite whose role can never redeem (a pre-#2006 admin invite,
             # or a role outside the enum, #2015) holds no slot.
             pending_emailed = GroupInviteLink.objects.filter(
@@ -3055,7 +3105,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             ),
         },
     )
-    @action(detail=True, methods=["delete"], url_path=r"invite-links/(?P<link_id>\d+)")
+    @action(detail=True, methods=["delete"], url_path=r"invite-links/(?P<link_id>[0-9]+)")
     def revoke_invite_link(self, request, pk=None, link_id=None):
         from .services import lock_group_row
 
@@ -3069,6 +3119,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             # also sees a redemption that consumed it meanwhile.
             if not lock_group_row(group.pk):
                 return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+            require_group_admin_reread(request.user, group)
             link = get_object_or_404(
                 GroupInviteLink.objects.select_for_update(), pk=link_id, group=group, is_active=True,
             )
@@ -3345,7 +3396,7 @@ class GroupViewSet(viewsets.ModelViewSet):
         return Response({"starred": True}, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
 
-class JoinGroupRateThrottle(AnonRateThrottle):
+class JoinGroupRateThrottle(NetworkIdentThrottleMixin, AnonRateThrottle):
     """Shared rate limit for invite-link redemption attempts.
 
     Applied to both the anonymous GET (token preview) and authenticated POST

@@ -146,7 +146,7 @@ The previous owner becomes a regular admin after transfer. Returns the updated g
 - A lower direct role is raised to `admin`, and the group channel gets `member.updated`.
 
 **Error responses**
-- `403 Forbidden` — you are not the current owner, or *(1.3+)* you are the owner but do not hold an admin membership on this group itself
+- `403 Forbidden` — you are not the current owner, or *(1.3+)* you are the owner but do not hold an admin membership on this group itself, or your account was deactivated while the request was waiting
 - `400 Bad Request` — request body is not a JSON object
 - `400 Bad Request` — confirmation does not match group name
 - `400 Bad Request` — `new_owner_id` has no membership on this group and is not an admin of a parent group

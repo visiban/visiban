@@ -51,6 +51,7 @@ Where a rule has a shared implementation, it lives in `visiban/authorization.py`
 - Rule 30 is enumerated by its own test instead: `accounts/tests/test_session_origin_3603.py`. It keeps its shared function outside `visiban/authorization.py` (`accounts/session_origin.py`), since it judges where a request was sent from rather than who may act, a deviation from the same step.
 - Rule 32 is enumerated by its own tests instead: `boards/tests/test_request_log.py` walks every route with a parameter, and `boards/tests/test_request_log_nginx.py` checks the four nginx configs. Which loggers and configs belong in its table is a review checklist. Its shared function is in `visiban/request_log.py`, outside `visiban/authorization.py`, since it decides what is written rather than who may act, a deviation from the same step.
 - Rule 33: `accounts/tests/test_auth_entry_points.py` pins its two call sites, and `accounts/tests/test_sign_in_confirmed_account_email_3649.py` signs in on every route. It keeps its shared function outside `visiban/authorization.py` (`accounts/sign_in_confirmation.py`), since it also sends the confirmation link, a deviation from the same step.
+- Rule 35: a review checklist for new surfaces. `accounts/tests/test_auth_entry_points.py` `CALLER_REREAD_PINS` pins the surfaces it lists. Its helpers sit beside the locks they follow, outside `visiban/authorization.py`, a deviation from the same step.
 - Rule 21: a review checklist, pinned by the tests named under it. It keeps its shared function outside `visiban/authorization.py` (`boards/services/storage_budget.py` `storage_budget_refusal`), since it bounds storage rather than deciding who may act, a deviation from the same step.
 
 **Go deeper:** [Authorization Entry Points](authorization-entry-points.md) says what each entry point calls and how that test finds them.
@@ -61,7 +62,7 @@ The rules sit on five pages. Find a rule here by number or name, then read its w
 
 - [Sign-in, invite and token rules](security-invariants-accounts.md): account-state gates, consume-once tokens, invite limits, account-change records, legacy tokens, where a session may be started from and which address a sign-in needs confirmed (Rules 1, 4, 13, 23, 24, 30, 33).
 - [Access revocation rules](security-invariants-revocation.md): what a deactivated, removed or demoted principal loses, and what revokes each grant (Rules 2, 3).
-- [Role and membership rules](security-invariants-roles.md): group placement and ownership, board access answers, role values and planned child release (Rules 6, 7, 9, 11, 16, 18, 19, 25).
+- [Role and membership rules](security-invariants-roles.md): group placement and ownership, board access answers, role values, planned child release and when the caller of an access write is judged (Rules 6, 7, 9, 11, 16, 18, 19, 25, 35).
 - [Read and transport rules](security-invariants-reads.md): per-recipient fields, second transports, extension panels, analytics admission, preview, admin-only thresholds, request methods and request logs (Rules 8, 10, 12, 20, 26, 28, 29, 32).
 - [Write, limit and outbound rules](security-invariants-writes.md): imports, card limits, storage budget, rich text, attachment downloads and file storage, outbound requests, TLS trust and mail settings (Rules 5, 14, 15, 17, 21, 22, 27, 31, 34).
 
@@ -166,6 +167,9 @@ The rules sit on five pages. Find a rule here by number or name, then read its w
 
 <a id="rule-34-clients-only-ever-receive-media-urls-for-stored-files"></a>
 [Rule 34: Clients only ever receive `/media/` URLs for stored files](security-invariants-writes.md#rule-34-clients-only-ever-receive-media-urls-for-stored-files)
+
+<a id="rule-35-an-access-write-judges-the-caller-under-its-lock"></a>
+[Rule 35: An access write judges the caller under its lock](security-invariants-roles.md#rule-35-an-access-write-judges-the-caller-under-its-lock)
 
 ## How to add a rule
 

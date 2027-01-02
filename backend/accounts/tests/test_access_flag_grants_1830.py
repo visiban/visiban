@@ -16,6 +16,7 @@ from unittest import mock
 
 from django.contrib import admin as django_admin
 from django.contrib.admin.utils import flatten_fieldsets
+from django.contrib.auth.models import Permission
 from django.core.management import call_command
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
@@ -23,7 +24,6 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from accounts import admin_views
-from accounts.admin import VisibanUserAdmin
 from accounts.models import (
     AdminActionLog,
     PersonalAccessToken,
@@ -156,9 +156,11 @@ class AllContentGrantRefusalTests(AccessFlagTestCase):
     def test_deactivated_superuser_actor_is_refused(self):
         stale_actor = _superuser("gone_1830")
         User.objects.filter(pk=stale_actor.pk).update(is_active=False)
-        self.assert_grant_refused(
-            self._patch(stale_actor, self.other, {"can_access_all_content": True}), self.other
-        )
+        # No longer a site admin in force, so the answer is the permission check's.
+        response = self._patch(stale_actor, self.other, {"can_access_all_content": True})
+        self.assertEqual(response.status_code, 403, response.content)
+        self.other.refresh_from_db()
+        self.assertFalse(self.other.can_access_all_content)
 
     def test_grant_is_judged_on_the_locked_row(self):
         # The unlocked read saw the flag on, so this looked like a no-op; it was
@@ -372,11 +374,17 @@ class DjangoAdminAccessFlagTests(AccessFlagTestCase):
 
     def test_promotion_by_an_actor_who_lost_superuser_status_is_refused(self):
         # The form was built for a superuser; the status is gone by the time the
-        # target row is locked, the point the save re-checks it.
-        def demote_actor(form, stored):
-            User.objects.filter(pk=self.root.pk).update(is_superuser=False)
+        # save holds its account rows (the actor's included), the point it
+        # re-checks it. The actor may still change users, so only the superuser
+        # rule refuses this.
+        self.root.user_permissions.add(Permission.objects.get(codename="change_user"))
+        real_lock = admin_views.lock_admin_accounts
 
-        with mock.patch.object(VisibanUserAdmin, "check_row_version", side_effect=demote_actor):
+        def demote_then_lock(*pks):
+            User.objects.filter(pk=self.root.pk).update(is_superuser=False)
+            return real_lock(*pks)
+
+        with mock.patch.object(admin_views, "lock_admin_accounts", side_effect=demote_then_lock):
             res = self._post(is_superuser="on")
             self.assertEqual(res.status_code, 403)
         self.target.refresh_from_db()

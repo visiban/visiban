@@ -353,7 +353,7 @@ It is shown only when the user has already completed the tour, since there is no
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
 
-Clears the per-account login lockout immediately, so the user can log in again without waiting out the rest of the 5-minute window. The lockout is 5 failed login, password-change or password-confirmation attempts within 5 minutes; see [Rate limiting](../architecture/deployment.md#rate-limiting). On a superuser account this is available to, and shown to, superusers only.
+Clears the per-account login lockout immediately, so the user can log in again without waiting out the rest of the 5-minute window. The lockout is 5 failed login (including the Django admin sign-in page, since 1.3), password-change or password-confirmation attempts within 5 minutes; see [Rate limiting](../architecture/deployment.md#rate-limiting). On a superuser account this is available to, and shown to, superusers only.
 
 **Yes, but:** a successful password reset already clears the lockout. Use **Clear lockout** when that isn't an option, for example the user contacts support instead of using the reset flow, or reset emails aren't arriving. It is safe at any time: if the account isn't locked out, nothing happens.
 

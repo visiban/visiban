@@ -1,0 +1,1 @@
+- Rate limits based on the client address now count all addresses in one IPv6 /64 as one client. Password reset mail is limited to 5 an hour for each recipient; the response is the same when the limit is reached.

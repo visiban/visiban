@@ -61,7 +61,7 @@ application = ProtocolTypeRouter(
             mount_mcp_server(ClientDisconnectSignal(metrics.build_django_app()))
         ),
         # OptionalOriginValidator is the outermost check: a present Origin header must
-        # match the configured origins; a missing one (non-browser ticket
+        # be a configured origin or the handshake's own; a missing one (non-browser ticket
         # clients) passes through to the auth middleware unchanged.
         #
         # HandshakeOutageMiddleware wraps AuthMiddlewareStack from OUTSIDE

@@ -1,3 +1,6 @@
+import contextlib
+import logging
+
 from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -9,9 +12,25 @@ from allauth.account.utils import user_pk_to_url_str
 from dj_rest_auth.forms import AllAuthPasswordResetForm
 
 from . import credentials
+from .confirmation_mail import claim_reset_mail
 from .social_connect import PROVIDER_LABELS
 from .no_password_notices import mark_reset_notice_handled
 from .tokens import AddressBoundTokenGenerator, link_went_to_account_email
+
+logger = logging.getLogger(__name__)
+
+
+@contextlib.contextmanager
+def _reset_mail_failure_logged():
+    """Log a failed reset mail and let the request finish.
+
+    A reset request is answered the same way for every address. Only the
+    exception class is logged: an error's text can carry the address.
+    """
+    try:
+        yield
+    except Exception as exc:  # noqa: BLE001 - every send failure answers alike
+        logger.warning("password_reset.mail_failed exc=%s", type(exc).__name__)
 
 
 def _frontend_url_generator(request, user, temp_key: str) -> str:
@@ -308,7 +327,7 @@ class _ResetLinkGateMixin:
         link_users = []
         for user in self.users:
             recipient = _stored_address(user, email)
-            if recipient is None:
+            if recipient is None or not claim_reset_mail(recipient):
                 continue
             if user.has_usable_password() or _has_verified_email(user, email):
                 link_users.append((user, recipient))
@@ -318,11 +337,12 @@ class _ResetLinkGateMixin:
                     for sa in user.socialaccount_set.all()
                 ]
                 provider_label = provider_names[0] if provider_names else "your social account"
-                adapter.send_mail(
-                    "account/email/password_reset_no_password",
-                    recipient,
-                    {"user": user, "provider": provider_label},
-                )
+                with _reset_mail_failure_logged():
+                    adapter.send_mail(
+                        "account/email/password_reset_no_password",
+                        recipient,
+                        {"user": user, "provider": provider_label},
+                    )
         return link_users
 
 
@@ -346,7 +366,8 @@ class VisibanPasswordResetForm(_ResetLinkGateMixin, AllAuthPasswordResetForm):
                 self.cleaned_data["email"] = recipient
                 # Overrides the default_token_generator dj-rest-auth passes in (#1337).
                 kwargs["token_generator"] = AddressBoundTokenGenerator(recipient)
-                super().save(request, **kwargs)
+                with _reset_mail_failure_logged():
+                    super().save(request, **kwargs)
         finally:
             self.users = original_users
             self.cleaned_data["email"] = email
@@ -370,8 +391,12 @@ class VisibanResetPasswordForm(_ResetLinkGateMixin, ResetPasswordForm):
             self._add_account_email_matches(email)
         original_users = self.users
         if not original_users:
-            # Nobody to mail: allauth's "no account with this address" notice.
-            return super().save(request, **kwargs)
+            # Nobody to mail: allauth's "no account with this address" notice,
+            # under the same per-address allowance as a reset link.
+            if claim_reset_mail(email):
+                with _reset_mail_failure_logged():
+                    super().save(request, **kwargs)
+            return email
         # If every matching account got the alternate email, nothing is left
         # to send, and allauth's unknown-account mail must not go out.
         try:
@@ -379,7 +404,8 @@ class VisibanResetPasswordForm(_ResetLinkGateMixin, ResetPasswordForm):
                 self.users = [user]
                 self.cleaned_data["email"] = recipient
                 kwargs["token_generator"] = AddressBoundTokenGenerator(recipient)  # #1337
-                super().save(request, **kwargs)
+                with _reset_mail_failure_logged():
+                    super().save(request, **kwargs)
         finally:
             self.users = original_users
             self.cleaned_data["email"] = email

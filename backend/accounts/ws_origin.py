@@ -10,18 +10,28 @@ Origin falls straight through to the existing authentication middleware.
 The allowed set is derived from settings that existing installs already
 have, so no new configuration is required:
 
-* ``CORS_ALLOWED_ORIGINS`` and ``CSRF_TRUSTED_ORIGINS`` (exact origins, the
-  SPA's real origin in dev and prod), and
-* any origin whose host equals an *exact* ``ALLOWED_HOSTS`` entry (scheme and
-  port are ignored). Pattern entries (``*`` and leading-dot such as
-  ``.example.com``) are not applied here; an install that uses them lists its
-  public origin in ``CORS_ALLOWED_ORIGINS`` or ``CSRF_TRUSTED_ORIGINS``
-  (#1697).
+* ``CORS_ALLOWED_ORIGINS`` and ``CSRF_TRUSTED_ORIGINS`` (the SPA's real
+  origin in dev and prod), and
+* the handshake's own origin: its scheme and ``Host``, as HTTP requests are
+  judged (``accounts.session_origin.origin_is_trusted``). The whole origin is
+  compared, and ``ALLOWED_HOSTS`` only says which ``Host`` values the server
+  answers to. Another port on the same hostname does not match only when the
+  proxy passes the port in ``Host``. The bundled nginx and chart currently
+  send ``Host`` without it, which is read as the default port.
+
+One difference from HTTP: an ``https`` origin whose host and port equal
+``Host`` is accepted even when the handshake looks like plain HTTP, because a
+proxy that ends TLS may not say so on the upgrade, and a browser blocks a
+``ws://`` connection from an ``https`` page.
 """
+import io
 from urllib.parse import urlsplit
 
 from django.conf import settings
-from django.http.request import validate_host
+from django.core.exceptions import DisallowedHost
+from django.core.handlers.asgi import ASGIRequest
+
+from .session_origin import origin_is_trusted
 
 
 _DUPLICATE = object()
@@ -50,8 +60,8 @@ def exact_host(entry):
     Pattern entries (``*`` anywhere, leading dot) and empty entries are not
     exact hosts. Brackets around an IPv6 literal are stripped first, because
     ``urlsplit().hostname`` drops them, and the pattern checks run on the
-    stripped value so ``"[.example.com]"`` is still a pattern. Shared with
-    the ``accounts.W002`` check so the two cannot drift.
+    stripped value so ``"[.example.com]"`` is still a pattern. Used by the
+    ``accounts.W002`` check.
     """
     host = entry[1:-1] if entry.startswith("[") and entry.endswith("]") else entry
     if not host or "*" in host or host.startswith("."):
@@ -59,19 +69,39 @@ def exact_host(entry):
     return host
 
 
-def _exact_allowed_hosts():
-    """Exact hosts from ``ALLOWED_HOSTS``.
+def _handshake_request(scope):
+    """The upgrade as a Django request, or None without exactly one ``Host``.
 
-    Pattern entries are for Host-header validation; the Origin check uses
-    exact hosts and explicitly listed origins.
+    Gives ``origin_is_trusted`` the same ``Host`` validation and
+    ``SECURE_PROXY_SSL_HEADER`` handling an HTTP request gets. Some proxies
+    send ``ws``/``wss`` in ``X-Forwarded-Proto`` on an upgrade, so those are
+    read as ``http``/``https``.
     """
-    hosts = (exact_host(h) for h in getattr(settings, "ALLOWED_HOSTS", None) or [])
-    return [h for h in hosts if h]
+    if _header(scope, b"host") in (None, _DUPLICATE):
+        return None
+    headers = [
+        (name, value.replace(b"wss", b"https") if name == b"x-forwarded-proto" else value)
+        for name, value in scope["headers"]
+    ]
+    secure = scope.get("scheme") == "wss"
+    return ASGIRequest(
+        {
+            **scope,
+            "type": "http",
+            "method": "GET",
+            "scheme": "https" if secure else "http",
+            "headers": headers,
+        },
+        io.BytesIO(),
+    )
 
 
-def origin_allowed(origin):
-    """Return True when *origin* is acceptable for a WebSocket handshake."""
-    parts = urlsplit(origin)
+def origin_allowed(origin, scope):
+    """Return True when *origin* is acceptable for the handshake in *scope*."""
+    try:
+        parts = urlsplit(origin)
+    except ValueError:  # e.g. an unclosed "[" around the host
+        return False
     # A valid Origin is scheme://host[:port] only: no userinfo, path, query
     # or fragment.
     if parts.username is not None or parts.password is not None:
@@ -90,7 +120,15 @@ def origin_allowed(origin):
     }
     if normalized in configured:
         return True
-    return validate_host(parts.hostname, _exact_allowed_hosts())
+    request = _handshake_request(scope)
+    if request is None:
+        return False
+    if origin_is_trusted(request, normalized):
+        return True
+    try:
+        return normalized == f"https://{request.get_host().lower()}"
+    except DisallowedHost:
+        return False
 
 
 class OptionalOriginValidator:
@@ -103,7 +141,7 @@ class OptionalOriginValidator:
         if scope["type"] != "websocket":
             return await self.inner(scope, receive, send)
         origin = _header(scope, b"origin")
-        if origin is None or (origin is not _DUPLICATE and origin_allowed(origin)):
+        if origin is None or (origin is not _DUPLICATE and origin_allowed(origin, scope)):
             return await self.inner(scope, receive, send)
         # Refuse the handshake before any application code runs.
         await receive()  # websocket.connect

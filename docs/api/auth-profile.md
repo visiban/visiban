@@ -139,6 +139,8 @@ Update the authenticated user's profile. All fields are optional.
 
 **Writable fields:** `username`, `email`, `first_name`, `last_name`, `display_name`, `avatar_url`, `has_completed_tour`, `timezone`, `date_format`, `time_format`, `number_locale`, `close_editor_on_enter`, `notif_card_assigned`, `notif_mentioned`, `notif_due_soon`, `notif_card_moved`, `notif_comment_added`, `notif_board_invite`, `notif_stale`, `email_notif_card_assigned`, `email_notif_mentioned`, `email_notif_due_soon`, `email_notif_card_moved`, `email_notif_comment_added`, `default_board_id`, `theme` and, since 1.3, `show_column_rules` and `advanced_filters_open`. The write-only `current_password` field (below) is accepted alongside them and is never returned.
 
+Since 1.3, a new `display_name` can't contain control characters or line breaks (`400`). Sending back the stored name unchanged is accepted.
+
 **Request body fields**
 
 | Field | Type | Required | Description |

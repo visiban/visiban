@@ -260,7 +260,7 @@ def stage_card_counts(*, board, column_id):
 
     Authorization is the caller's (board admin only, like the save).
     """
-    # The URL only says \d+; an id past the column type's range would overflow
+    # The URL only says [0-9]+; an id past the column type's range would overflow
     # the query parameter (a 500), so it is the same 404 as an unknown id.
     if not id_in_db_range(int(column_id)):
         raise ColumnNotFound()

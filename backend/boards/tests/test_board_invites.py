@@ -1067,8 +1067,9 @@ class BoardShareableLinkCreateTests(_BoardFixture, TestCase):
         with CaptureQueriesContext(connection) as ctx:
             r = self._create()
         self.assertEqual(r.status_code, status.HTTP_201_CREATED)
-        # 14 today with one sender and 14 live invites on the board.
-        self.assertLessEqual(len(ctx.captured_queries), 15, [q["sql"] for q in ctx.captured_queries])
+        # 17 today with one sender and 14 live invites on the board; three of
+        # them read the caller's account, board and role again under the lock.
+        self.assertLessEqual(len(ctx.captured_queries), 18, [q["sql"] for q in ctx.captured_queries])
 
     def test_created_event_broadcast_on_commit(self):
         with mock.patch("boards.broadcast.broadcast_board_event") as bcast:

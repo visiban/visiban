@@ -330,9 +330,6 @@ NON_DRF_ALLOWLIST: dict[str, Allow] = {
         "accounts/social/login/cancelled/",
         "accounts/social/login/error/",
         "accounts/social/signup/",
-    ),
-    "django.views.generic.base.TemplateView": _allow(
-        "Static template only, no data.",
         "^api/v1/auth/registration/account-email-verification-sent/?$",
     ),
 }
@@ -2193,6 +2190,63 @@ class InviteRedemptionCallSiteTests(SimpleTestCase):
 # Placing a board in a group (Rule 6, #1693)
 # ---------------------------------------------------------------------------
 
+#: Rule 35: each write that changes who can reach something calls the function
+#: that reads the caller again under its lock.
+CALLER_REREAD_PINS: dict[str, frozenset] = {
+    "boards.views.boards.BoardViewSet.members": frozenset({"require_board_admin_reread"}),
+    "boards.views.boards.BoardViewSet.remove_member": frozenset({"require_board_admin_reread"}),
+    "boards.views.boards.BoardViewSet.share": frozenset({"require_board_admin_reread"}),
+    "boards.views.boards.BoardViewSet.destroy": frozenset({"require_board_owner_reread"}),
+    "boards.views.boards.BoardViewSet.move_group": frozenset(
+        {"require_board_admin_reread", "require_group_admin_reread"}
+    ),
+    "boards.views.boards.BoardViewSet.perform_update": frozenset(
+        {"require_board_admin_reread", "recheck_group_under_lock"}
+    ),
+    "boards.views.invites.BoardInviteLinksMixin._create_shareable_invite_link": frozenset(
+        {"require_board_admin_reread"}
+    ),
+    "boards.views.invites.BoardInviteLinksMixin.invite_link_send": frozenset({"require_board_admin_reread"}),
+    "boards.views.invites.BoardInviteLinksMixin.revoke_invite_link": frozenset({"require_board_admin_reread"}),
+    "groups.views.GroupViewSet.perform_create": frozenset({"_account_as_stored"}),
+    "groups.views.GroupViewSet.destroy": frozenset({"_account_as_stored"}),
+    "groups.views.GroupViewSet.update_member": frozenset({"_recheck_member_change"}),
+    "groups.views.GroupViewSet._recheck_member_change": frozenset({"require_group_admin_reread"}),
+    "groups.views.GroupViewSet.invite_links": frozenset({"require_group_admin_reread"}),
+    "groups.views.GroupViewSet.invite_link_send": frozenset({"require_group_admin_reread"}),
+    "groups.views.GroupViewSet.revoke_invite_link": frozenset({"require_group_admin_reread"}),
+    "groups.services.transfer_group_ownership": frozenset({"_require_transfer_actor"}),
+    "accounts.admin_views.AdminUserDetailView.patch": frozenset({"current_site_admin"}),
+    "accounts.admin_views.AdminUserDeactivateView.post": frozenset({"current_site_admin"}),
+    "accounts.admin_views.AdminInviteLinkListCreateView.post": frozenset({"actor_standing_refusal"}),
+    "accounts.admin_views.AdminInviteLinkSendView.post": frozenset({"actor_standing_refusal"}),
+    "accounts.admin_views.AdminInviteLinkRevokeView.delete": frozenset({"actor_standing_refusal"}),
+    "accounts.admin_views.AdminBoardInviteLinkRevokeView.delete": frozenset({"actor_standing_refusal"}),
+    "accounts.admin_views.AdminSettingsView.patch": frozenset({"actor_standing_refusal"}),
+    "accounts.admin_views.AdminEmailSettingsView.patch": frozenset({"actor_standing_refusal"}),
+    "accounts.admin_views.AdminUserClearLockoutView.post": frozenset({"current_site_admin"}),
+    "accounts.admin.SiteSettingAdmin.save_model": frozenset({"require_current_admin_actor"}),
+    "accounts.admin.VisibanUserAdmin.save_model": frozenset({"require_current_admin_actor"}),
+    "accounts.admin.VisibanUserAdmin.user_change_password": frozenset({"require_current_admin_actor"}),
+    "accounts.admin.SuperuserOnlyGroupAdmin.save_model": frozenset({"require_current_superuser_actor"}),
+    "accounts.admin.SuperuserOnlyGroupAdmin.delete_model": frozenset({"_lock_then_judge"}),
+    "accounts.admin.SuperuserOnlyGroupAdmin.delete_queryset": frozenset({"_lock_then_judge"}),
+    "accounts.admin.CurrentSuperuserDeleteMixin._lock_then_judge": frozenset(
+        {"require_current_superuser_actor"}
+    ),
+    "accounts.admin.LockedRowVersionAdminMixin.save_model": frozenset({"require_current_superuser_actor"}),
+    "accounts.admin.EmailAddressVerifyMixin.make_verified": frozenset({"require_current_superuser_actor"}),
+    "visiban.admin_actor.require_current_superuser_actor": frozenset({"require_current_admin_actor"}),
+    "accounts.admin.VisibanUserAdmin._lock_and_check_admins": frozenset({"admin_actor_may"}),
+    "boards.admin.BoardAdmin.save_model": frozenset({"require_current_admin_actor"}),
+    "boards.admin.BoardAdmin.delete_model": frozenset({"require_current_admin_actor"}),
+    "boards.admin.BoardAdmin.delete_queryset": frozenset({"require_current_admin_actor"}),
+    "boards.admin.BoardMembershipAdmin.save_model": frozenset({"require_current_admin_actor"}),
+    "boards.admin.BoardMembershipAdmin.delete_model": frozenset({"require_current_admin_actor"}),
+    "boards.admin.BoardMembershipAdmin.delete_queryset": frozenset({"require_current_admin_actor"}),
+}
+
+
 #: A function that writes ``Board.group`` must call one of these. The first two
 #: are the shared check in ``groups/views.py``; ``_check_group_change`` is the
 #: serializer's wrapper around it; ``_resolve_import_group`` is the import
@@ -2515,6 +2569,10 @@ class GroupPlacementEntryPointTests(SimpleTestCase):
         self.assertEqual(sorted(set(GROUP_PLACEMENT_ALLOWLIST) - quals), [])
         for qual, why in GROUP_PLACEMENT_ALLOWLIST.items():
             self.assertTrue(why.strip(), qual)
+
+    def test_access_writes_read_the_caller_again(self):
+        failures = required_call_violations(CALLER_REREAD_PINS)
+        self.assertEqual(failures, [], "\n".join(failures))
 
     def test_wrappers_reach_the_shared_check(self):
         failures = required_call_violations(GROUP_PLACEMENT_PINS)

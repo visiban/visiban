@@ -105,7 +105,7 @@ The hooks, settings and seams an enterprise install registers against, and their
     - `E008`: `changepassword` command no longer provided by `operator_commands`.
     - `E009`: the same for `createsuperuser` ([security invariants](../development/security-invariants-revocation.md#rule-3-anything-that-grants-access-declares-what-revokes-it) Rule 3).
     - `E011`: `HeadAsGetMiddleware` missing from `MIDDLEWARE` or placed after a middleware that reads the request method (since 1.3).
-    - `W002`: wildcard `ALLOWED_HOSTS` with no public origin listed in `CORS_ALLOWED_ORIGINS` / `CSRF_TRUSTED_ORIGINS` and no exact public host in `ALLOWED_HOSTS`.
+    - `W002`: wildcard `ALLOWED_HOSTS` with no public origin listed in `CORS_ALLOWED_ORIGINS` / `CSRF_TRUSTED_ORIGINS` and no exact public host in `ALLOWED_HOSTS` (WebSockets then depend on proxies forwarding `Host` unchanged).
     - `W003`: a certificate in the extra CA file has expired or isn't a CA certificate.
     - `W004`: allauth login by code enabled (unsupported).
     - `W005`: `CSRF_COOKIE_DOMAIN` is set and no trusted origin is under it.

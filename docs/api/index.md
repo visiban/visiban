@@ -115,6 +115,10 @@ Many errors carry a machine-readable `code` next to the human-readable `detail`:
 
 Not every error has a `code`; each endpoint's page documents its error bodies. Validation errors on a request body are usually field-keyed (`{"<field>": [...]}`), but some hand-validated bodies answer `{"detail": "..."}` with no `code` instead, for example an invalid `role` on `PATCH /groups/{id}/members/{user_id}/` (`{"detail": "Must be one of: admin, member, collaborator, viewer"}`).
 
+**Access changes that wait** *(1.3+)*. A request that changes who can reach something (board or group members, invites, a share link, a board's group, subgroups, ownership or account settings) checks the caller's role and account again right before it writes. A caller who lost the needed role or was deactivated while the request waited gets `403`, and nothing is written. Where the lost role is over a destination (a group to move a board or subgroup into), the answer is the `400` that endpoint gives for a group the caller may not use.
+
+**Ids in URLs** *(1.3+)*. Ids in REST and WebSocket paths are read as the digits `0` to `9` only. An id written with any other digit characters answers `404`, like any other malformed id.
+
 > **Added in 1.2**
 
 **Bad query parameters.** The query parameters listed below answer a refused value (not an integer, out of range, not one of the allowed values, a cursor the server cannot use) with `400 Bad Request`, `{detail, code}` and `code: "invalid_query_param"`:
@@ -222,6 +226,8 @@ Some endpoints have their own scope. This table lists every one; paths are under
 | `invite_email_global`, `invite_email_global_site` | Emailed invite links, instance-wide (group and board sends; site-admin sends) (alongside) | 200/day | Instance |
 
 Each endpoint's page lists its own scope and rate. These are the production defaults; development (`DEBUG`) mode raises most of them to 9999/hour. Nothing here applies to [`/mcp`](mcp.md#rate-limiting), which has its own limiter.
+
+**IPv6 clients** *(1.3+)*. Where a limit is keyed on the client IP, all addresses in one IPv6 /64 count as one client. IPv4 addresses, including IPv4-mapped IPv6 ones, count one by one.
 
 **Cross-origin clients** *(1.3+)*. From an origin listed in `CORS_ALLOWED_ORIGINS`, browser code can read these response headers: `Retry-After`, `Content-Disposition` (the file name of a download), `X-Total-Count` and `X-Truncated`.
 

@@ -201,7 +201,13 @@ copy_tree "$TMP/mixin"
 strip_gate "$TMP/mixin/backend/boards/views/invites.py" "def _require_board_admin(pk, user):" \
   "    if role not in (BoardMembership.Role.ADMIN, SITE_ADMIN):"
 strip_gate "$TMP/mixin/backend/boards/views/invites.py" "def _require_board_admin(pk, user):" \
-  '        raise PermissionDenied("You must be a board admin to manage invites.")'
+  '        raise PermissionDenied(_INVITES_NEED_ADMIN)'
+# The re-check under the board lock lives in another module, so a handler that
+# kept it would defer (exit 3) instead of failing; it goes from all three writes.
+for anchor in "def _create_shareable_invite_link" "def invite_link_send" "def revoke_invite_link"; do
+  strip_gate "$TMP/mixin/backend/boards/views/invites.py" "$anchor" \
+    "            require_board_admin_reread(request.user, board, message=_INVITES_NEED_ADMIN)"
+done
 run_gate --root "$TMP/mixin"
 check "an emptied role helper fails a mixin's write (exit 1)" \
   "$([ "$RC" -eq 1 ] && echo 0 || echo 1)"

@@ -29,9 +29,10 @@ from django_filters import DateTimeFilter, NumberFilter
 from drf_spectacular.utils import OpenApiResponse, inline_serializer
 from rest_framework import serializers as _drf_serializers
 from rest_framework.exceptions import (
-    APIException, NotFound, ValidationError as _DRFValidationError,
+    APIException, NotFound, PermissionDenied, ValidationError as _DRFValidationError,
 )
 
+from accounts.models import User
 from visiban.request_shape import is_json_id
 
 from ..models import (
@@ -40,6 +41,7 @@ from ..models import (
 )
 from ..permissions import (
     GROUP_ANCESTOR_SELECT_RELATED,
+    SITE_ADMIN,
     can_modify_others_content as _can_modify_others_content,  # noqa: F401
     get_board_role,
     group_admin_exists,
@@ -163,6 +165,59 @@ def lock_board_row_or_404(board, *, no_key=False):
     if locked is None:
         raise NotFound()
     return locked
+
+
+def require_board_admin_reread(user, board, *, message=None):
+    """Judge ``user`` as an admin of ``board`` as both are stored now; return ``(account, role)``.
+
+    Every write that changes a board's members, invites, share link or group
+    calls this inside its transaction, after it holds its row lock
+    (``lock_board_row_or_404``) and before it writes. Why: the role resolved at
+    the start of the request can be gone by the time the lock is granted,
+    because the change that took it away may be the one this request waited
+    for (security invariants Rule 35).
+
+    The account, the board and its group chain are read again rather than
+    taken from ``request.user`` and the loaded board, which carry the flags and
+    the group of the moment they were loaded. Callers use the returned account
+    for any further check on the caller. It is a fresh read, not a lock: a role
+    or account change that commits later is ordered after this write, and no
+    account row is locked while a board row is held.
+
+    Raises 403 when the account is missing, inactive or not an admin of the
+    board, and 404 when the board is gone.
+    """
+    account = User.objects.filter(pk=getattr(user, "pk", None), is_active=True).first()
+    if account is None:
+        raise PermissionDenied(message)
+    fresh = Board.objects.select_related(GROUP_ANCESTOR_SELECT_RELATED).filter(pk=board.pk).first()
+    if fresh is None:
+        raise NotFound()
+    role = get_board_role(account, fresh)
+    if role not in (BoardMembership.Role.ADMIN, SITE_ADMIN):
+        raise PermissionDenied(message)
+    return account, role
+
+
+def require_board_owner_reread(user, board):
+    """Require that ``user`` may delete ``board``, as both are stored now.
+
+    A board delete calls this inside its transaction, after it holds its locks
+    (security invariants Rule 35): the request may have waited for a change to
+    the caller's account or to the board's owner. The caller must be the owner
+    or an account with access to all content.
+
+    Raises 403 when the account is missing, inactive or neither, and 404 when
+    the board is gone.
+    """
+    account = User.objects.filter(pk=getattr(user, "pk", None), is_active=True).first()
+    if account is None:
+        raise PermissionDenied
+    fresh = Board.objects.select_related(GROUP_ANCESTOR_SELECT_RELATED).filter(pk=board.pk).first()
+    if fresh is None:
+        raise NotFound()
+    if fresh.owner_id != account.pk and get_board_role(account, fresh) != SITE_ADMIN:
+        raise PermissionDenied
 
 
 def lock_board_and_row_or_404(board, model, pk):

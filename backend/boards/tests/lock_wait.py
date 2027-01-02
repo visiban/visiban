@@ -98,3 +98,56 @@ def assert_blocked_on_lock(testcase, thread, msg, *, timeout=DEFAULT_TIMEOUT):
             f"was not waiting on a lock after {timeout}s"
         )
         testcase.fail(f"{msg} (thread {thread.name!r} {state})")
+
+
+def run_queued_behind(testcase, first, second, *, timeout=10.0):
+    """Run ``second`` while ``first``'s uncommitted work blocks it; return both results.
+
+    ``first`` runs to its end inside an outer ``transaction.atomic()``, so every
+    lock it took is held and nothing it wrote is visible. ``second`` then starts
+    in its own thread, and PostgreSQL must report it waiting on a lock before
+    ``first`` commits. So ``second`` passed its checks before the lock on the
+    old state and finishes on the state ``first`` committed. An exception from
+    either fails the test.
+    """
+    from django.db import connections, transaction
+
+    done, release, results = threading.Event(), threading.Event(), {}
+
+    def hold():
+        try:
+            with transaction.atomic():
+                results["first"] = first()
+                done.set()
+                release.wait(timeout)
+        except Exception as exc:  # surfaced below
+            results["first"] = exc
+        finally:
+            done.set()
+            connections.close_all()
+
+    def queue():
+        try:
+            results["second"] = second()
+        except Exception as exc:  # surfaced below
+            results["second"] = exc
+        finally:
+            connections.close_all()
+
+    holder = threading.Thread(target=hold, name="lock_wait_first")
+    waiter = threading.Thread(target=queue, name="lock_wait_second")
+    holder.start()
+    try:
+        testcase.assertTrue(done.wait(timeout), "the first write never finished")
+        testcase.assertNotIsInstance(results["first"], Exception, results["first"])
+        waiter.start()
+        assert_blocked_on_lock(testcase, waiter, "the second write must wait on the first's lock")
+    finally:
+        release.set()
+        holder.join(timeout)
+        if waiter.ident is not None:
+            waiter.join(timeout)
+    for key in ("first", "second"):
+        testcase.assertIn(key, results, f"the {key} write did not finish")
+        testcase.assertNotIsInstance(results[key], Exception, results[key])
+    return results["first"], results["second"]
