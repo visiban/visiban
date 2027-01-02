@@ -123,7 +123,7 @@ import BoardViewMenu from "./BoardViewMenu";
 import AttentionStrip from "./AttentionStrip";
 import MovedHereNote from "./MovedHereNote";
 import { boardActionsMovedText, movedModes, viewMovedText } from "./movedHereText";
-import RelationsView from "./RelationsView";
+import RelationsView, { type RelationsFocusRequest } from "./RelationsView";
 import { useThrottledTick } from "../../hooks/useThrottledTick";
 import FilterBar, { countActiveFilters, EMPTY_FILTER } from "./FilterBar";
 import LaneOrderControl, { LaneLiveTag, LaneNoValueDivider, LaneSortBandSlot } from "./LaneOrderControl";
@@ -3779,7 +3779,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const matrixMode = matrixAvailable && !childrenMode && searchParams.get("layout") === "matrix";
   matrixModeRef.current = matrixMode;
   // Relations view (#1387): `?layout=relations`, remembered per board. Offered while a card is blocked by another, so
-  // boards without relations get no extra view; `/full/` does not say which cards only relate, so those need the link.
+  // boards without relations get no extra view; `/full/` does not say which cards only relate, so those open it from a card (#3551).
   // Once open it stays offered, even when its last relation goes. A board with the Relations card section off has none.
   const cardSections = useResolvedCardSections(board.card_sections);
   const relationsEnabled = cardSections.relations;
@@ -3905,6 +3905,31 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // The link opens that lane expanded with the others collapsed, every lane still drawn: Focus is cleared.
     setSearchParams((prev) => { writeChildrenParams(prev); prev.set("lane", String(laneId)); prev.delete("focus"); return prev; }, { replace: true });
   }, [board.id, setSearchParams]);
+  // A card's "Show in Relations view" (#3551): that view with the card in focus, remembered like the switch. The request
+  // is dropped on leaving the view or changing a filter, so coming back never pulls focus and no group stays for good.
+  const [relationsFocus, setRelationsFocus] = useState<RelationsFocusRequest | null>(null);
+  const relationsFocusSeq = useRef(0);
+  const relationsShown = relationsMode && view === "board";
+  const relationsFilterKey = JSON.stringify(effectiveFilters);
+  useEffect(() => { if (!relationsShown) setRelationsFocus(null); }, [relationsShown]);
+  useEffect(() => { setRelationsFocus(null); }, [relationsFilterKey]);
+  // One update for the whole link: a second setSearchParams in the same tick starts from the old params and undoes the
+  // first. Through a ref, because a held draft runs it renders later.
+  const openRelationsAtRef = useRef<(cardId: number) => void>(() => {});
+  openRelationsAtRef.current = (cardId) => {
+    saveShowMode(board.id, "relations");
+    setRelationsFocus({ cardId, nonce: ++relationsFocusSeq.current });
+    setSearchParams((prev) => {
+      prev.set("view", "board");
+      prev.set("layout", "relations");
+      prev.delete("show");
+      prev.delete("lane");
+      // As `setView` does on leaving Analytics or History, whose sheet has the link too.
+      clearAnalyticsParams(prev);
+      prev.delete(HISTORY_MODE_PARAM);
+      return prev;
+    }, { replace: true });
+  };
   const showChipCountsValue = useMemo(
     () => showChipCounts(board.cards, board.columns),
     // todayStr: the clock read that moves the overdue boundary at local midnight.
@@ -5984,6 +6009,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (descriptionDraftBlocks(openHistory)) return;
     openHistory();
   };
+  const showCardInRelations = (cardId: number) => {
+    const open = () => { setSelectedCard(null); setPeekCardId(null); openRelationsAtRef.current(cardId); };
+    if (cardDraftBlocks(open)) return;
+    open();
+  };
   // `withTierOne` false drops the board-wide controls: Summary and Analytics on a phone draw none, as before #2763
   // (the tab's content needs the width; the strip alone fits the 320px row).
   const tabShell = (content: React.ReactNode, tabControls?: React.ReactNode, withTierOne = true) => (
@@ -6106,6 +6136,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         onOpenCardSections={openCardSections}
         childCardsPointer={childCardsPointer}
         onOpenBoardHistory={openBoardHistory}
+        onShowRelations={() => showCardInRelations(selectedCard.id)}
         onClose={() => setSelectedCard(null)}
         onDeleted={(id) => { onCardDeleted(id); setSelectedCard(null); }}
         onUpdated={onCardDetailUpdated}
@@ -6913,6 +6944,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onClearFilters={clearRelationsFilters}
             ignoredNote={relationsIgnoredFilters.length > 0 ? `Filters not applied in Relations view: ${relationsIgnoredFilters.join(", ")}. They apply again in Cards view.` : null}
             refreshKey={relationsTick}
+            focusRequest={relationsFocus}
             phone={isPhone}
             onOpenCard={openCardById}
             onBackToCards={() => setShowMode("cards")}
@@ -7568,6 +7600,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onOpenCardSections={openCardSections}
             childCardsPointer={childCardsPointer}
             onOpenBoardHistory={openBoardHistory}
+            onShowRelations={() => showCardInRelations(selectedCard.id)}
             onClose={() => setSelectedCard(null)}
             onDeleted={(id) => { onCardDeleted(id); setSelectedCard(null); }}
             onUpdated={onCardDetailUpdated}

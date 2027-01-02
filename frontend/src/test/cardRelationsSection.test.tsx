@@ -623,3 +623,28 @@ describe('CardRelationsSection — section count (#1916)', () => {
     await waitFor(() => expect(screen.getByTestId('card-section-count-relations')).toHaveTextContent('1'))
   })
 })
+
+describe('CardRelationsSection — Show in Relations view (#3551)', () => {
+  const name = 'Show in Relations view'
+  const related = (archived: boolean, id = 2) =>
+    makeRelation({ id: 500 + id, direction: 'relates_to', relation_type: 'relates_to', card: { id, uid: `carduid0000${id}`, title: `Card ${id}`, column: 10, archived } })
+
+  it.each([true, false])('is there with only a Relates to link, for every role (can edit: %s)', async (canEdit) => {
+    mockGet.mockResolvedValue([related(true), related(false, 3)])
+    const onShowRelations = vi.fn()
+    renderSection({ canEdit, onShowRelations })
+    await userEvent.click(await screen.findByRole('button', { name }))
+    expect(onShowRelations).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['every related card is archived', [related(true)], {}, true],
+    ['the card itself is archived', [related(false)], { archived_at: '2026-01-02T00:00:00Z' }, true],
+    ['the host has no Relations view', [related(false)], {}, false],
+  ])('is absent when %s', async (_why, relations, card, hosted) => {
+    mockGet.mockResolvedValue(relations)
+    renderSection({ card: makeCard(card), onShowRelations: hosted ? vi.fn() : undefined })
+    expect(await screen.findByText('Card 2')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name })).toBeNull()
+  })
+})

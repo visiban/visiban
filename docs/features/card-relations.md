@@ -63,7 +63,8 @@ Hover a relation row and click **✕**. Either card can remove the link; both sh
 **Relations view** shows every card on the board that blocks or relates to another, in one picture, so you can see what a chain of blocked work starts from.
 
 - **Opening it.** Pick **Relations** in **View › Show as**, or press <kbd>M</kbd> until it shows. **View** offers it once a card on the board is blocked by another card. Your choice is remembered per board in your browser.
-- **Only Relates to links?** Then **View** does not list it. Add `?layout=relations` to the board's address to open it.
+- **From a card.** In the card's **Connected** section, press **Show in Relations view**. The view opens with that card in focus. Everyone who can open the card has the link, once it has a relation to a card that is not archived. If filters are on, the card and the cards linked to it are shown even when they don't match, until you change a filter.
+- **Only Relates to links?** Then **View** does not list it until it is open, so use the link on a card.
 - **Turned off.** On a board whose **Relations** card section is off, the view is not offered, and its link opens Cards view.
 
 ### Reading the map

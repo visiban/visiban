@@ -186,6 +186,8 @@ interface Props {
   childCardsPointer?: ChildCardsPointerProps;
   /** Closes this sheet and opens the board's Full history view, `?view=history` (#2905). Omitted where the host has none. */
   onOpenBoardHistory?: () => void;
+  /** Closes this sheet and opens Relations view with this card in focus (#3551). Omitted where the host has none. */
+  onShowRelations?: () => void;
   board: BoardFull;
   onClose: () => void;
   onDeleted: (id: number) => void;
@@ -325,7 +327,7 @@ function laterParentColumns(columns: { id: number; name: string; position: numbe
   return at < 0 ? [] : sorted.slice(at + 1).map((c) => ({ id: c.id, name: c.name }));
 }
 
-export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onOpenCardSections, onOpenBoardHistory, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, extensionRefreshSignal = 0, blockFormRequest = null, tabRequest, initialTab, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null, focusAssignee = false }: Props) {
+export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onOpenCardSections, onOpenBoardHistory, onShowRelations, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, extensionRefreshSignal = 0, blockFormRequest = null, tabRequest, initialTab, adjacentCardIds, stepFocus = null, backToParentId = null, backScroll = null, focusChildId = null, focusAssignee = false }: Props) {
   const people = usePeople();
   useSharedMinuteClock(); // comment, history, blocked and dimension times in the sheet and its panels keep ticking (#3375)
   const [localCard, setLocalCard] = useState<Card>(card);
@@ -4494,6 +4496,7 @@ export default function CardDetail({ childCardsPointer, onOpenBoardSettings, onO
                 onErrorChange={setConnectedPanelError}
                 onRetryLoad={() => { retriedRead.current = true; }}
                 addRequest={relationAddRequest}
+                onShowRelations={onShowRelations}
               />}
 
               {/* Add child (#2208) — on a parent-tier board only; renders its own trailing divider. */}

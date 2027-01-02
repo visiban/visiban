@@ -47,6 +47,8 @@ async function open(page: Page, opts: { theme?: 'light' | 'dark'; search?: strin
   const total = opts.total ?? results.length
   await page.route(/\/api\/v1\/boards\/\d+\/relations\/$/, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results, total, truncated: total > results.length }) }))
+  // After routeBoard, whose own routes would otherwise answer first.
+  await routeCardRelations(page, results)
   await page.goto(`/boards/${BOARD_FULL.id}${opts.search ?? '?layout=relations'}`)
   await expect(page.getByRole('navigation', { name: 'Board toolbar' })).toBeVisible({ timeout: 10_000 })
 }
@@ -62,6 +64,24 @@ const routeSearch = (page: Page) => page.route(/\/api\/v1\/boards\/\d+\/cards\/\
   const found = CARDS.filter((c) => c.title.toLowerCase().includes(q))
   return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'X-Total-Count': String(found.length) }, body: JSON.stringify(found) })
 })
+
+/** Each card's own Relations section, from the same rows as the board's. */
+const routeCardRelations = (page: Page, rows: Row[]) => page.route(/\/api\/v1\/boards\/\d+\/cards\/\d+\/relations\/$/, (route) => {
+  const id = Number(/cards\/(\d+)/.exec(route.request().url())![1])
+  const body = rows.filter((r) => r.from_card === id || r.to_card === id).map((r) => {
+    const other = CARDS.find((c) => c.id === (r.from_card === id ? r.to_card : r.from_card))!
+    const direction = r.relation_type === 'relates_to' ? 'relates_to' : r.from_card === id ? 'blocks' : 'blocked_by'
+    return { id: r.id, relation_type: r.relation_type, direction, card: { id: other.id, uid: other.uid, title: other.title, column: other.column, archived: false }, created_at: '2026-01-01T00:00:00Z' }
+  })
+  return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+})
+
+/** The card sheet's Connected section opens collapsed on a card whose sections were never touched. */
+async function openConnected(page: Page, title: string) {
+  const heading = page.getByRole('dialog', { name: title }).getByRole('button', { name: /^Connected \(/ })
+  await heading.scrollIntoViewIfNeeded()
+  if ((await heading.getAttribute('aria-expanded')) === 'false') await heading.click()
+}
 
 const map = (page: Page) => page.getByTestId('relations-scroll')
 const node = (page: Page, name: string | RegExp) => map(page).getByRole('button', { name })
@@ -148,6 +168,34 @@ test.describe('map, 1280', () => {
     })
   }
 
+  test('a card on a board with only Relates to links opens the view at itself, and Back leaves the board (#3551)', async ({ page }) => {
+    const only = [row(1, 'relates_to', 1, 4), row(2, 'relates_to', 8, 9)]
+    await open(page, { search: '?card=9', relations: only, board: { cards: CARDS.map((c) => ({ ...c, blocker_count: 0, is_blocked: false })) } })
+    const sheet = page.getByRole('dialog', { name: 'Partner briefing' })
+    await openConnected(page, 'Partner briefing')
+    await sheet.getByRole('button', { name: 'Show in Relations view' }).click()
+    await expect(sheet).toHaveCount(0)
+    await expect(node(page, /^Partner briefing/)).toBeFocused()
+    await expect(node(page, /^Partner briefing/)).toBeInViewport()
+    await expect(page).toHaveURL(/layout=relations/)
+    await page.keyboard.press('ArrowLeft')
+    await expect(node(page, new RegExp(`^${LONG}`))).toBeFocused()
+    await page.goBack()
+    await expect(page).toHaveURL('about:blank')
+  })
+
+  test('from the map, the link focuses the card it was pressed on, not the one that opened the sheet (#3551)', async ({ page }) => {
+    await open(page)
+    await node(page, /^Usage export spec/).click()
+    await openConnected(page, 'Usage export spec')
+    await page.getByRole('dialog', { name: 'Usage export spec' }).getByRole('button', { name: 'Pricing page', exact: true }).click()
+    const sheet = page.getByRole('dialog', { name: 'Pricing page' })
+    await openConnected(page, 'Pricing page')
+    await sheet.getByRole('button', { name: 'Show in Relations view' }).click()
+    await expect(sheet).toHaveCount(0)
+    await expect(node(page, /^Pricing page/)).toBeFocused()
+  })
+
   test('the mark and the Loop chip fit side by side (#3550)', async ({ page }) => {
     await routeSearch(page)
     await open(page, { search: '?layout=relations&f_search=contract' })
@@ -206,6 +254,18 @@ for (const width of [390, 320]) {
       expect((await long.boundingBox())!.height).toBeGreaterThan(60)
       expect(await overflows(list)).toBe(false)
       if (width === 390) await shot(page.getByTestId('relations-view'), 'relations-list-phone.png')
+    })
+
+    test('a card opens the list at itself, with a full-size target (#3551)', async ({ page }) => {
+      await open(page, { search: '?card=9' })
+      await openConnected(page, 'Partner briefing')
+      const link = page.getByRole('button', { name: 'Show in Relations view' })
+      await link.scrollIntoViewIfNeeded()
+      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await link.tap()
+      const target = page.getByTestId('relations-list').getByRole('heading', { name: /^Partner briefing/ }).getByRole('button')
+      await expect(target).toBeFocused()
+      await expect(target).toBeInViewport()
     })
 
     test('filters apply to the list, from the Filters sheet button (#3550)', async ({ page }) => {

@@ -23,10 +23,15 @@ interface Props {
   ignoredNote: string | null;
   /** Changes when the board's relations may have changed. */
   refreshKey: number;
+  /** From a card's "Show in Relations view". While it is set, that card's group is drawn even if no filter matches it. */
+  focusRequest: RelationsFocusRequest | null;
   phone: boolean;
   onOpenCard: (cardId: number) => void;
   onBackToCards: () => void;
 }
+
+/** A card to put in focus (#3551). A new `nonce` is a new request, even for the same card. */
+export interface RelationsFocusRequest { cardId: number; nonce: number }
 
 const ANNOUNCE_CLEAR_MS = 3000;
 const NONE_HEADING = "No relations on this board";
@@ -40,7 +45,7 @@ interface HeldFocus { cardId: number | null; row: string | null; title: string }
  * only; titles, columns and blocked state come from the board store, so a rename or a move shows at once and never
  * shifts the map.
  */
-export default function RelationsView({ board, canAddRelations, matchIds, onClearFilters, ignoredNote, refreshKey, phone, onOpenCard, onBackToCards }: Props) {
+export default function RelationsView({ board, canAddRelations, matchIds, onClearFilters, ignoredNote, refreshKey, focusRequest, phone, onOpenCard, onBackToCards }: Props) {
   const { data, failed, retrying, retry } = useBoardRelations(board.id, refreshKey);
   const [form, setForm] = useState<"map" | "list">("map");
   const list = phone || form === "list";
@@ -53,7 +58,8 @@ export default function RelationsView({ board, canAddRelations, matchIds, onClea
   // A relation whose card is not on this board view (just archived, or not here yet) is not drawn or counted. The
   // layout is rebuilt only when the set of relations drawn changes, not when a card does.
   const loaded = useMemo(() => (data?.results ?? []).filter((r) => cardsById.has(r.from_card) && cardsById.has(r.to_card)), [data, cardsById]);
-  const relations = useMemo(() => (matchIds ? relationsInMatchingGroups(loaded, matchIds) : loaded), [loaded, matchIds]);
+  const keep = focusRequest?.cardId ?? null;
+  const relations = useMemo(() => (matchIds ? relationsInMatchingGroups(loaded, matchIds, keep) : loaded), [loaded, matchIds, keep]);
   const matched = useMemo(() => {
     if (!matchIds) return null;
     const related = new Set(loaded.flatMap((r) => [r.from_card, r.to_card]));
@@ -94,6 +100,42 @@ export default function RelationsView({ board, canAddRelations, matchIds, onClea
   useEffect(() => { latest.current = { count, summary, ignoredNote }; });
   // The card that had focus and is gone, set by the layout effect below, which runs before this effect.
   const leftTitle = useRef<string | null>(null);
+  // #3551: the requested card takes focus once the relations are in, once per request. Before the effect below, which
+  // adds `missed` to the first count it reads out.
+  const missed = useRef("");
+  const focusedFor = useRef<number | null>(null);
+  const acted = useRef(false);
+  const request = focusRequest?.nonce ?? null;
+  useEffect(() => {
+    acted.current = false;
+    if (request === null) return;
+    const act = () => { acted.current = true; };
+    window.addEventListener("pointerdown", act, true);
+    window.addEventListener("keydown", act, true);
+    return () => {
+      window.removeEventListener("pointerdown", act, true);
+      window.removeEventListener("keydown", act, true);
+    };
+  }, [request]);
+  useEffect(() => {
+    if (!landed || !focusRequest || focusedFor.current === focusRequest.nonce) return;
+    focusedFor.current = focusRequest.nonce;
+    const region = rootRef.current?.closest<HTMLElement>("[data-board-mode-region]") ?? null;
+    const at = document.activeElement;
+    // The closing card sheet may put focus back on a card; only the person's own move counts as having left.
+    if (acted.current && at && at !== document.body && at !== region) return;
+    const target = rootRef.current?.querySelector<HTMLElement>(`[data-relation-card="${focusRequest.cardId}"]`);
+    if (target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView?.({ block: "center", inline: "center" });
+      return;
+    }
+    region?.focus({ preventScroll: true });
+    const title = cardsById.get(focusRequest.cardId)?.title;
+    const text = title ? `${title} is not among the relations shown.` : "That card is no longer on this board.";
+    if (counted.current.text === null) missed.current = text;
+    else say(text);
+  }, [landed, focusRequest, cardsById, say]);
   useEffect(() => {
     if (!landed) return;
     const state = counted.current;
@@ -101,7 +143,7 @@ export default function RelationsView({ board, canAddRelations, matchIds, onClea
     leftTitle.current = null;
     if (state.text === null) {
       state.text = count;
-      say([latest.current.summary, latest.current.ignoredNote].filter(Boolean).join(" "));
+      say([missed.current, latest.current.summary, latest.current.ignoredNote].filter(Boolean).join(" "));
       return;
     }
     clearTimeout(state.timer);

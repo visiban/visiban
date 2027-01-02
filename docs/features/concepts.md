@@ -260,8 +260,8 @@ The **Matrix** is a read-only view of the board with one row per card and one co
 
 **Relations view** is a read-only map, or list, of the cards on a board that block or relate to each other. The board's filters apply to it.
 
-- **Belongs to:** the board; **View** offers it once a card is blocked by another card.
-- **Where do I find it?** **View › Show as › Relations**, or press <kbd>M</kbd> to cycle the views the board offers (not on phones).
+- **Belongs to:** the board; **View** offers it once a card is blocked by another card, and any card with a relation links to it.
+- **Where do I find it?** **View › Show as › Relations**, or press <kbd>M</kbd> to cycle the views the board offers (not on phones). Or press **Show in Relations view** in a card's **Connected** section.
 - **Full section:** [Relations view](card-relations.md#relations-view).
 
 ### Field set

@@ -58,6 +58,7 @@ import React from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ADD_CARD_EVENT } from '../utils/addCardEvent'
+import { registerDescriptionDraftGuard } from '../components/Card/descriptionDraftGuard'
 import { serializeLaneFilterParam, withLaneItems } from '../utils/laneFilter'
 import BoardView from '../components/Board/BoardView'
 import type { BoardFull, User } from '../types'
@@ -181,8 +182,8 @@ vi.mock('../components/Card/CardItem', () => ({
   default: ({ card }: { card: { title: string } }) => <div>{card.title}</div>,
 }))
 vi.mock('../components/Card/CardDetail', () => ({
-  default: ({ card, onClose }: { card: { title: string }; onClose: () => void }) => (
-    <div data-testid="card-detail">{card.title}<button onClick={onClose}>Close Detail</button></div>
+  default: ({ card, onClose, onShowRelations }: { card: { title: string }; onClose: () => void; onShowRelations?: () => void }) => (
+    <div data-testid="card-detail">{card.title}<button onClick={onClose}>Close Detail</button><button onClick={onShowRelations}>Show in Relations view</button></div>
   ),
 }))
 vi.mock('../components/Board/AddColumnModal', () => ({
@@ -577,6 +578,73 @@ describe('BoardView and Relations view (#1387)', () => {
     expect(await screen.findByTestId('card-detail')).toHaveTextContent('Usage export')
     act(() => relationsProps.current!.onBackToCards())
     expect(shown()).toBe(false)
+  })
+
+  describe('a card\'s "Show in Relations view" (#3551)', () => {
+    const openCard = (cardId: number) => act(() => { window.dispatchEvent(new CustomEvent('visiban:open-card', { detail: { cardId } })) })
+    const press = () => fireEvent.click(screen.getByRole('button', { name: 'Show in Relations view' }))
+
+    it.each([
+      ['Cards view, on a board with no blocked card', 'show=stale&lane=20', 'view=board&layout=relations'],
+      ['Children view', 'layout=children&lane=20', 'layout=relations&view=board'],
+      ['Analytics', 'view=analytics', 'view=board&layout=relations'],
+      ['History', 'view=history', 'view=board&layout=relations'],
+    ])('opens the view at the card in one replacing update, from %s', async (_from, query, after) => {
+      mockSearchParams = new URLSearchParams(query)
+      setBoard({ cards: [FREE], cards_can_have_children: true })
+      show()
+      openCard(90)
+      await screen.findByTestId('card-detail')
+      const before = mockSetSearchParams.mock.calls.length
+      press()
+      const calls = mockSetSearchParams.mock.calls.slice(before)
+      expect(calls).toHaveLength(1)
+      expect(calls[0][1]).toEqual({ replace: true })
+      expect((calls[0][0] as (p: URLSearchParams) => URLSearchParams)(new URLSearchParams(query)).toString()).toBe(after)
+      expect(await screen.findByTestId('relations-stub')).toBeInTheDocument()
+      expect(screen.queryByTestId('card-detail')).toBeNull()
+      expect(relationsProps.current!.focusRequest).toMatchObject({ cardId: 90 })
+      expect(localStorage.getItem('board:1:show-mode')).toBe('relations')
+    })
+
+    it('makes a new request each time, and drops it when a filter changes or the view closes', async () => {
+      mockSearchParams = new URLSearchParams('layout=relations&f_blocked=1')
+      setBoard({ cards: [BLOCKED, FREE] })
+      show()
+      expect(relationsProps.current!.focusRequest).toBeNull()
+      const ask = async () => {
+        openCard(90)
+        await screen.findByTestId('card-detail')
+        press()
+        return relationsProps.current!.focusRequest!.nonce
+      }
+      const first = await ask()
+      expect(await ask()).toBeGreaterThan(first)
+      act(() => relationsProps.current!.onClearFilters())
+      await waitFor(() => expect(relationsProps.current!.focusRequest).toBeNull())
+      expect(await ask()).toBeGreaterThan(first + 1)
+      pressM()
+      expect(shown()).toBe(false)
+      pressM()
+      await waitFor(() => expect(shown()).toBe(true))
+      expect(relationsProps.current!.focusRequest).toBeNull()
+    })
+
+    it('waits for Discard when the card holds an unsaved draft', async () => {
+      setBoard({ cards: [BLOCKED] })
+      show()
+      openCard(91)
+      await screen.findByTestId('card-detail')
+      let discard = () => {}
+      const unregister = registerDescriptionDraftGuard((proceed) => { discard = proceed; return true }, () => true)
+      press()
+      expect(screen.getByTestId('card-detail')).toBeInTheDocument()
+      expect(shown()).toBe(false)
+      unregister()
+      act(() => discard())
+      expect(await screen.findByTestId('relations-stub')).toBeInTheDocument()
+      expect(screen.queryByTestId('card-detail')).toBeNull()
+    })
   })
 
   it.each([['admin', true], ['viewer', false]] as const)('tells a %s whether they can add relations', (role, can) => {

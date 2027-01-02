@@ -66,6 +66,8 @@ interface Props {
   onErrorChange?: (hasError: boolean) => void;
   /** Retry was pressed on a failed read (#2905): the list may come back empty and take this panel away, focus with it. */
   onRetryLoad?: () => void;
+  /** Opens Relations view with this card in focus (#3551). Omitted where the host has no such view: then no link. */
+  onShowRelations?: () => void;
   /** An add or removal refused after this section unmounted (#3528). */
   onLateFailure?: ReportActionFailure;
 }
@@ -114,6 +116,7 @@ export default function CardRelationsSection({
   onErrorChange,
   onRetryLoad,
   addRequest = 0,
+  onShowRelations,
   onLateFailure,
 }: Props) {
   // Looked up at call time, not at render: many tests mock the API module with only what they call.
@@ -328,7 +331,16 @@ export default function CardRelationsSection({
                       </div>
                     );
                   })}
-
+                  {/* #3551: for every role. Relations view draws no archived card, so the link needs one live card at each end. */}
+                  {onShowRelations && !card.archived_at && relations.some((r) => !r.card.archived) && (
+                    <button
+                      type="button"
+                      onClick={onShowRelations}
+                      className="max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 self-start text-xs text-info underline underline-offset-2 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                    >
+                      Show in Relations view
+                    </button>
+                  )}
                 </>
               )}
             </>

@@ -28,7 +28,7 @@ const node = (name: RegExp) => screen.getByRole("button", { name });
 type ViewProps = React.ComponentProps<typeof RelationsView>;
 function setup(props: Partial<ViewProps> = {}) {
   const base: ViewProps = {
-    board: { id: 5, cards: CARDS, columns: COLUMNS }, canAddRelations: true, matchIds: null, onClearFilters: vi.fn(), ignoredNote: null, refreshKey: 0, phone: false,
+    board: { id: 5, cards: CARDS, columns: COLUMNS }, canAddRelations: true, matchIds: null, onClearFilters: vi.fn(), ignoredNote: null, refreshKey: 0, focusRequest: null, phone: false,
     onOpenCard: vi.fn(), onBackToCards: vi.fn(), ...props,
   };
   const ui = (p: ViewProps) => <div data-board-mode-region role="region" aria-label="Board" tabIndex={-1}><RelationsView {...p} /></div>;
@@ -406,6 +406,71 @@ describe("filters (#3550)", () => {
     expect(said()).toContain(covers);
     view.update({ matchIds: new Set() });
     expect(screen.getByTestId("relations-no-match")).toHaveTextContent(covers);
+  });
+});
+
+describe("the card a link asks for (#3551)", () => {
+  const region = () => screen.getByRole("region", { name: "Board" });
+
+  it.each([false, true])("takes focus once the relations are in, and only once (phone: %s)", async (phone) => {
+    let land!: (v: BoardRelations) => void;
+    read.mockReturnValue(new Promise((r) => { land = r; }));
+    const view = setup({ phone, focusRequest: { cardId: 3, nonce: 1 } });
+    await flush();
+    expect(document.body).toHaveFocus();
+    land(page(BASIC));
+    await flush();
+    expect(document.activeElement).toHaveAttribute("data-relation-card", "3");
+    act(() => (document.activeElement as HTMLElement).blur());
+    await view.refresh([...BASIC, relates(7, 3, 4)]);
+    expect(document.body).toHaveFocus();
+    view.update({ focusRequest: { cardId: 3, nonce: 2 } });
+    expect(document.activeElement).toHaveAttribute("data-relation-card", "3");
+  });
+
+  it("does not pull focus back from where the person went meanwhile", async () => {
+    let land!: (v: BoardRelations) => void;
+    read.mockReturnValue(new Promise((r) => { land = r; }));
+    setup({ focusRequest: { cardId: 3, nonce: 1 } });
+    const other = document.body.appendChild(document.createElement("button"));
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    other.focus();
+    land(page(BASIC));
+    await flush();
+    expect(other).toHaveFocus();
+    other.remove();
+  });
+
+  it("takes focus from the card the closing sheet gave it back to", async () => {
+    const view = setup();
+    await flush();
+    act(() => node(/SSO/).focus());
+    view.update({ focusRequest: { cardId: 3, nonce: 1 } });
+    expect(node(/Pricing/)).toHaveFocus();
+  });
+
+  it.each([
+    [4, "Launch note is not among the relations shown."],
+    [404, "That card is no longer on this board."],
+  ])("lands on the view and says why when card %s is not drawn", async (cardId, why) => {
+    const view = setup({ focusRequest: { cardId, nonce: 1 } });
+    await flush();
+    expect(region()).toHaveFocus();
+    expect(said()).toBe(`${why} 2 relations between 3 cards.`);
+    await wait(3100);
+    view.update({ focusRequest: { cardId, nonce: 2 } });
+    await flush();
+    expect(said()).toBe(why);
+  });
+
+  it("draws its group even when no filter matches it, until the request goes", async () => {
+    read.mockResolvedValue(page([blocks(1, 1, 2), relates(2, 3, 4)]));
+    const view = setup({ matchIds: new Set([1]), focusRequest: { cardId: 3, nonce: 1 } });
+    await flush();
+    expect(node(/Pricing/)).toHaveFocus();
+    expect(node(/Pricing/)).toHaveAccessibleName("Pricing page To do Doesn't match filters");
+    view.update({ focusRequest: null });
+    expect(screen.queryByText("Pricing page")).toBeNull();
   });
 });
 
