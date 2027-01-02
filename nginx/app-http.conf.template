@@ -237,7 +237,7 @@ server {
     }
 
     location @visiban_import {
-        limit_conn visiban_imports 3;
+        limit_conn visiban_imports 2;
         limit_conn_status 429;
         client_max_body_size 266M;
         proxy_pass         http://backend:8000;

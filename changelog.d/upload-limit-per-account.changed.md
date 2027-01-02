@@ -1,1 +1,1 @@
-- The bundled nginx configs and the Helm chart limit how many large request bodies one account can have in transit: 3 board imports and 10 other uploads of 1 MB or more. One more gets a `429`. Compose: re-run `./init-prod.sh` and recreate `nginx`.
+- The bundled nginx configs and the Helm chart limit how many large request bodies one account can have in transit: 2 board imports and 10 other uploads of 1 MB or more. One more gets a `429`. Compose: re-run `./init-prod.sh` and recreate `nginx`.

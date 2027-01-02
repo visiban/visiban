@@ -29,7 +29,7 @@ CHECK_PATH = "/api/v1/auth/me/"
 # Large uploads are legitimate under /api/ only. These locations check the caller
 # and hand the request to the named location that counts and proxies it.
 CHECKED = {
-    "= /api/v1/boards/import/": ("@visiban_import", "limit_conn visiban_imports 3;"),
+    "= /api/v1/boards/import/": ("@visiban_import", "limit_conn visiban_imports 2;"),
     "/api/": ("@visiban_api", "limit_conn visiban_uploads 10;"),
 }
 
