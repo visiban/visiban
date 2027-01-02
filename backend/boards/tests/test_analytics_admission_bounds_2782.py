@@ -191,9 +191,12 @@ class AggregationDeadlineTests(_Client):
 
     def test_the_mcp_tools_refuse_a_deadline_passed_after_their_last_query(self):
         with mock.patch.object(flow_metrics, "load_board_flow", side_effect=_load_then_expire):
-            for tool in (tools.board_flow_metrics, tools.aging_cards, tools.needs_attention):
+            for tool, kwargs in (
+                (tools.board_flow_metrics, {}), (tools.aging_cards, {}), (tools.needs_attention, {}),
+                (tools.throughput_forecast, {"cards": 5}),
+            ):
                 with self.subTest(tool=tool.__name__):
-                    result = self.mcp(tool)
+                    result = self.mcp(tool, **kwargs)
                     self.assertEqual(result["error"]["code"], "analytics_timeout")
                     _idle(self)
 
@@ -271,9 +274,11 @@ class RangePrecheckTests(_Client):
     def test_the_mcp_range_tools_refuse_before_the_load(self):
         with override_settings(ANALYTICS_MAX_MOVEMENTS=self.in_range - 1), \
                 mock.patch.object(flow_metrics, "load_board_flow") as load:
-            for tool in (tools.board_flow_metrics, tools.needs_attention):
+            for tool, kwargs in (
+                (tools.board_flow_metrics, {}), (tools.needs_attention, {}), (tools.throughput_forecast, {"cards": 5}),
+            ):
                 with self.subTest(tool=tool.__name__):
-                    result = self.mcp(tool, window_days=365)
+                    result = self.mcp(tool, window_days=365, **kwargs)
                     self.assertEqual(result["error"]["code"], "analytics_too_large")
                     _idle(self)
         load.assert_not_called()

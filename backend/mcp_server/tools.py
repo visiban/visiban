@@ -64,7 +64,7 @@ from boards.serializers import (
 )
 from boards.services import cards as card_services
 from boards.services import computed_values
-from boards.services import flow_metrics
+from boards.services import flow_metrics, forecast
 from boards.services.class_limits import active_class_limits
 from boards.services.entry_requirements import warn_record_items
 from boards.services.analytics_admission import AnalyticsBusy, AnalyticsTimedOut, AnalyticsTooLarge, analytics_slot
@@ -1637,7 +1637,9 @@ def _is_int(value):
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _flow_args_errors(board, *, window_days=None, swimlane_id=None, label_id=None, percentile=None, limit=None):
+def _flow_args_errors(
+    board, *, window_days=None, swimlane_id=None, label_id=None, percentile=None, limit=None, cards=None,
+):
     """``{argument: [message]}`` for out-of-range flow arguments, bounded like REST."""
     errors = {}
     if window_days is not None and not (
@@ -1660,6 +1662,8 @@ def _flow_args_errors(board, *, window_days=None, swimlane_id=None, label_id=Non
             errors["label_id"] = [_LABEL_NOT_ON_BOARD]
     if limit is not None and not (_is_int(limit) and 1 <= limit <= _ATTENTION_MAX_ROWS):
         errors["limit"] = [f"Must be a whole number from 1 to {_ATTENTION_MAX_ROWS}."]
+    if cards is not None and not (_is_int(cards) and 1 <= cards <= forecast.MAX_CARDS):
+        errors["cards"] = [f"Must be a whole number from 1 to {forecast.MAX_CARDS}."]
     return errors
 
 
@@ -2019,6 +2023,88 @@ def needs_attention(
                 "label_id": label_id,
                 "window": {"start": flow_range.start.isoformat(), "end": flow_range.end.isoformat()},
                 **payload,
+            }
+    except (AnalyticsBusy, AnalyticsTimedOut, AnalyticsTooLarge) as exc:
+        return _error_payload(exc)
+
+
+def _isoformat_dates(value):
+    """``value`` with every ``date`` turned into ``YYYY-MM-DD``, as REST's JSON renderer writes it."""
+    if isinstance(value, datetime.date):
+        return value.isoformat()
+    if isinstance(value, dict):
+        return {key: _isoformat_dates(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_isoformat_dates(item) for item in value]
+    return value
+
+
+def throughput_forecast(
+    *, board_id, cards=None, by_date=None, window_days=None, swimlane_id=None, label_id=None,
+    from_date=None, to_date=None,
+):
+    """A 50/85/95% throughput forecast: when the next ``cards`` cards finish, or how many finish by ``by_date`` (#3547).
+
+    It is the REST ``metrics/forecast`` response (#1100) for the same days and
+    filters, built by the same function (``_forecast_payload``) from the same
+    range-bounded loader and the same daily series, so the two agree to the
+    digit; only its dates are ISO strings. Exactly one of ``cards`` and
+    ``by_date`` (``YYYY-MM-DD``, from tomorrow to ``HORIZON_DAYS`` days ahead in
+    the board's zone) is sent, checked by the rule ``ForecastQuerySerializer``
+    also uses. The payload holds counts and dates only: no card, user or label
+    data, so it is no broader than REST for the same person. ``parent_id`` and
+    ``exclude_external_blocks`` are not offered (REST-only filters).
+    """
+    # Imported here: the views package imports DRF view machinery MCP does not otherwise need at import time.
+    from boards.views.analytics import _forecast_payload
+
+    user = get_current_user()
+    try:
+        board, _role = _resolve_board(user, board_id)
+        # One ``now`` for the horizon check, the range and the payload's "today", as in the REST view.
+        now = timezone.now()
+        errors = _flow_args_errors(
+            board, window_days=window_days, swimlane_id=swimlane_id, label_id=label_id, cards=cards,
+        )
+        target_date = None
+        if by_date is not None:
+            # Strict YYYY-MM-DD, like ``from_date``: REST's DateField also takes compact and week dates.
+            try:
+                if not (isinstance(by_date, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", by_date, flags=re.ASCII)):
+                    raise ValueError
+                target_date = datetime.date.fromisoformat(by_date)
+            except ValueError:
+                errors["by_date"] = ["Must be a date in YYYY-MM-DD form."]
+        if "cards" not in errors and "by_date" not in errors:
+            today = now.astimezone(flow_metrics.zone_of(board)).date()
+            for name, message in forecast.question_errors(
+                has_cards=cards is not None, by_date=target_date, today=today,
+            ).items():
+                errors[name] = [message]
+        flow_range, range_errors, window_days, dates = _flow_date_range(
+            board, window_days=window_days, from_date=from_date, to_date=to_date, now=now,
+        )
+        errors.update(range_errors)
+        if errors:
+            raise ValidationFailed(errors)
+    except (CardServiceError, ValidationFailed) as exc:
+        return _error_payload(exc)
+
+    try:
+        with analytics_slot(user, board_id=board.pk, endpoint="mcp_throughput_forecast", wait=False):
+            flow = flow_metrics.load_range_flow(
+                board, flow_range, now=now, swimlane_id=swimlane_id, label_id=label_id,
+            )
+            sample = flow_metrics.daily_finishes(flow, flow_range)
+            params = {"cards": cards, "by_date": target_date}
+            payload = _forecast_payload(params, sample, flow_range.local_date(now))
+            return {
+                "window_days": window_days,
+                **dates,
+                "swimlane_id": swimlane_id,
+                "label_id": label_id,
+                "window": {"start": flow_range.start.isoformat(), "end": flow_range.end.isoformat()},
+                **_isoformat_dates(payload),
             }
     except (AnalyticsBusy, AnalyticsTimedOut, AnalyticsTooLarge) as exc:
         return _error_payload(exc)

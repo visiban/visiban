@@ -275,6 +275,7 @@ class ThrottleCoverageTests(ThrottleIntegrationTestCase):
         "board_flow_metrics": {"board_id": 1},
         "aging_cards": {"board_id": 1},
         "needs_attention": {"board_id": 1},
+        "throughput_forecast": {"board_id": 1, "cards": 5},
         "list_computed_values": {"board_id": 1},
     }
 

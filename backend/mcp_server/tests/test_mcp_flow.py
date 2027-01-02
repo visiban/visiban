@@ -864,7 +864,7 @@ class McpCoveragePinTests(SimpleTestCase):
 class FlowToolsAdmissionTests(McpFlowFixture):
     """The flow tools are admitted through the analytics gate and never wait for it (#2428)."""
 
-    TOOLS = (("board_flow_metrics", {}), ("aging_cards", {}))
+    TOOLS = (("board_flow_metrics", {}), ("aging_cards", {}), ("throughput_forecast", {"cards": 5}))
 
     def setUp(self):
         super().setUp()

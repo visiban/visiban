@@ -85,6 +85,21 @@ class Forecast:
     runs_beyond_horizon: int
 
 
+def question_errors(*, has_cards, by_date, today):
+    """``{argument: message}`` for the "exactly one question" rule and the ``by_date`` horizon (#3547).
+
+    One rule for REST's ``ForecastQuerySerializer`` and the MCP tool, so the
+    two cannot drift. ``by_date`` is a ``date`` or None; ``today`` is the
+    board-zone date of the one clock read the caller also dates the answer
+    from. The key ``"non_field_errors"`` is the both/neither message.
+    """
+    if has_cards == (by_date is not None):
+        return {"non_field_errors": "Send exactly one of cards and by_date."}
+    if by_date is not None and not 1 <= (by_date - today).days <= HORIZON_DAYS:
+        return {"by_date": f"Must be from tomorrow to {HORIZON_DAYS} days from today."}
+    return {}
+
+
 def _windowed(sample: Sequence[int], window: int) -> list[int]:
     """The ``window`` most recent days of ``sample``, checked. A shorter sample is used whole."""
     if window < 1:

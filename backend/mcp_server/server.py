@@ -248,7 +248,7 @@ def _throttled(*, compute=False, as_resource=False):
     every wrapped call; the compute bucket (``throttling.check_compute``) is
     ADDITIONAL and only checked when ``compute=True``, for the calls #1177
     names as expensive (``list_cards``, ``board_snapshot``, ``board_flow_metrics``,
-    ``aging_cards``, ``needs_attention`` from #2789, and
+    ``aging_cards``, ``needs_attention`` from #2789, ``throughput_forecast`` from #3547, and
     ``list_computed_values`` from #2857). A compute-bucket
     call spends a unit from both buckets, never one or the other.
 
@@ -561,6 +561,33 @@ def build_mcp_server():
         return await request_sync_to_async(tools.needs_attention)(
             board_id=board_id, window_days=window_days, swimlane_id=swimlane_id, label_id=label_id, limit=limit,
             from_date=from_date, to_date=to_date,
+        )
+
+    @mcp.tool(
+        name="throughput_forecast",
+        description=(
+            "A forecast from the board's own recent pace, answering one of two questions: send cards (1-10000) to learn "
+            "when the next that-many cards will be finished, or by_date (YYYY-MM-DD, from tomorrow to 365 days from "
+            "today in the board's time zone) to learn how many cards will be finished by the end of that day. Send "
+            "exactly one of the two. The pace is the last window_days (1-365; omit it, or send null, for 90) or "
+            "from_date/to_date (YYYY-MM-DD, at most 366 days; not with window_days), optionally cut to one swimlane_id "
+            "and/or one label_id. It replays the daily finished counts at random and returns what happened in 50, 85 and "
+            "95% of runs: finish_dates (p50/p85/p95, null when past the 365-day horizon) for cards, card_counts (the "
+            "count that p% of runs reached at least, so p85 is below p50) for by_date. history is insufficient (no "
+            "numbers; needs 14 days with 5 finish days), limited or ok. It counts whichever cards finish next, including "
+            "work added later. Equals the REST metrics/forecast response for the same days and filters (dates as "
+            "YYYY-MM-DD strings); REST's parent_id filter is not offered. Any board role; requires mcp:read."
+        ),
+    )
+    @_throttled(compute=True)
+    async def throughput_forecast(
+        board_id: int, cards: int | None = None, by_date: str | None = None, window_days: int | None = None,
+        swimlane_id: int | None = None, label_id: int | None = None,
+        from_date: str | None = None, to_date: str | None = None,
+    ) -> _TOOL_RESULT:
+        return await request_sync_to_async(tools.throughput_forecast)(
+            board_id=board_id, cards=cards, by_date=by_date, window_days=window_days, swimlane_id=swimlane_id,
+            label_id=label_id, from_date=from_date, to_date=to_date,
         )
 
     # ── Resources (#513) — board:// and card://, all board roles ──
