@@ -107,8 +107,8 @@ def baseline_scopes_for(path: str, method: str):
     ``admin`` is a grant over a *surface*; ``read``/``write`` are grants over a
     *verb*. Holding one has never implied the other and must not start to.
 
-    Note this deliberately reasons only about ``request.path`` and
-    ``request.method`` — no view, no serializer, no permission class. That is
+    Note this deliberately reasons only about the routed path
+    (``request.path_info``) and ``request.method`` — no view, no serializer, no permission class. That is
     what lets the check live in the authenticator (see PATAuthentication), which
     is the only layer in this codebase a view cannot opt out of.
     """
@@ -389,7 +389,8 @@ class PATAuthentication(BaseAuthentication):
             # Explicit empty allow-list: an affirmative grant of nothing.
             raise PermissionDenied("This token has no scopes and cannot be used.")
 
-        path = request.path
+        # The path Django routes on, so the scope asked for is the one the view needs.
+        path = request.path_info
         method = request.method or ""
 
         if path.startswith(PAT_MANAGEMENT_PREFIX) and method not in SAFE_METHODS:

@@ -45,6 +45,7 @@ from visiban.cache_outage import CACHE_OUTAGE_ERRORS, log_cache_outage
 from visiban.client_disconnect import disconnect_signal
 from visiban.colors import normalize_hex_color
 from visiban.import_limits import native_import_max_bytes
+from visiban.media_storage import MediaStorageUnavailable
 from visiban.parsers import LimitedMultiPartParser
 
 
@@ -58,15 +59,16 @@ from ..models import (
     SubColumn,
     Swimlane, SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue, SwimlaneTeamMember, SwimlaneTrackException,
 )
+from accounts.models import SiteSetting
 from groups.health import valid_health_status
 from groups.models import user_has_group_access
 
 from .. import broadcast as _broadcast
 from ..card_signals import signal_today, waiting_until_range
 from ..column_policy import PolicyError, normalize_policy
-from ..custom_field_types import parse_multi_select
+from ..custom_field_types import FORMER_MEMBER_TEXT, parse_multi_select, parse_person_id
 from ..services.card_links import links_left_out_for_viewer
-from ..services.cards import active_wip_limit
+from ..services.cards import active_wip_limit, counted_weight
 from ..services.class_limits import active_class_limits
 from ..services.date_shift import shift_board_dates
 from ..services.json_limits import exceeds_json_limits, exceeds_text_limit
@@ -414,6 +416,10 @@ def _attachment_export_entry(att, with_files, files):
                     while chunk := fh.read(65536):
                         digest.update(chunk)
                 sha = digest.hexdigest()
+        except MediaStorageUnavailable:
+            # The bucket is down, not this file gone (#1466): a 503 before the
+            # first byte, never an archive that quietly leaves files out.
+            raise
         except OSError:
             logger.warning("Export with files: attachment %s has no readable stored file; not carried", att.pk)
         else:
@@ -473,6 +479,9 @@ def _movement_export_entry(mv):
         "from_gates_passed": mv.from_gates_passed,
         "from_gates_open": mv.from_gates_open,
         "to_gates_passed": mv.to_gates_passed,
+        # Additive (#3709): the entered sub-column's name as of the move, not
+        # its current one; null on rows recorded before it.
+        "to_sub_column": mv.to_sub_column_name,
         # Additive (#2655): the Warn record (#1923), null unless the card
         # entered a ``warn`` column with unmet requirements. Informational:
         # its uids name the source board's requirements, so import ignores it.
@@ -480,12 +489,68 @@ def _movement_export_entry(mv):
     }
 
 
-def _activity_export_entry(act):
+class _PersonNames:
+    """Turns the stored ids of one export's person values into usernames (#1392).
+
+    A file never carries a user id: ids differ between instances, so an import
+    could read one as somebody else. An id whose account is gone becomes
+    :data:`FORMER_MEMBER_TEXT`, which says there was a value and can match no
+    username on import.
+
+    Lazy, so an export with no person value costs no query. The first value
+    loads the names every field value needs, and the first history row those
+    the history needs, in bulk. A value written while the export runs is in
+    neither and is looked up by itself.
+    """
+
+    def __init__(self, board):
+        self._board = board
+        self._names = {}
+        self._loaded = set()
+
+    def __call__(self, value, *, history=False):
+        if value == "":
+            return ""
+        user_id = parse_person_id(value)
+        if user_id is None:
+            return FORMER_MEMBER_TEXT
+        if history not in self._loaded:
+            self._loaded.add(history)
+            self._load(self._history_values() if history else self._field_values())
+        if user_id not in self._names:
+            self._load([value])
+        return self._names[user_id] or FORMER_MEMBER_TEXT
+
+    def _field_values(self):
+        person = CustomFieldDefinition.FieldType.PERSON
+        for model in (CustomFieldValue, SwimlaneCustomFieldValue):
+            yield from model.objects.filter(
+                field_definition__board=self._board, field_definition__field_type=person,
+            ).values_list("value", flat=True).distinct()
+
+    def _history_values(self):
+        rows = CardActivity.objects.filter(
+            board=self._board, value_type=CustomFieldDefinition.FieldType.PERSON,
+        )
+        for pair in rows.order_by().values_list("from_value", "to_value").distinct():
+            yield from pair
+
+    def _load(self, values):
+        ids = {parse_person_id(value) for value in values} - {None} - self._names.keys()
+        names = dict(get_user_model().objects.filter(pk__in=ids).values_list("pk", "username"))
+        self._names.update({pk: names.get(pk) for pk in ids})
+
+
+def _activity_export_entry(act, person_names):
     """One activity in a JSON export."""
+    from_value, to_value = act.from_value, act.to_value
+    if act.value_type == CustomFieldDefinition.FieldType.PERSON:
+        from_value = person_names(from_value, history=True)
+        to_value = person_names(to_value, history=True)
     return {
         "event_type": act.event_type,
-        "from_value": act.from_value,
-        "to_value": act.to_value,
+        "from_value": from_value,
+        "to_value": to_value,
         "actor": act.actor.username if act.actor else None,
         "created_at": act.created_at.isoformat(),
         "imported_from_username": act.imported_from_username,
@@ -499,6 +564,9 @@ def _activity_export_entry(act):
         # Additive (#2571): the column the override applied to, on an
         # ``override_used`` row, else null. Import restores it on that type.
         "column_name": act.column_name,
+        # Additive (#1392): "person" when from/to are usernames standing for
+        # the people a person field named, else null.
+        "value_type": act.value_type,
     }
 
 
@@ -563,7 +631,7 @@ def _deleted_history_reads(board):
     )
 
 
-def _deleted_card_history_export(board, exported_uids=frozenset()):
+def _deleted_card_history_export(board, exported_uids=frozenset(), person_names=None):
     """Yield the board's retained history of hard-deleted cards, for the JSON export (#1796).
 
     Since #1469 (movements) and #1799 (activities), a hard-deleted card's rows
@@ -598,10 +666,11 @@ def _deleted_card_history_export(board, exported_uids=frozenset()):
     """
     _stop_if_client_left()
     size = _EXPORT_CHUNK_SIZE
+    person_names = person_names or _PersonNames(board)
     reads = [(rows.order_by(at, "id"), at) for rows, at in _deleted_history_reads(board)]
     pages = [list(rows[:size]) for rows, _ in reads]
     if all(len(page) < size for page in pages):
-        yield from _deleted_card_entries(pages, exported_uids)
+        yield from _deleted_card_entries(pages, exported_uids, person_names)
         return
     del pages
     # Card uid -> its first timestamp, and its row ids per record type.
@@ -620,11 +689,11 @@ def _deleted_card_history_export(board, exported_uids=frozenset()):
         held += sum(map(len, group[-1]))
         if held >= size:
             _stop_if_client_left()
-            yield from _deleted_card_entries(_deleted_history_rows(reads, group), exported_uids)
+            yield from _deleted_card_entries(_deleted_history_rows(reads, group), exported_uids, person_names)
             group, held = [], 0
     if group:
         _stop_if_client_left()
-        yield from _deleted_card_entries(_deleted_history_rows(reads, group), exported_uids)
+        yield from _deleted_card_entries(_deleted_history_rows(reads, group), exported_uids, person_names)
 
 
 def _deleted_history_rows(reads, group):
@@ -636,7 +705,7 @@ def _deleted_history_rows(reads, group):
     return out
 
 
-def _deleted_card_entries(rows_by_type, exported_uids):
+def _deleted_card_entries(rows_by_type, exported_uids, person_names):
     """Entries for ``rows_by_type`` (movements, activities, blocks, gate transitions), each oldest first."""
     movements, activities, blocks, gate_transitions = rows_by_type
     entries = {}
@@ -667,7 +736,7 @@ def _deleted_card_entries(rows_by_type, exported_uids):
         movement_card[mv.pk] = mv.card_uid
         entry["movements"].append(_movement_export_entry(mv))
     for act in activities:
-        entry_for(act, act.created_at)["activities"].append(_activity_export_entry(act))
+        entry_for(act, act.created_at)["activities"].append(_activity_export_entry(act, person_names))
     for blk in blocks:
         entry_for(blk, blk.blocked_at)["blocks"].append(_block_export_entry(blk))
     for gt in gate_transitions:
@@ -1013,6 +1082,9 @@ _IMPORT_SKIP_KEYS = (
     # Additive (#2761): board settings that name a column or field the file does
     # not define (commitment column, swimlane rollup field), left unset.
     "board_settings",
+    # Additive (#1392): person field values, on cards and swimlanes, whose
+    # username matched no user the importer can see (Rule 5), left unset.
+    "person_values",
 )
 
 
@@ -1694,7 +1766,72 @@ def _validate_import_lane_tiers(swimlane_field_defs, raw_cap):
     return cap, None
 
 
-def _import_field_values(raw, definitions_by_name, hook_name):
+def _imported_person(name, user_map):
+    """The stored form of a file's person *name*, or ``None`` if it matches nobody.
+
+    Only a username counts, and only against the importer's pool (Rule 5): a
+    file can't name a person by id. Board membership is not asked for, as for
+    default teams: the new board has no members yet, and someone who is not one
+    reads "Former member" until they are added (ADR 0037).
+    """
+    user = (user_map or {}).get(name.lower()) if isinstance(name, str) else None
+    return None if user is None else str(user.pk)
+
+
+def _imported_activity_values(act_data, event_type, user_map):
+    """``(from_value, to_value, value_type)`` of one imported activity (#1392).
+
+    A person change keeps its type marker only when every name in it matches.
+    Otherwise both stay as the file wrote them, as plain text, so one row never
+    mixes an id with a name.
+    """
+    values = act_data.get("from_value", ""), act_data.get("to_value", "")
+    person = CustomFieldDefinition.FieldType.PERSON.value
+    if event_type == CardActivity.EventType.CUSTOM_FIELD_CHANGED and act_data.get("value_type") == person:
+        ids = [_imported_person(name, user_map) if name else "" for name in values]
+        if None not in ids:
+            return *ids, person
+    return *values, None
+
+
+def _imported_person_names(data, options, card_field_defs, swimlane_field_defs):
+    """The distinct usernames the file's person values and history name (#1392).
+
+    They feed the same ``IN`` query as card usernames, so they are bounded the
+    same way: a name too long to be a username is dropped, and so is everything
+    past ``_IMPORT_MAX_USERNAMES``. Neither can match, so each imports unset and
+    is counted as skipped.
+    """
+    max_length = _field_max_length(get_user_model(), "username")
+    seen = set()
+    for name in _file_person_names(data, options, card_field_defs, swimlane_field_defs):
+        if len(name) > max_length or name.lower() in seen:
+            continue
+        if len(seen) >= _IMPORT_MAX_USERNAMES:
+            return
+        seen.add(name.lower())
+        yield name
+
+
+def _file_person_names(data, options, card_field_defs, swimlane_field_defs):
+    person = CustomFieldDefinition.FieldType.PERSON
+    cards = data.get("cards", []) if options["cards"] else []
+    for owners, definitions in ((cards, card_field_defs), (data["swimlanes"], swimlane_field_defs)):
+        fields = {attrs["name"] for attrs in definitions if attrs.get("field_type") == person}
+        for owner in owners if fields else ():
+            values = owner.get("custom_field_values")
+            if isinstance(values, dict):
+                yield from (v for k, v in values.items() if k in fields and isinstance(v, str) and v)
+    if options["history"]:
+        for entry in itertools.chain(cards, data.get("deleted_card_history", [])):
+            for act in entry.get("activities", []):
+                if act.get("value_type") == person:
+                    yield from (
+                        v for v in (act.get("from_value"), act.get("to_value")) if isinstance(v, str) and v
+                    )
+
+
+def _import_field_values(raw, definitions_by_name, hook_name, *, user_map=None, skipped=None):
     """Normalize one owner's imported ``{field name: value}`` map.
 
     Returns ``[(definition, stored_value)]``. Lenient, like the importer's
@@ -1706,6 +1843,10 @@ def _import_field_values(raw, definitions_by_name, hook_name):
     round-trips unchanged. The ``boards.hooks`` validator list named by
     *hook_name* runs too, as on the API path, so an extension's value policy
     cannot be sidestepped by importing instead of editing.
+
+    A person value is the exception to the normalizer (#1392): the file holds a
+    username, matched in *user_map* (``_resolve_import_users``), and one that
+    matches nobody is counted in ``skipped["person_values"]``.
     """
     if not isinstance(raw, dict):
         return []
@@ -1714,8 +1855,17 @@ def _import_field_values(raw, definitions_by_name, hook_name):
         definition = definitions_by_name.get(name) if isinstance(name, str) else None
         if definition is None:
             continue
+        is_person = definition.field_type == CustomFieldDefinition.FieldType.PERSON
+        if is_person:
+            if value is None or value == "":
+                continue
+            value = _imported_person(value, user_map)
+            if value is None:
+                if skipped is not None:
+                    skipped["person_values"] += 1
+                continue
         try:
-            stored = _normalize_custom_field_value(definition, value)
+            stored = value if is_person else _normalize_custom_field_value(definition, value)
             stored = _run_custom_field_validator_hooks(definition, stored, hook_name=hook_name)
         except drf_serializers.ValidationError:
             continue
@@ -1727,6 +1877,9 @@ def _import_field_values(raw, definitions_by_name, hook_name):
 _CSV_CARD_FIELD_PREFIX = "Custom: "
 _CSV_LANE_FIELD_PREFIX = "Swimlane Custom: "
 _CSV_WARNINGS_SHOWN = 20
+# What the ``Archived`` column accepts, lowercased (#3670). A blank cell is false.
+_CSV_TRUE_CELLS = ("true", "yes", "1")
+_CSV_FALSE_CELLS = ("false", "no", "0")
 
 
 def _csv_custom_columns(fieldnames):
@@ -2100,6 +2253,7 @@ def _csv_custom_field_cell(definition, value):
     ``"; "`` — the separator the Movement History column already uses. The
     joined cell is escaped once: only its start can be read as a formula, and
     escaping entries too would leave apostrophes inside the imported text.
+    A person arrives here as their username (#1392).
     Every other type is the stored string, escaped the same way. The JSON export keeps the stored string
     unchanged: that format is read by tools, and its values are strings.
 
@@ -2208,7 +2362,7 @@ _IMPORT_MAX_COLUMNS = 50
 _IMPORT_MAX_SWIMLANES = 100
 # Columns in a CSV import's header line, unnamed ones included. A wider header
 # is refused before any row is read.
-# The CSV export writes at most 17 fixed columns plus one per card and per
+# The CSV export writes at most 18 fixed columns plus one per card and per
 # swimlane custom field (30 each), so a board's own export always fits.
 _IMPORT_MAX_CSV_COLUMNS = 100
 # Entries in ``deleted_card_history`` (#1796). Rows are bounded by the caps
@@ -2332,6 +2486,21 @@ def _int_error(value, *, nullable=False):
     if value > _IMPORT_INT_MAX:
         return f"must be at most {_IMPORT_INT_MAX}"
     return None
+
+
+def _card_weight_error(value):
+    """``_int_error`` for a card's weight, which also lets a negative through.
+
+    Files exported before #3673 can hold one, and must stay importable: it is
+    imported as 0 with a warning instead of refusing the file.
+    """
+    if not isinstance(value, bool) and isinstance(value, int) and value < 0:
+        return None
+    return _int_error(value)
+
+
+def _negative_weights_warning(count):
+    return f"Negative card weights imported as 0: {count}."
 
 
 def _gate_index_error(value):
@@ -2459,7 +2628,7 @@ _nullable_int_error = functools.partial(_int_error, nullable=True)
 # Checkers whose keys get _coerce_text first. _optional_name_error is not one:
 # movement column/swimlane names must already be strings (#1451).
 _TEXT_CHECKS = (_text_error,)
-_UNQUOTED_CHECKS = (_int_error, _nullable_int_error)
+_UNQUOTED_CHECKS = (_int_error, _nullable_int_error, _card_weight_error)
 
 
 def _text(max_length=None):
@@ -2756,7 +2925,7 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, 
     card_specs = (
         ("title", _text(_field_max_length(Card, "title"))),
         ("description", _text()),
-        ("weight", _int_error),
+        ("weight", _card_weight_error),
         ("position", _int_error),
         ("blocked_reason", _text(_field_max_length(Card, "blocked_reason"))),
         ("next_action", _text(_field_max_length(Card, "next_action"))),
@@ -2796,6 +2965,10 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, 
             ("from_gates_passed", _nullable_gate_index_error),
             ("from_gates_open", _nullable_gate_index_error),
             ("to_gates_passed", _nullable_gate_index_error),
+            # #3709: null (or absent, as in older files) keeps the position.
+            ("to_sub_column", functools.partial(
+                _optional_name_error, max_length=_field_max_length(CardMovement, "to_sub_column_name"),
+            )),
         )),
         "activities": ("activity", (
             ("from_value", _text()), ("to_value", _text()),
@@ -2804,6 +2977,8 @@ def _validate_json_import_values(data, member_names=frozenset(), member_rows=0, 
             ("item_text", _nullable_item_text),
             # #2571: null (or absent, as in files from before it) is no column.
             ("column_name", _nullable_activity_column_name),
+            # #1392: null (or absent, as in older files) is plain text.
+            ("value_type", _nullable_str),
         )),
         # Manual block history (#1149).
         "blocks": ("block", (
@@ -3616,26 +3791,28 @@ def _import_members(board, importer, group, entries, user_map, counts):
 
     ``user_map`` comes from ``_resolve_import_users``, so only people in the
     importer's pool (Rule 5) can be matched; anyone else, inactive or not on
-    the instance counts as ``unmatched`` alike, so ``unmatched`` is the
-    non-oracle count. ``skipped`` may reflect all-content access, the same
-    fact the assignable set already shows (Rule 5, #1716).
+    the instance counts as ``unmatched`` alike.
     Roles are capped at ``_IMPORT_MEMBER_ROLE_CAP``. No row is written for the
     importer, or for someone the board already gives that role or higher
-    (all-content access, or the group's role), the rule invite redemption
-    applies (``invites._would_create_membership``): a direct row outranks the
+    (the group's role, or all-content access when the importer has it or is a site
+    admin), the rule invite redemption applies (``invites._would_create_membership``): a direct row outranks the
     group role, so it would only ever lower or duplicate it. Each person added
     gets the ``board_invite`` notice an ordinary add sends (#2122).
     """
     from ..invites import ROLE_RANK
 
     cap_rank = ROLE_RANK[_IMPORT_MEMBER_ROLE_CAP]
+    # Only a site admin's or all-content importer's run leaves these accounts
+    # out; for anyone else they get a row like every other matched person, as
+    # adding them on the Members tab does (#1706).
+    sees_all_content = importer.is_site_admin or importer.can_access_all_content
     candidates = []
     for name, role in entries:
         user = user_map.get(name)
         if user is None:
             counts["unmatched"] += 1
             continue
-        if user.pk == importer.pk or user.can_access_all_content:
+        if user.pk == importer.pk or (sees_all_content and user.can_access_all_content):
             counts["skipped"] += 1
             continue
         candidates.append((user, role))
@@ -3954,6 +4131,8 @@ class JsonImportPlan:
     files_unsupported: int = 0
     stored_bytes: int = 0
     files_not_inline: int = 0
+    #: The archive's files were left out because Site admin has uploads off.
+    uploads_disabled: bool = False
 
 
 @dataclasses.dataclass
@@ -4414,12 +4593,29 @@ def _plan_json_files(plan, archive=None):
 
     Files (#2897) are planned and checked before the transaction, so a
     refused file never follows a write. A plain JSON import stores none and
-    reports every listed file as skipped.
+    reports every listed file as skipped, as does an archive while file
+    uploads are off: no file is then checked against the upload limits.
     """
     plan.skipped = _json_skip_counts(plan.data, plan.options)
+    plan.uploads_disabled = archive is not None and not _import_may_store_files()
     (
         plan.file_plan, plan.files_skipped, plan.files_unsupported, plan.stored_bytes, plan.files_not_inline,
-    ) = _plan_import_files(plan.data.get("cards", []) if plan.options["cards"] else [], archive)
+    ) = _plan_import_files(
+        plan.data.get("cards", []) if plan.options["cards"] else [], None if plan.uploads_disabled else archive,
+    )
+
+
+def _import_may_store_files():
+    """The uploads switch, from the database: an import must not act on a cached copy."""
+    return SiteSetting.get().uploads_enabled
+
+
+def _drop_planned_files_if_uploads_off(plan):
+    """Read the switch again inside the import's transaction, before any file is written."""
+    if plan.file_plan and not _import_may_store_files():
+        plan.uploads_disabled = True
+        plan.files_skipped += sum(len(rows) for rows in plan.file_plan.values())
+        plan.file_plan, plan.stored_bytes, plan.files_not_inline = {}, 0, 0
 
 
 def _json_import_members(plan):
@@ -4463,6 +4659,10 @@ def _json_import_usernames(plan):
     # an unmatched owner imports the plan Unassigned.
     if options["cards"]:
         all_usernames |= set(_imported_plan_owner_names(data.get("cards", [])))
+    # #1392: person field values and person history, through the same resolver.
+    all_usernames |= set(_imported_person_names(
+        data, options, plan.card_field_defs, plan.swimlane_field_defs,
+    ))
     # #1441: the file's members, only on request, through the same
     # resolver and pool (Rule 5).
     all_usernames |= {name for name, _role in _json_import_members(plan)[0]}
@@ -4479,6 +4679,7 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
     same function. :func:`_finish_json_board` must follow in the same
     transaction: nothing is announced here.
     """
+    _drop_planned_files_if_uploads_off(plan)
     data, options, skipped = plan.data, plan.options, plan.skipped
     card_field_defs, swimlane_field_defs = plan.card_field_defs, plan.swimlane_field_defs
     board_setting_refs, field_sets = plan.board_setting_refs, plan.field_sets
@@ -4718,6 +4919,8 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
         import_warnings.append(
             f"Files that could not be shown inline were added as ordinary attachments: {files_not_inline}."
         )
+    if user_map is None:
+        user_map = _resolve_import_users(_json_import_usernames(plan), importer, group)
     if swimlane_field_map:
         SwimlaneCustomFieldValue.objects.bulk_create([
             SwimlaneCustomFieldValue(
@@ -4726,13 +4929,11 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
             for sw in sw_data
             for definition, value in _import_field_values(
                 sw.get("custom_field_values"), swimlane_field_map,
-                "SWIMLANE_CUSTOM_FIELD_VALIDATORS",
+                "SWIMLANE_CUSTOM_FIELD_VALIDATORS", user_map=user_map, skipped=skipped,
             )
         ])
 
     member_entries, member_skipped = _json_import_members(plan)
-    if user_map is None:
-        user_map = _resolve_import_users(_json_import_usernames(plan), importer, group)
     member_counts = None
     if options.get("import_members"):
         member_counts = {
@@ -4780,6 +4981,11 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
 
     # ``cards`` off imports structure (and labels) only; everything
     # below hangs off a card, so it is skipped with it (#119).
+    negative_weights = sum(
+        1 for c in (data.get("cards", []) if options["cards"] else []) if c.get("weight", 1) < 0
+    )
+    if negative_weights:
+        import_warnings.append(_negative_weights_warning(negative_weights))
     for card_data in (data.get("cards", []) if options["cards"] else []):
         # Validated above: every card's column/swimlane names a
         # definition in this payload, and the maps are keyed by exactly
@@ -4811,7 +5017,7 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
             priority=priority,
             assignee=assignee,
             due_date=card_data.get("due_date") or None,
-            weight=card_data.get("weight", 1),
+            weight=counted_weight(card_data.get("weight", 1)),
             position=card_data.get("position", 0),
             # Range-checked against the column's sub-columns (#1102).
             gates_passed=card_data.get("gates_passed", 0),
@@ -5010,15 +5216,24 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
             from_gates_passed=mv_data.get("from_gates_passed"),
             from_gates_open=mv_data.get("from_gates_open"),
             to_gates_passed=mv_data.get("to_gates_passed"),
+            # #3709: the file's own word, never looked up by position. Kept
+            # only beside a gate position, where History shows it, so a file
+            # cannot park text on other rows.
+            to_sub_column_name=(
+                (mv_data.get("to_sub_column") or None)
+                if mv_data.get("to_gates_passed") is not None else None
+            ),
         )
 
     def _imported_activity(act_data, event_type, **identity):
         """One imported activity row; ``identity`` as for movements (#1796)."""
+        from_value, to_value, value_type = _imported_activity_values(act_data, event_type, user_map)
         return CardActivity(
             **identity,
             event_type=event_type,
-            from_value=act_data.get("from_value", ""),
-            to_value=act_data.get("to_value", ""),
+            from_value=from_value,
+            to_value=to_value,
+            value_type=value_type,
             actor=importer,
             imported_from_username=_imported_from_username(act_data, "actor"),
             # Kept only where History shows it (#2199), so a
@@ -5049,7 +5264,7 @@ def _write_json_board(plan, importer, *, name, group, archive=None, user_map=Non
             changed_at_raw = {}
         for definition, value in _import_field_values(
             card_data.get("custom_field_values"), card_field_map,
-            "CUSTOM_FIELD_VALIDATORS",
+            "CUSTOM_FIELD_VALIDATORS", user_map=user_map, skipped=skipped,
         ):
             field_values_to_create.append(CustomFieldValue(
                 card_id=card_pk, field_definition=definition, value=value,
@@ -5443,12 +5658,16 @@ def _json_import_summary(result, plan, *, archive=None):
             "unsupported": files_unsupported, "bytes": stored_bytes,
             "references_skipped": references_skipped,
         }
+        if plan.uploads_disabled and files_skipped:
+            # Why they were skipped. Added only when it applies (additive).
+            import_summary["files"]["uploads_disabled"] = True
     return import_summary
 
 
 ExportSources = collections.namedtuple("ExportSources", (
     "cards", "custom_field_definitions", "swimlane_field_definitions",
     "swimlane_values_by_name", "custom_values_by_name", "dimension_plans_by_name", "custom_values_changed_at_by_name",
+    "person_names",
 ))
 
 
@@ -5542,6 +5761,14 @@ def _export_sources(board, role):
         definition.pk for definition in swimlane_field_definitions
     }
 
+    person_names = _PersonNames(board)
+
+    def _file_value(row):
+        """A stored value as the file carries it: a person as their username (#1392)."""
+        if row.field_definition.field_type == CustomFieldDefinition.FieldType.PERSON:
+            return person_names(row.value)
+        return row.value
+
     def _swimlane_values_by_name(swimlane):
         """Return ``{field name: value}`` for one swimlane.
 
@@ -5553,7 +5780,7 @@ def _export_sources(board, role):
         # Prefetch below parks the rows on (#1223); .all() would miss it
         # and issue one query per swimlane once that Prefetch is applied.
         return {
-            row.field_definition.name: row.value
+            row.field_definition.name: _file_value(row)
             for row in _swimlane_custom_field_values(swimlane)
             if row.field_definition_id in visible
         }
@@ -5566,7 +5793,7 @@ def _export_sources(board, role):
         unique per board (``unique_together``), so the mapping is lossless.
         """
         return {
-            row.field_definition.name: row.value
+            row.field_definition.name: _file_value(row)
             for row in _by_definition(_prefetched(card, "custom_field_values"))
         }
 
@@ -5597,6 +5824,7 @@ def _export_sources(board, role):
     return ExportSources(
         cards, custom_field_definitions, swimlane_field_definitions,
         _swimlane_values_by_name, _custom_values_by_name, _dimension_plans_by_name, _custom_values_changed_at_by_name,
+        person_names,
     )
 
 
@@ -5689,6 +5917,7 @@ def _json_export_sections(board, role, card_index, export_files, *, with_files=F
     (
         cards, custom_field_definitions, swimlane_field_definitions,
         _swimlane_values_by_name, _custom_values_by_name, _dimension_plans_by_name, _custom_values_changed_at_by_name,
+        person_names,
     ) = _export_sources(board, role)
     # The definitions are already the ones this exporter may see.
     _swimlane_field_names = {d.pk: d.name for d in swimlane_field_definitions}
@@ -5860,7 +6089,7 @@ def _json_export_sections(board, role, card_index, export_files, *, with_files=F
                 for mv in movements
             ],
             "activities": [
-                _activity_export_entry(act)
+                _activity_export_entry(act, person_names)
                 for act in sorted(_prefetched(card, "activities"), key=lambda a: (a.created_at, a.pk))
             ],
             # Manual blocked state (#1149). Additive, like
@@ -6168,7 +6397,7 @@ def _json_export_sections(board, role, card_index, export_files, *, with_files=F
     # Retained history of hard-deleted cards (#1796), after "cards"
     # so every existing key keeps its place. Additive: schema_version
     # stays 2, and an importer that predates the key ignores it.
-    yield "deleted_card_history", _deleted_card_history_export(board, exported_uids)
+    yield "deleted_card_history", _deleted_card_history_export(board, exported_uids, person_names)
     # Card relations (#1448), last so every existing key keeps its
     # place. Additive: schema_version stays 2.
     yield "relations", _relations_export(board, card_index)
@@ -6522,7 +6751,10 @@ class BoardImportExportMixin:
 
         Required headers: Title, Column, Swimlane.
         Optional headers: Description, Priority, Weight, Labels (comma-separated),
-                          Assignee (username), Due Date (YYYY-MM-DD).
+                          Assignee (username), Due Date (YYYY-MM-DD),
+                          Archived (true/yes/1 imports the card archived;
+                          false/no/0 or blank imports it live, and so does
+                          anything else, with a warning).
                           An Assignee that matches no user on this instance, or a
                           blank cell, imports the card unassigned.
 
@@ -6545,6 +6777,7 @@ class BoardImportExportMixin:
         # headers are preserved as-is and simply ignored during card creation.
         _HEADER_MAP = {
             "title": "Title",
+            "archived": "Archived",
             "column": "Column",
             "swimlane": "Swimlane",
             "description": "Description",
@@ -6938,11 +7171,15 @@ class BoardImportExportMixin:
             # 5,000-card CSV (the cap since #3164) with weight/label metadata.
             cards_to_create = []
             valid_rows = []
+            negative_weights = 0
             # The export writes the assignee's username; resolve with the same
             # rule as the JSON importer so a CSV round trip keeps assignees (#1442).
             csv_user_map = _resolve_import_users(
                 csv_assignees, request.user, group,
             ) if options["cards"] else {}
+            # A CSV carries no archive date, so an archived card is archived as
+            # of the import (#3670).
+            imported_at = django_timezone.now()
             # ``cards`` off imports structure (and labels) only (#119).
             for row in (rows if options["cards"] else []):
                 # Every row's Column/Swimlane is non-empty (validated above) and
@@ -6965,6 +7202,18 @@ class BoardImportExportMixin:
                     weight = int(weight_str)
                 except (ValueError, TypeError):
                     weight = 1
+                if weight < 0:
+                    negative_weights += 1
+                    weight = 0
+
+                archived_cell = _cell(row, "Archived")
+                archived = archived_cell.lower() in _CSV_TRUE_CELLS
+                if archived_cell and not archived and archived_cell.lower() not in _CSV_FALSE_CELLS:
+                    csv_warnings.append(
+                        f"Card {_bounded_text(_cell(row, 'Title'))!r}: Archived value "
+                        f"{_bounded_text(archived_cell)!r} is not recognized, so the card "
+                        "was imported as not archived."
+                    )
 
                 cards_to_create.append(Card(
                     board=board,
@@ -6981,8 +7230,12 @@ class BoardImportExportMixin:
                     weight=weight,
                     position=0,
                     created_by=request.user,
+                    archived_at=imported_at if archived else None,
                 ))
                 valid_rows.append(row)
+
+            if negative_weights:
+                csv_warnings.append(_negative_weights_warning(negative_weights))
 
             _assign_cell_positions(cards_to_create)  # rows carry no position: row order (#2577)
             created_cards = Card.objects.bulk_create(cards_to_create)
@@ -7308,7 +7561,7 @@ class BoardImportExportMixin:
 
         (
             cards, custom_field_definitions, swimlane_field_definitions,
-            _swimlane_values_by_name, _custom_values_by_name, _, _,
+            _swimlane_values_by_name, _custom_values_by_name, _, _, _,
         ) = _export_sources(board, role)
         # Default: CSV export, streamed a chunk of cards at a time (#2585).
         # Custom field columns are appended after the fixed set (#371), so every
@@ -7349,6 +7602,9 @@ class BoardImportExportMixin:
             # column moves. The CSV importer ignores it like "Sub-column": CSV
             # stays a spreadsheet view, and JSON or the archive carries them.
             "References",
+            # Last again, for the same reason (#3670). Unlike the two above, the
+            # importer reads it, so a round trip keeps archived cards archived.
+            "Archived",
         ]
 
         # One query for the whole export, not one per card. A card's sub-column
@@ -7443,6 +7699,7 @@ class BoardImportExportMixin:
                 *swimlane_cells,
                 _sub_column_cell(card),
                 _references_cell(card),
+                "true" if card.archived_at else "false",
             ]
 
         emitted = [0]

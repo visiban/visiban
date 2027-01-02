@@ -325,6 +325,51 @@ class ContinuePageInviteTests(TestCase):
         self.assertEqual(Session.objects.count(), 0)
 
 
+@override_settings(SOCIALACCOUNT_PROVIDERS={"google": {"APP": {"client_id": "g-id", "secret": "g-secret"}}})
+class TokenSignInInviteTests(TestCase):
+    """The pending invite follows Google's token sign-in."""
+
+    URL = "/accounts/google/login/token/"
+
+    def setUp(self):
+        SiteSetting.get()
+        self.client = Client(enforce_csrf_checks=False)
+        self.client.post("/accounts/google/login/?invite_token=vbnl_earlier")
+        self.assertEqual(self.client.session[PENDING_INVITE_SESSION_KEY], "vbnl_earlier")
+        self.client.handler.enforce_csrf_checks = True
+
+    def _sign_in(self, query="", cookie="double-submit", body="double-submit"):
+        """POST as Google's button does; the credential itself is not a real one."""
+        self.client.cookies.pop("g_csrf_token", None)
+        if cookie is not None:
+            self.client.cookies["g_csrf_token"] = cookie
+        data = {"credential": "not-a-jwt"}
+        if body is not None:
+            data["g_csrf_token"] = body
+        response = self.client.post(self.URL + query, data)
+        self.assertEqual(response.status_code, 401)
+
+    def test_an_invite_from_an_earlier_start_is_not_used(self):
+        self._sign_in()
+        self.assertNotIn(PENDING_INVITE_SESSION_KEY, self.client.session)
+
+    def test_the_invite_this_start_carries_is_pending(self):
+        self._sign_in("?invite_token=vbnl_this_start")
+        self.assertEqual(self.client.session[PENDING_INVITE_SESSION_KEY], "vbnl_this_start")
+
+    def test_a_refused_sign_in_leaves_the_pending_invite_alone(self):
+        for cookie, body in (
+            (None, "double-submit"),
+            ("double-submit", None),
+            ("double-submit", "something-else"),
+            (None, None),
+            ("", ""),
+        ):
+            with self.subTest(cookie=cookie, body=body):
+                self._sign_in("?invite_token=vbnl_this_start", cookie=cookie, body=body)
+                self.assertEqual(self.client.session[PENDING_INVITE_SESSION_KEY], "vbnl_earlier")
+
+
 # ---------------------------------------------------------------------------
 # SocialRegistrationAdapter tests
 # ---------------------------------------------------------------------------

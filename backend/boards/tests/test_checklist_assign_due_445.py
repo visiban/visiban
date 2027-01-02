@@ -115,10 +115,14 @@ class ChecklistAssigneeScopingTests(_Base):
         BoardMembership.objects.filter(board=self.board, user=self.member).delete()
         self.item.refresh_from_db()
         self.assertEqual(self.item.assignee, self.member)
-        # Re-saving another field leaves it untouched; re-assigning them is refused.
+        # Re-saving another field leaves it untouched, and so does sending the
+        # same person back; assigning them anew is refused.
         r = self.client.patch(self.item_url, {"text": "Renamed"}, format="json")
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         self.assertEqual(r.json()["assignee"]["id"], self.member.id)
+        r = self.client.patch(self.item_url, {"assignee_id": self.member.id}, format="json")
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        self.client.patch(self.item_url, {"assignee_id": None}, format="json")
         r = self.client.patch(self.item_url, {"assignee_id": self.member.id}, format="json")
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
 

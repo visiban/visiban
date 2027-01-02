@@ -167,6 +167,36 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
     expect(chip.parentElement).not.toHaveClass('shrink-0')
   })
 
+  it('an admin through a parent group gets every admin tab, whatever lower role their own row stores', async () => {
+    const rows = [
+      ...memberships([[owner, 'admin']]),
+      { id: 7, user: viewer, role: 'viewer', joined_at: '', is_inherited: false, inherited_from: null, inherited_role: 'admin' },
+      { id: 8, user: member, role: 'viewer', joined_at: '', is_inherited: false, inherited_from: null, inherited_role: 'collaborator' },
+    ] as unknown as GroupMembership[]
+    const role = { current_user_role: 'admin', current_user_role_source: { id: 10, name: 'RootOrg' } } as Partial<Group>
+    const { unmount } = renderPage(setup(role, viewer, { members: rows }))
+    await h2('Engineering')
+    const strip = within(screen.getByRole('navigation', { name: 'Group sections' }))
+    expect(strip.getAllByRole('link').map((l) => l.textContent)).toEqual(['Overview', 'Access', 'History', 'Settings'])
+    const row = within(screen.getByTestId('group-members-card')).getByText('Vic').closest('li')!
+    expect(row).toHaveTextContent(/admin/)
+    unmount()
+
+    // Members settings: the role in effect, and the picker keeps the stored one.
+    renderPage(setup(role, viewer, { members: rows }), '/groups/1?tab=settings&section=members')
+    const list = within(await screen.findByRole('list', { name: 'Group members' }))
+    expect(list.getByText('Vic').closest('li')).toHaveTextContent(/admin/)
+    const mia = within(list.getByText('Mia').closest('li')!)
+    expect(mia.getByRole('combobox', { name: 'Viewer, Group role for Mia' })).toBeInTheDocument()
+    expect(mia.getByText('Role in effect:')).toHaveTextContent('Role in effect: collaborator')
+  })
+
+  it('a stored viewer with no higher role sees no admin tab', async () => {
+    renderPage(setup({ current_user_role: 'viewer' }, viewer))
+    await h2('Engineering')
+    expect(screen.queryByRole('navigation', { name: 'Group sections' })).not.toBeInTheDocument()
+  })
+
   it('has exactly one h1 (the group name in the shell breadcrumb) and an h2 page heading', async () => {
     renderPage(setup({ ancestors: [{ id: 10, name: 'RootOrg' }] }, admin))
     await h2('Engineering')
@@ -420,11 +450,74 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
     })
   })
 
+  describe('transfer ownership picker on a subgroup (#3671, #3712)', () => {
+    const row = (user: User, role: string, over: Partial<GroupMembership> = {}) =>
+      ({ id: user.id, user, role, joined_at: '', is_inherited: false, inherited_from: null, is_active: true, ...over }) as GroupMembership
+    const inherited = (user: User, over: Partial<GroupMembership> = {}) =>
+      row(user, 'admin', { id: null, is_inherited: true, inherited_from: 'Acme', ...over })
+
+    async function openPanel(members: GroupMembership[]) {
+      renderPage(setup({ owner: admin, parent: 2, parent_name: 'Acme' }, admin, { members }), '/groups/1?tab=settings&section=danger-zone')
+      fireEvent.click(await screen.findByRole('button', { name: 'Transfer ownership' }))
+      return screen.getByRole('group', { name: 'Transfer ownership details' })
+    }
+
+    it('offers active admins and says which group an inherited admin role comes from', async () => {
+      const panel = await openPanel([
+        row(admin, 'admin'), row(owner, 'admin'), inherited(member), row(viewer, 'admin', { is_active: false }),
+        row(mkUser(4, 'Mo'), 'member'),
+        inherited(mkUser(5, 'Ina'), { is_active: false }),
+        inherited(mkUser(6, 'Ed'), { role: 'member' }),
+        // A lower role stored here, under an admin role from a parent group.
+        row(mkUser(7, 'Lou'), 'viewer', { inherited_role: 'admin' }),
+        row(mkUser(8, 'Max'), 'viewer', { inherited_role: 'admin' }),
+        row(mkUser(10, 'Dee'), 'admin', { inherited_role: 'admin' }),
+      ])
+      await userEvent.setup().click(within(panel).getByRole('combobox', { name: /New owner$/ }))
+      expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual([
+        'Select an admin…', 'Owen', 'Mia (admin from Acme)', 'Lou (admin from a parent group)', 'Max (admin from a parent group)', 'Dee',
+      ])
+    })
+
+    it.each([
+      ['an inherited admin, and re-reads the members', [row(admin, 'admin'), inherited(member)], 'Mia (admin from Acme)', 1],
+      ['a direct admin, with no extra read', [row(admin, 'admin'), row(member, 'admin')], 'Mia', 0],
+    ] as const)('transfers to %s', async (_label, members, option, rereads) => {
+      mockTransfer.mockResolvedValue({ ...baseGroup, owner: member })
+      const panel = await openPanel([...members])
+      const user = userEvent.setup()
+      await user.click(within(panel).getByRole('combobox', { name: /New owner$/ }))
+      await user.click(await screen.findByRole('option', { name: option }))
+      await user.type(within(panel).getByRole('textbox'), 'Engineering')
+      const before = mockGetGroupMembers.mock.calls.length
+      await user.click(within(panel).getByRole('button', { name: 'Transfer ownership' }))
+      await waitFor(() => expect(screen.queryByRole('group', { name: 'Transfer ownership details' })).not.toBeInTheDocument())
+      expect(mockTransfer).toHaveBeenCalledWith(1, member.id, 'Engineering')
+      expect(mockGetGroupMembers.mock.calls.length - before).toBe(rereads)
+    })
+
+    it('says why when there is no other active admin', async () => {
+      const panel = await openPanel([row(admin, 'admin'), inherited(owner, { is_active: false }), row(member, 'member')])
+      expect(within(panel).getByText('No one can receive ownership yet. Make another member of this group an admin first.')).toBeInTheDocument()
+      // Nothing to confirm: no input and no label pointing at nothing, only Close.
+      expect(within(panel).queryByRole('textbox')).not.toBeInTheDocument()
+      expect(within(panel).queryByText('New owner')).not.toBeInTheDocument()
+      expect(within(panel).getAllByRole('button').map((b) => b.textContent)).toEqual(['Close'])
+      fireEvent.click(within(panel).getByRole('button', { name: 'Close' }))
+      expect(screen.queryByRole('group', { name: 'Transfer ownership details' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Transfer ownership' })).toHaveFocus()
+      expect(screen.getByRole('button', { name: 'Transfer ownership' })).toHaveAccessibleDescription(/^The new owner must be an active admin/)
+      expect(within(panel).queryByRole('combobox')).not.toBeInTheDocument()
+    })
+  })
+
   describe('deep links', () => {
     it('?tab=settings&section=danger-zone opens that section', async () => {
       renderPage(setup({ owner: admin }, admin), '/groups/1?tab=settings&section=danger-zone')
       expect(await screen.findByRole('heading', { level: 3, name: 'Danger zone' })).toBeInTheDocument()
-      expect(screen.getByText('The new owner must already be a group admin.')).toBeInTheDocument()
+      expect(screen.getByText(
+        'The new owner must be an active admin of this group. An admin from a parent group is also added to this group directly as an admin.',
+      )).toBeInTheDocument()
     })
 
     it('an unknown section falls back to Members', async () => {

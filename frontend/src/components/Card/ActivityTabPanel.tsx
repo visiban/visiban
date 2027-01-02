@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { usePeople } from "../../contexts/PeopleContext";
 import { movementGateNote } from "../../utils/stages";
+import { movementKind, movementWording, type MovementKind } from "../../utils/movementText";
 import { getCardTimeline } from "../../api/cards";
 import type { TimelineCounts, TimelineEventGroup, TimelinePage } from "../../api/cards";
 import { ALL_TOGGLES, HISTORY_TOGGLES, type HistoryToggle } from "./historyToggles";
@@ -135,8 +137,10 @@ function dotColor(entry: CardTimelineEntry | ChecklistGroup): string {
   if (entry.kind === "checklist-group") return "bg-fg-muted";
   if (entry.kind === "move") {
     const data = entry.data as unknown as CardMovement;
-    // Initial creation move: from_column is null
-    if (data.from_column === null) return "bg-success-emphasis";
+    const kind = movementKind(data);
+    if (kind === "created") return "bg-success-emphasis";
+    if (kind === "archived") return "bg-surface-active";
+    if (kind === "restored") return "bg-activity-reactivated";
     return "bg-primary-emphasis";
   }
   // A sub-column move reads as a move (#2365).
@@ -164,6 +168,13 @@ function dotColor(entry: CardTimelineEntry | ChecklistGroup): string {
   }
 }
 
+/** An archive or restore row reads as a system event, as on board History. */
+function movementTextClass(kind: MovementKind): string {
+  if (kind === "archived") return "text-fg-tertiary italic";
+  if (kind === "restored") return "text-accent-violet";
+  return "text-fg-secondary";
+}
+
 function formatDuration(ms: number): string {
   const minutes = Math.floor(ms / 60000);
   if (minutes < 60) return `${minutes}m`;
@@ -178,6 +189,7 @@ export default function ActivityTabPanel({
   initialPage = null, refreshSignal = 0, onFirstPage, focusFirstEntry = false, onFirstEntryFocused, excludeGroups,
   shownTypes, onShownTypesChange, commentCount, onOpenBoardHistory,
 }: ActivityTabPanelProps) {
+  const people = usePeople();
   const [entries, setEntries] = useState<CardTimelineEntry[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [counts, setCounts] = useState<TimelineCounts | null>(initialPage?.counts ?? null);
@@ -508,10 +520,8 @@ export default function ActivityTabPanel({
 
             if (timelineEntry.kind === "move") {
               const m = timelineEntry.data as unknown as CardMovement;
-              const description =
-                m.from_column === null
-                  ? `Created in ${m.to_column_name || ""}`
-                  : `${m.from_column_name || ""} → ${m.to_column_name || ""}`;
+              const { kind, text: description } = movementWording(m);
+              const gateNote = movementGateNote(m);
 
               // Time-spent calculation: find the next move after this one (oldest-first)
               const moveIndex = moveEntries.findIndex((me) => {
@@ -533,16 +543,16 @@ export default function ActivityTabPanel({
                   <div className={`absolute -left-[1.375rem] top-1 w-3 h-3 rounded-full border-2 border-line-subtle shadow ${dot}`} />
                   <div className="bg-surface border border-line rounded-lg px-3 py-2.5 flex flex-col gap-1 shadow-sm">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm text-fg-secondary min-w-0 break-words" title={movementEntryNote(m) ? `${description} · ${movementEntryNote(m)}` : description}>
+                      <span className={`text-sm min-w-0 break-words ${movementTextClass(kind)}`} title={movementEntryNote(m) ? `${description} · ${movementEntryNote(m)}` : description}>
                         {description}
                         {m.from_swimlane_name && m.to_swimlane_name && m.from_swimlane_name !== m.to_swimlane_name && (
                           <span className="text-xs text-fg-tertiary ml-1">
-                            ({m.from_swimlane_name} → {m.to_swimlane_name})
+                            ({kind === "lane" ? `from ${m.from_swimlane_name}` : `${m.from_swimlane_name} → ${m.to_swimlane_name}`})
                           </span>
                         )}
                         {/* #1102: the gate position recorded on the move (warn and record only). */}
-                        {movementGateNote(m) && (
-                          <span data-testid="history-gate-note" className="text-xs text-fg-tertiary ml-1">· {movementGateNote(m)}</span>
+                        {gateNote && (
+                          <span data-testid="history-gate-note" className="text-xs text-fg-tertiary ml-1">· {gateNote}</span>
                         )}
                         {/* #2655: the Warn record, a move into a warn column with unmet entry requirements. */}
                         {movementEntryNote(m) && (
@@ -573,7 +583,7 @@ export default function ActivityTabPanel({
             // Activity or gate entry (#2365); a gate has no column-dwell line.
             const description = timelineEntry.kind === "gate"
               ? gateTransitionLabel(timelineEntry.data as unknown as CardGateTransition)
-              : activityLabel(timelineEntry.event_type, timelineEntry.data, userDateFormat);
+              : activityLabel(timelineEntry.event_type, timelineEntry.data, userDateFormat, people);
             // #2594: the assigner tail stays visible; only the reason text truncates.
             const assignerSuffix = timelineEntry.kind === "gate"
               ? ""

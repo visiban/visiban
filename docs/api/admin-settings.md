@@ -34,7 +34,7 @@ Return the current instance-wide settings.
 | Field | Type | Description |
 |---|---|---|
 | `registration_mode` | `"open"` / `"invite_only"` / `"closed"` | Controls who can self-register |
-| `uploads_enabled` | boolean | When `false`, attachment uploads are blocked for all users |
+| `uploads_enabled` | boolean | When `false`, attachment uploads are blocked for all users, and a [board import with files](board-import.md#import-with-files-since-13) stores none of the files |
 | `maintenance_mode` | boolean | When `true`, non-admin write requests are rejected with `503`. |
 | `maintenance_message` | string | Plain-text notice shown while maintenance mode is active. |
 | `maintenance_scheduled_start_at` | string\|null | *(1.3+)* ISO 8601 time at which maintenance begins by itself. |

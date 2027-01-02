@@ -55,7 +55,7 @@ describe('ChecklistItemControls (#445)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Change assignee/ }))
     const list = screen.getByRole('list', { name: /Assignee for/ })
     expect(within(list).getByRole('button', { name: 'Unassigned' })).toHaveAttribute('aria-pressed', 'false')
-    expect(within(list).getByRole('button', { name: /Gina \(no longer a board member\)/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(list).getByRole('button', { name: /Gina \(can no longer be assigned\)/ })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('leads the assignee button name with the avatar initials it paints (#2467)', () => {

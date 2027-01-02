@@ -210,12 +210,14 @@ EXPORTED = {
         "moved_by": "moved_by", "moved_at": "moved_at", "notes": "notes", "movement_type": "movement_type",
         "imported_from_username": "imported_from_username", "from_gates_passed": "from_gates_passed",
         "from_gates_open": "from_gates_open", "to_gates_passed": "to_gates_passed",
+        "to_sub_column_name": "to_sub_column",
         "entry_unmet": "entry_unmet",
     },
     "CardActivity": {
         "event_type": "event_type", "from_value": "from_value", "to_value": "to_value", "actor": "actor",
         "created_at": "created_at", "imported_from_username": "imported_from_username",
         "item_text": "item_text", "assigned_by": "assigned_by", "column_name": "column_name",
+        "value_type": "value_type",
     },
     "CardBlock": {
         "blocked_at": "blocked_at", "blocked_by": "blocked_by", "reason": "reason",

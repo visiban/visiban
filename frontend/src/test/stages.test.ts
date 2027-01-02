@@ -87,6 +87,13 @@ describe('stage structure (#1102)', () => {
     // #2822: a card created in a gated stage records to_gates_passed 0; its creation row gets no note.
     expect(movementGateNote({ from_gates_open: null, to_gates_passed: 0 })).toBeNull()
   })
+
+  it('names the entered sub-column the row recorded, else keeps the number (#3709)', () => {
+    expect(movementGateNote({ to_gates_passed: 1, to_sub_column_name: 'Review' })).toBe('entered at Review')
+    expect(movementGateNote({ from_gates_open: 2, to_gates_passed: 1, to_sub_column_name: 'Review' })).toBe('left 2 sub-columns early, entered at Review')
+    expect(movementGateNote({ to_gates_passed: 1, to_sub_column_name: null })).toBe('entered at sub-column 2')
+    expect(movementGateNote({ to_gates_passed: 0, to_sub_column_name: 'Doing' })).toBeNull()
+  })
 })
 
 describe('track states (#1920/#1921)', () => {

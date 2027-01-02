@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import warnings
 import zoneinfo
@@ -486,6 +487,10 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "allauth.account.middleware.AccountMiddleware",
+    # The per-address limit on provider sign-ins started at allauth's own login
+    # URL, shared with the API's start. After CsrfViewMiddleware, so a refused
+    # request spends nothing, and before the invite middleware below.
+    "accounts.middleware.ProviderStartLimitMiddleware",
     # Carry an invite token into a provider sign-in started at allauth's own
     # login URL, so the SocialRegistrationAdapter can validate it on the
     # callback. After CsrfViewMiddleware: a refused request starts nothing.
@@ -642,9 +647,97 @@ except (zoneinfo.ZoneInfoNotFoundError, ValueError) as _tz_exc:
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+
+def _validate_media_s3(
+    *, required: bool, bucket: str, region: str, endpoint_url: str, access_key_id: str, secret_access_key: str
+) -> dict:
+    """Check the ``MEDIA_S3_*`` values and return them as settings (#1466).
+
+    Every message names the variable and never its value: an endpoint can hold
+    a password someone typed into it, and a key pasted into the wrong variable
+    must not be echoed into a crash-looping pod's log.
+
+    The values are checked whenever a bucket is set, not only when attachments
+    are served from it, so ``copy_media_to_object_storage`` can run before the
+    switch. No network call is made: an object store that is down must not stop
+    Visiban from starting.
+    """
+    if not bucket:
+        if required:
+            raise ImproperlyConfigured("MEDIA_S3_BUCKET is required when MEDIA_STORAGE is s3.")
+        return {
+            "MEDIA_S3_BUCKET": "", "MEDIA_S3_REGION": "", "MEDIA_S3_ENDPOINT_URL": "",
+            "MEDIA_S3_ACCESS_KEY_ID": "", "MEDIA_S3_SECRET_ACCESS_KEY": "",
+        }
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{1,253}[A-Za-z0-9]", bucket):
+        raise ImproperlyConfigured("MEDIA_S3_BUCKET must be a bucket name only, not a URL, an ARN or a path.")
+    if endpoint_url:
+        try:
+            parts = urlparse(endpoint_url)
+            valid = (
+                parts.scheme in ("http", "https")
+                and bool(parts.hostname)
+                and "@" not in parts.netloc
+                and not re.search(r"[?#\s\x00-\x1f\x7f]", endpoint_url)
+                and (parts.port is None or parts.port > 0)
+            )
+        except ValueError:
+            valid = False
+        if not valid:
+            raise ImproperlyConfigured(
+                "MEDIA_S3_ENDPOINT_URL must be an http:// or https:// URL with a host and no user name, "
+                "password, query or fragment."
+            )
+    elif not region:
+        raise ImproperlyConfigured("MEDIA_S3_REGION is required when MEDIA_S3_ENDPOINT_URL is not set.")
+    region = region or "us-east-1"
+    if not re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?", region):
+        raise ImproperlyConfigured("MEDIA_S3_REGION must be a region name such as us-east-1.")
+    if bool(access_key_id) != bool(secret_access_key):
+        raise ImproperlyConfigured(
+            "Set both MEDIA_S3_ACCESS_KEY_ID and MEDIA_S3_SECRET_ACCESS_KEY, or neither to use the "
+            "AWS default credential chain."
+        )
+    for name, value in (
+        ("MEDIA_S3_ACCESS_KEY_ID", access_key_id), ("MEDIA_S3_SECRET_ACCESS_KEY", secret_access_key),
+    ):
+        # A trailing newline in a mounted secret would otherwise fail on every request.
+        if re.search(r"[\s\x00-\x1f\x7f]", value):
+            raise ImproperlyConfigured(f"{name} must not contain spaces or line breaks.")
+    return {
+        "MEDIA_S3_BUCKET": bucket, "MEDIA_S3_REGION": region, "MEDIA_S3_ENDPOINT_URL": endpoint_url,
+        "MEDIA_S3_ACCESS_KEY_ID": access_key_id, "MEDIA_S3_SECRET_ACCESS_KEY": secret_access_key,
+    }
+
+
+# Where card attachments are stored (#1466, ADR 0035): the local media directory,
+# or one S3-compatible bucket shared by every replica. Matched exactly, because
+# scripts/backup.sh compares the same variable to decide whether to skip media.
+MEDIA_STORAGE = env("MEDIA_STORAGE", default="") or "local"
+if MEDIA_STORAGE not in ("local", "s3"):
+    raise ImproperlyConfigured("MEDIA_STORAGE must be local or s3.")
+_media_s3 = _validate_media_s3(
+    required=MEDIA_STORAGE == "s3",
+    bucket=env("MEDIA_S3_BUCKET", default=""),
+    region=env("MEDIA_S3_REGION", default=""),
+    endpoint_url=env("MEDIA_S3_ENDPOINT_URL", default=""),
+    access_key_id=_secret_env("MEDIA_S3_ACCESS_KEY_ID", default=""),
+    secret_access_key=_secret_env("MEDIA_S3_SECRET_ACCESS_KEY", default=""),
+)
+MEDIA_S3_BUCKET = _media_s3["MEDIA_S3_BUCKET"]
+MEDIA_S3_REGION = _media_s3["MEDIA_S3_REGION"]
+MEDIA_S3_ENDPOINT_URL = _media_s3["MEDIA_S3_ENDPOINT_URL"]
+MEDIA_S3_ACCESS_KEY_ID = _media_s3["MEDIA_S3_ACCESS_KEY_ID"]
+MEDIA_S3_SECRET_ACCESS_KEY = _media_s3["MEDIA_S3_SECRET_ACCESS_KEY"]
+
 STORAGES = {
     "default": {
-        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "BACKEND": (
+            "visiban.media_storage.S3MediaStorage"
+            if MEDIA_STORAGE == "s3"
+            else "django.core.files.storage.FileSystemStorage"
+        ),
     },
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
@@ -1055,8 +1148,10 @@ REST_FRAMEWORK = {
         # 20/hour matches the verify_email pattern and prevents an attacker from
         # rotating across many usernames within the global anon throttle (#924).
         "login": "9999/hour" if DEBUG else "20/hour",
-        # Starting a provider sign-in (#3655): each start can fetch the OIDC
-        # discovery document. Open during a cache outage, unlike the other
+        # Starting a provider sign-in (#3655), through the API or at allauth's
+        # own /accounts/<provider>/login/ (accounts.middleware.
+        # ProviderStartLimitMiddleware), in one allowance: each start can fetch
+        # the OIDC discovery document. Open during a cache outage, unlike the other
         # named scopes (accounts.views.ProviderSignInThrottle).
         "provider_sign_in": "9999/hour" if DEBUG else "20/min",
         # Email-confirm SPA redirect: no token validation happens at this endpoint,
@@ -1306,6 +1401,7 @@ SOCIALACCOUNT_ADAPTER = "accounts.adapter.SocialRegistrationAdapter"
 # accounts.forms.password_reset_still_allowed.
 ACCOUNT_FORMS = {
     "signup": "accounts.forms.VisibanSignupForm",
+    "add_email": "accounts.forms.VisibanAddEmailForm",
     "reset_password": "accounts.forms.VisibanResetPasswordForm",
     "reset_password_from_key": "accounts.forms.VisibanResetPasswordKeyForm",
     # Set the password and apply accounts.credentials' follow-up in one
@@ -1843,6 +1939,13 @@ LOGGING = {
             "handlers": ["console"],
             "level": "INFO",
             "propagate": False,
+        },
+        # boto3 logs requests, the bucket, the endpoint and file keys (#1466). The
+        # failures that matter are logged by visiban.media_storage, with codes.
+        # Silent unless MEDIA_STORAGE is s3: nothing else imports it.
+        **{
+            name: {"handlers": ["console"], "level": "CRITICAL", "propagate": False}
+            for name in ("boto3", "botocore", "s3transfer")
         },
         # urllib3's connection logs print the request URL, at DEBUG and at
         # WARNING, and for a Slack or Zapier webhook the URL is the credential.

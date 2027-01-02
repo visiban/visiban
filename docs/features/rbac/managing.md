@@ -37,7 +37,7 @@ To add someone who isn't on Visiban yet — or whose account you can't find — 
 
     - That is why redeeming an invite never touches an existing board membership and never lowers anyone: a group admin who follows a viewer invite stays an admin. Invites only create a membership for someone with no access, or whose inherited role is lower than the invite's.
     - The same applies when you set roles by hand: giving a group member a direct **Viewer** role on a board makes them a viewer there.
-    - *(1.3+)* A direct role can't be set below **Admin** for someone who is an admin through the group.
+    - *(1.3+)* A direct role can't be set below **Admin** for someone who is an admin through the group. An older, lower direct role has no effect while they are one: they act, and are listed, as an admin of the board.
     - The exception is a site admin: a direct role added by a caller who is not a site admin never gives a site admin less than the access they already have on the board.
 
 ### Sharing an invite link

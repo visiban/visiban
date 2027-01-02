@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { classifyCardUrgency, isOverdue } from '../utils/cardUrgency'
 import { instanceTimezone, setInstanceTimezone } from '../utils/instanceTimezone'
-import { cardShowChip } from '../utils/showChips'
+import { cardShowChips } from '../utils/showChips'
 import { cardBoardStatus } from '../constants/laneStatus'
 
 // #2313: the backend runs the same fixture through overdue_signal_q and the
@@ -35,7 +35,7 @@ describe('the shared overdue rule (#2313)', () => {
     expect(kind === 'overdue').toBe(c.overdue)
     if (!c.archived) {
       // The list helpers take the done flag from the column.
-      expect(cardShowChip({ due_date: c.due_date, is_stale: false }, c.done, now) === 'overdue').toBe(c.overdue)
+      expect(cardShowChips({ due_date: c.due_date, is_stale: false }, c.done, now).includes('overdue')).toBe(c.overdue)
     }
   })
 

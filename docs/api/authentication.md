@@ -127,7 +127,9 @@ No role or existing credential is needed. A body with no `password` returns `400
 
 Sign out: end the session and delete the account's login token.
 
-**Who can call it:** anyone. With a credential it acts on that account; without one it does nothing and still returns `200`.
+**Who can call it:** anyone. With a session or the login token it acts on that account; without a credential it does nothing and still returns `200`.
+
+*Changed in 1.3.* A [personal access token](auth-tokens.md#personal-access-tokens), whatever its scopes, is refused with `403 Forbidden` and nothing is deleted. To stop using an access token, [revoke it](auth-tokens.md#delete-apiv1authtokensid).
 
 **Request:** no body.
 
@@ -147,6 +149,7 @@ curl -s -X POST http://localhost:8000/api/v1/auth/logout/ \
 | Status | Cause |
 |---|---|
 | `401 Unauthorized` | The token sent is not valid (for example, already logged out). |
+| `403 Forbidden` | The request was made with a personal access token *(1.3+)*. A browser session request without a valid CSRF token gets `403` too. |
 | `405 Method Not Allowed` | Any method other than `POST`. |
 
 **Yes, but:**

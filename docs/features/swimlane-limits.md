@@ -40,7 +40,7 @@ The words carry the state. A collapsed row hides the calm states but keeps the t
 
 A swimlane can carry a **default team**: the board members who work that row, for example the people on one customer account. New cards created in the lane, and children created with **Add child** from its cards, are pre-assigned to the team.
 
-A card has one assignee, so only the **first** person on the team (in team order) who can be assigned is pre-assigned; the others are named in the caption ("Also on the team, not assigned: ..."). Existing cards never change when the team does.
+A card has one assignee, so only the **first** person on the team (in team order) whom you can assign is pre-assigned; the others are named in the caption ("Also on the team, not assigned: ..."). Existing cards never change when the team does.
 
 Set it in the **Edit Swimlane** modal (board admins), under **Default team**. Each person is a row with a **Remove** button; **Add a member** lists the board's active, listed members who are not viewers. On a phone, Edit Swimlane is a full-screen sheet.
 

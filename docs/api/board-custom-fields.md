@@ -77,7 +77,7 @@ import counts the two pools the same way.
 | `id` | integer | yes | Database primary key |
 | `uid` | string | yes | Stable 16-character hex UID |
 | `name` | string | no | Field name; unique within the board |
-| `field_type` | string | no\* | One of `"text"`, `"number"`, `"date"`, `"dropdown"`, `"checkbox"`, `"url"` (see [URL fields](#url-fields)), `"multi_select"` (see [Multi-select fields](#multi-select-fields)) |
+| `field_type` | string | no\* | One of `"text"`, `"number"`, `"date"`, `"dropdown"`, `"checkbox"`, `"url"` (see [URL fields](#url-fields)), `"multi_select"` (see [Multi-select fields](#multi-select-fields)), `"person"` (since 1.3, see [Person fields](#person-fields-since-13)) |
 | `choices` | string[] | no | Permitted values; required and non-empty (at most 100, unique) for `"dropdown"` and `"multi_select"`, rejected for every other type |
 | `position` | integer | yes | Display order; set on create and changed only via `reorder/` |
 | `show_on_card` | boolean | no | Pin the field to the card face |
@@ -190,6 +190,37 @@ A `"multi_select"` field holds any number of the definition's `choices`, on card
   and anything but a JSON array of strings is a `400`. The `custom_field_value_changed` and
   `swimlane_custom_field_value_changed` signals send `old_value`/`new_value` as the
   canonical strings — the whole set, not a per-entry diff.
+
+### Person fields (since 1.3)
+
+A `"person"` field names one person, on card and swimlane fields. The `value` on the wire is that user's id as a string of decimal digits:
+
+```json
+{ "field_definition": 21, "value": "42" }
+```
+
+- **Who can be named:** an active account in the board's member list: the owner, a direct member or a member through the board's groups, viewers included. Access to all content alone does not count.
+- **Anyone else** is a `400` with one message, whether the id is unknown, deactivated or not on the board: `'<name>' must be the id of an active member of this board.` A username or an email is refused the same way.
+- **Repeating the stored value is accepted** even if that person has since left, so a client can send back what it read. They can't be set anywhere else.
+- **A write may send the id as a number.** It is read back as a string. `""` and `null` clear the field.
+- **The value stays** when the person leaves the board, is deactivated or has their account deleted. Group moves that unassign cards don't touch it.
+
+**Showing a name:** look the id up in `members` of `GET /api/v1/boards/{id}/full/`.
+
+- Show the name when that row has a board role (`admin`, `member`, `collaborator` or `viewer`) and `is_active` is not `false`. Otherwise show "Former member".
+- A row with `role: "site_admin"` reaches site admins only and can't be named, so treat it as "Former member" too.
+- Values, events and webhooks never carry the name, so a rename needs no update.
+
+**Yes, but:**
+
+- **Nobody is notified** when a person field is set or changed.
+- **Filtering is up to the client.** There is no server-side filter on custom field values.
+- **Admin-only swimlane fields** work as for every type: values go to board admins only and are left out of events.
+- **Entry requirements** accept `filled` only. A former member counts as filled.
+- **The type can't change** to or from `"person"` once a value exists, so text never becomes a person.
+- **Clients that do not recognize `"person"`** should render the value as plain text, which is a number.
+- **Exports carry the username,** never the id. See [Custom fields on import](board-import.md#custom-fields-on-import).
+- **Extension points:** `CUSTOM_FIELD_VALIDATORS` and `SWIMLANE_CUSTOM_FIELD_VALIDATORS` hooks receive the id string. A replacement must be `""` or the id of an active member of the board. The change signals send the id strings.
 
 ### Number formatting
 
@@ -553,6 +584,45 @@ Delete a definition. Requires board admin.
 *(1.3+)* On a child board, deleting a field an entry requirement names sends the same Children view frame as a rename. **Every card's value for that field is deleted
 with it.** So is every card's [dimension plan](card-moves.md#dimension-plans-since-13) for it, including one hidden while `is_dimension` is off; no card history is written. So is every [computed value](board-computed-values.md#computed-values-since-13) that reads the field or, since 1.3, groups by it.
 
+It also deletes every [entry requirement](../features/entry-requirements.md) that names the field. Add `?dry_run=true` first to see which; see below.
+
+**Response** `204 No Content`.
+
+### Entry requirements a change touches (since 1.3)
+
+A field can be required by a column's [entry requirements](board-columns.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13). Deleting the field or cutting its choices is never refused for that, and the requirement is never rewritten (turning a check off while a column needs it done is still a `400`). Ask first with `?dry_run=true`, or read the warnings after the save.
+
+**`DELETE .../custom-fields/{field_id}/?dry_run=true`** deletes nothing and returns `200` with the requirements the delete would remove, in column order.
+
+**`PATCH` or `PUT .../custom-fields/{field_id}/?dry_run=true`** validates the body as a save would (same `400`s), saves nothing and returns `200` with the requirements the edit would touch. That is every requirement on the field when the edit drops a choice, and otherwise only those it makes impossible to meet. A choice renamed without `choice_renames` counts as dropped.
+
+Both return this shape, and need board admin like the write itself:
+
+```json
+{
+  "affected_requirements": [
+    {
+      "requirement_uid": "r8Kq2mXw",
+      "column_uid": "c3Vn9pLt",
+      "column_name": "Proposal",
+      "operator": "min_count",
+      "operand": "3",
+      "field_uid": "f7Hd4sQz",
+      "field_name": "Tags",
+      "field_set_name": null,
+      "entry_enforcement": "block",
+      "problem": "too_few_choices"
+    }
+  ]
+}
+```
+
+- `entry_enforcement` is the column's mode; `null` means its requirements are saved but off.
+- `problem` says why no card could be filled in to meet the requirement, or is `null` when one still can: `too_few_choices`, `no_done_choice` (no choice of the check resolves to `satisfied` or `not_applicable`) or `field_type` (the field's type does not take the operator). It is always `null` in a delete's list.
+- A field set's `set_complete` requirement is not listed for a field in the set: it stays, without that field.
+
+**A saved `PATCH` or `PUT`** returns the definition plus `entry_requirement_warnings`: the same items, for every requirement on the field that no card can meet after the save. It is `[]` when there are none. The key is only on this response, not on reads or the `custom_field.updated` event.
+
 ### `POST /api/v1/boards/{id}/custom-fields/reorder/`
 Reorder definitions. Requires board admin.
 
@@ -627,6 +697,13 @@ child board, deleting a set a `set_complete` requirement names sends one
 `card.children_bulk_changed` `{ "parent_ids": [] }` to each linked parent board, so the
 Children Move dialog's rules line shows the changed requirement count. A rename sends
 none: the line never shows a set's name.
+
+`DELETE .../field-sets/{set_id}/?dry_run=true` (board admin) deletes nothing and returns
+`200` with `affected_requirements`, the requirements on the set's fields that would then
+apply in every swimlane, and `removed_requirements`, the set's own `set_complete`
+requirements, which are deleted with it. Items in both lists have the
+`requirement_uid`, `column_uid`, `column_name`, `operator`, `field_uid`, `field_name` and
+`field_set_name` keys; `field_uid` and `field_name` are `null` on a `set_complete` item.
 
 ### `POST /api/v1/boards/{id}/field-sets/reorder/`
 Requires board admin. **Request** `{ "order": [3, 1, 2] }`.

@@ -46,6 +46,7 @@ Each card also carries `movements` (`{from_column, to_column, from_swimlane, to_
 - **`item_text`** (since 1.3): on each activity; `null` except as follows. It holds the checklist item's text on `checklist_item_assigned` and `checklist_item_due_changed` entries, the custom field's name on `custom_field_changed` entries and on the dimension plan entries, and the other card's title on `relation_added` and `relation_removed` entries. On import a missing `item_text` is `null`; a present one must be `null` or a string of at most 500 characters, otherwise the import fails with `400`.
 - **`assigned_by`** (since 1.3): on each activity, the username of who assigned the card on an assignee `override_used` entry, `null` otherwise. Import ignores it: like `actor`, history is not attributed to an account on the file's word, so an imported override entry names no assigner.
 - **`column_name`** (since 1.3): on each activity, the name of the column the override applied to (a move's destination, otherwise the card's own column) on an `override_used` entry, `null` otherwise. Import restores it on `override_used` entries only; a present value must be `null` or a string of at most 255 characters, otherwise the import fails with `400`.
+- **`value_type`** (since 1.3): on each activity, `"person"` on a `custom_field_changed` entry of a [person field](board-custom-fields.md#person-fields-since-13), whose `from_value` and `to_value` are then usernames; `null` otherwise. On import it must be `null` or a string, otherwise the import fails with `400`.
 - **Deleted columns and swimlanes** (since 1.3): a movement whose column or swimlane was deleted carries its recorded name instead of `null`.
 
 On import with `history` on, every movement and activity entry is recorded under the importing user and keeps the file's time. Its source name is kept as text in `imported_from_username`: the entry's own value when the file has one (a re-exported import), otherwise its `moved_by` / `actor`, or `""`.
@@ -59,6 +60,8 @@ Otherwise, or when the field is absent or unusable, the card is dated to the imp
 Comments (with `comments` on) work the same way since 1.2: each is posted under the importing user, keeps the file's `created_at`, and keeps its source name in `imported_from_username`: the comment's own value when the file has one, otherwise its `author` (a string; any other value is ignored), or `""`. An `author` is never resolved to an account, and one over 150 characters is cut to 150. The same `imported_from_username` validation applies.
 
 Since 1.2 the payload also carries the board's `custom_fields` schema and each card's `custom_field_values`, keyed by field name. Both are **additive**: `schema_version` stays `2`. JSON import restores both (see [Custom fields on import](board-import.md#custom-fields-on-import)).
+
+Since 1.3, the value of a [person field](board-custom-fields.md#person-fields-since-13) is the person's username, on cards and swimlanes. Ids differ between servers, so the file never carries one. A person who has left the board or been deactivated is still written as their username, although the app shows them as "Former member", so that an import can match them again. Only a deleted account is written as `Former member`. A release before 1.3 refuses a file that defines a person field.
 
 Since 1.3 each card also carries `custom_field_values_changed_at`, keyed the same way: when each value last changed, as an ISO 8601 timestamp or `null` when unknown. JSON import restores it with the value, so a moved board keeps each dimension's age in state; a missing, malformed or future time imports as `null`.
 
@@ -140,7 +143,7 @@ Since 1.3, a top-level `members` array, after `relations`, lists the board's dir
 On JSON import the list is ignored unless the import option `import_members` is `true` (see [Import options](board-import.md#import-options)). With it, each entry is matched by username, case-insensitively, against the same pool as assignees (Rule 5: the importer, people who share a board or group with them, and the target group; any active account for a site admin or an all-content user), never by email.
 
 - A matched person is added with the file's role, except that `admin` is added as `member`: an import never grants admin, so promote people afterwards under **Members**.
-- No membership is written for the importer (who stays the board's admin), for a person with all-content access, or, when importing into a group, for a person whose group role already gives them that role or higher on the board.
+- No membership is written for the importer (who stays the board's admin), for a person with all-content access when a site admin or a user with all-content access imports, or, when importing into a group, for a person whose group role already gives them that role or higher on the board.
 - Each person added gets the same `board_invite` notification as an ordinary member add, with the same opt-out.
 - `members` must be an array whether or not the option is on (otherwise `400`). With the option on it may hold at most 1,000 entries (otherwise `400` with code `limit_exceeded`); off, its length is not limited, because nothing reads it.
 - Its entries are lenient: one that is not an object, has no username, names a role outside the four, or repeats an earlier username is skipped and counted.
@@ -252,6 +255,7 @@ Since 1.3, the export carries [sub-columns and tracks](cards.md#gated-stages-and
 - Each column carries `sub_columns` (the ordered sub-column names; `[]` for a plain column) and `tracks` (the names of the dimension fields bound to the stage, in order). Each swimlane carries `not_applicable_tracks`, the names of the dimension fields the lane is exempt from. Each `custom_fields` entry carries `is_dimension` and `choice_resolutions` (choice name to `satisfied` or `not_applicable`).
 - Each card carries `gates_passed` (its sub-column index, `0` to the column's sub-column count minus one; larger or non-integer values are a `400`) and `gate_transitions`, its gate history oldest first (`{kind, from_index, to_index, column, sub_column, reason, cause, actor, created_at, imported_from_username, movement_index}`). `movement_index` is the position of the movement that caused the transition in the same card's `movements` array, or `null`.
 - Each movement carries `from_gates_passed`, `from_gates_open` and `to_gates_passed` (integers `0` to `4`, or `null` for a move that did not touch a column with sub-columns; anything else is a `400`). A card creation in a column with sub-columns counts as touching it and carries `to_gates_passed: 0` (since 1.3); creations recorded before that change export `null`.
+- Since 1.3, each movement also carries `to_sub_column`, the name of the sub-column it entered as of the move (not its current name), or `null`. Import keeps it as text, only beside a `to_gates_passed`. A file without it imports, and that history shows the position. A name over 100 characters or one that is not text is a `400`.
 - Since 1.3, each movement also carries `entry_unmet`, the [Warn record](cards.md#entry-requirements-since-13-1923) of a move into a Warn column with unmet entry requirements (`null` otherwise). It is informational: its uids name the source board's requirements, so import ignores the key.
 
 On import, `gates_passed` is restored whatever the `history` option. `gate_transitions` are restored only with `history` on, attributed to the importing user with the file's `actor` kept in `imported_from_username`; an unknown `kind` is skipped and an unknown `cause` becomes `import`. A transition is re-linked to its movement through `movement_index`; a `null`, absent or out-of-range index leaves the link empty, because the file has no other safe key.
@@ -342,7 +346,7 @@ This covers the JSON export and does not promise byte-identical files.
       "comments": [{ "author": "bob", "body": "On it.", "created_at": "2026-03-02T09:00:00Z", "edited_at": null, "body_format": "plain", "imported_from_username": null }],
       "checklist": [{ "text": "Write tests", "is_checked": false, "assignee": "bob", "due_date": "2026-04-02" }],
       "movements": [
-        { "from_column": null, "to_column": "Backlog", "from_swimlane": null, "to_swimlane": "Acme Corp", "moved_by": "alice", "moved_at": "2026-03-01T10:00:00Z", "notes": "", "movement_type": "move", "imported_from_username": null, "from_gates_passed": null, "from_gates_open": null, "to_gates_passed": null, "entry_unmet": null }
+        { "from_column": null, "to_column": "Backlog", "from_swimlane": null, "to_swimlane": "Acme Corp", "moved_by": "alice", "moved_at": "2026-03-01T10:00:00Z", "notes": "", "movement_type": "move", "imported_from_username": null, "from_gates_passed": null, "from_gates_open": null, "to_gates_passed": null, "to_sub_column": null, "entry_unmet": null }
       ],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -407,6 +411,7 @@ Export the board with its card files as a zip, streamed (`application/zip`, `Con
 | `404` | | No access to the board. |
 | `400` | `export_too_large` | The export is over the size or entry limit |
 | `429` | | `board_export_files` or `board_export` rate limit. |
+| `503` | `storage_unavailable` | The server keeps files in a bucket and [file storage is unavailable](index.md#file-storage-unavailable-503). Nothing is sent. |
 
 **Yes, but:**
 

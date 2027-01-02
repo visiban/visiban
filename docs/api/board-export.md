@@ -39,17 +39,19 @@ Requires board membership; a caller with no access gets `404 Not Found`, as for 
 
 <a id="csv-formula-escaping"></a>**Formula escaping.** *Changed in 1.3.* A spreadsheet runs a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return as a formula. A text cell that starts with one of these, or with one or more apostrophes followed by one of them, is written with one extra apostrophe (`'`) in front: `-5 degrees` is written `'-5 degrees`, and `'=x` is written `''=x`. No character is removed, and the [CSV importer](board-import.md#csv-formula-escaping) takes the apostrophe off again. A spreadsheet or script that reads the file sees the apostrophe. Number and checkbox custom field values are written as stored. `Movement History` starts with a timestamp, so the names inside it are not escaped.
 
-**CSV columns:** `Card ID`, `Title`, `Description`, `Column`, `Swimlane`, `Priority`, `Assignee`, `Labels`, `Due Date`, `Weight`, `Created At`, `Created By`, `Last Moved At`, `Movement Count`, `Movement History`, then the custom field columns below, then `Sub-column`, then `References` last
+**CSV columns:** `Card ID`, `Title`, `Description`, `Column`, `Swimlane`, `Priority`, `Assignee`, `Labels`, `Due Date`, `Weight`, `Created At`, `Created By`, `Last Moved At`, `Movement Count`, `Movement History`, then the custom field columns below, then `Sub-column`, then `References`, then `Archived` last
 
 `Sub-column` *(1.3+)* is the name of the [sub-column](../features/sub-columns.md) the card sits in, and empty when its column has none. It comes after every other column, so no earlier column moves. The CSV importer ignores it and creates no sub-columns, so a board imported from CSV has none; use the JSON export to keep sub-columns and each card's position in them.
 
-`References` *(1.3+)* is the card's references in panel order, each as `<title> <<url>>` (the bare URL when the title is empty or equals the URL), joined with `; `, and [formula-escaped](#csv-formula-escaping) as one cell. It is the last column, so no earlier column moves. The CSV importer ignores it, like `Sub-column`; use the JSON export or the export with files to keep references.
+`References` *(1.3+)* is the card's references in panel order, each as `<title> <<url>>` (the bare URL when the title is empty or equals the URL), joined with `; `, and [formula-escaped](#csv-formula-escaping) as one cell. It comes after `Sub-column`, so no earlier column moves. The CSV importer ignores it, like `Sub-column`; use the JSON export or the export with files to keep references.
+
+`Archived` *(1.3+)* is `true` for an [archived card](../features/cards-actions.md) and `false` otherwise. It is the last column, so no earlier column moves. The [CSV importer](board-import.md#archived-cards-in-a-csv-import) reads it, so archived cards stay archived through a round trip. The archive date is not carried.
 
 `Movement History` is a semicolon-separated list of pipe-delimited records: `<timestamp>|<from_column>|<to_column>|<moved_by>`. Since 1.2, a record created by a board import with history has `<moved_by>` followed by ` (imported, originally <name>)`, or ` (imported)` when the import file named nobody.
 
 Any `|`, `;` or line break in that source name is written as a space, so the record keeps its four parts. Since 1.3, when a column has been deleted, `<from_column>` and `<to_column>` come from the movement's saved column-name snapshot instead of being empty.
 
-Since 1.2, one column is **appended** per [custom field](board-custom-fields.md#custom-fields-since-12) on the board, in display order, headed `Custom: <field name>`. The fixed columns keep their positions, so index-based consumers are unaffected, and the prefix keeps a field named `Title` from colliding with a built-in header. A [multi-select](board-custom-fields.md#multi-select-fields) value is written as its entries joined with `"; "`.
+Since 1.2, one column is **appended** per [custom field](board-custom-fields.md#custom-fields-since-12) on the board, in display order, headed `Custom: <field name>`. The fixed columns keep their positions, so index-based consumers are unaffected, and the prefix keeps a field named `Title` from colliding with a built-in header. A [multi-select](board-custom-fields.md#multi-select-fields) value is written as its entries joined with `"; "`, and a [person](board-custom-fields.md#person-fields-since-13) as their username (`Former member` once the account is deleted).
 
 Also since 1.2, one column is appended per [swimlane custom field](board-swimlanes.md#swimlane-custom-fields-since-12), after the `Custom: ` block, headed `Swimlane Custom: <field name>`. A row field's value repeats on every card row of its swimlane, so the CSV stays one row per card.
 
@@ -182,7 +184,7 @@ Limits and exceptions:
 
 Limits and exceptions:
 
-- **`404`:** one identical `404` covers any subject that cannot be previewed: an admin, the owner, a site admin, a user with all-content access, a deactivated account, a user who is not on the board, a user id that does not exist, or the caller. The response never says which.
+- **`404`:** one identical `404` covers any subject that cannot be previewed: an admin, the owner, a site admin, a deactivated account, a user who is not on the board, a user id that does not exist, or the caller. The response never says which. A user with all-content access gets this `404` when the caller is a site admin or has all-content access; for every other caller their role on the member list decides, and one who is not on the list gets the `404`.
 
 **Side effect:** each start is recorded in [`preview-history`](#get-apiv1boardsidpreview-history), deduplicated per actor, board and subject for 15 minutes. No notification, event or webhook is sent, so the subject is not told.
 

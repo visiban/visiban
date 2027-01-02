@@ -144,6 +144,8 @@ def build_entries(movements, gates, activities, viewer):
                 "from_gates_passed": m.from_gates_passed,
                 "from_gates_open": m.from_gates_open,
                 "to_gates_passed": m.to_gates_passed,
+                # Additive (#3709): the entered sub-column's name as of the move.
+                "to_sub_column_name": m.to_sub_column_name,
                 # Additive (#2655): the Warn record, null unless the card
                 # entered a ``warn`` column with unmet requirements.
                 "entry_unmet": warn_record_items(m.entry_unmet),
@@ -195,6 +197,10 @@ def build_entries(movements, gates, activities, viewer):
             # due-date entries and custom_field_changed (#1921, the field
             # name); null on rows written before 1.3.
             data["item_text"] = a.item_text
+        if a.event_type == CardActivity.EventType.CUSTOM_FIELD_CHANGED:
+            # Additive key (#1392): "person" when from/to are user ids, which
+            # the client resolves against the board's members; else null.
+            data["value_type"] = a.value_type
         if a.event_type == CardActivity.EventType.OVERRIDE_USED:
             # Additive key (#2594), present only on override_used entries:
             # who assigned the card on an assignee override, in the slim

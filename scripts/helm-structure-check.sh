@@ -441,7 +441,7 @@ check_env_contract() {
 check_forwarded_proto() {
   section "4b. nginx passes the ingress's X-Forwarded-Proto on (#3347)"
 
-  local conf map total mapped bad=0
+  local conf map total mapped cleared bad=0
   conf="$(doc ConfigMap 'nginx$' | yq '.data."nginx.conf"')"
   map="$(awk '/^map \$http_x_forwarded_proto \$visiban_forwarded_proto/,/^}/' <<< "$conf")"
   grep -qE '^[[:space:]]+default[[:space:]]+\$scheme;' <<< "$map" \
@@ -452,6 +452,11 @@ check_forwarded_proto() {
   mapped="$(grep -cE '^[[:space:]]*proxy_set_header[[:space:]]+X-Forwarded-Proto[[:space:]]+\$visiban_forwarded_proto;' <<< "$conf" || true)"
   if [ "$total" -eq 0 ] || [ "$total" -ne "$mapped" ]; then
     fail "$mapped of $total proxied locations send X-Forwarded-Proto from the map"; bad=1
+  fi
+  # The app is served from the root path, so no location passes a prefix on.
+  cleared="$(grep -cE '^[[:space:]]*proxy_set_header[[:space:]]+Daphne-Root-Path[[:space:]]+"";' <<< "$conf" || true)"
+  if [ "$total" -ne "$cleared" ]; then
+    fail "$cleared of $total proxied locations clear Daphne-Root-Path"; bad=1
   fi
   [ "$bad" -eq 0 ] && pass "all $total proxied locations pass an upstream https on and fall back to nginx's own scheme"
 }
@@ -1029,7 +1034,7 @@ check_manage_commands() {
   section "8. manage.py commands named by the chart exist"
 
   # Django's own; not shipped under backend/*/management/commands/.
-  local builtin="migrate collectstatic makemigrations shell dbshell createsuperuser"
+  local builtin="migrate collectstatic makemigrations shell dbshell createsuperuser clearsessions"
 
   local invoked bad=0 count=0
   # Read from the RENDER, not from the template source. Every other section
@@ -1290,6 +1295,7 @@ DEMO_GUARD_CASES=(
   "reset schedule the backend cannot evaluate|demo.reset.schedule must be a minute/hour cron|--set-string=demo.reset.schedule=0 0 1 * *"
   "malformed user throttle rate|demo.throttle.userRate must look like|--set=demo.throttle.userRate=lots"
   "unsafe-allowedHosts opt-in (#1360)|backend.settings.allowUnsafeHosts is true|--set=backend.settings.allowUnsafeHosts=true"
+  "object storage (#1466)|backend.objectStorage.enabled cannot be used with demo.enabled|--set=backend.objectStorage.enabled=true|--set=backend.objectStorage.bucket=drill|--set=backend.objectStorage.region=us-east-1"
 )
 
 check_demo_guards() {
@@ -2734,6 +2740,12 @@ check_sweep_webhook_secrets_fallback() {
   if [ "$got" -ne 0 ]; then
     fail "scheduledJobs.enabled=false still renders the sweep_webhook_secrets CronJob"; bad=1
   fi
+  # The expired-session cleanup has the same fallback.
+  rendered="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set scheduledJobs.enabled=true --set scheduledJobs.clearSessions=null 2>&1)" \
+    || { fail "scheduledJobs.clearSessions=null does not render: $(head -c 300 <<< "$rendered")"; return 0; }
+  if ! grep -qw 'clearsessions' <<< "$rendered" || ! grep -qF 'schedule: "30 4 * * *"' <<< "$rendered"; then
+    fail "scheduledJobs.clearSessions=null renders no clearsessions CronJob at 30 4 * * * (the cleanup is silently lost on --reuse-values)"; bad=1
+  fi
   [ "$bad" -eq 0 ] && pass "the sweep CronJob renders with the key missing (0 4 * * *) and is absent when scheduledJobs is off"
 }
 
@@ -2788,6 +2800,51 @@ check_dispatcher_egress_policy() {
   [ "$bad" -eq 0 ] && pass "the dispatcher egress policy is absent unless dispatcher and networkPolicy are both enabled (the dispatcher alone renders none) and never renders in demo mode, is Egress-only on the dispatcher pod, excepts the internal ranges, and carries allowedCIDRs"
 }
 
+# ---------------------------------------------------------------------------
+# 27. Object storage for attachments (#1466).
+# ---------------------------------------------------------------------------
+# Off renders no trace of it. On, the non-secret settings reach every container
+# that loads settings, the access key reaches the backend app container alone,
+# and the backup CronJob records the run as database only.
+check_object_storage() {
+  section "27. Object storage: off leaves no trace, keys in the backend app container only, bad values refused (#1466)"
+  local bad=0 out got cj
+  # Env entries and the pod key, not any mention: the backup ConfigMap carries backup.sh.
+  if grep -qE 'name: MEDIA_STORAGE|name: MEDIA_S3_|serviceAccountName:' "$RENDERED"; then
+    fail "the default render mentions object storage or a ServiceAccount — it must be unchanged"; bad=1
+  fi
+  local on=(--set backend.objectStorage.enabled=true --set backend.objectStorage.bucket=drill
+    --set backend.objectStorage.region=us-east-1 --set backend.objectStorage.existingSecret=s3-keys
+    --set backend.serviceAccountName=drill-sa --set backup.enabled=true)
+  if out="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" "${on[@]}" 2>&1)"; then
+    got="$(yq -N '.. | select(tag == "!!map" and has("env") and has("name")) | select([.env[] | select(.name == "MEDIA_S3_ACCESS_KEY_ID" or .name == "MEDIA_S3_SECRET_ACCESS_KEY")] | length > 0) | .name' <<< "$out" | tr '\n' ' ')"
+    [ "$got" = "backend " ] || { fail "the object-storage keys must reach the backend app container only (got '$got')"; bad=1; }
+    got="$(yq -N '.. | select(tag == "!!map" and has("env")) | select([.env[] | select(.name == "DJANGO_SECRET_KEY")] | length > 0) | "secret=" + ([.env[] | select(.name == "DJANGO_SECRET_KEY")] | length | tostring) + " v=" + ([.env[] | select(.name == "MEDIA_STORAGE") | .value] | join(","))' <<< "$out" | grep '^secret=1' | sort -u)" || true
+    [ "$got" = "secret=1 v=s3" ] || { fail "every container that loads settings needs MEDIA_STORAGE=s3 (got '$(tr '\n' ';' <<< "$got")')"; bad=1; }
+    got="$(yq -N 'select(.kind == "Deployment" and .spec.template.spec.serviceAccountName == "drill-sa") | .metadata.name' <<< "$out")"
+    [[ "$got" == *-backend && "$got" != *$'\n'* ]] || { fail "serviceAccountName must be set on the backend Deployment only (got '$got')"; bad=1; }
+    cj="$(yq 'select(.kind == "CronJob" and (.metadata.name | test("-backup$")))' <<< "$out")"
+    got="$(yq '.spec.jobTemplate.spec.template.spec | ([.volumes[] | select(.name == "media")] | length | tostring) + " " + ([.containers[0].env[] | select(.name == "BACKUP_SKIP_MEDIA") | .value] | join(""))' <<< "$cj")"
+    [ "$got" = "0 1" ] || { fail "with object storage the backup must mount no media volume and skip media (got '$got')"; bad=1; }
+  else
+    fail "backend.objectStorage does not render: $(first_line <<< "$out")"; bad=1
+  fi
+  local refused
+  for refused in backend.objectStorage.enabled=true backend.objectStorage.bucket=drill; do
+    if helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set "$refused" >/dev/null 2>&1; then
+      fail "--set $refused alone must fail the render: the backend would not start"; bad=1
+    fi
+  done
+  if out="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" "${on[@]}" \
+      --set backend.objectStorage.endpointUrl=https://drilluser:drillpw@s3.example.test 2>&1)"; then
+    fail "an endpointUrl with a user name and password must fail the render"; bad=1
+  elif ! grep -qF "must not contain a user name or password" <<< "$out" || grep -qE 'drilluser|drillpw' <<< "$out"; then
+    fail "the endpointUrl userinfo refusal must give its own message and never repeat the value"; bad=1
+  fi
+  [ "$bad" -eq 0 ] && pass "object storage is absent when off, gives keys to the backend app container only, and refuses incomplete values"
+  return 0
+}
+
 run_all_checks() {
   check_migrate_placement
   check_secret_rotation_reaches_migrate
@@ -2833,6 +2890,7 @@ run_all_checks() {
   check_analytics_process
   check_metrics
   check_log_format
+  check_object_storage
 }
 
 # ---------------------------------------------------------------------------
@@ -3373,6 +3431,9 @@ check_log_format() {
 # Fixture table, shared by the orchestrator and the per-fixture workers.
 selftest_define_fixtures() {
   SELF_TEST_FIXTURES=(
+    # 27 (#1466): the setting stops reaching the pods; the backup keeps the volume.
+    "object_storage|27 MEDIA_STORAGE renamed|templates/_backend-env.tpl|s/- name: MEDIA_STORAGE/- name: MEDIA_STORE/"
+    "object_storage|27 backup still archives the media volume|templates/backup.yaml|s/ (not \$objectStorage.enabled)//"
     # 1a: an install-phase hook comes back — #1117 verbatim. Re-annotating an
     # existing hook is the cheapest faithful injection: it needs no newline in
     # the replacement, which matters because BSD and busybox sed disagree about
@@ -3394,6 +3455,7 @@ selftest_define_fixtures() {
     "nginx_upstream|4 nginx upstream|templates/frontend-configmap.yaml|s|http://{{ include \"visiban.fullname\" . }}-backend|http://backend|g"
     # 4 (#2881): an `upstream` block's server lines name a compose-only host.
     "forwarded_proto|4b one location sends nginx's own scheme|templates/frontend-configmap.yaml|/location \/accounts\//,/X-Forwarded-Proto/s/\$visiban_forwarded_proto/\$scheme/"
+    "forwarded_proto|4b one location does not clear Daphne-Root-Path|templates/frontend-configmap.yaml|/location \/ws\//,/Daphne-Root-Path/{/Daphne-Root-Path/d;}"
     "forwarded_proto|4b upstream https dropped from the map|templates/frontend-configmap.yaml|/\"~\*^https/d"
     # 4h: each part of the route-shaped request log goes missing on its own.
     "request_log|4h request log map renamed|templates/frontend-configmap.yaml|/map \$request_uri/s/visiban_log_path/other_log_path/"

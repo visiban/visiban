@@ -154,6 +154,7 @@ import { SHOW_BOARD_SHORTCUTS_EVENT } from "../Layout/shellNavModel";
 import Tooltip from "../Common/Tooltip";
 import HideFilterBarButton, { focusFiltersTrigger } from "./HideFilterBarButton";
 import BulkActionToolbar, { type BulkHeld } from "./BulkActionToolbar";
+import { columnHeaderMarks } from "../../utils/columnHeaderMarks";
 import { columnRulesById } from "../../utils/columnRulesLine";
 import CardContextMenu, { type CardMenuAnchor, type CardMenuCloseReason } from "../Card/CardContextMenu";
 import CardDeleteConfirm from "../Card/CardDeleteConfirm";
@@ -262,6 +263,8 @@ import { staleCountsByColumn } from "../../utils/columnStaleCount";
 import ColumnFilterChip from "./ColumnFilterChip";
 import type { ColumnFilterKind, ColumnQuickFilter } from "../../utils/columnQuickFilter";
 import { NeedsReassignmentContext, withoutNeedsReassignment } from "./needsReassignment";
+import { PeopleContext } from "../../contexts/PeopleContext";
+import { buildPeople } from "../../utils/people";
 import { singleKeyShortcutBlocked, useSingleKeyShortcuts } from "../../utils/singleKeyShortcuts";
 
 interface Props {
@@ -762,20 +765,23 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // admin or site admin) re-reads the board to get it. The actor's own add
   // re-reads once; its echo event within MEMBER_ECHO_MS does not repeat it.
   const memberReloadAtRef = useRef(0);
-  // A membership frame never carries `has_all_content_access` (#1301), so an
-  // admin reader re-reads `/full/` for any subject whose value is not yet known
-  // in state, even when the frame carries `is_site_admin`. Without it the Members
-  // tab would offer a role picker on an all-content row.
-  const allContentUnknown = useCallback((userId: number) => {
+  // A membership frame never carries `is_active` or `has_all_content_access`
+  // (#1301), so an admin reader re-reads `/full/` for any subject whose values
+  // are not yet in state, even when the frame carries `is_site_admin`. `/full/`
+  // sends `is_active` to every reader (#1392), and sends the
+  // all-content flag with it to site admins only, so `is_active` is the one that
+  // says whether the row has been read: waiting for the other would make a
+  // board admin re-read on every frame.
+  const accountFlagsUnknown = useCallback((userId: number) => {
     const row = boardRef.current?.members.find((m) => m.user.id === userId);
-    return row?.has_all_content_access === undefined;
+    return row?.is_active === undefined;
   }, []);
   // Subjects the latest re-read is known to cover, subjects whose frame arrived
   // inside the window and is waiting for one trailing re-read, and that timer.
   // A frame for a member the latest re-read already covers is an echo and is
   // dropped (#1706). A frame for a different member may postdate that re-read,
   // so it earns a single trailing re-read at the window's end instead of being
-  // lost, which would leave that row without its all-content flag (#1301).
+  // lost, which would leave that row without its account flags (#1301).
   const memberCoveredRef = useRef<Set<number>>(new Set());
   const memberPendingRef = useRef<Set<number>>(new Set());
   const memberTrailingRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -907,6 +913,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #3203 — the Needs reassignment cue: fetched only for a board admin, from its own endpoint
   // (never a card payload). null for everyone else, which hides the cue and the filter option.
   const needsReassignment = useBoardNeedsReassignment(board, isAdmin);
+  // #1392: the directory every person custom field value is named from.
+  const people = useMemo(() => buildPeople(board?.members, currentUser?.id ?? null), [board?.members, currentUser?.id]);
   // #3174: View › Show column rules (board lock, then the person's own switch); admins always see the rules.
   const columnRulesAll = useColumnRulesSwitch({ isAdmin, boardLock: board.always_show_column_rules, currentUser, demoMode, onUserUpdated });
   // #3289: the switch is offered only once a column has a rule of its own; the stored choice is kept either way.
@@ -1666,7 +1674,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       if (updater) applyComputedValues(updater);
     } else if (event.event === "member.added") {
       onMemberAdded(d as unknown as BoardMembership);
-      if (!("is_site_admin" in d) || allContentUnknown((d as unknown as BoardMembership).user.id)) reloadForMemberFlag([(d as unknown as BoardMembership).user.id]);
+      if (!("is_site_admin" in d) || accountFlagsUnknown((d as unknown as BoardMembership).user.id)) reloadForMemberFlag([(d as unknown as BoardMembership).user.id]);
       // Joined through an invite (#1444): that invite is now used.
       if ((d as { invite?: unknown }).invite) setInviteReloadSignal((n) => n + 1);
     } else if (event.event === "invite_link.created" || event.event === "invite_link.revoked") {
@@ -1676,7 +1684,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     } else if (event.event === "member.updated") {
       const updatedMembership = d as unknown as BoardMembership;
       onMemberUpdated(updatedMembership);
-      if (!("is_site_admin" in updatedMembership) || allContentUnknown(updatedMembership.user.id)) reloadForMemberFlag([updatedMembership.user.id]);
+      if (!("is_site_admin" in updatedMembership) || accountFlagsUnknown(updatedMembership.user.id)) reloadForMemberFlag([updatedMembership.user.id]);
       // If the role change affects the current user, sync current_user_role
       // immediately. Without this, canEdit/isAdmin are computed from the stale
       // value set during the last /full/ fetch and the user retains the wrong
@@ -1753,7 +1761,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     } else if (event.event === "lens_connection.removed") {
       setLensConnection(null);
     }
-  }, [applyComputedValues, bumpMatrix, bumpRelations, bumpChildrenView, scheduleChildrenRecheck, refetchCardParents, refetchSiblingParents, refetchChildrenRollup, refetchRollupIfParentTier, onCardAdded, onCardUpdated, onCardUnarchived, evictCardByUid, archiveCardByUid, onColumnAdded, handleColumnUpdated, evictColumn, onColumnOrderApplied, onSwimlaneAdded, onSwimlaneUpdated, evictSwimlane, onSwimlaneOrderApplied, onLabelAdded, onLabelUpdated, onLabelDeleted, onCustomFieldDefinitionsApplied, onFieldSetsApplied, silentReload, reloadForMemberFlag, allContentUnknown, onSwimlaneFieldDefinitionsApplied, onMemberAdded, onMemberUpdated, onMemberRemoved, mergeBoardState, onBoardDeleted, currentUser, refreshFilters, onSavedFilterEvicted]);
+  }, [applyComputedValues, bumpMatrix, bumpRelations, bumpChildrenView, scheduleChildrenRecheck, refetchCardParents, refetchSiblingParents, refetchChildrenRollup, refetchRollupIfParentTier, onCardAdded, onCardUpdated, onCardUnarchived, evictCardByUid, archiveCardByUid, onColumnAdded, handleColumnUpdated, evictColumn, onColumnOrderApplied, onSwimlaneAdded, onSwimlaneUpdated, evictSwimlane, onSwimlaneOrderApplied, onLabelAdded, onLabelUpdated, onLabelDeleted, onCustomFieldDefinitionsApplied, onFieldSetsApplied, silentReload, reloadForMemberFlag, accountFlagsUnknown, onSwimlaneFieldDefinitionsApplied, onMemberAdded, onMemberUpdated, onMemberRemoved, mergeBoardState, onBoardDeleted, currentUser, refreshFilters, onSavedFilterEvicted]);
 
   // Collect a subset of WS events into the activity feed for the drawer.
   // Runs alongside handleSocketEvent — does not interfere with board state updates.
@@ -2635,7 +2643,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [view, selectedCard]);
   const [selectedCardIds, setSelectedCardIds] = useState<Set<number>>(new Set());
   const [hoveredSepIndex, setHoveredSepIndex] = useState<number | null>(null);
+  // The lane under the pointer, which `c` collapses or expands (#3658).
   const lastHoveredSwimlaneId = useRef<number | null>(null);
+  const handleLaneHoverEnter = useCallback((id: number) => { lastHoveredSwimlaneId.current = id; }, []);
+  // A leave that arrives after the next lane's enter must not clear the new lane.
+  const handleLaneHoverLeave = useCallback((id: number) => {
+    if (lastHoveredSwimlaneId.current === id) lastHoveredSwimlaneId.current = null;
+  }, []);
+  // Filled below, once the lane toggle exists; the key listener is registered once.
+  const toggleShownSwimlaneRef = useRef<(id: number) => void>(() => {});
   const searchRef = useRef<HTMLInputElement>(null);
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
   useBoardPan(scrollEl);
@@ -2734,7 +2750,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [tourCardId, setTourCardId] = useState<number | null>(null);
   const tourCardIdRef = useRef<number | null>(null);
   const openTourCard = useCallback((cardId: number): boolean => {
-    // A card the user already has open (a deep link, a click before step 3) is reused, not swapped away: it only
+    // A card the user already has open (a restart by hand over it, #3676) is reused, not swapped away: it only
     // switches to Comments and history, and stays open when the tour ends.
     if (selectedCardIdRef.current != null) {
       setTabRequest((r) => ({ tab: "comments", n: (r?.n ?? 0) + 1 }));
@@ -3331,7 +3347,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       } else if (e.key === "c") {
         e.preventDefault();
         const id = lastHoveredSwimlaneId.current;
-        if (id !== null) toggleCollapsedSwimlane(id);
+        // The same toggle as the lane's collapse button, so a lane a column filter holds open closes too.
+        if (id !== null) toggleShownSwimlaneRef.current(id);
       } else if (e.key === "/") {
         // The Lens filter row has no search box.
         if (viewRef.current !== "board") return;
@@ -3389,6 +3406,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // the local user's has_completed_tour flag so the tour re-arms. Shared by
   // the Shortcuts overlay "Restart tour" button (the overflow menu no longer
   // carries a replay item); Settings has its own reset path.
+  // A restart asked for by hand starts at once, even over an open card: only the first-visit tour waits (#3676).
+  const [tourReplayed, setTourReplayed] = useState(false);
   const replayTour = useCallback(async () => {
     if (!currentUser) return;
     try {
@@ -3396,6 +3415,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     } catch {
       // Best-effort — proceed even if the API call fails so the tour restarts locally.
     }
+    setTourReplayed(true);
     if (onUserUpdated) {
       onUserUpdated({ ...currentUser, has_completed_tour: false });
     }
@@ -3600,8 +3620,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // mode decides which one is expanded. The focused lane always shows, even when it fails
   // the rules, so it is dropped from the hidden set (and from the "N lanes hidden" count).
   const laneRuleRejectedIds = useMemo(
-    () => laneIdsHiddenByFilter(board.swimlanes, effectiveFilters.laneFilter, laneFields),
-    [board.swimlanes, effectiveFilters.laneFilter, laneFields],
+    () => laneIdsHiddenByFilter(board.swimlanes, effectiveFilters.laneFilter, laneFields, people),
+    [board.swimlanes, effectiveFilters.laneFilter, laneFields, people],
   );
   const focusedLaneFailsRules = focusedSwimlaneId !== null && laneRuleRejectedIds.has(focusedSwimlaneId);
   const laneFilterHiddenIds = useMemo(() => {
@@ -3933,13 +3953,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (!clientFiltersActive && searchMatchIds === null) return null;
     // #1849 — the server search sees title and description only; custom-field value
     // matches are added client-side, from the cards already loaded.
-    const cfCtx = { definitions: board.custom_field_definitions, userDateFormat };
+    const cfCtx = { definitions: board.custom_field_definitions, userDateFormat, people };
     const searchIds = unionSearchIds(searchMatchIds, board.cards, filters.search, cfCtx);
     // Only server search is active — use its result directly as a Set.
     if (!clientFiltersActive && searchIds !== null) return searchIds;
     // filterCards handles the server search intersection via its searchResults param.
-    return new Set(filterCards(board.cards, filters, searchIds ? [...searchIds] : null, todayStr, board.custom_field_definitions, new Set(board.columns.filter((c) => c.is_done).map((c) => c.id)), { columns: board.columns, swimlanes: board.swimlanes, definitions: board.custom_field_definitions }, { stalenessThresholdDays: board.staleness_threshold_days ?? 14, now: Date.now() }, entryUnmetByCard, cfCtx, needsReassignment));
-  }, [effectiveFilters, searchMatchIds, userDateFormat, board.cards, board.columns, board.swimlanes, todayStr, board.custom_field_definitions, board.staleness_threshold_days, entryUnmetByCard, needsReassignment]);
+    return new Set(filterCards(board.cards, filters, searchIds ? [...searchIds] : null, todayStr, board.custom_field_definitions, new Set(board.columns.filter((c) => c.is_done).map((c) => c.id)), { columns: board.columns, swimlanes: board.swimlanes, definitions: board.custom_field_definitions }, { stalenessThresholdDays: board.staleness_threshold_days ?? 14, now: Date.now() }, entryUnmetByCard, cfCtx, needsReassignment, people));
+  }, [effectiveFilters, searchMatchIds, userDateFormat, board.cards, board.columns, board.swimlanes, todayStr, board.custom_field_definitions, board.staleness_threshold_days, entryUnmetByCard, needsReassignment, people]);
 
   const chipFilteredCardIds: Set<number> | null = useMemo(() => {
     if (showChips.length === 0) return panelFilteredCardIds;
@@ -4009,6 +4029,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       setFilterClosedLaneIds((prev) => new Set([...prev].filter((x) => x !== id)));
     } else toggleCollapsedSwimlane(id);
   }, [filterOpenedLaneIds, focusedSwimlaneId, filterClosedLaneIds, columnFilterLaneIds, toggleCollapsedSwimlane]);
+  toggleShownSwimlaneRef.current = toggleShownSwimlane;
   // #3174: stale cards per column. "3 stale cards, 1 shown" counts what is on screen, so it reads the same set
   // the grid draws (`filteredCardIds`, the column quick filter included), not the Show chips' set before it.
   const staleCounts = useMemo(() => staleCountsByColumn(board.cards, board.columns, filteredCardIds), [board.cards, board.columns, filteredCardIds]);
@@ -4224,6 +4245,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     shownCardIds: filteredCardIds,
     serverValues: laneSortServerValues,
     serverWholeLane: laneSortWholeLane,
+    people,
     searchParams,
     setSearchParams,
   });
@@ -5948,6 +5970,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // `withTierOne` false drops the board-wide controls: Summary and Analytics on a phone draw none, as before #2763
   // (the tab's content needs the width; the strip alone fits the 320px row).
   const tabShell = (content: React.ReactNode, tabControls?: React.ReactNode, withTierOne = true) => (
+    <PeopleContext.Provider value={people}>
     <div className="relative flex-1 flex flex-col min-h-0">
       <nav ref={toolbarNavRef} aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
         {/* From 600px this row matches the Board view's (padding and height), and on a phone its padding (#3257), so the tabs do not move between views. */}
@@ -5969,6 +5992,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       </div>
       {boardWideOverlays}
     </div>
+    </PeopleContext.Provider>
   );
 
   // Lens view — read-only GitHub/GitLab issue mirror. If the tab disappears
@@ -6168,6 +6192,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 // its chips are absent (#2370 fix A8). On phones View is its own labeled button now (#3126).
                 null
               ) : (
+              <PeopleContext.Provider value={people}>
               <FilterPanel
                 phoneOrder={isPhone}
                 currentUserId={currentUser?.id ?? null}
@@ -6196,6 +6221,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 onSaveFilter={previewing ? undefined : (name) => { endFilterUndoRun(); return saveFilter(name, effectiveFilters); }}
                 userDateFormat={userDateFormat}
               />
+              </PeopleContext.Provider>
               )}
     </>
   );
@@ -6382,14 +6408,31 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   );
 
   // #2926 — the column header row is a fixed height for the whole board: 56px when any column draws a
-  // sub-column line, else 36px (60/80 under a coarse pointer). The heights are CSS variables on the
-  // scroller, so the sticky lane bands and the scroll padding read the same value.
+  // sub-column line, else 36px (60/80 under a coarse pointer, 44px more with a touch line, below). The heights
+  // are CSS variables on the scroller, so the sticky lane bands and the scroll padding read the same value.
   const headerWithSubLine = showSubColumns && board.columns.some((c) => stageSubColumns(c).length > 0);
   // #3174 — an open column with no sub-column line draws its stale count on a second line (fine pointer only;
   // ColumnHeader `staleOnOwnLine`), which takes the same 56px row: on line 1 the count left a 160px header's name a
-  // letter or none. A coarse pointer keeps the count on line 1, so its row stays 60px.
+  // letter or none.
   const headerWithStaleLine = !isPhone && board.columns.some((c) =>
     staleCounts.has(c.id) && !collapsedColumnIds.has(c.id) && !hiddenColumnIds.has(c.id) && !(showSubColumns && stageSubColumns(c).length > 0));
+  // #3659 — at a coarse pointer an open column's marks (stale count, threshold pill, entry marker, commitment glyph)
+  // take a 44px second line (ColumnHeader `touchLine`, the same `columnHeaderMarks`), so the row grows by 44px there.
+  // A phone held sideways has no height for that: there the line is in the row's top 49px (`--board-header-fold`: the
+  // line, plus the row's padding and the header's border above it) and scrolls away with the board. `--board-header-h` is always the part that stays stuck, which is what every reader
+  // of it (lane bands, scroll padding, lane jump, end space) needs.
+  const headerWithTouchLine = !isPhone && board.columns.some((c) =>
+    !collapsedColumnIds.has(c.id) && !hiddenColumnIds.has(c.id) && columnHeaderMarks(c, {
+      rulesShown: isAdmin || columnRules.show,
+      entryUnmet: entryUnmetByColumn.get(c.id) ?? 0,
+      hasStaleCount: staleCounts.has(c.id),
+      isCommitmentPoint: c.id === commitmentColumnId,
+    }).any);
+  const headerHeightClass = `${headerWithSubLine || headerWithStaleLine ? "[--board-header-h:56px]" : "[--board-header-h:36px]"} ${
+    headerWithTouchLine
+      ? headerWithSubLine ? "[@media(pointer:coarse)]:[--board-header-h:124px]" : "[@media(pointer:coarse)]:[--board-header-h:104px]"
+      : headerWithSubLine ? "[@media(pointer:coarse)]:[--board-header-h:80px]" : "[@media(pointer:coarse)]:[--board-header-h:60px]"}${
+    headerWithTouchLine ? ` ${headerWithSubLine ? "phone-land:![--board-header-h:80px]" : "phone-land:![--board-header-h:60px]"} phone-land:[--board-header-fold:49px]` : ""}`;
   // #2926 — the toolbar's quick filters (on phones too since #3126, which removed the phone Show row); hidden in every other view.
   const quickFiltersShown = board.columns.length > 0 && cardsShown;
   // #3026 — the always-visible "+ Add swimlane" after the last lane: desktop grid only, and only once there is a
@@ -6442,6 +6485,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   );
 
   return (
+    <PeopleContext.Provider value={people}>
     <NeedsReassignmentContext.Provider value={needsReassignment}>
     <CardSectionsContext.Provider value={cardSections}>
     <WeightLimitActiveContext.Provider value={weightLimitActive}>
@@ -6875,7 +6919,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         {/* data-board-scroll: the card detail sheet measures cards inside it (#1914).
             Focusable from script only (tabIndex -1): focus returns here when the
             sheet closes and its card is no longer on the board. */}
-        <div ref={setScrollEl} data-board-scroll data-focus-group="board" data-focus-fallback="board" role="region" aria-label="Board" tabIndex={-1} onPointerDownCapture={markBoardTreePointerEvent} onKeyDown={onBoardCardKeyDown} className={`board-scroll flex-1 relative overflow-auto bg-sunken focus:outline-none ${headerWithSubLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:80px]" : headerWithStaleLine ? "[--board-header-h:56px] [@media(pointer:coarse)]:[--board-header-h:60px]" : "[--board-header-h:36px] [@media(pointer:coarse)]:[--board-header-h:60px]"} [--board-band-h:38px] [@media(pointer:coarse)]:[--board-band-h:46px] scroll-pt-[calc(var(--board-header-h)+var(--board-band-scroll-h,var(--board-band-h))+8px)]`}
+        <div ref={setScrollEl} data-board-scroll data-focus-group="board" data-focus-fallback="board" role="region" aria-label="Board" tabIndex={-1} onPointerDownCapture={markBoardTreePointerEvent} onKeyDown={onBoardCardKeyDown} className={`board-scroll flex-1 relative overflow-auto bg-sunken focus:outline-none ${headerHeightClass} [--board-band-h:38px] [@media(pointer:coarse)]:[--board-band-h:46px] scroll-pt-[calc(var(--board-header-h)+var(--board-band-scroll-h,var(--board-band-h))+8px)]`}
+          data-header-touch-line={headerWithTouchLine || undefined}
           data-header-variant={headerWithSubLine ? "sub-line" : headerWithStaleLine ? "stale-line" : "one-line"}>
           {/*
             Grid wrapper (#2300) — gives the sticky header row and every lane the
@@ -6999,8 +7044,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               fallbackFocus={() => scrollEl}
             />
           )}
-          {/* Header row — sticky to the top of the scroll container */}
-          <div className="grid sticky top-0 z-[25] border-b border-line bg-sunken py-1 box-border h-[var(--board-header-h)]" style={{ gridTemplateColumns: gridTemplate }} data-testid="board-header-row">
+          {/* Header row: sticky to the top of the scroll container, less the fold (#3659). Keyboard focus on a mark in
+              the fold brings it back. */}
+          <div className="grid sticky top-[calc(-1*var(--board-header-fold,0px))] has-[[data-testid=column-touch-line]_:focus-visible]:top-0 z-[25] border-b border-line bg-sunken py-1 box-border h-[calc(var(--board-header-h)+var(--board-header-fold,0px))]" style={{ gridTemplateColumns: gridTemplate }} data-testid="board-header-row">
             {/* Far-left separator: click inserts column at pos 0 (nothing to its left resizes) */}
             <ColumnSeparator
               isAdmin={isAdmin}
@@ -7205,6 +7251,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       // #2701 — lanes collapse to their headers during a lane drag, so a long board fits on screen.
                       collapsed={shownCollapsedSwimlaneIds.has(swimlane.id) || activeSwimlane !== null}
                       onToggleCollapse={() => toggleShownSwimlane(swimlane.id)}
+                      onHoverEnter={handleLaneHoverEnter}
+                      onHoverLeave={handleLaneHoverLeave}
                       onFocus={enterFocus}
                       onExitFocus={exitFocus}
                       childrenAction={childrenModeAvailable ? { inProgress: childrenLaneCounts.get(swimlane.id) ?? null, onOpen: () => openChildrenLane(swimlane.id) } : undefined}
@@ -7564,6 +7612,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
       {currentUser && !currentUser.has_completed_tour && (
         <OnboardingTour
+          // #3676: a card in the address counts before the effect above has opened it, so the tour never flashes first.
+          // A missing or archived card clears the address and opens nothing, so the tour then starts.
+          waitForCard={!tourReplayed && (selectedCard != null || peekCard != null || (isRouteBoard && Boolean(Number(searchParams.get("card")))))}
           canMoveCards={roleCanEditCards(board.current_user_role)}
           // #975: the column menu's copy is role-specific; Children and Matrix mode leave out what they do not draw, and
           // Add a card is left out where no cell takes a card (the same predicate as BoardCell and PhoneBoard).
@@ -7743,5 +7794,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     </WeightLimitActiveContext.Provider>
     </CardSectionsContext.Provider>
     </NeedsReassignmentContext.Provider>
+    </PeopleContext.Provider>
   );
 }

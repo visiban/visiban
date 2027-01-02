@@ -232,6 +232,11 @@ Adding `localhost` (or `*`, `127.0.0.1`, and the other catch-all or loopback ent
 | `backend.oauth.oidc.providerName` | `SSO` | Label shown on the OIDC login button |
 | `backend.mediaPersistence.enabled` | `true` | Persist user-uploaded media (attachments) on a PVC |
 | `backend.mediaPersistence.size` | `5Gi` | Size of the media PVC |
+| `backend.objectStorage.enabled` | `false` | Keep attachments in an S3-compatible bucket (added in 1.3; see [Object storage](../administration/media-security.md#external-object-storage-s3-compatible)) |
+| `backend.objectStorage.bucket` / `region` / `endpointUrl` | `""` | Bucket name; region (required without `endpointUrl`); endpoint of a store that is not AWS (added in 1.3) |
+| `backend.objectStorage.existingSecret` | `""` | Secret with the access key; empty uses the AWS default credential chain (added in 1.3) |
+| `backend.objectStorage.accessKeyIdKey` / `secretAccessKeyKey` | `access-key-id` / `secret-access-key` | Key names in that Secret (added in 1.3) |
+| `backend.serviceAccountName` | `""` | Existing ServiceAccount for the backend pod, for workload identity (added in 1.3) |
 | `secret.existingSecret` | `""` | Name of a pre-existing K8s Secret — when set, the chart does not create its own |
 | `secret.djangoSecretKey` | `change-me-in-production` | Django `SECRET_KEY` (ignored when `existingSecret` is set) |
 | `postgresql.auth.existingSecret` | `""` | Name of a pre-existing K8s Secret for the PG password (key: `password`) |

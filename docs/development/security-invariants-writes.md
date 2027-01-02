@@ -1,6 +1,6 @@
 # Write, limit and outbound rules
 
-This page holds 8 rules of the [Security Invariants Registry](security-invariants.md): imports, card limits, storage budget, rich text, attachment downloads, outbound requests, TLS trust and mail settings.
+This page holds 9 rules of the [Security Invariants Registry](security-invariants.md): imports, card limits, storage budget, rich text, attachment downloads and file storage, outbound requests, TLS trust and mail settings.
 
 **Go deeper:** The registry lists every rule by name and says [how to read a rule](security-invariants.md#how-to-read-a-rule).
 
@@ -14,6 +14,7 @@ instance.
 - On the member-add and member-removal routes listed below, an id that matches no user, an inactive user, or (for removal) an active user with no membership on the target gets the same response, status and body.
 - Existing memberships of inactive users stay listed and editable; the active-user filter applies when a membership is created.
 - The refusal to modify or remove a site admin's membership (for a caller who isn't a site admin) applies only to a membership that already exists on that board or group. A target with no membership gets the response any other target gets, whatever the target's site role (#1706).
+- A group ownership transfer isn't held to that refusal. It only raises a site admin's direct row to `admin`, a role they already hold through a parent group, and only when the owner hands them the group (#3712).
 
 Adding a site admin to a board is therefore an ordinary add:
 
@@ -41,23 +42,16 @@ reader who isn't a site admin (neither board role `site_admin` nor
 A site-admin reader gets the full roster and the flag on every row.
 `site_admin_roster_visible` holds this rule.
 
-`has_all_content_access` (#1301) is the exception to that line. It says whether
-a member has `can_access_all_content`, which resolves to full access ahead of
-any membership, so the Members tab can show effective access and withhold a role
-picker that would change nothing.
+`has_all_content_access` (#1301) follows the same line. It says whether a member
+has `can_access_all_content`, which resolves to full access ahead of any
+membership, so a site admin's Members tab can show effective access instead of a
+role picker that would change nothing.
 
-- A board admin who is not a site admin needs it on group-inherited and owner rows and on the all-content-but-not-`is_site_admin` case too.
-- So `get_members` sends it on every row to board admins and site admins (`site_admin_field_visible`) and to `site_admin_roster_visible` readers (an instance site admin on a lower board role).
-- This discloses to a board admin which of the board's own members hold all-content access; it does not list anyone who is not already a member, and a reader below admin gets no key.
-
-That omission is deliberate and has a visible consequence (#2172). For a reader
-below admin, an all-content user whose explicit board row is `viewer` (or outside
-the role enum) shows the stored role and is absent from the assignee pickers,
-although `_get_assignable_member_ids` accepts them on the server.
-
-This fails closed: nothing is refused. No "assignable" signal or other serializer
-field is added for lower readers, because it would reveal instance-wide access to
-them. Pinned by `backend/boards/tests/test_all_content_hidden_from_readers_2172.py`.
+- `get_members` sends it on every row to `site_admin_roster_visible` readers, and to nobody else. A board admin who is not a site admin gets no key, like a reader below admin.
+- The group member list sends it to group admins who are site admins (`reads_all_content_access`).
+- For every other reader, an all-content user on the list reads as an ordinary account with the same listed role, in every answer: who may be assigned (`assignable_ids_for`), the Needs reassignment reasons (`reason_for_reader`), Add child's pick, the people and counts of a group move preview (`compute_access_diff`), and Preview as a member (`resolve_subject`). A new answer that depends on `can_access_all_content` follows this rule.
+- So for those readers an all-content user whose explicit board row is `viewer` (or outside the role enum) shows the stored role, is absent from the assignee pickers, and is refused as an assignee (#2172). A current assignee is kept.
+- Pinned by `backend/boards/tests/test_all_content_site_admins_only.py`, `backend/boards/tests/test_all_content_hidden_from_readers_2172.py` and `ReaderPeopleTests` in `backend/groups/tests/test_group_move_reader_count_3271.py`.
 
 `site_admin_roster_visible(role, viewer_is_site_admin)` returns true when the
 reader's board role is `site_admin` (which is what `can_access_all_content`
@@ -80,8 +74,8 @@ Two imports also write **board memberships**, both opt-in.
 
 - With the Trello import's `add_matched_members`, every matched member, from that same pool and no other, becomes a member of the new board with the fixed role `member` (`execute_plan`). No other role can come from the file, and an unmatched or out-of-pool name gets no row.
 - With the JSON import's `import_members` (#1441, `_import_members`), each `members` entry matched in that same pool gets the file's role capped at `member` (`_IMPORT_MEMBER_ROLE_CAP`, the invite ceiling), so a file can never grant `admin`, a moderator flag or a group or site role.
-- In that JSON case there is no row for the importer, an all-content user, or someone whose group role on the new board is already that role or higher (the rule `invites._would_create_membership` applies).
-- Unmatched, deactivated and out-of-pool names count alike in `import_summary.members.unmatched`, the non-oracle count. `skipped` may reflect all-content access, the same fact the assignable set already shows (#1716). `added_members` lists who got a row.
+- In that JSON case there is no row for the importer, for an all-content user when the importer is a site admin or has all-content access, or for someone whose group role on the new board is already that role or higher (the rule `invites._would_create_membership` applies).
+- Unmatched, deactivated and out-of-pool names count alike in `import_summary.members.unmatched`, the non-oracle count. `skipped` reflects all-content access only for such an importer. `added_members` lists who got a row.
 
 This is not a new authority: the importer is the new board's admin and could add the same people through the members endpoint. Like that endpoint, the import tells each person it added with a `board_invite` notification (#2122), unless that person turned `notif_board_invite` off (the members endpoint behaves the same).
 
@@ -105,11 +99,15 @@ applies the same rule rather than linking them to accounts.
 
 Card assignees follow a separate scope (#1716). The assignable set for a board is its owner, users with `can_access_all_content`, and members whose resolved role isn't viewer.
 
-- The set follows the same ladder as `get_board_role`: a user with an explicit board membership row is judged by that row alone (a viewer row, or a row whose role is outside the enum, excludes them even if a group would make them a member).
-- A group-inherited role (nearest ancestor group, as in `get_board_role`) applies only to users with no explicit row. A viewer role alone never makes a user assignable.
+- The set follows the same ladder as `get_board_role`: a user with an explicit board membership row is judged by that row (a viewer row, or a row whose role is outside the enum, excludes them even if a group would make them a member), except that a lower row doesn't limit an admin of the board's groups.
+- A group-inherited role below admin (the highest in the group chain, as in `get_board_role`) applies only to users with no explicit row. A viewer role alone never makes a user assignable.
 - The effective member set used for notification recipients follows the same ladder, so an out-of-enum row grants no recipient status either.
-- REST card create and update and the MCP `create_card` and `update_card` username lookup all use this set (`_get_assignable_member_ids`).
-- So does Add child's server-chosen assignee (a swimlane's default team, #2211), through `boards/services/swimlane_team.py` `assignable_boards_by_member`, which applies the same ladder per member and re-checks that the member is active and a member of the board.
+- What a caller may assign from that set is `assignable_ids_for(board, user, role)` in `boards/utils.py`. A site admin gets all of it. Anyone else, board admins included, and an absent user or role, gets the people whose listed role is assignable, whatever else their account can do. An account that isn't on the list is refused like any other id.
+- REST card create and update, checklist items, dimension plan owners and the MCP username lookups all use it, and the serializers fall back to the narrowest set without it. Bulk assign and the undo of a group move apply the same rule through `reason_for_reader()` (`boards/tests/test_assignable_by_caller.py`).
+- The person a card, item or plan already names is always accepted back. Anyone else must be an active account.
+- Imports don't use `assignable_ids_for`. The new board lists only the importer and its group, so that rule would drop most names of a file. They use the importer's own pool (above) instead, for cards, checklist items and plans alike. An assignee without a role on the new board gains none, and shows under **Needs reassignment** there. Trello's matched members are added to the board as members, so they meet both rules.
+- A JSON import with `import_members` leaves out an account with instance-wide access only when a site admin or a user with all-content access imports.
+- So does Add child's server-chosen assignee (a swimlane's default team, #2211), through `boards/services/swimlane_team.py` `default_assignees`: an active member whom the caller may assign on the child board, or nobody. The chooser's `default_assignee_id` is the same pick, and the Edit swimlane warning (`team_access`) judges by the same rule.
 - The team is first filtered to people still listed as non-viewers on the parent (lane) board (`listed_team_ids`, the team write's own rule), because a stored team is not rewritten when a member is demoted or loses access without a removal, and because the JSON import (#2761) stores default-team rows for people it matched in the visible-user pool who are not (yet) on the new board.
 - A request's `expected_assignee_id` that no longer matches the pick creates the child unassigned, never assigned to someone else.
 
@@ -138,12 +136,13 @@ the status filter and the uniform response, not scope.
 | Card assignee (MCP) | `mcp_server/tools.py` `create_card`, `update_card` | One shared username lookup within `_get_assignable_member_ids` |
 | MCP | `mcp_server/tools.py` | No import tool; user references resolve through the caller's accessible boards |
 | Board member list | `boards/serializers.py` `BoardFullSerializer.get_members` | `site_admin_roster_visible`, then `site_admin_field_visible` |
-| Group member list | `groups/views.py` `GroupViewSet.members` | `user_is_group_admin` |
+| Group member list | `groups/views.py` `GroupViewSet.members`, `members_paged` | `user_is_group_admin`, then `reads_all_content_access` for `has_all_content_access` |
 
 **JSON import:**
 
 - `_resolve_import_users` covers assignee, checklist assignee and, since #2704, dimension plan owner and, since #2761, swimlane `default_team`.
 - Unmatched `default_team` names are dropped and counted in `skipped.team_members`.
+- Since #1392 it also covers person custom field values and the names in person history rows. An unmatched value is left unset and counted in `skipped.person_values`; a history row with an unmatched name stays plain text. A file can't name a person by id (`boards/tests/test_person_field_export_import_1392.py`).
 - `_imported_plan_owner_names` feeds the resolver and `_imported_dimension_plans` reads only its `user_map`, so an unmatched owner imports the plan Unassigned.
 - History rows (movements, activities, blocks and, since #1102, gate transitions), since #1796 the retained `deleted_card_history` movements and activities (and, since #2413, its blocks and gate transitions), and comments use the importer plus `_imported_from_username`.
 - Since #1441, with `import_members` only, `members` entries also go through `_resolve_import_users` and become board memberships (`_import_members`, roles capped at `member`, each person told with `board_invite` via `trello_import._notify_added_members`; pinned by `boards/tests/test_member_export_import_1441.py`).
@@ -171,7 +170,7 @@ the status filter and the uniform response, not scope.
 - Unknown and inactive ids answer the same `404`.
 - The submitted `role` is also checked to be a string within `BoardMembership.Role.values`.
 - A write that would give the board owner a stored role below `admin` is refused with `400` `board_owner_protected` (#1828).
-- A write that would store a role below `admin` for a user whose group membership (nearest ancestor group, `boards/permissions.py` `group_derived_board_role`) already gives them `admin` is refused with `400` `group_admin_role_floor` for every caller (#1942). A request that leaves the stored role unchanged passes.
+- A write that would store a role below `admin` for a user whose group membership (highest role in the chain, `boards/permissions.py` `group_derived_board_role`) already gives them `admin` is refused with `400` `group_admin_role_floor` for every caller (#1942). A request that leaves the stored role unchanged passes.
 - A site-admin target added by a caller who is not one gets the silent #1706 floor, which stores at least the role the target's group gives on the board.
 
 **Board member add or role change:** other writers of the same floor.
@@ -204,15 +203,25 @@ the status filter and the uniform response, not scope.
 - A `PATCH` without `owner_id` keeps the stored owner without checking it again (#3479). A submitted `owner_id` is always checked, whatever the method, even when it repeats the stored one.
 - Pinned by `boards/tests/test_dimension_plans_1922.py` (`DimensionPlanWriteTests`) and `boards/tests/test_dimension_plan_patch_3479.py`.
 
+**Person custom field (#1392):** `_normalize_custom_field_value` checks a card or swimlane person value with `boards/services/person_fields.py` `PersonPool`.
+
+- The pool is the active accounts in the board's own member list, viewers included. Access to all content alone never counts, so the pool is the same for every caller and equals the rows every reader of `/full/` gets.
+- Every refusal has one message, so it does not say whether an id exists, is deactivated or has all-content access.
+- The value already stored on that card or swimlane passes without a check, since repeating it names nobody new. Without a pool (no board), only that value passes.
+- A `CUSTOM_FIELD_VALIDATORS` or `SWIMLANE_CUSTOM_FIELD_VALIDATORS` replacement is checked against the same pool.
+- MCP has no custom field write tool.
+- Pinned by `boards/tests/test_person_field_1392.py`.
+
 **Card assignee (MCP):** the username is matched case-insensitively, and anything outside the pool gets the uniform assignee error. Pinned through `update_card` by `mcp_server/tests/test_mcp_crud.py`.
 
 **Board member list:**
 
 - `site_admin_roster_visible` covers all-content rows, and `is_site_admin` on rows with no membership, for site-admin readers only. Then `site_admin_field_visible` also gates `is_site_admin`.
-- `has_all_content_access` (#1301) goes on every row when `site_admin_field_visible` or `site_admin_roster_visible` holds.
+- `has_all_content_access` (#1301) goes on every row when `site_admin_roster_visible` holds, and no other reader gets the key (`boards/tests/test_all_content_site_admins_only.py`).
+- `is_active`, which the assignee pickers use to leave out deactivated accounts, goes on every row for every board reader since #1392 ([ADR 0037](../adr/0037-person-custom-field.md), owner ruling 2027-01-01; `boards/tests/test_member_active_flag.py`). Why a card needs reassignment still goes to board admins only.
 - The other member-row surfaces (members POST response, `member.*` events, change feed) only ever carry a real membership row.
 
-**Group member list:** `has_all_content_access` (#2075) goes on every row (direct and inherited) for group admin readers only, and the key is absent for other readers.
+**Group member list:** `has_all_content_access` (#2075) goes on every row (direct and inherited) for group admins who are site admins, and the key is absent for other readers. `is_site_admin` goes on direct rows for every group admin. For the group owner only, `is_active` goes on direct rows and inherited admin rows (#3671, #3712).
 
 ## Rule 14: A card placement respects its column's and its swimlane's limits
 
@@ -555,6 +564,7 @@ one of those secrets, may.
 | Surface | Entry point | Enforced via |
 |---|---|---|
 | Configuration | `visiban/settings.py` `OUTBOUND_TLS_EXTRA_CA_FILE` | Env var only; `tls_trust.validate_bundle` refuses a bad file at import |
+| Attachments in a bucket (`MEDIA_STORAGE=s3`) | `visiban/media_storage.py` `build_client` | `verify=tls_trust.combined_bundle_path()`, or the public roots when unset; always explicit, so `AWS_CA_BUNDLE` cannot replace them |
 | Webhook delivery and test sends | `visiban/egress.py` `guarded_post` | `tls_trust.client_context()`: a fresh context with certifi plus the extra roots, passed as `ssl_context`; the address pin, `server_hostname` and `assert_hostname` unchanged (Rule 15) |
 | OIDC and social sign-in (token, user info, JWKS) | `accounts/adapter.py` `SocialRegistrationAdapter.get_requests_session` | `tls_trust.requests_kwargs()`: a per-request `verify=` that wins over `REQUESTS_CA_BUNDLE` |
 | Git Lens provider fetches | `git_lens/providers.py` `_provider_get` | `tls_trust.requests_kwargs()` |
@@ -617,7 +627,7 @@ Why it is a rule: attachments are served from the application's own origin. The 
 
 | Surface | Entry point | Enforcement |
 |---|---|---|
-| Attachment download, both delivery modes | `boards/views/media.py` `ServeMediaView.get` | Type and disposition decided from the stored name; `content_disposition_header`; the `X-Accel-Redirect` path is percent-encoded |
+| Attachment download, every delivery mode (Django, X-Accel, S3) | `boards/views/media.py` `ServeMediaView.get` | Type and disposition decided from the stored name; `content_disposition_header`; the `X-Accel-Redirect` path is percent-encoded |
 | REST attachment upload | `boards/views/cards.py` `CardViewSet.attachments` (`POST`) | `_validate_upload_mime` and `_extension_type_error` |
 | Board import with files (archive) | `boards/views/import_export.py` | The type is `_type_for_filename`, the inverse of the upload's extension table, then `_validate_upload_mime`; a name with no allowed type is skipped |
 | Django admin | `boards/admin.py` `CardAttachmentAdmin` | Staff only; no upload check, so the download rule is what applies |
@@ -625,3 +635,25 @@ Why it is a rule: attachments are served from the application's own origin. The 
 | MCP | `mcp_server/tools.py` | No tool stores files today |
 
 Tests: `boards/tests/test_attachment_headers_3594.py`, `boards/tests/test_serve_media_access.py`.
+
+## Rule 34: Clients only ever receive `/media/` URLs for stored files
+
+*Since 1.3 (#1466).* Attachments can be kept in an S3-compatible bucket. Every byte still goes through `ServeMediaView`, which checks board access first. No response, redirect, broadcast or log line names the bucket, its endpoint, a key or a credential, and nothing presigns a URL.
+
+Why it is a rule: a presigned link works for whoever holds it until it expires, so removing someone from a board would no longer end their access. A bucket URL also skips the type and disposition of Rule 31.
+
+- The endpoint, bucket and credentials come only from `MEDIA_S3_*` environment variables. Making one an admin setting or an API field would let whoever controls it redirect every file, or make the server send requests to an address they choose.
+- New uploads get random object names, so two can never share one and their file names never reach a bucket log. Files moved by `copy_media_to_object_storage` keep their local key, which can contain the original file name.
+- A failure becomes `MediaStorageUnavailable` with a fixed message. botocore's own text holds the endpoint and bucket, so only the error class and the S3 code are logged.
+
+| Surface | Entry point | Enforcement |
+|---|---|---|
+| Attachment download | `boards/views/media.py` `ServeMediaView.get` | The access check runs first. With `MEDIA_STORAGE=s3` the view reads the whole object and sends it; names outside `attachments/` are `404` |
+| `url` in the attachment list, upload and edit answers | `boards/serializers.py` `CardAttachmentSerializer.get_url` | `S3MediaStorage.url` returns `MEDIA_URL` plus the name |
+| Django admin | `boards/admin.py` `CardAttachmentAdmin` | The file link is the same `S3MediaStorage.url` |
+| REST errors (upload, download, export and import with files) | `visiban/exceptions.py` `api_exception_handler` | `MediaStorageUnavailable` becomes a fixed `503` body |
+| Logs | `visiban/media_storage.py` `S3MediaStorage._translate` | Class and code only; `settings.LOGGING` silences `boto3`, `botocore`, `s3transfer` and `urllib3` |
+| `copy_media_to_object_storage`, `purge_orphaned_attachments` | `boards/management/commands/` | Print counts, and file names only at `--verbosity 2`; never the bucket or endpoint |
+| MCP | `mcp_server/tools.py` | No tool returns a file URL today |
+
+Tests: `boards/tests/test_media_object_storage_1466.py`, `boards/tests/test_media_s3_settings_1466.py`.

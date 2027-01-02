@@ -20,6 +20,7 @@ On a board with many swimlanes (one per account, say), **Lane filters** in the f
         - A rule on a swimlane that has since been deleted is ignored.
         - Every board role can use it.
     - **Dropdown** fields: **is** or **is not** a choice.
+    - **Person** fields (1.3+): **is** or **is not** one or more of **Me**, the board's people and **Former member**. Choosing a person field starts at **is Me**, which shows your own lanes (your accounts, say). There is no **is set** or **is empty**. A rule reads *AE: Me, Ana Li* or *AE: not Me*. On an [admin-only field](#lane-filters), only board admins can use it.
     - **Checkbox** fields: **is Yes** or **is No**. A lane with no value counts as **No**, as it does for card filters.
     - **Multi-select** fields: **is** or **is not** one or more choices, picked from a checklist like the card multi-select filter.
         - **is** matches a lane holding any of the chosen values, and **is not** a lane holding none of them.

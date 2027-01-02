@@ -201,9 +201,9 @@ class MemberRemovedInheritedRowUpdatedTests(TestCase):
         self.assertEqual(rendered, row)
 
     def test_nearer_source_below_the_removed_group_gets_no_inherited_row_frame(self):
-        # A direct row on Grandchild keeps Grandchild listing it directly and
+        # An admin row on Grandchild keeps Grandchild listing it directly and
         # Great inheriting from Grandchild, so neither listing changes.
-        GroupMembership.objects.create(group=self.grandchild, user=self.member, role="viewer")
+        GroupMembership.objects.create(group=self.grandchild, user=self.member, role="admin")
         frames = self._remove(self.child)
         # No inherited row changes; Grandchild's direct row gets its refreshed
         # inherited_role (#3034).

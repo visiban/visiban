@@ -23,6 +23,7 @@ from dj_rest_auth.registration.views import (
     ResendEmailVerificationView as DjRestAuthResendEmailVerificationView,
 )
 from dj_rest_auth.registration.views import VerifyEmailView as DjRestAuthVerifyEmailView
+from drf_spectacular.contrib.rest_auth import RestAuthDetailSerializer
 from drf_spectacular.utils import (
     OpenApiParameter,
     OpenApiResponse,
@@ -32,6 +33,7 @@ from drf_spectacular.utils import (
 )
 from rest_framework import serializers
 from dj_rest_auth.views import LoginView as DjRestAuthLoginView
+from dj_rest_auth.views import LogoutView as DjRestAuthLogoutView
 from dj_rest_auth.views import PasswordResetView as DjRestAuthPasswordResetView
 from dj_rest_auth.views import PasswordResetConfirmView as DjRestAuthPasswordResetConfirmView
 from dj_rest_auth.views import PasswordChangeView as DjRestAuthPasswordChangeView
@@ -324,6 +326,44 @@ class ThrottledLoginView(SessionStartOriginMixin, DjRestAuthLoginView):
             if locked.password != user.password or not locked.is_active:
                 raise refused
             super().login()
+
+
+LOGOUT_ACCESS_TOKEN_MESSAGE = (
+    "An access token can't sign out. To stop using it, revoke it under Settings > Access tokens."
+)
+
+
+class LogoutView(DjRestAuthLogoutView):
+    """``POST /auth/logout/``: end the session and delete the login token.
+
+    AllowAny, like the stock view: it acts only on the caller's own sign-in and
+    has nothing to end without one. A personal access token is not a sign-in,
+    so a request made with one is refused before anything is deleted, whatever
+    its scopes. It is revoked on its own route instead.
+    """
+
+    def logout(self, request):
+        # ``request.auth`` is the credential that was accepted: None for a
+        # session or no credential, a ``Token`` for the login token.
+        if isinstance(request.auth, PersonalAccessToken):
+            raise PermissionDenied(LOGOUT_ACCESS_TOKEN_MESSAGE)
+        return super().logout(request)
+
+    # drf-spectacular describes the stock class by exact identity, so the same
+    # description is repeated here.
+    @extend_schema(exclude=True)
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
+
+    @extend_schema(
+        request=None,
+        responses={
+            200: RestAuthDetailSerializer,
+            403: OpenApiResponse(description="The request was made with a personal access token."),
+        },
+    )
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
 
 
 class VerifyEmailThrottle(AnonRateThrottle):
@@ -648,8 +688,8 @@ class PendingEmailView(APIView):
 class PendingEmailResendView(APIView):
     """Send the confirmation link for the requesting user's pending email change again (#1293).
 
-    ``POST /auth/me/pending-email/resend/``. Sends through allauth's own
-    verification mail and its ``confirm_email`` rate limit (see
+    ``POST /auth/me/pending-email/resend/``. Sends allauth's own verification
+    mail within the limit on email-change links (see
     ``email_change.resend_email_change``); a send skipped by that limit is a
     429 rather than a silent 200, so the UI can say so instead of claiming it
     sent something. The address is never taken from the request — only the
@@ -1523,7 +1563,8 @@ class ChooseUsernameView(APIView):
         # collision returns a clean 400 instead of an unhandled 500.
         try:
             with transaction.atomic():
-                if username != request.user.username:
+                renaming = username != request.user.username
+                if renaming:
                     # Before the user row: see ``signup_lock`` for the order.
                     lock_signup_email(username)
                     current = credentials.lock_user_row(request.user).username or ""
@@ -1534,9 +1575,20 @@ class ChooseUsernameView(APIView):
                             {"detail": USERNAME_TAKEN_MESSAGE},
                             status=status.HTTP_400_BAD_REQUEST,
                         )
-                request.user.username = username
-                request.user.must_change_username = False
-                request.user.save(update_fields=["username", "must_change_username"])
+                # An unchanged username is not written: the stored username may
+                # differ from the loaded one.
+                update_fields = []
+                if renaming:
+                    request.user.username = username
+                    update_fields.append("username")
+                if renaming or request.user.must_change_username:
+                    request.user.must_change_username = False
+                    update_fields.append("must_change_username")
+                if update_fields:
+                    request.user.save(update_fields=update_fields)
+                if not renaming:
+                    # The response shows the stored name.
+                    request.user.refresh_from_db(fields=["username"])
         except IntegrityError:
             return Response(
                 {"detail": "That username is already taken."},
@@ -2738,8 +2790,8 @@ class VisibanEmailView(AllauthEmailView):
         """Adding an address or making one primary needs a recent password check.
 
         Both actions decide where account mail goes: "Make Primary" writes
-        ``User.email``, and an added address, even unverified, is one that
-        password reset looks accounts up by. So they get the same rule as
+        ``User.email``, and an added address is one that password reset accepts
+        once it is confirmed. So they get the same rule as
         ``PATCH /api/v1/auth/me/`` (``accounts.credentials.
         email_change_requires_current_password``): an account with a usable
         password re-enters it first. allauth's reauthentication flow does the
@@ -2772,6 +2824,16 @@ class VisibanEmailView(AllauthEmailView):
                 )
                 return HttpResponseRedirect(self.get_success_url())
         return super().post(request, *args, **kwargs)
+
+    def _action_send(self, request, *args, **kwargs):
+        """Send the link for one of the person's addresses again, within the email-change limit."""
+        from .confirmation_mail import send_email_change_link
+
+        email_address = self._get_email_address(request)
+        self._did_send_verification_email = bool(
+            email_address and send_email_change_link(request, email_address)
+        )
+        return None
 
     def _action_primary(self, request, *args, **kwargs):
         """Inlines allauth's ``_action_primary`` body (rather than pre-checking

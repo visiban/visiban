@@ -55,6 +55,8 @@ export function formatImportSkipped(
     // setting (commitment column, rollup field) the file named but did not define.
     { n: skipped.team_members ?? 0, one: "default team member", many: "default team members" },
     { n: skipped.board_settings ?? 0, one: "board setting", many: "board settings" },
+    // #1392: a person field value whose user matched nobody on the board.
+    { n: skipped.person_values ?? 0, one: "person field value", many: "person field values" },
   ];
   const parts = items.filter(({ n }) => n > 0).map(({ n, one, many }) => `${n} ${n === 1 ? one : many}`);
   // Unmatched assignees (#2198) get their own sentence, ahead of the list: the
@@ -105,12 +107,17 @@ export function skippedFiles(
  * "2 files had a type that cannot be imported; their places show “File not
  * included”." and "1 link was left out.", only for non-zero counts. Files not
  * in the export and files of a type that cannot be imported are separate
- * sentences: the fix for each differs.
+ * sentences: the fix for each differs. With file uploads turned off on the site,
+ * the skipped files' sentence says that instead.
  */
 function skippedFilesSentences(summary: ImportNoticeSummary | null | undefined): string[] {
   const { files, unsupported, references } = skippedFiles(summary);
   const out: string[] = [];
-  if (files > 0) {
+  if (files > 0 && summary?.files?.uploads_disabled) {
+    out.push(files === 1
+      ? `1 file was not imported because file uploads are turned off on this site; its place shows \u201c${NOT_INCLUDED_COPY}\u201d.`
+      : `${files} files were not imported because file uploads are turned off on this site; their places show \u201c${NOT_INCLUDED_COPY}\u201d.`);
+  } else if (files > 0) {
     out.push(files === 1
       ? `1 file was not in this export; its place shows \u201c${NOT_INCLUDED_COPY}\u201d.`
       : `${files} files were not in this export; their places show \u201c${NOT_INCLUDED_COPY}\u201d.`);

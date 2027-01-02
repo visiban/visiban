@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, waitFor, act, render, screen } from '@testing-library/react'
-import { createElement } from 'react'
+import { createElement, StrictMode } from 'react'
 import BoardSettingsModal from '../components/Board/BoardSettingsModal'
-import { useBoard, reorderWithinCellOptimistically, carryParent } from '../hooks/useBoard'
+import { useBoard, carryParent } from '../hooks/useBoard'
+import { reorderWithinCellOptimistically } from '../utils/optimisticMove'
 import { stashBoardSeed, clearBoardSeed } from '../hooks/boardSeed'
 import { mergeSwimlaneFromBroadcast, swimlaneForRole } from '../utils/swimlaneMerge'
 import type { BoardFull, Card, CardChildrenRollup, CardSiblingPosition, Column, Swimlane, Label, CustomFieldDefinition, SwimlaneCustomFieldDefinition } from '../types'
@@ -615,36 +616,34 @@ describe('useBoard', () => {
     // Move later: the next card's position + 1. Same numbers as the backend test
     // test_same_cell_move_uses_raw_slots (test_card_move_positions.py).
     const later = reorderWithinCellOptimistically(cell(), 2, 3)
-    expect(order(later.cards)).toEqual([1, 3, 2, 4])
-    expect(positions(later.cards)).toEqual({ 1: 0, 2: 3, 3: 2, 4: 4 })
-    expect(later.previous).toEqual(new Map([[4, 3]]))
-    expect(later.optimistic).toEqual(new Map([[4, 4]]))
+    expect(order(later)).toEqual([1, 3, 2, 4])
+    expect(positions(later)).toEqual({ 1: 0, 2: 3, 3: 2, 4: 4 })
     // Move earlier: the previous card's position.
     const earlier = reorderWithinCellOptimistically(cell(), 3, 1)
-    expect(positions(earlier.cards)).toEqual({ 1: 0, 2: 2, 3: 1, 4: 4 })
+    expect(positions(earlier)).toEqual({ 1: 0, 2: 2, 3: 1, 4: 4 })
     // To the very end: the last card's position + 1; anything above clamps to it.
-    expect(positions(reorderWithinCellOptimistically(cell(), 2, 4).cards)).toEqual({ 1: 0, 2: 4, 3: 2, 4: 3 })
-    expect(positions(reorderWithinCellOptimistically(cell(), 2, 99).cards)).toEqual({ 1: 0, 2: 4, 3: 2, 4: 3 })
+    expect(positions(reorderWithinCellOptimistically(cell(), 2, 4))).toEqual({ 1: 0, 2: 4, 3: 2, 4: 3 })
+    expect(positions(reorderWithinCellOptimistically(cell(), 2, 99))).toEqual({ 1: 0, 2: 4, 3: 2, 4: 3 })
     // The card's own index + 1 is the server's no-op, and here too.
     const same = cell()
-    expect(reorderWithinCellOptimistically(same, 2, 2).cards.map((x) => x.position)).toEqual([0, 2, 3, 4])
-    expect(order(reorderWithinCellOptimistically(same, 2, 2).cards)).toEqual([1, 2, 3, 4])
+    expect(reorderWithinCellOptimistically(same, 2, 2).map((x) => x.position)).toEqual([0, 2, 3, 4])
+    expect(order(reorderWithinCellOptimistically(same, 2, 2))).toEqual([1, 2, 3, 4])
   })
 
   it('reorderWithinCellOptimistically clamps an empty cell to 0, counts archived cards as the server does, and ignores an unknown card', () => {
     const base = makeBoard().cards[0]
     const alone = [{ ...base, id: 1, position: 3 }, { ...base, id: 9, column: 11, position: 0 }]
     const r = reorderWithinCellOptimistically(alone, 1, 5)
-    expect(r.cards[0].position).toBe(0)
-    expect(r.cards[1]).toBe(alone[1])
+    expect(r[0].position).toBe(0)
+    expect(r[1]).toBe(alone[1])
     const cards = [
       { ...base, id: 1, position: 0 }, { ...base, id: 2, position: 1 },
       { ...base, id: 3, position: 5, archived_at: '2026-01-01' },
     ]
-    expect(reorderWithinCellOptimistically(cards, 1, 99).cards.map((x) => x.position)).toEqual([6, 1, 5])
-    expect(reorderWithinCellOptimistically(cards, 42, 0).cards).toBe(cards)
+    expect(reorderWithinCellOptimistically(cards, 1, 99).map((x) => x.position)).toEqual([6, 1, 5])
+    expect(reorderWithinCellOptimistically(cards, 42, 0)).toBe(cards)
     const settled = [{ ...base, id: 1, position: 0 }]
-    expect(reorderWithinCellOptimistically(settled, 1, 0).cards).toBe(settled)
+    expect(reorderWithinCellOptimistically(settled, 1, 0)).toBe(settled)
   })
 
   it("moveCard's optimistic same-cell order is what the card.moved frame confirms: no visible change (#2277)", async () => {
@@ -1491,6 +1490,18 @@ describe('useBoard', () => {
     await waitFor(() => expect(result.current.board).not.toBeNull())
     act(() => { result.current.updateMember({ id: 30, user: root, role: 'member', joined_at: '' }) })
     expect(result.current.board!.members[0]).toMatchObject({ role: 'member', has_all_content_access: true })
+  })
+
+  it('updateMember keeps the known is_active, which a frame never carries', async () => {
+    const gus = { id: 3, username: 'gus', display_name: 'Gus', avatar_url: '' }
+    mockGetBoardFull.mockResolvedValue({
+      ...makeBoard(),
+      members: [{ id: 30, user: gus, role: 'viewer', is_moderator: false, is_active: false, joined_at: '' }],
+    })
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+    act(() => { result.current.updateMember({ id: 30, user: gus, role: 'member', joined_at: '' }) })
+    expect(result.current.board!.members[0]).toMatchObject({ role: 'member', is_active: false })
   })
 
   // #1290 — a member.* frame can arrive without is_site_admin (sent to admin
@@ -2565,6 +2576,43 @@ describe('useBoard — stale card versions (#1969)', () => {
       expect(result.current.board!.cards.find((c) => c.id === 100)).toMatchObject({ column: 10, position: 0, attachment_count: 4 })
     })
 
+    // #3714: the optimistic move also writes the sub-column (`gates_passed`), so
+    // a failed one must put that back too, or the card is drawn in the wrong one.
+    const subColumnFailures: [string, (r: ReturnType<typeof useBoard>) => Promise<unknown>, number][] = [
+      ['moveCard to another column', (r) => r.moveCard(100, 11, 20, 3), 0],
+      ['forceMoveCardTo', (r) => r.forceMoveCardTo(100, 11, 20, 9999), 0],
+      ['a move between sub-columns of the same column', (r) => r.moveCard(100, 10, 20, 0, 1), 1],
+    ]
+
+    for (const [label, move, optimistic] of subColumnFailures) {
+      it(`${label}: a refusal puts the card back in the sub-column it left`, async () => {
+        mockGetBoardFull.mockResolvedValue(makeBoard({ cards: [stored(1, { gates_passed: 2 })] }))
+        const { result } = renderHook(() => useBoard())
+        await waitFor(() => expect(result.current.board).not.toBeNull())
+        let rejectMove!: (e: unknown) => void
+        mockMoveCard.mockReturnValueOnce(new Promise((_r, rej) => { rejectMove = rej }))
+        let pending!: Promise<unknown>
+        act(() => { pending = move(result.current) })
+        expect(result.current.board!.cards[0].gates_passed).toBe(optimistic)
+        await act(async () => {
+          rejectMove({ response: { status: 409, data: { code: 'wip_limit_exceeded', column_name: 'Doing', current_count: 3, wip_limit: 3 } } })
+          await pending
+        })
+        expect(result.current.board!.cards[0]).toMatchObject({ column: 10, gates_passed: 2, version: 1 })
+      })
+    }
+
+    it('keeps the sub-column of a newer version that arrived during the request', async () => {
+      const { result } = await renderTwo()
+      let rejectMove!: (e: unknown) => void
+      mockMoveCard.mockReturnValueOnce(new Promise((_r, rej) => { rejectMove = rej }))
+      let pending!: Promise<unknown>
+      act(() => { pending = result.current.moveCard(100, 11, 20, 3) })
+      act(() => { result.current.updateCard(stored(2, { title: 'Mover', column: 10, gates_passed: 1 })) })
+      await act(async () => { rejectMove(new Error('Network Error')); await pending })
+      expect(result.current.board!.cards.find((c) => c.id === 100)).toMatchObject({ column: 10, gates_passed: 1, version: 2 })
+    })
+
     it('a failed move of a card the board does not hold leaves the board as it is', async () => {
       const { result } = await renderTwo()
       const before = result.current.board
@@ -2582,6 +2630,489 @@ describe('useBoard — stale card versions (#1969)', () => {
       act(() => { result.current.evictCardByUid('carduid00001') })
       await act(async () => { rejectMove({ response: { status: 403, data: {} } }); await pending })
       expect(result.current.board!.cards.map((c) => c.id)).toEqual([101])
+    })
+
+    // #3715: a second move can start while the first is unanswered, so the place
+    // on screen is then one the server has not confirmed.
+    describe('two quick moves of one card (#3715)', () => {
+      type Hook = Awaited<ReturnType<typeof renderTwo>>['result']
+      const lane = (id: number, position: number, overrides: Partial<Card> = {}) =>
+        stored(1, { id, uid: `carduid3715${id}`, title: `Card ${id}`, position, ...overrides })
+      const at = (result: Hook, id = 100) => result.current.board!.cards.find((c) => c.id === id)!
+      const order = (result: Hook) =>
+        [...result.current.board!.cards].filter((c) => c.column === 10).sort((a, b) => a.position - b.position).map((c) => [c.id, c.position])
+
+      async function renderCards(cards: Card[], strict = false) {
+        mockGetBoardFull.mockResolvedValue(makeBoard({ cards }))
+        const hook = renderHook(() => useBoard(), strict ? { wrapper: StrictMode } : undefined)
+        await waitFor(() => expect(hook.result.current.board).not.toBeNull())
+        return hook
+      }
+
+      /** Start a move whose answer the test gives later. */
+      function start(result: Hook, move: (r: ReturnType<typeof useBoard>) => Promise<unknown>) {
+        let resolve!: (v: unknown) => void
+        let reject!: (e: unknown) => void
+        mockMoveCard.mockReturnValueOnce(new Promise((res, rej) => { resolve = res; reject = rej }))
+        let pending!: Promise<unknown>
+        act(() => { pending = move(result.current) })
+        return {
+          succeed: (card: Card) => act(async () => { resolve({ card }); await pending }),
+          fail: () => act(async () => { reject(new Error('Network Error')); await pending }),
+        }
+      }
+
+      const home = { column: 10, swimlane: 20, position: 4, gates_passed: 2, is_stale: true, column_entered_at: '2026-01-01T00:00:00Z' }
+      const kinds: [string, (r: ReturnType<typeof useBoard>, column: number, position: number) => Promise<unknown>][] = [
+        ['moveCard', (r, column, position) => r.moveCard(100, column, 20, position)],
+        ['forceMoveCardTo', (r, column, position) => r.forceMoveCardTo(100, column, 20, position)],
+      ]
+
+      for (const [label, move] of kinds) {
+        for (const firstFailsFirst of [true, false]) {
+          for (const strict of [false, true]) {
+            it(`${label}: both fail, the ${firstFailsFirst ? 'first' : 'second'} first: the card ends where the server last had it${strict ? ' (StrictMode)' : ''}`, async () => {
+              const { result } = await renderCards([stored(1, home)], strict)
+              const first = start(result, (r) => move(r, 11, 1))
+              const second = start(result, (r) => move(r, 12, 3))
+              await (firstFailsFirst ? first : second).fail()
+              await (firstFailsFirst ? second : first).fail()
+              expect(at(result)).toMatchObject({ ...home, version: 1 })
+            })
+          }
+        }
+
+        it(`${label}: the first failing leaves the second's place alone while it is pending`, async () => {
+          const { result } = await renderCards([stored(1, home)])
+          const first = start(result, (r) => move(r, 11, 1))
+          const second = start(result, (r) => move(r, 12, 3))
+          await first.fail()
+          expect(at(result)).toMatchObject({ column: 12, position: 3, gates_passed: 0, is_stale: false })
+          await second.succeed(stored(2, { column: 12, position: 3 }))
+          expect(at(result)).toMatchObject({ column: 12, position: 3, version: 2 })
+        })
+      }
+
+      for (const [winner, settleWinnerFirst] of [['first', true], ['first', false], ['second', true], ['second', false]] as const) {
+        it(`the ${winner} succeeds and the other fails, ${settleWinnerFirst ? 'success' : 'failure'} first: the card ends where the server put it`, async () => {
+          const { result } = await renderCards([stored(1, home)])
+          const moves = { first: start(result, (r) => r.moveCard(100, 11, 20, 1)), second: start(result, (r) => r.moveCard(100, 12, 20, 3)) }
+          const loser = winner === 'first' ? 'second' : 'first'
+          const answer = stored(2, winner === 'first' ? { column: 11, position: 1 } : { column: 12, position: 3 })
+          if (!settleWinnerFirst) await moves[loser].fail()
+          await moves[winner].succeed(answer)
+          if (settleWinnerFirst) await moves[loser].fail()
+          expect(at(result)).toMatchObject({ column: answer.column, position: answer.position, version: 2 })
+        })
+      }
+
+      it('a third move after both failed starts from the confirmed place', async () => {
+        const { result } = await renderCards([stored(1, home)])
+        const first = start(result, (r) => r.moveCard(100, 11, 20, 1))
+        const second = start(result, (r) => r.moveCard(100, 12, 20, 3))
+        await second.fail()
+        const third = start(result, (r) => r.moveCard(100, 13, 20, 0))
+        await first.fail()
+        expect(at(result).column).toBe(13)
+        await third.fail()
+        expect(at(result)).toMatchObject(home)
+      })
+
+      it('keeps a newer copy that arrived meanwhile, and a deleted card stays gone', async () => {
+        const { result } = await renderCards([stored(1, home), other(1)])
+        const first = start(result, (r) => r.moveCard(100, 11, 20, 1))
+        const second = start(result, (r) => r.moveCard(100, 12, 20, 3))
+        act(() => { result.current.updateCard(stored(2, { column: 13, position: 7, gates_passed: 1 })) })
+        await first.fail()
+        await second.fail()
+        expect(at(result)).toMatchObject({ column: 13, position: 7, gates_passed: 1, version: 2 })
+
+        const third = start(result, (r) => r.moveCard(100, 11, 20, 1))
+        const fourth = start(result, (r) => r.moveCard(100, 12, 20, 3))
+        act(() => { result.current.evictCardByUid('carduid00001') })
+        await third.fail()
+        await fourth.fail()
+        expect(result.current.board!.cards.map((c) => c.id)).toEqual([101])
+      })
+
+      // The first move's answer is slow: its frame, and a teammate's move of the same card, come first.
+      it('a late answer older than the place the next move started from does not become the place a refusal restores', async () => {
+        const { result } = await renderCards([stored(1, home)])
+        const first = start(result, (r) => r.moveCard(100, 11, 20, 0))
+        act(() => { result.current.updateCard(stored(2, { column: 11, position: 0 }), [], 1) })
+        act(() => { result.current.updateCard(stored(3, { column: 13, position: 7 }), [], 2) })
+        const second = start(result, (r) => r.moveCard(100, 12, 20, 0))
+        await first.succeed(stored(2, { column: 11, position: 0 }))
+        expect(at(result)).toMatchObject({ column: 12, position: 0, version: 3 })
+        await second.fail()
+        expect(at(result)).toMatchObject({ column: 13, position: 7, version: 3 })
+      })
+
+      it('two forced moves answered newest first do not change where a refused third one goes back to', async () => {
+        const { result } = await renderCards([stored(1, home)])
+        const first = start(result, (r) => r.forceMoveCardTo(100, 11, 20, 1))
+        const second = start(result, (r) => r.forceMoveCardTo(100, 12, 20, 3))
+        await second.succeed(stored(3, { column: 12, position: 3 }))
+        const third = start(result, (r) => r.forceMoveCardTo(100, 13, 20, 0))
+        await first.succeed(stored(2, { column: 11, position: 1 }))
+        expect(at(result).column).toBe(13)
+        await third.fail()
+        expect(at(result)).toMatchObject({ column: 12, position: 3, version: 3 })
+      })
+
+      it('a late older answer leaves the slots a pending reorder drew', async () => {
+        const { result } = await renderCards([stored(1, home), lane(2, 0, { column: 13 }), lane(3, 1, { column: 13 })])
+        const slots = () => [100, 2, 3].map((id) => at(result, id).position)
+        const first = start(result, (r) => r.moveCard(100, 11, 20, 0))
+        act(() => { result.current.updateCard(stored(2, { column: 11, position: 0 }), [], 1) })
+        act(() => { result.current.updateCard(stored(3, { column: 13, position: 2 }), [], 2) })
+        const second = start(result, (r) => r.moveCard(100, 13, 20, 0))
+        expect(slots()).toEqual([0, 1, 2])
+        await first.succeed(stored(2, { column: 11, position: 0 }))
+        expect(slots()).toEqual([0, 1, 2])
+        await second.fail()
+        expect(slots()).toEqual([2, 0, 1])
+      })
+
+      it('a late older answer to a reorder keeps the slots that reorder drew when a later move is refused', async () => {
+        const { result } = await renderCards([lane(1, 0), lane(100, 1), lane(3, 2)])
+        const first = start(result, (r) => r.moveCard(100, 10, 20, 0))
+        // An older server's frames: no sibling positions.
+        act(() => { result.current.updateCard(stored(2, { position: 0 })) })
+        act(() => { result.current.updateCard(stored(3, { position: 0 })) })
+        const second = start(result, (r) => r.moveCard(100, 12, 20, 0))
+        await first.succeed(stored(2, { position: 0 }))
+        await second.fail()
+        expect(order(result)).toEqual([[100, 0], [1, 1], [3, 3]])
+      })
+
+      it('a refused move into a column leaves the slots a later reorder there drew', async () => {
+        const { result } = await renderCards([stored(1, home), lane(2, 0, { column: 11 }), lane(3, 1, { column: 11 })])
+        const slots = () => [100, 2, 3].map((id) => [at(result, id).column, at(result, id).position])
+        const first = start(result, (r) => r.moveCard(100, 11, 20, 2))
+        const second = start(result, (r) => r.moveCard(100, 11, 20, 0))
+        await first.fail()
+        expect(slots()).toEqual([[11, 0], [11, 1], [11, 2]])
+        await second.fail()
+        expect(slots()).toEqual([[10, 4], [11, 0], [11, 1]])
+      })
+
+      it('the answer to a move into another column leaves that column\'s slots for the frame', async () => {
+        const { result } = await renderCards([stored(1, home), lane(2, 0, { column: 11 })])
+        await start(result, (r) => r.moveCard(100, 11, 20, 0)).succeed(stored(2, { column: 11, position: 0 }))
+        expect(at(result, 2).position).toBe(0)
+        act(() => { result.current.updateCard(stored(2, { column: 11, position: 0 }), [{ id: 2, position: 1, version: 1 }], 1) })
+        expect(at(result, 2).position).toBe(1)
+      })
+
+      it('an out-of-order frame of a card with a pending move keeps the newer confirmed slot, not the drawn one', async () => {
+        const { result } = await renderCards([stored(1, home), other(1)])
+        const move = start(result, (r) => r.moveCard(100, 11, 20, 1))
+        act(() => { result.current.updateCard(other(2), [{ id: 100, position: 5, version: 1 }], 8) })
+        act(() => { result.current.updateCard(stored(2, { column: 10, position: 3 }), [], 7) })
+        expect(at(result)).toMatchObject({ column: 10, position: 5, version: 2 })
+        await move.fail()
+        expect(at(result)).toMatchObject({ column: 10, position: 5, version: 2 })
+      })
+
+      it('a /full/ read that lands between the two moves\' answers is kept', async () => {
+        const { result } = await renderCards([stored(1, home)])
+        const first = start(result, (r) => r.moveCard(100, 11, 20, 1))
+        const second = start(result, (r) => r.moveCard(100, 12, 20, 3))
+        mockGetBoardFull.mockResolvedValueOnce(makeBoard({ cards: [stored(1, { ...home, position: 5 })] }))
+        await act(async () => { await result.current.silentReload() })
+        await first.fail()
+        await second.fail()
+        expect(at(result)).toMatchObject({ ...home, position: 5 })
+      })
+
+      it('a slot another card\'s move gave it meanwhile is what a failure restores', async () => {
+        const { result } = await renderCards([stored(1, home), other(1)])
+        const move = start(result, (r) => r.moveCard(100, 11, 20, 1))
+        act(() => { result.current.updateCard(other(2), [{ id: 100, position: 5, version: 1 }], 7) })
+        expect(at(result)).toMatchObject({ column: 11, position: 1 })
+        // The same slot again changes nothing.
+        const board = result.current.board!.cards
+        act(() => { result.current.updateCard(other(1), [{ id: 100, position: 5, version: 1 }]) })
+        act(() => { result.current.updateCard(other(2), [{ id: 100, position: 5, version: 1 }], 8) })
+        expect(at(result)).toBe(board.find((c) => c.id === 100))
+        await move.fail()
+        expect(at(result)).toMatchObject({ column: 10, position: 5 })
+      })
+
+      it('a /full/ read keeps that slot too, not the one the card is drawn in', async () => {
+        const { result } = await renderCards([stored(1, home), other(1)])
+        let resolveFull!: (b: BoardFull) => void
+        mockGetBoardFull.mockReturnValueOnce(new Promise((r) => { resolveFull = r }))
+        act(() => { void result.current.silentReload() })
+        const move = start(result, (r) => r.moveCard(100, 11, 20, 1))
+        act(() => { result.current.updateCard(other(2), [{ id: 100, position: 5, version: 1 }], 7) })
+        await act(async () => { resolveFull(makeBoard({ cards: [stored(1, home), other(1)] })) })
+        await move.fail()
+        expect(at(result)).toMatchObject({ column: 10, position: 5 })
+      })
+
+      it('a card-panel count change made on the drawn copy does not confirm the drawn place', async () => {
+        const { result } = await renderCards([stored(1, home)])
+        const move = start(result, (r) => r.moveCard(100, 11, 20, 1))
+        // CardDetail spreads the live card and changes one count.
+        const drawn = at(result)
+        act(() => { result.current.updateCard({ ...drawn, attachment_count: 1 }) })
+        expect(at(result)).toMatchObject({ column: 11, attachment_count: 1 })
+        await move.fail()
+        expect(at(result)).toMatchObject({ ...home, attachment_count: 1 })
+        // The same spread, handed over after the refusal, must not draw it there again.
+        act(() => { result.current.updateCard({ ...drawn, attachment_count: 2 }) })
+        expect(at(result)).toMatchObject({ ...home, attachment_count: 2 })
+      })
+
+      describe('reorders within one cell', () => {
+        const cell = () => [lane(1, 0), lane(100, 1), lane(3, 2)]
+        const settled = [[1, 0], [100, 1], [3, 2]]
+        const earlier = (r: ReturnType<typeof useBoard>) => r.moveCard(100, 10, 20, 0)
+        const later = (r: ReturnType<typeof useBoard>) => r.moveCard(100, 10, 20, 1)
+
+        for (const firstFailsFirst of [true, false]) {
+          for (const strict of [false, true]) {
+            it(`both fail, the ${firstFailsFirst ? 'first' : 'second'} first: every card is back in its slot${strict ? ' (StrictMode)' : ''}`, async () => {
+              const { result } = await renderCards(cell(), strict)
+              const first = start(result, earlier)
+              const second = start(result, later)
+              await (firstFailsFirst ? first : second).fail()
+              await (firstFailsFirst ? second : first).fail()
+              expect(order(result)).toEqual(settled)
+            })
+          }
+        }
+
+        it('the first fails and the second succeeds: the second is drawn over the confirmed order', async () => {
+          const { result } = await renderCards(cell())
+          const first = start(result, earlier)
+          const second = start(result, later)
+          expect(order(result)).toEqual([[100, 1], [1, 2], [3, 4]])
+          await first.fail()
+          // What the server makes of the second move alone: only card 3 shifts.
+          expect(order(result)).toEqual([[1, 0], [100, 1], [3, 3]])
+          await second.succeed(stored(2, { position: 1 }))
+          expect(order(result)).toEqual([[1, 0], [100, 1], [3, 3]])
+        })
+
+        it('the second succeeds before the first fails: siblings keep the slots the server gave', async () => {
+          const { result } = await renderCards(cell())
+          const first = start(result, earlier)
+          const second = start(result, later)
+          act(() => { result.current.updateCard(stored(2, { position: 1 }), [{ id: 3, position: 3, version: 1 }], 9) })
+          await second.succeed(stored(2, { position: 1 }))
+          await first.fail()
+          expect(order(result)).toEqual([[1, 0], [100, 1], [3, 3]])
+        })
+
+        it('a refused reorder, then a pending move to another column: the cell it left is put back at once', async () => {
+          const { result } = await renderCards(cell())
+          const first = start(result, earlier)
+          const second = start(result, (r) => r.moveCard(100, 11, 20, 0))
+          await first.fail()
+          expect(order(result)).toEqual([[1, 0], [3, 2]])
+          expect(at(result).column).toBe(11)
+          await second.fail()
+          expect(order(result)).toEqual(settled)
+        })
+
+        it('a refused reorder does not undo an earlier one that went through', async () => {
+          const { result } = await renderCards(cell())
+          await start(result, earlier).succeed(stored(2, { position: 0 }))
+          expect(order(result)).toEqual([[100, 0], [1, 1], [3, 3]])
+          await start(result, (r) => r.moveCard(100, 10, 20, 2)).fail()
+          expect(order(result)).toEqual([[100, 0], [1, 1], [3, 3]])
+        })
+
+        // No card.moved frame in these: a socket that is down or late.
+        it('the first succeeds and the second fails: the slots the first was given stand', async () => {
+          for (const next of [later, (r: ReturnType<typeof useBoard>) => r.moveCard(100, 11, 20, 0)]) {
+            const { result, unmount } = await renderCards(cell())
+            const first = start(result, earlier)
+            const second = start(result, next)
+            await first.succeed(stored(2, { position: 0 }))
+            await second.fail()
+            expect(order(result)).toEqual([[100, 0], [1, 1], [3, 3]])
+            unmount()
+          }
+        })
+
+        it('the second fails before the first succeeds: the first is drawn again with its slots', async () => {
+          const { result } = await renderCards(cell())
+          const first = start(result, earlier)
+          const second = start(result, later)
+          await second.fail()
+          expect(order(result)).toEqual(settled)
+          await first.succeed(stored(2, { position: 0 }))
+          expect(order(result)).toEqual([[100, 0], [1, 1], [3, 3]])
+        })
+
+        it('the second succeeds before the first fails: only the second\'s slots remain', async () => {
+          const { result } = await renderCards(cell())
+          const first = start(result, earlier)
+          const second = start(result, later)
+          await second.succeed(stored(2, { position: 1 }))
+          await first.fail()
+          expect(order(result)).toEqual([[1, 0], [100, 1], [3, 3]])
+        })
+
+        it('an answer after its own frame, or one at the same version, changes no slot', async () => {
+          const { result } = await renderCards(cell())
+          const framed = start(result, earlier)
+          act(() => { result.current.updateCard(stored(2, { position: 0 }), [{ id: 1, position: 1, version: 1 }, { id: 3, position: 3, version: 1 }], 9) })
+          const before = result.current.board!.cards
+          await framed.succeed(stored(2, { position: 0 }))
+          expect(order(result)).toEqual([[100, 0], [1, 1], [3, 3]])
+          expect(at(result, 3)).toBe(before.find((c) => c.id === 3))
+          await start(result, (r) => r.moveCard(100, 10, 20, 1)).succeed(stored(2, { position: 1 }))
+          expect(order(result)).toEqual([[100, 1], [1, 2], [3, 4]])
+        })
+
+        it('a refused reorder keeps the slots another card\'s pending reorder gave', async () => {
+          const { result } = await renderCards([lane(1, 0), lane(100, 1), lane(3, 2), lane(4, 3)])
+          const mine = start(result, earlier)
+          const others = start(result, (r) => r.moveCard(4, 10, 20, 2))
+          await mine.fail()
+          expect(at(result, 3).position).toBe(3)
+          await others.fail()
+          expect(order(result)).toEqual([[1, 0], [100, 1], [3, 2], [4, 3]])
+        })
+      })
+
+      // The reorder that lands is applied to confirmed slots, not to the drawn ones another
+      // pending move shifted.
+      it('a reorder that lands while another card\'s reorder is pending shifts no sibling twice', async () => {
+        const { result } = await renderCards([lane(1, 0), lane(100, 1), lane(2, 2), lane(3, 3)])
+        const first = start(result, (r) => r.moveCard(100, 10, 20, 4))
+        const second = start(result, (r) => r.moveCard(2, 10, 20, 3))
+        await first.succeed(stored(2, { position: 4 }))
+        await second.fail()
+        act(() => { result.current.updateCard(stored(2, { position: 4 }), [], 9) })
+        expect(order(result)).toEqual([[1, 0], [2, 2], [3, 3], [100, 4]])
+      })
+
+      it('a reorder that lands also moves the confirmed slot of a card with a pending move', async () => {
+        const { result } = await renderCards([lane(1, 0), lane(2, 1), lane(100, 2), lane(3, 3)])
+        const first = start(result, (r) => r.moveCard(100, 10, 20, 1))
+        const second = start(result, (r) => r.moveCard(2, 11, 20, 0))
+        await first.succeed(stored(2, { position: 1 }))
+        await second.fail()
+        expect(order(result)).toEqual([[1, 0], [100, 1], [2, 2], [3, 4]])
+      })
+
+      // #3716: a stage edit sends only the card's new sub-column and version, so
+      // it is not a full copy and does not say the move is settled.
+      describe('a sub-column edit during the move (#3716)', () => {
+        const edited = (remapped: { id: number; gates_passed: number; version: number }[], id = 10) =>
+          ({ ...makeBoard().columns[0], id, remapped })
+
+        for (const [label, move] of kinds) {
+          it(`${label}: a refusal puts the card back in its column, in the remapped sub-column`, async () => {
+            const { result } = await renderCards([stored(1, home)])
+            const pending = start(result, (r) => move(r, 11, 1))
+            act(() => { result.current.updateColumn(edited([{ id: 100, gates_passed: 1, version: 2 }])) })
+            // Drawn in column 11, whose sub-columns were not edited.
+            expect(at(result)).toMatchObject({ column: 11, gates_passed: 0, version: 2 })
+            await pending.fail()
+            expect(at(result)).toMatchObject({ ...home, gates_passed: 1, version: 2 })
+          })
+
+          it(`${label}: a move that succeeds ends at the server's answer`, async () => {
+            const { result } = await renderCards([stored(1, home)])
+            const pending = start(result, (r) => move(r, 11, 1))
+            act(() => { result.current.updateColumn(edited([{ id: 100, gates_passed: 1, version: 2 }])) })
+            await pending.succeed(stored(3, { column: 11, position: 1, gates_passed: 0 }))
+            expect(at(result)).toMatchObject({ column: 11, position: 1, gates_passed: 0, version: 3 })
+          })
+        }
+
+        it('two refused moves with the edit between them end in the remapped sub-column', async () => {
+          const { result } = await renderCards([stored(1, home)])
+          const first = start(result, (r) => r.moveCard(100, 11, 20, 1))
+          act(() => { result.current.updateColumn(edited([{ id: 100, gates_passed: 1, version: 2 }])) })
+          const second = start(result, (r) => r.moveCard(100, 12, 20, 3))
+          await first.fail()
+          await second.fail()
+          expect(at(result)).toMatchObject({ ...home, gates_passed: 1, version: 2 })
+        })
+
+        it('a move within the edited column shows the remapped sub-column, and keeps it when refused', async () => {
+          const { result } = await renderCards([stored(1, home)])
+          const pending = start(result, (r) => r.moveCard(100, 10, 20, 4, 0))
+          expect(at(result).gates_passed).toBe(0)
+          act(() => { result.current.updateColumn(edited([{ id: 100, gates_passed: 1, version: 2 }])) })
+          expect(at(result).gates_passed).toBe(1)
+          await pending.fail()
+          expect(at(result)).toMatchObject({ ...home, gates_passed: 1, version: 2 })
+        })
+
+        it('an edit of the target column says the move went through: a lost answer leaves the card there', async () => {
+          const { result } = await renderCards([stored(1, home)])
+          const pending = start(result, (r) => r.moveCard(100, 11, 20, 1))
+          act(() => { result.current.updateColumn(edited([{ id: 100, gates_passed: 1, version: 3 }], 11)) })
+          await pending.fail()
+          expect(at(result)).toMatchObject({ column: 11, position: 1, gates_passed: 1, version: 3 })
+        })
+
+        // The edit reached this tab before the move's answer did, so the answer is the older copy.
+        for (const pendingLater of [false, true]) {
+          it(`an answer older than the edit still confirms its place${pendingLater ? ' under a later move' : ''}`, async () => {
+            const { result } = await renderCards([stored(1, home)])
+            const first = start(result, (r) => r.moveCard(100, 10, 21, 1))
+            act(() => { result.current.updateColumn(edited([{ id: 100, gates_passed: 1, version: 3 }])) })
+            const early = pendingLater ? start(result, (r) => r.moveCard(100, 12, 20, 3)) : null
+            await first.succeed(stored(2, { column: 10, swimlane: 21, position: 1, gates_passed: 2 }))
+            expect(at(result).column).toBe(pendingLater ? 12 : 10)
+            await (early ?? start(result, (r) => r.moveCard(100, 12, 20, 3))).fail()
+            expect(at(result)).toMatchObject({ column: 10, swimlane: 21, position: 1, gates_passed: 1, version: 3 })
+          })
+        }
+
+        it('of two answers older than the edit, the newer one is confirmed whichever comes first', async () => {
+          const { result } = await renderCards([stored(1, home)])
+          const first = start(result, (r) => r.forceMoveCardTo(100, 10, 21, 1))
+          const second = start(result, (r) => r.forceMoveCardTo(100, 10, 22, 2))
+          const third = start(result, (r) => r.forceMoveCardTo(100, 12, 20, 3))
+          act(() => { result.current.updateColumn(edited([{ id: 100, gates_passed: 1, version: 4 }])) })
+          await second.succeed(stored(3, { swimlane: 22, position: 2 }))
+          await first.succeed(stored(2, { swimlane: 21, position: 1 }))
+          await third.fail()
+          expect(at(result)).toMatchObject({ column: 10, swimlane: 22, position: 2, gates_passed: 1, version: 4 })
+        })
+
+        it('with no version on the copy the move started from, an answer older than the edit confirms its place', async () => {
+          const { result } = await renderCards([stored(1, { ...home, version: undefined })])
+          const first = start(result, (r) => r.moveCard(100, 10, 21, 1))
+          act(() => { result.current.updateColumn(edited([{ id: 100, gates_passed: 1, version: 3 }])) })
+          const second = start(result, (r) => r.moveCard(100, 12, 20, 3))
+          await first.succeed(stored(2, { swimlane: 21, position: 1 }))
+          await second.fail()
+          expect(at(result)).toMatchObject({ column: 10, swimlane: 21, position: 1, gates_passed: 1, version: 3 })
+        })
+
+        it('an answer of the same version as the confirmed place does not undo a slot a frame gave it since', async () => {
+          const { result } = await renderCards([stored(1, home), other(1)])
+          const first = start(result, (r) => r.moveCard(100, 11, 20, 1))
+          act(() => { result.current.updateCard(stored(2, { column: 11, position: 1 }), [], 1) })
+          const second = start(result, (r) => r.moveCard(100, 12, 20, 3))
+          act(() => { result.current.updateCard(other(2), [{ id: 100, position: 2, version: 2 }], 2) })
+          act(() => { result.current.updateColumn(edited([{ id: 100, gates_passed: 1, version: 3 }], 11)) })
+          await first.succeed(stored(2, { column: 11, position: 1 }))
+          await second.fail()
+          expect(at(result)).toMatchObject({ column: 11, position: 2, gates_passed: 1, version: 3 })
+        })
+
+        it('a full newer copy after the edit is still kept', async () => {
+          const { result } = await renderCards([stored(1, home)])
+          const pending = start(result, (r) => r.moveCard(100, 11, 20, 1))
+          act(() => { result.current.updateColumn(edited([{ id: 100, gates_passed: 1, version: 2 }])) })
+          act(() => { result.current.updateCard(stored(3, { column: 12, position: 6, gates_passed: 0 })) })
+          await pending.fail()
+          expect(at(result)).toMatchObject({ column: 12, position: 6, gates_passed: 0, version: 3 })
+        })
+      })
     })
   })
 })

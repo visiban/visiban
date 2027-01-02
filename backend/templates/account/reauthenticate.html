@@ -6,7 +6,8 @@
 <p class="intro">To protect your account, enter your password again before you continue.</p>
 <form method="post" action="{% url 'account_reauthenticate' %}">
   {% csrf_token %}
-  <input type="text" autocomplete="username" value="{{ user.get_username }}" readonly hidden>
+  <label for="reauth-username-hint" hidden>Username</label>
+  <input type="text" id="reauth-username-hint" autocomplete="username" value="{{ user.get_username }}" readonly hidden>
   {% include "allauth/visiban/fields.html" %}
   {{ redirect_field }}
   <button class="btn btn-primary" type="submit">Confirm</button>

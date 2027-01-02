@@ -130,14 +130,16 @@ class ConsumerRoleRefreshUnitTests(TransactionTestCase):
         self.assertIs(data["is_moderator"], True)
         self.assertIs(data["is_site_admin"], False)
 
-    def test_explicit_row_overrides_group_inherited_admin(self):
-        """(d) member.added for self: a group-inherited admin given an explicit
-        viewer row drops to viewer (explicit membership outranks groups)."""
+    def test_explicit_row_narrows_a_group_member_but_not_a_group_admin(self):
+        """(d) member.added for self: a group member given an explicit viewer
+        row drops to viewer; a group admin with the same row stays admin."""
         group = Group.objects.create(name="RR group", owner=self.owner)
-        GroupMembership.objects.create(group=group, user=self.subscriber, role=GroupMembership.Role.ADMIN)
+        membership = GroupMembership.objects.create(
+            group=group, user=self.subscriber, role=GroupMembership.Role.MEMBER,
+        )
         self.board.group = group
         self.board.save(update_fields=["group"])
-        consumer = self._consumer("admin")
+        consumer = self._consumer("member")
 
         self._set_row(VIEWER)
         self._deliver(consumer, _frame("member.added", self.subscriber.pk, "viewer"))
@@ -145,6 +147,11 @@ class ConsumerRoleRefreshUnitTests(TransactionTestCase):
 
         self.assertEqual(consumer._role, "viewer")
         self.assertNotIn("is_moderator", data)
+
+        membership.role = GroupMembership.Role.ADMIN
+        membership.save(update_fields=["role"])
+        self._deliver(consumer, _frame("member.updated", self.subscriber.pk, "viewer"))
+        self.assertEqual(consumer._role, "admin")
 
     def test_role_comes_from_the_db_not_the_payload(self):
         """A can_access_all_content user with a viewer row stays site_admin —

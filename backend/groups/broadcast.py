@@ -183,17 +183,18 @@ def broadcast_member_removed(
     removed group's own channel already sends them this frame (#1051).
 
     A descendant that keeps listing the user only through an inherited row
-    from an ancestor *above* the removed group (#2175) gets ``member.updated``
-    instead, carrying that row as the members endpoint lists it (``id: null``,
+    from another ancestor (#2175) gets ``member.updated`` instead when the
+    removed row was the one it listed (the highest role, ``groups.roles``),
+    carrying the row the members endpoint now lists (``id: null``,
     ``is_inherited: true``, ``inherited_from`` the source group's name, its
-    role and ``joined_at``): the removed row was nearer, so it was the row's
-    source and role before, and now the farther one is. ``member.updated``
+    role and ``joined_at``). ``member.updated``
     does not close any socket, and the group page already refetches its
     members list on it. Its payload never carries the admin-only
     ``has_all_content_access`` key, since the frame goes to every subscriber.
     ``removed_role`` is the deleted row's stored role: one outside
     ``GroupMembership.Role`` listed nothing (#1829), so it was nobody's source
-    and no ``member.updated`` is sent for it. ``None`` (unknown) sends it.
+    and no ``member.updated`` is sent for it. ``None`` (unknown) is treated as
+    the highest role, so a row that may have changed is sent.
 
     Cost is constant in the size of the subtree: one query for the
     descendant groups with their ancestor chain, one for the user's
@@ -226,20 +227,22 @@ def broadcast_member_removed(
         )
         return
     direct_ids, inherited = _listing_rows(rows)
+    was = GroupMembership.Role.ADMIN if removed_role is None else removed_role
 
     removed_targets = []
     updated_targets = []
     for g in groups:
-        source, passed_removed = _listing_source(g, direct_ids, inherited, group_id)
-        if source is None:
+        if g.pk in direct_ids:
+            continue
+        above = {a.pk: a for a in _listing_ancestors(g)}
+        source_id = _listing_source(above, inherited)
+        if source_id is None:
             removed_targets.append(g.pk)
-        elif source != "direct" and passed_removed:
-            updated_targets.append((g.pk, source.pk, source.name))
+        elif source_id != group_id and _listing_source(above, inherited, {group_id: was}) == group_id:
+            updated_targets.append((g.pk, source_id, above[source_id].name))
     for gid in sorted(removed_targets):
         broadcast_group_event(gid, EVT_MEMBER_REMOVED, payload, actor_id=actor_id)
-    if not updated_targets or (
-        removed_role is not None and removed_role not in GroupMembership.Role.values
-    ):
+    if not updated_targets:
         return
     _send_inherited_rows(group_id, user_id, updated_targets, inherited, actor_id=actor_id)
 
@@ -254,7 +257,9 @@ def broadcast_member_removed(
 INHERITED_ROW_FANOUT_MAX = 500
 
 
-def broadcast_member_inherited_rows(group_id: int, user_id: int, *, actor_id: int | None = None) -> None:
+def broadcast_member_inherited_rows(
+    group_id: int, user_id: int, *, previous_role: str | None = None, actor_id: int | None = None,
+) -> None:
     """Fan a group membership add or role change out to the subgroups that inherit it (#2235).
 
     Call post-commit (``transaction.on_commit``), after the group's own
@@ -271,10 +276,12 @@ def broadcast_member_inherited_rows(group_id: int, user_id: int, *, actor_id: in
     list on either.
 
     The listing rule is ``broadcast_member_removed``'s: a descendant that
-    lists the user directly, or through a valid-role membership on a group
-    between it and ``group_id``, does not change and gets no frame. Only the
-    path up to ``group_id`` matters: when the walk reaches it, its own row is
-    the source. The membership is re-read here, after commit, so a row
+    lists the user directly, or through another ancestor's membership whose
+    role is higher (or equal and nearer), does not change and gets no frame.
+    *previous_role* is the role before the change, for a write that may have
+    lowered it: a descendant that listed this group's row then and lists
+    another ancestor's now gets that row. Left out, nothing was lowered (an
+    add, an ownership transfer). The membership is re-read here, after commit, so a row
     removed or re-roled to an out-of-enum value meanwhile sends nothing (the
     removal sends its own frames).
 
@@ -284,37 +291,45 @@ def broadcast_member_inherited_rows(group_id: int, user_id: int, *, actor_id: in
     one level at a time (``parent_id`` index, ids only) for at most that many
     levels. In breadth: at most ``INHERITED_ROW_FANOUT_MAX`` frames. Queries:
     one per subtree level plus one (just one when the group has no
-    subgroups), then the user's memberships on the group and its subtree,
-    then, only when the group's row is a listed source, the group's name and,
-    only when a frame is due, the user. Best-effort like ``broadcast_group_event``: a failed lookup is
+    subgroups), then the group with its ancestors' names, the user's
+    memberships on all of them and, only when a frame is due, the user. Best-effort like ``broadcast_group_event``: a failed lookup is
     logged and swallowed; the subgroup page converges on its next refetch.
     """
     from .models import _GROUP_TRAVERSAL_MAX_DEPTH, Group, GroupMembership
 
     try:
-        parent_of = {}
+        parent_of, names = {}, {}
         frontier = [group_id]
         for _ in range(_GROUP_TRAVERSAL_MAX_DEPTH):
             level = [
-                (gid, pid)
-                for gid, pid in Group.objects.filter(parent_id__in=frontier).values_list("id", "parent_id")
+                (gid, pid, name)
+                for gid, pid, name in Group.objects.filter(parent_id__in=frontier)
+                .values_list("id", "parent_id", "name")
                 if gid != group_id and gid not in parent_of
             ]
             if not level:
                 break
-            parent_of.update(level)
-            frontier = [gid for gid, _ in level]
+            parent_of.update({gid: pid for gid, pid, _ in level})
+            names.update({gid: name for gid, _, name in level})
+            frontier = [gid for gid, _, _ in level]
         if not parent_of:
             return
+        # The group, then its ancestors: a membership above it can outrank its own.
+        group = Group.objects.filter(pk=group_id).select_related(
+            "__".join(["parent"] * _GROUP_TRAVERSAL_MAX_DEPTH)
+        ).first()
+        if group is None:
+            return
+        top = [group, *_listing_ancestors(group)]
+        names.update({g.pk: g.name for g in top})
         rows = list(
-            GroupMembership.objects.filter(user_id=user_id, group_id__in=[group_id, *parent_of])
+            GroupMembership.objects.filter(user_id=user_id, group_id__in=list(names))
             .values_list("group_id", "role", "joined_at")
         )
         direct_ids, inherited = _listing_rows(rows)
         if group_id not in inherited:
             # Gone, or a stored role outside the enum: it is nobody's listed source.
             return
-        name = Group.objects.filter(pk=group_id).values_list("name", flat=True).first()
     except Exception as exc:  # noqa: BLE001 — best-effort, see docstring
         logger.warning(
             "group member inherited-row fan-out dropped: group_id=%s error=%s",
@@ -322,21 +337,25 @@ def broadcast_member_inherited_rows(group_id: int, user_id: int, *, actor_id: in
             type(exc).__name__,
         )
         return
-    if name is None:
-        return
 
-    def inherits_from_group(gid):
-        # Same rule as _listing_source, walking the subtree path up to group_id.
+    def changed_source(gid):
+        # The id of the group whose row ``gid`` lists now, or None when this
+        # write did not change that row.
         if gid in direct_ids:
-            return False
-        node = parent_of[gid]
+            return None
+        chain, node = [], parent_of[gid]
         while node != group_id:
-            if node in inherited:
-                return False
+            chain.append(node)
             node = parent_of[node]
-        return True
+        chain = (chain + [g.pk for g in top])[:_GROUP_TRAVERSAL_MAX_DEPTH]
+        source_id = _listing_source(chain, inherited)
+        if source_id == group_id:
+            return source_id
+        was = _listing_source(chain, inherited, {group_id: previous_role})
+        return source_id if was == group_id else None
 
-    targets = sorted(gid for gid in parent_of if inherits_from_group(gid))
+    source_of = {gid: changed_source(gid) for gid in parent_of}
+    targets = sorted(gid for gid, source_id in source_of.items() if source_id is not None)
     if len(targets) > INHERITED_ROW_FANOUT_MAX:
         logger.warning(
             "group member inherited-row fan-out capped: group_id=%s subgroups=%s sent=%s",
@@ -347,7 +366,8 @@ def broadcast_member_inherited_rows(group_id: int, user_id: int, *, actor_id: in
         targets = targets[:INHERITED_ROW_FANOUT_MAX]
     if targets:
         _send_inherited_rows(
-            group_id, user_id, [(gid, group_id, name) for gid in targets], inherited, actor_id=actor_id,
+            group_id, user_id, [(gid, source_of[gid], names[source_of[gid]]) for gid in targets],
+            inherited, actor_id=actor_id,
         )
 
 
@@ -368,33 +388,32 @@ def _listing_rows(rows):
     return direct_ids, inherited
 
 
-def _listing_source(group, direct_ids, inherited, marker_id):
-    """How ``group``'s members panel lists the user now (``GroupViewSet.members``).
+def _listing_ancestors(group):
+    """``group``'s ancestors, nearest first, from the loaded (``select_related``) chain.
 
-    ``"direct"`` for a membership on the group itself, the nearest ancestor
-    holding a listed (valid-role) membership for an inherited row, or
-    ``None`` when the user is not listed. The second value says whether the
-    walk passed ``marker_id`` on the way up without stopping there (the
-    removed group, for ``broadcast_member_removed``: an inherited source
-    above it replaced the removed row). ``group`` must have its parent chain
-    loaded (``select_related``).
+    Same cap as ``Group.ancestors()``, which the members panel lists from.
     """
     from .models import _GROUP_TRAVERSAL_MAX_DEPTH
 
-    if group.pk in direct_ids:
-        return "direct", False
-    node = group
-    passed_marker = False
-    # Same cap as Group.ancestors(), walking only the select_related chain.
-    for _ in range(_GROUP_TRAVERSAL_MAX_DEPTH):
-        if node.parent_id is None:
-            return None, passed_marker
+    ancestors, node = [], group
+    while node.parent_id is not None and len(ancestors) < _GROUP_TRAVERSAL_MAX_DEPTH:
         node = node.parent
-        if node.pk in inherited:
-            return node, passed_marker
-        if node.pk == marker_id:
-            passed_marker = True
-    return None, passed_marker
+        ancestors.append(node)
+    return ancestors
+
+
+def _listing_source(ancestor_ids, inherited, changed=None):
+    """The ancestor whose membership a group's members panel lists (``GroupViewSet.members``).
+
+    The one with the highest role, the nearest for equal roles
+    (``groups.roles``); ``None`` when no ancestor row lists the user. For a
+    group with no direct row of the user's. *changed* (``{group_id: role}``)
+    replaces roles in *inherited*, to ask what was listed before a write.
+    """
+    from .roles import highest_group_role
+
+    roles = {g: (changed or {}).get(g, inherited.get(g, (None,))[0]) for g in ancestor_ids}
+    return highest_group_role(ancestor_ids, roles)[1]
 
 
 def _send_inherited_rows(group_id, user_id, targets, inherited, *, actor_id=None):
@@ -436,8 +455,8 @@ def _send_inherited_rows(group_id, user_id, targets, inherited, *, actor_id=None
 def broadcast_member_descendant_direct_rows(group_id: int, user_id: int, *, actor_id: int | None = None) -> None:
     """Refresh the user's DIRECT rows in the subtree below ``group_id`` after a role change (#3034).
 
-    A direct row carries ``inherited_role``, the role the user holds on the
-    nearest ancestor, so re-roling ``group_id`` makes the user's direct rows
+    A direct row carries ``inherited_role``, the highest role the user holds on
+    an ancestor, so re-roling ``group_id`` makes the user's direct rows
     in its descendants stale ("raised here from X" would show the old X) on
     any open Access tab. Each such row is re-sent as ``member.updated``
     built by ``direct_member_frame``, the same builder as the REST row. Call

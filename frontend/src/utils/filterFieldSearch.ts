@@ -1,6 +1,8 @@
 import type { Card, LaneTier } from "../types";
 import type { CustomFieldFilterValue, FilterState } from "../components/Board/FilterBar";
 import { parseMultiSelect } from "./customFieldValue";
+import { personFilterValue } from "./customFieldFilter";
+import { PERSON_FORMER, personTokenLabel, type PeopleDirectory } from "./people";
 import {
   LANE_BUILTIN_FIELDS,
   LANE_FILTER_MAX_VALUES,
@@ -51,6 +53,8 @@ export interface SearchContext {
   builtins?: readonly BuiltinFacetOptions[];
   /** Absent reads as non-admin. */
   isAdmin?: boolean;
+  /** #1392 — person values are searched by name; ids that name nobody are one "Former member" hit. */
+  people?: PeopleDirectory;
   /** `resolveLaneTiers(defs, cap)`; a field with no entry (a built-in) is not hidden. */
   tiers?: ReadonlyMap<number, LaneTier>;
   /** Display text of a stored value (dates, numbers); defaults to the raw text. */
@@ -171,6 +175,7 @@ function candidates(ctx: SearchContext, scope: SearchScope): Candidate[] {
 
 const display = (ctx: SearchContext, c: Candidate, raw: string): string => {
   if (c.type === "checkbox") return raw === "true" ? "Yes" : "No";
+  if (c.type === "person") return personTokenLabel(ctx.people, raw);
   if (c.scope === "lane" && isLaneBuiltinField(c.id)) {
     return laneValueLabel({ id: c.id, name: c.name, field_type: c.type, is_admin_only: false, position: 0 }, raw, (_f, r) => r);
   }
@@ -202,8 +207,17 @@ function tally(ctx: SearchContext, c: Candidate): Map<string, number> {
   return counts;
 }
 
+function byPerson(ctx: SearchContext, counts: Map<string, number>): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const [raw, n] of counts) {
+    const key = ctx.people?.byId.has(raw) ? raw : PERSON_FORMER;
+    out.set(key, (out.get(key) ?? 0) + n);
+  }
+  return out;
+}
+
 function valueHits(ctx: SearchContext, c: Candidate, q: string): ValueHit[] {
-  const counts = tally(ctx, c);
+  const counts = c.type === "person" ? byPerson(ctx, tally(ctx, c)) : tally(ctx, c);
   let raws: string[];
   if (c.type === "dropdown" || c.type === "enum" || c.type === "multi_select") {
     // Definition choices first (in their order), then any stored value the choices no longer list.
@@ -279,7 +293,10 @@ export function applyValueHit(filters: FilterState, hit: ValueHit): FilterState 
     const id = hit.fieldId as number;
     const prev = filters.customFields[id];
     let next: CustomFieldFilterValue;
-    if (hit.fieldType === "multi_select") {
+    if (hit.fieldType === "person") {
+      const values = prev?.kind === "choice" && prev.op === "in" ? prev.operands ?? [] : [];
+      next = personFilterValue("in", values.includes(hit.raw) ? values : [...values, hit.raw]);
+    } else if (hit.fieldType === "multi_select") {
       // #1847 — adding a value is "has any of"; an entry under another operator starts over.
       const values = prev?.kind === "multi_choice" && (prev.op ?? "any") === "any" ? prev.values : [];
       next = { kind: "multi_choice", values: values.includes(hit.raw) ? values : [...values, hit.raw] };
@@ -299,7 +316,7 @@ export function applyValueHit(filters: FilterState, hit: ValueHit): FilterState 
     return { ...filters, customFields: { ...filters.customFields, [id]: next } };
   }
   const items = filters.laneFilter?.items ?? [];
-  if (hit.fieldType === "multi_select") {
+  if (hit.fieldType === "multi_select" || hit.fieldType === "person") {
     // #2659 — an existing `is` rule on this field is an any-of list: add to it rather than
     // stacking an `and is X` rule that would narrow it.
     const existing = items.find((it): it is LaneRule => it.kind === "rule" && it.field === hit.fieldId && it.op === "is" && ruleValues(it).length > 0);

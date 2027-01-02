@@ -51,14 +51,17 @@ test.describe('column unmet entry filter (#3652)', () => {
 
   test.describe('touch', () => {
     test.use({ hasTouch: true, isMobile: true, viewport: { width: 1024, height: 768 } })
-    test('the 16px marker has a 44px target that nothing covers or clips', async ({ page }) => {
+    test('the marker has a 44px target that nothing covers or clips', async ({ page }) => {
       await page.goto(`/boards/${BOARD_FULL.id}`)
       const marker = page.getByRole('button', { name: NAME })
       await expect(marker).toBeVisible({ timeout: 10_000 })
       await marker.scrollIntoViewIfNeeded()
+      // The button box is the target (#3659), around the 16px mark.
       const box = (await marker.boundingBox())!
-      expect(box.width).toBeCloseTo(16, 0)
-      // The target, measured by what a touch lands on: 44px wide and tall, ending before "+".
+      expect(box.width).toBeCloseTo(44, 0)
+      expect(box.height).toBeCloseTo(44, 0)
+      expect((await marker.locator('> span').boundingBox())!.width).toBeCloseTo(16, 0)
+      // Measured by what a touch lands on, too: 44px wide and tall.
       const size = await marker.evaluate((el) => {
         const r = el.getBoundingClientRect()
         const cx = r.x + r.width / 2

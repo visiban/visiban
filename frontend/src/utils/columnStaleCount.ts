@@ -7,6 +7,15 @@ export interface ColumnStaleCount {
 }
 
 /**
+ * Whether a card belongs in a stale count (#3708): the server's `is_stale`, never a done-column or
+ * archived card. Column headers, the Stale chip and the lane counts share it so they cannot drift.
+ * It ignores overdue: a count takes every match, unlike the one-status card face.
+ */
+export function countsAsStale(card: Pick<Card, "is_stale"> & Partial<Pick<Card, "archived_at">>, inDoneColumn: boolean): boolean {
+  return card.is_stale && !inDoneColumn && !card.archived_at;
+}
+
+/**
  * Stale cards per column, from the server's `is_stale` (#3174; it replaced the client's own clock,
  * `countStaleNow`, so the header count, the popover and the Stale chip can never disagree). `/full/`
  * returns every open card of the board unsliced, so the total needs no server aggregate. A done column
@@ -21,7 +30,7 @@ export function staleCountsByColumn(
   const done = new Set(columns.filter((c) => c.is_done).map((c) => c.id));
   const out = new Map<number, ColumnStaleCount>();
   for (const card of cards) {
-    if (!card.is_stale || card.archived_at || done.has(card.column)) continue;
+    if (!countsAsStale(card, done.has(card.column))) continue;
     const entry = out.get(card.column) ?? { total: 0, shown: 0 };
     entry.total += 1;
     if (visibleIds === null || visibleIds.has(card.id)) entry.shown += 1;

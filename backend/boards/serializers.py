@@ -74,9 +74,11 @@ from .models import (
     validate_external_ref_ref, validate_external_ref_url,
 )
 from .custom_field_types import (
-    CHOICE_COLOR_KEYS, CHOICE_TYPES, DIMENSION_RESOLUTIONS, canonical_multi_select, encode_multi_select,
+    CHOICE_COLOR_KEYS, CHOICE_TYPES, DIMENSION_RESOLUTIONS, KEEPS_STORED_TYPES, canonical_multi_select,
+    encode_multi_select,
     parse_multi_select,
 )
+from .services.person_fields import PersonPool
 from .column_policy import (
     POLICY_CRITERION_MAX_LENGTH, POLICY_MAX_CRITERIA, POLICY_MODES, PolicyError,
     normalize_policy,
@@ -906,17 +908,18 @@ def _parent_instance(field, model):
     return instance if isinstance(instance, model) and instance.pk else None
 
 
-def _stored_multi_select_values(value_model, owner_field, owner, definitions):
-    """``{definition_id: stored value}`` for the submitted multi-select fields.
+def _stored_kept_values(value_model, owner_field, owner, definitions):
+    """``{definition_id: stored value}`` for the submitted fields that may keep one.
 
-    Needed only so a multi-select write may keep an orphaned entry (see
-    :func:`_normalize_multi_select_value`). One query, and only when the
-    payload names a multi-select field on an existing owner — every other
+    Needed so a multi-select write may keep an orphaned entry (see
+    :func:`_normalize_multi_select_value`) and a person write may repeat
+    someone who has left the board (#1392). One query, and only when the
+    payload names a field of those types on an existing owner — every other
     write pays nothing.
     """
     ids = [
         pk for pk, definition in definitions.items()
-        if definition.field_type == CustomFieldDefinition.FieldType.MULTI_SELECT
+        if definition.field_type in KEEPS_STORED_TYPES
     ]
     if owner is None or not ids:
         return {}
@@ -944,7 +947,8 @@ def _stored_multi_select_values(value_model, owner_field, owner, definitions):
                     "Value as a string; empty string clears the field. Numbers as "
                     "written, dates as YYYY-MM-DD, checkboxes as 'true'/'false', "
                     "multi-selects as a JSON array string such as '[\"a\",\"b\"]' "
-                    "(a write may also send an array of strings)."
+                    "(a write may also send an array of strings), people as the "
+                    "user's id in decimal digits."
                 ),
             },
         },
@@ -1062,24 +1066,25 @@ class SwimlaneCustomFieldValuesField(serializers.Field):
                 + "."
             )
 
-        stored = _stored_multi_select_values(
+        stored = _stored_kept_values(
             SwimlaneCustomFieldValue, "swimlane", _parent_instance(self, Swimlane),
             definitions,
         )
+        people = PersonPool(board)
         pairs = []
         for definition_id, raw in wanted.items():
             definition = definitions[definition_id]
             # Resolved at call time: both helpers are defined further down this
             # module, alongside the card-level field they were written for.
             # _normalize_custom_field_value is shared outright — it reads only
-            # field_type and choices_json, so it is duck-type safe. The
+            # name, field_type and choices_json, so it is duck-type safe. The
             # validator hooks are not: they run third-party code written
             # against the card definition, so row values get their own list.
             value = _normalize_custom_field_value(
-                definition, raw, stored.get(definition_id, "")
+                definition, raw, stored.get(definition_id, ""), people=people
             )
             value = _run_custom_field_validator_hooks(
-                definition, value, hook_name="SWIMLANE_CUSTOM_FIELD_VALIDATORS"
+                definition, value, hook_name="SWIMLANE_CUSTOM_FIELD_VALIDATORS", people=people
             )
             pairs.append((definition, value))
         return pairs
@@ -2710,6 +2715,43 @@ class CustomFieldDefinitionSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class EntryRequirementWarningSerializer(serializers.Serializer):
+    """One entry requirement a field change touches, or that no card can meet (#3675).
+
+    Schema only: the rows are built by ``boards.services.entry_requirements``.
+    """
+
+    requirement_uid = serializers.CharField(read_only=True)
+    column_uid = serializers.CharField(read_only=True)
+    column_name = serializers.CharField(read_only=True)
+    operator = serializers.ChoiceField(choices=ColumnEntryRequirement.Operator.choices, read_only=True)
+    field_uid = serializers.CharField(read_only=True, allow_null=True)
+    field_name = serializers.CharField(read_only=True, allow_null=True)
+    field_set_name = serializers.CharField(read_only=True, allow_null=True)
+    operand = serializers.CharField(read_only=True, allow_null=True)
+    entry_enforcement = serializers.ChoiceField(
+        choices=Column.EntryEnforcement.choices, read_only=True, allow_null=True,
+        help_text="The column's mode. Null means its requirements are off.",
+    )
+    problem = serializers.ChoiceField(
+        choices=["field_type", "too_few_choices", "no_done_choice"], read_only=True, allow_null=True,
+        help_text="Why no card can meet the requirement, or null when one still can.",
+    )
+
+
+class CustomFieldDefinitionSavedSerializer(CustomFieldDefinitionSerializer):
+    """The update response: the definition plus its impossible requirements (#3675).
+
+    Schema only. The key stays off ``CustomFieldDefinitionSerializer``, which
+    also renders the board read and the socket events.
+    """
+
+    entry_requirement_warnings = EntryRequirementWarningSerializer(many=True, read_only=True)
+
+    class Meta(CustomFieldDefinitionSerializer.Meta):
+        fields = [*CustomFieldDefinitionSerializer.Meta.fields, "entry_requirement_warnings"]
+
+
 class ChoiceUsageSerializer(serializers.Serializer):
     """How many cards hold one choice of a dropdown field (#3489)."""
 
@@ -3028,15 +3070,18 @@ def canonical_number_text(text, parsed):
     return str(parsed)
 
 
-def _normalize_custom_field_value(definition, raw, stored=""):
+def _normalize_custom_field_value(definition, raw, stored="", *, people=None):
     """Cast and validate one submitted value for *definition*.
 
     Returns the string to store; ``""`` means "clear this field". Raises
     ``serializers.ValidationError`` for anything the type does not accept.
 
     *stored* is the owner's current value for this definition (``""`` when
-    unset or on create). Only ``multi_select`` reads it — see
+    unset or on create). Only ``multi_select`` and ``person`` read it — see
     :func:`_normalize_multi_select_value` for why.
+
+    *people* is the board's :class:`~boards.services.person_fields.PersonPool`.
+    Only ``person`` reads it, and without one nobody new can be named (#1075).
 
     Every type funnels through one text column, so this is the only thing
     standing between "number" meaning a number and it meaning whatever the
@@ -3128,6 +3173,17 @@ def _normalize_custom_field_value(definition, raw, stored=""):
             )
         return text
 
+    if definition.field_type == T.PERSON:
+        # An unchanged value passes whoever it names: a client that sends back
+        # what it read must not get a 400 because someone left (#1392). One
+        # message for every refusal, so it does not say whether an id exists,
+        # is deactivated or has instance-wide access.
+        if text != stored and (people is None or not people.accepts(text)):
+            raise serializers.ValidationError(
+                f"'{definition.name}' must be the id of an active member of this board."
+            )
+        return text
+
     if definition.field_type == T.URL:
         # Reuses the CardExternalRef.url rule (#352) rather than a second URL
         # validator: the value is rendered as an ``href`` on the card face and
@@ -3192,7 +3248,7 @@ def _recanonicalize_multi_select_hook_value(definition, value):
     return encoded
 
 
-def _run_custom_field_validator_hooks(definition, value, *, hook_name="CUSTOM_FIELD_VALIDATORS"):
+def _run_custom_field_validator_hooks(definition, value, *, hook_name="CUSTOM_FIELD_VALIDATORS", people=None):
     """Apply a ``boards.hooks`` validator list to a normalized value.
 
     Read off the module object on every call, never bound at import time, so an
@@ -3204,9 +3260,14 @@ def _run_custom_field_validator_hooks(definition, value, *, hook_name="CUSTOM_FI
     ``SWIMLANE_CUSTOM_FIELD_VALIDATORS``. They are deliberately separate lists
     rather than one list fed both definition types — see the reasoning on the
     hook itself.
+
+    *people* is the pool a person value was checked against (#1392). A hook
+    may refuse or clear a person, or name someone else in that pool; without a
+    pool (an import) it cannot name anyone else.
     """
     from . import hooks as _hooks
 
+    submitted = value
     for validator in getattr(_hooks, hook_name):
         try:
             replacement = validator(definition, value)
@@ -3216,6 +3277,15 @@ def _run_custom_field_validator_hooks(definition, value, *, hook_name="CUSTOM_FI
             value = replacement
     if definition.field_type == CustomFieldDefinition.FieldType.MULTI_SELECT:
         value = _recanonicalize_multi_select_hook_value(definition, value)
+    if (
+        definition.field_type == CustomFieldDefinition.FieldType.PERSON
+        and value not in ("", submitted)
+        and (people is None or not people.accepts(value))
+    ):
+        raise serializers.ValidationError(
+            f"'{definition.name}' was rewritten by a validator into someone who "
+            "is not an active member of this board."
+        )
     return value
 
 
@@ -3234,7 +3304,8 @@ def _run_custom_field_validator_hooks(definition, value, *, hook_name="CUSTOM_FI
                     "Value as a string; empty string clears the field. Numbers as "
                     "written, dates as YYYY-MM-DD, checkboxes as 'true'/'false', "
                     "multi-selects as a JSON array string such as '[\"a\",\"b\"]' "
-                    "(a write may also send an array of strings)."
+                    "(a write may also send an array of strings), people as the "
+                    "user's id in decimal digits."
                 ),
             },
         },
@@ -3355,16 +3426,17 @@ class CustomFieldValuesField(serializers.Field):
                 + "."
             )
 
-        stored = _stored_multi_select_values(
+        stored = _stored_kept_values(
             CustomFieldValue, "card", _parent_instance(self, Card), definitions
         )
+        people = PersonPool(board)
         pairs = []
         for definition_id, raw in wanted.items():
             definition = definitions[definition_id]
             value = _normalize_custom_field_value(
-                definition, raw, stored.get(definition_id, "")
+                definition, raw, stored.get(definition_id, ""), people=people
             )
-            value = _run_custom_field_validator_hooks(definition, value)
+            value = _run_custom_field_validator_hooks(definition, value, people=people)
             pairs.append((definition, value))
         return pairs
 
@@ -3646,6 +3718,9 @@ class CardMovementSerializer(serializers.ModelSerializer):
             # Additive (#1102): gate position at each end, null where that
             # column is not a gated stage. Left with gates open = from_gates_open > 0.
             "from_gates_passed", "from_gates_open", "to_gates_passed",
+            # Additive (#3709): the entered sub-column's name as of the move,
+            # null outside a gated stage and on rows written before it.
+            "to_sub_column_name",
             # Additive (#2655): the Warn record of a move, create or restore
             # into a ``warn`` column with unmet entry requirements (#1923);
             # null on every other row. Ids, operators and names, never values.
@@ -3657,7 +3732,7 @@ class CardMovementSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = [
             "imported_from_username", "from_gates_passed", "from_gates_open", "to_gates_passed",
-            "entry_unmet", "card_deleted",
+            "to_sub_column_name", "entry_unmet", "card_deleted",
         ]
 
 
@@ -3735,8 +3810,10 @@ class CardActivitySerializer(serializers.ModelSerializer):
             # Additive (#2571): the column the override applied to, on an
             # ``override_used`` row; null on every other row.
             "column_name",
+            # Additive (#1392): "person" when from/to are user ids.
+            "value_type",
         ]
-        read_only_fields = ["imported_from_username", "item_text", "assigned_by", "column_name"]
+        read_only_fields = ["imported_from_username", "item_text", "assigned_by", "column_name", "value_type"]
 
 
 # Reason and resolution share CardBlock's column length (#1149). Read from the
@@ -3882,6 +3959,28 @@ class CardBlockSerializer(serializers.ModelSerializer):
         return max(0, int((end - obj.blocked_at).total_seconds()))
 
 
+def _context_assignable_ids(context, board):
+    """The ids a write may assign, from the caller's ``_assignable_member_ids``.
+
+    A caller that passes none gets the narrowest pool (#1075): the people
+    whose listed role on the board is assignable.
+    """
+    from .utils import _get_assignable_member_ids
+
+    ids = context.get("_assignable_member_ids")
+    return set(_get_assignable_member_ids(board, site_admin_ids=()) if ids is None else ids)
+
+
+def _current_ids(instance, attr):
+    """``{id}`` of the person *instance* already names in *attr*, else an empty set.
+
+    Sending back the person a card or item already has is not an assignment, so
+    a form that saves every field keeps working whoever that person is.
+    """
+    current = getattr(instance, attr, None)
+    return set() if current is None else {current}
+
+
 class CardChecklistSerializer(serializers.ModelSerializer):
     # allow_null=True (#1139): created_by is a SET_NULL FK with null=True, and
     # rows predating its migration carry null outright — the view layer reads
@@ -3908,9 +4007,9 @@ class CardChecklistSerializer(serializers.ModelSerializer):
         super().__init__(*args, **kwargs)
         board = self.context.get("board")
         if board is not None and "assignee_id" in self.fields:
-            from .utils import _get_assignable_member_ids
             self.fields["assignee_id"].queryset = User.objects.filter(
-                pk__in=_get_assignable_member_ids(board), is_active=True,
+                Q(pk__in=_context_assignable_ids(self.context, board), is_active=True)
+                | Q(pk__in=_current_ids(self.instance, "assignee_id"))
             )
 
     def validate(self, attrs):
@@ -4889,9 +4988,10 @@ class DimensionPlanWriteSerializer(serializers.Serializer):
         super().__init__(*args, **kwargs)
         board = self.context.get("board")
         if board is not None:
-            from .utils import _get_assignable_member_ids
+            current = self.context.get("_current_owner_id")
             self.fields["owner_id"].queryset = User.objects.filter(
-                pk__in=_get_assignable_member_ids(board), is_active=True,
+                Q(pk__in=_context_assignable_ids(self.context, board), is_active=True)
+                | Q(pk__in=set() if current is None else {current})
             )
 
     def validate_next_action(self, value):
@@ -6090,13 +6190,12 @@ class CardSerializer(serializers.ModelSerializer):
         if board:
             labels_qs = self.context.get("_board_labels_qs") or Label.objects.filter(board=board)
             self.fields["label_ids"].child_relation.queryset = labels_qs
-            from .utils import _get_assignable_member_ids
-            # Use _assignable_member_ids if pre-computed (viewers excluded); fall
-            # back to computing it now.  _member_ids is NOT used here because it
+            # _assignable_member_ids is what the caller may assign
+            # (``assignable_ids_for``).  _member_ids is NOT used here because it
             # includes viewer-role users who must not appear as assignee options.
-            assignable_ids = self.context.get("_assignable_member_ids") or _get_assignable_member_ids(board)
             self.fields["assignee_id"].queryset = User.objects.filter(
-                pk__in=assignable_ids
+                Q(pk__in=_context_assignable_ids(self.context, board), is_active=True)
+                | Q(pk__in=_current_ids(self.instance, "assignee_id"))
             )
             self.fields["column"].queryset = Column.objects.filter(board=board)
             self.fields["swimlane"].queryset = Swimlane.objects.filter(board=board)
@@ -6290,6 +6389,16 @@ class CardSerializer(serializers.ModelSerializer):
             errors = description_body_errors(value, card)
             if errors:
                 raise serializers.ValidationError(errors)
+        return value
+
+    def validate_weight(self, value):
+        """Refuse a negative weight, unless it is the card's stored one (#3673).
+
+        A card saved before negatives were refused can still be sent back whole
+        (PUT, or a PATCH that echoes it) while another field is edited.
+        """
+        if value < 0 and (self.instance is None or value != self.instance.weight):
+            raise serializers.ValidationError("Weight must be 0 or more.")
         return value
 
     def validate_notify_assignee(self, value):
@@ -7633,13 +7742,19 @@ class EffectiveBoardMemberSerializer(serializers.Serializer):
                   "on rows backed by a membership on this board (id not null).",
     )
     # Not read_only, same reason as is_site_admin: get_members() omits it for
-    # readers below board admin who are not site admins either (#1301).
+    # readers who are not site admins, board admins included (#1301).
     has_all_content_access = serializers.BooleanField(
         required=False,
         help_text="Whether the member has all-content access, which always "
                   "resolves to full access and overrides this row's role. "
-                  "Present only for a board admin, a site admin (board role "
-                  "site_admin) or an instance site admin reader, on every row.",
+                  "Present only for a site admin reader (board role "
+                  "site_admin, or an instance site admin), on every row.",
+    )
+    # Every reader, every row (#1392, ADR 0037).
+    is_active = serializers.BooleanField(
+        read_only=True,
+        help_text="False for a deactivated account, which can't be assigned or "
+                  "named in a person field. On every row, for every reader.",
     )
     joined_at = serializers.DateTimeField(read_only=True)
 
@@ -7933,7 +8048,7 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
             site_admin_users = list(
                 User.objects.filter(can_access_all_content=True).only(
                     "id", "username", "display_name", "avatar_url", "is_site_admin",
-                    "can_access_all_content",
+                    "can_access_all_content", "is_active",
                 )
             )
             self.context["_site_admin_users"] = site_admin_users
@@ -7986,7 +8101,8 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
         """Return the effective member list for @mention autocomplete and the members panel.
 
         Combines four sources, in precedence order (first writer wins per user):
-          1. Direct BoardMembership rows — authoritative; override any group role.
+          1. Direct BoardMembership rows — decide before any group role. An admin
+             of the board's groups is listed as admin even on a lower row.
           2. Group-inherited memberships — walk the group ancestor chain (capped at
              6 levels) and include each user not already seen from step 1.
           3. Board owner — always included as admin even without an explicit row.
@@ -8054,21 +8170,32 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
                         .filter(group_id__in=ancestor_ids)
                         .select_related("user")
                     )
-                # Same rule as get_board_role: the nearest ancestor group the
-                # user belongs to decides the role, and a stored group role
-                # outside the enum is skipped. A user with any explicit board
-                # row (even an out-of-enum one, listed so admins can remove it)
-                # is already in ``seen`` and keeps that row.
-                from groups.models import GroupMembership as _GMRole
-                rank = {gid: i for i, gid in enumerate(ancestor_ids)}
-                nearest = {}
+                # Same rule as get_board_role: the highest role in the group
+                # chain, and a stored group role outside the enum is skipped. A
+                # user with any explicit board row (even an out-of-enum one,
+                # listed so admins can remove it) is already in ``seen`` and
+                # keeps that row; its role reads admin for a group admin. The
+                # row keeps its id, so an admin can still remove it, as for an
+                # owner below (#1905).
+                from groups.roles import highest_group_role
+
+                from .permissions import explicit_board_role
+                by_user = {}
                 for gm in cached_gms:
-                    if gm.user_id in seen or gm.role not in _GMRole.Role.values:
+                    by_user.setdefault(gm.user_id, {})[gm.group_id] = gm
+                for uid, by_group in by_user.items():
+                    role, source_id = highest_group_role(
+                        ancestor_ids, {gid: gm.role for gid, gm in by_group.items()},
+                    )
+                    if role is None:
                         continue
-                    cur = nearest.get(gm.user_id)
-                    if cur is None or rank.get(gm.group_id, len(rank)) < rank.get(cur.group_id, len(rank)):
-                        nearest[gm.user_id] = gm
-                for uid, gm in nearest.items():
+                    if uid in seen:
+                        # An out-of-enum row stays as stored: it grants nothing.
+                        listed = explicit_board_role(seen[uid]["role"], role)
+                        if listed is not None:
+                            seen[uid] = {**seen[uid], "role": listed}
+                        continue
+                    gm = by_group[source_id]
                     seen[uid] = {"id": None, "user": gm.user, "role": gm.role, "is_moderator": False, "joined_at": gm.joined_at}
 
         # Include the board owner if not already present
@@ -8117,7 +8244,7 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
                 site_admin_users = list(
                     _User.objects.filter(can_access_all_content=True).only(
                         "id", "username", "display_name", "avatar_url", "is_site_admin",
-                        "can_access_all_content",
+                        "can_access_all_content", "is_active",
                     )
                 )
                 self.context["_site_admin_users"] = site_admin_users
@@ -8134,6 +8261,11 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
                 "user": BoardUserSerializer(entry["user"], context=self.context).data,
                 "role": entry["role"],
                 "joined_at": entry["joined_at"],
+                # A deactivated account can't be assigned, and a person field
+                # that names one reads "Former member" (#1392). The owner ruled
+                # on 2027-01-01 (ADR 0037) that every reader gets it; why a card
+                # needs reassignment still goes to board admins only.
+                "is_active": entry["user"].is_active,
             }
             # #920 hides is_moderator from non-admin viewers because it's an
             # internal trust tier that shouldn't leak to OTHER members. But
@@ -8170,18 +8302,12 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
             # "viewer" can still be a full-access user. ``role`` cannot say so
             # (it is the stored role whenever a membership exists), and the
             # flag itself is deliberately kept off the nested user.
-            # Sent to the readers who render the Members controls, board
-            # admins and site admins (``site_admin_field_visible``), on every
-            # row: a board admin who is not a site admin would otherwise get
-            # a role picker on an all-content row (group-inherited, or the
-            # #1717 auditor case), and a role set there changes nothing. It
-            # is one boolean per member the admin can already see, and it
-            # does not reveal who else holds instance-wide access: the
-            # synthesized roster rows stay limited to roster-visible readers
-            # (#1714). Readers below admin get no key.
-            # An instance site admin on a lower board role is roster-visible
-            # and already sees these users listed, so they get it too.
-            if site_admin_field_visible(viewer_role) or roster_visible:
+            # An instance fact, so it follows the roster rule (#1714): site
+            # admins get it on every row, and everyone else, board admins
+            # included, gets no key. What another reader may assign is judged
+            # by the listed role alone (``assignable_ids_for``), so no answer
+            # differs between such a row and an ordinary one.
+            if roster_visible:
                 row["has_all_content_access"] = bool(entry["user"].can_access_all_content)
             result.append(row)
         return result

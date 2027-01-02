@@ -1,0 +1,1 @@
+- **Google's token sign-in uses the invite it was started with**, the same as the other provider sign-ins.

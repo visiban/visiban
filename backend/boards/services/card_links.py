@@ -942,7 +942,7 @@ def child_board_options_for_viewer(parent, user):
       non-viewers on the parent board, team order), or None when none are.
       Each ``boards`` entry (and ``fixed_board`` when the viewer can open it)
       then carries ``default_assignee_id``: the member Add child pre-assigns
-      there unless ``apply_default_team`` is false (or the request's
+      there, someone the viewer may assign on that board, unless ``apply_default_team`` is false (or the request's
       ``expected_assignee_id`` no longer matches). The parent's lane decides; the child board's own lanes are not
       consulted. ``member_ids`` discloses nothing new: anyone who can read the
       parent can already read the lane's ``default_team`` (viewers included).
@@ -1033,7 +1033,10 @@ def child_board_options_for_viewer(parent, user):
         fixed_entry = out["fixed_board"]
         if fixed_entry and not fixed_entry["hidden"]:
             offered[fixed.pk] = fixed
-        picks = default_assignees(lane_team, list(offered.values()))
+        offered_roles = {pk: roles.get(pk) for pk in offered}
+        if fixed_entry and not fixed_entry["hidden"]:
+            offered_roles[fixed.pk] = fixed_role
+        picks = default_assignees(lane_team, list(offered.values()), user, offered_roles)
         for entry in out["boards"]:
             entry["default_assignee_id"] = picks.get(entry["id"])
         if fixed_entry and not fixed_entry["hidden"]:

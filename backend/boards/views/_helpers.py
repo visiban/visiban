@@ -42,6 +42,7 @@ from ..permissions import (
     GROUP_ANCESTOR_SELECT_RELATED,
     can_modify_others_content as _can_modify_others_content,  # noqa: F401
     get_board_role,
+    group_admin_exists,
 )
 from ..serializers import CardSerializer, _card_queryset, annotate_has_values
 from ..serializers import entry_requirements_prefetch as _entry_requirements_prefetch
@@ -416,6 +417,11 @@ def board_access_q(user):
     )
 
 
+def is_dry_run(request):
+    """Whether a write asked for its effects only (``?dry_run=true``, #1923, #3675)."""
+    return str(request.query_params.get("dry_run", "")).lower() in ("1", "true")
+
+
 def get_board_for_user(board_id, user, *, slim=False, with_archived_card_count=False):
     """Return (board, role) for board_id if user has access; raise 404 otherwise.
 
@@ -474,6 +480,11 @@ def get_board_for_user(board_id, user, *, slim=False, with_archived_card_count=F
         # ancestor chain shorter than the ladder that walks it (#1107).
         GROUP_ANCESTOR_SELECT_RELATED,
     )
+    if not user.can_access_all_content:
+        # Whether the caller administers the board's groups, for an explicit
+        # row below admin (``boards.permissions.explicit_board_role``). Part of
+        # this SELECT, so resolving the role costs no extra query.
+        queryset = queryset.annotate(_caller_is_group_admin=group_admin_exists(user, "group"))
     if not slim:
         queryset = queryset.prefetch_related(
             Prefetch(
@@ -559,6 +570,10 @@ def get_board_for_user(board_id, user, *, slim=False, with_archived_card_count=F
             ),
         )
     board = get_object_or_404(queryset, pk=board_id)
+    if not user.can_access_all_content:
+        # Kept with the user it was read for: another user's role resolved on
+        # this instance must not read it (see _is_group_admin_of_board).
+        board._group_admin_for = (user.pk, board._caller_is_group_admin)
     role = get_board_role(user, board)
     if role is None:
         logger.warning(

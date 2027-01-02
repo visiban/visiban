@@ -349,7 +349,7 @@ true` (the flag has no effect on the board). The caps are set separately from th
 | `id` | integer | yes | Database primary key |
 | `uid` | string | yes | Stable 16-character hex UID |
 | `name` | string | no | Field name; unique within the board's swimlane fields (a card field may reuse the same name) |
-| `field_type` | string | no | One of `"text"`, `"number"`, `"date"`, `"dropdown"`, `"checkbox"`, `"url"`, `"multi_select"` |
+| `field_type` | string | no | One of `"text"`, `"number"`, `"date"`, `"dropdown"`, `"checkbox"`, `"url"`, `"multi_select"`, `"person"` (since 1.3) |
 | `choices` | string[] | no | Permitted values; required, non-empty (at most 100, unique) for `"dropdown"` and `"multi_select"`, rejected for every other type |
 | `position` | integer | yes | Display order; set on create and changed only via `reorder/` |
 | `show_on_row` | boolean | no | Legacy pin flag |
@@ -372,7 +372,7 @@ true` (the flag has no effect on the board). The caps are set separately from th
 **Yes, but:**
 
 - **`field_type`:**
-    - See [URL fields](board-custom-fields.md#url-fields) and [Multi-select fields](board-custom-fields.md#multi-select-fields).
+    - See [URL fields](board-custom-fields.md#url-fields), [Multi-select fields](board-custom-fields.md#multi-select-fields) and [Person fields](board-custom-fields.md#person-fields-since-13).
     - Immutable once any swimlane holds a value for this definition; see **Errors** below.
 - **`show_on_row`:**
     - It has no effect on the board since 1.3 (the swimlane band shows fields by order).

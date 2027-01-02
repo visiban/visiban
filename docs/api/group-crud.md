@@ -116,7 +116,7 @@ Get group details.
 | `owner` | object | `{ "id", "username", "display_name", "avatar_url" }` |
 | `member_count` | integer | Total number of direct members (does not include inherited) |
 | `member_preview` | array | *(1.3+)* Up to the first five direct members by join date, each `{ "id", "username", "display_name", "avatar_url" }` |
-| `custom_direct_count` | integer | *(1.3+)* How many direct memberships on this group raise a person above the role they inherit from their nearest ancestor membership |
+| `custom_direct_count` | integer | *(1.3+)* How many direct memberships on this group raise a person above the highest role they inherit from an ancestor |
 | `board_count` | integer | Number of boards directly in this group |
 | `subgroup_count` | integer | Number of direct subgroups |
 | `is_starred` | boolean | Whether the requesting user has starred this group |
@@ -128,7 +128,7 @@ Get group details.
 | `navigation_only` | boolean | *(1.2+)* `true` when the requesting user has no access to this group itself |
 | `can_place_boards` | boolean | *(1.2+)* `true` when the requesting user may place a board in this group |
 | `managed_by` | string\|null | *(1.3+)* Plain-text label of the directory that manages this group |
-| `current_user_role` | string\|null | *(1.3+)* The requesting user's role from the nearest membership in this group or one of its ancestors |
+| `current_user_role` | string\|null | *(1.3+)* The requesting user's highest role in this group and its ancestors |
 | `current_user_role_source` | object\|null | *(1.3+)* `{ "id", "name" }` of the ancestor group holding the membership behind `current_user_role` |
 | `health_status` | string\|null | *(1.3+)* The group's own health status: `"on_track"`, `"at_risk"` or `"off_track"`, or `null` to inherit |
 | `effective_health_status` | string\|null | *(1.3+)* `health_status` when set, otherwise the nearest ancestor's |
@@ -145,7 +145,7 @@ Get group details.
     - Read-only, and carries no email. Use `member_count` for the total.
     - Fetched in two bounded queries for the whole list, however many groups it holds.
 - **`custom_direct_count`:**
-    - Read-only. `0` means the group inherits its access; a direct row that repeats or lowers an inherited role does not count.
+    - Read-only. `0` means the group inherits its access; a direct row that repeats or is below an inherited role does not count.
     - `0` on a navigation-only group.
 - **`default_board_member_role`:**
     - Returned for navigation-only groups as well (see [Ancestor groups](#ancestor-groups-navigation-only)).
@@ -170,7 +170,7 @@ Get group details.
     - Read-only, display only. Boards in the group inherit this role; ancestors are searched within the capped walk.
     - The value is `"admin"`, `"member"`, `"collaborator"`, `"viewer"`, or `"site_admin"` for a user with access to all content.
     - `null` with no membership, and always `null` on a navigation-only group.
-    - It is the nearest role, not admin eligibility. Use `can_place_boards` to decide whether the user may administer the group. See [Current user role](#current-user-role-current_user_role).
+    - Use `can_place_boards` to decide whether the user may administer the group. See [Current user role](#current-user-role-current_user_role).
 - **`current_user_role_source`:** read-only. `null` when the membership is on this group, for `site_admin`, when there is no membership, and on a navigation-only group.
 - **`health_status`:**
     - `null` (the default) inherits from the nearest ancestor group that sets one.
@@ -233,8 +233,8 @@ Re-read it over REST when a group event arrives.
 
 `current_user_role` tells a client which role the requesting user holds in a group, so a groups browser can show an access badge without a request per row.
 
-- It is the role of the nearest membership in the group or its ancestors (within the capped walk); boards in the group inherit it.
-- `current_user_role_source` names the ancestor group when the membership is inherited.
+- It is the highest role the user holds on the group or its ancestors (within the capped walk); boards in the group inherit it.
+- `current_user_role_source` names the ancestor group when that membership is inherited (the nearest one, for equal roles).
 - Both are returned on every REST response that carries a group object (list, retrieve, `/subgroups/`, `/subgroups/paged/`, create, update, `board-defaults`, `transfer-ownership`, and the invite join response).
 - Both are `null` on a navigation-only group.
 
@@ -250,7 +250,7 @@ For example, a member of `Engineering` reading its subgroup `Platform`:
 
 Re-read them over REST when a group event arrives. They are for display only; the server enforces access itself.
 
-`current_user_role` is the *nearest* role, which is not the same as admin rights. A user who is an admin of `Engineering` and a viewer directly on `Platform` reads `"viewer"` on `Platform`, while `can_place_boards` there is still `true`, because group admin rights are checked against every group up the chain. Decide what to offer from `can_place_boards`, and use `current_user_role` only to label where access comes from.
+A direct role never lowers an inherited one. A user who is an admin of `Engineering` and a viewer directly on `Platform` reads `"admin"` on `Platform`, with `Engineering` as the source. Decide what to offer from `can_place_boards`, and use `current_user_role` only to label where access comes from.
 
 #### Ancestor groups (navigation-only)
 

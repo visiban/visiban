@@ -30,8 +30,10 @@ from .models import Board, CardMovement, Card, Column, Notification, Swimlane
 # ``'["EMEA","APAC"]'`` (deduplicated, in choice order), so a receiver that
 # wants entries should ``json.loads`` it; the whole set is reported, never a
 # per-entry diff. Canonical encoding is what keeps a re-ordered resubmission of
-# the same set from firing this signal at all. The same applies to
-# ``swimlane_custom_field_value_changed`` below.
+# the same set from firing this signal at all. For a ``person`` field (#1392) it
+# is a user id in decimal digits, which may name someone who has since left the
+# board or been deleted. Both apply to ``swimlane_custom_field_value_changed``
+# below.
 #
 # Stability: this signal's name and keyword arguments are part of the 1.0+
 # extension surface. Arguments may be added; none may be removed or renamed

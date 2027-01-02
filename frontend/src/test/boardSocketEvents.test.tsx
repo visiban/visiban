@@ -602,10 +602,10 @@ describe('BoardView socket event routing — new event types', () => {
 
   it('member.updated does not refetch when a different user role changes', async () => {
     const otherUser: User = { ...fakeUser, id: 99, username: 'bob', display_name: 'Bob' }
-    // The subject's all-content flag is already known, so the frame needs no re-read.
+    // The subject's account flags are already known, so the frame needs no re-read.
     const ctx = makeContext({
       board: makeBoard({
-        members: [{ id: 2, user: otherUser, role: 'viewer', is_moderator: false, has_all_content_access: false, joined_at: '' }],
+        members: [{ id: 2, user: otherUser, role: 'viewer', is_moderator: false, is_active: true, joined_at: '' }],
       }),
     })
     mockBoardContextValue = ctx
@@ -688,10 +688,11 @@ describe('BoardView socket event routing — new event types', () => {
     }
   })
 
-  // #1301 — a membership frame never carries has_all_content_access. An admin
-  // re-reads for a subject whose value is unknown, even when the frame carries
+  // #1301 — a membership frame never carries is_active or
+  // has_all_content_access. An admin re-reads for a subject whose row has not
+  // been read, even when the frame carries
   // is_site_admin (invite redemption, a site admin's members POST).
-  it('a member event with is_site_admin but an unknown all-content flag re-reads the board (#1301)', async () => {
+  it('a member event with is_site_admin but unknown account flags re-reads the board (#1301)', async () => {
     const ctx = makeContext({ board: makeBoard({ current_user_role: 'admin' }) })
     mockBoardContextValue = ctx
     render(<BoardView currentUser={fakeUser} />)
@@ -701,7 +702,7 @@ describe('BoardView socket event routing — new event types', () => {
     expect(ctx.silentReload).toHaveBeenCalledTimes(1)
   })
 
-  it('member.updated with is_site_admin and an unknown all-content flag re-reads for an admin (#1301)', async () => {
+  it('member.updated with is_site_admin and unknown account flags re-reads for an admin (#1301)', async () => {
     const ctx = makeContext({ board: makeBoard({ current_user_role: 'admin' }) })
     mockBoardContextValue = ctx
     render(<BoardView currentUser={fakeUser} />)
@@ -711,12 +712,17 @@ describe('BoardView socket event routing — new event types', () => {
     expect(ctx.silentReload).toHaveBeenCalledTimes(1)
   })
 
-  it('a member event that carries is_site_admin and a known all-content flag does not re-read', async () => {
+  // A board admin never gets has_all_content_access, so its absence alone must
+  // not make them re-read.
+  it.each([
+    ['site_admin', { is_active: true, has_all_content_access: false }],
+    ['admin', { is_active: true }],
+  ] as const)('a member event for a row already read does not re-read for a %s', async (role, flags) => {
     const known = { ...flaglessMembership(), is_site_admin: false }
     const ctx = makeContext({
       board: makeBoard({
-        current_user_role: 'site_admin',
-        members: [{ ...known, has_all_content_access: false }],
+        current_user_role: role,
+        members: [{ ...known, ...flags }],
       }),
     })
     mockBoardContextValue = ctx

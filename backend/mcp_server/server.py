@@ -350,7 +350,10 @@ def build_mcp_server():
     """Construct the MCPServer (formerly FastMCP) server with every OSS tool registered."""
     # version: mcp 2.x defaults serverInfo.version to "" (1.x reported the SDK
     # version), so surface the app's own version as clients' handshake value.
-    mcp = MCPServer(SERVER_NAME, version=settings.APP_VERSION)
+    # subscriptions: the SDK serves `subscriptions/listen` by default, a response
+    # stream that stays open for change notifications. This server publishes
+    # none, so the method is not served and no such capability is advertised.
+    mcp = MCPServer(SERVER_NAME, version=settings.APP_VERSION, subscriptions=False)
 
     @mcp.tool(
         name="list_boards",

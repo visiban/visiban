@@ -299,7 +299,9 @@ default:
 # after one ANALYZE from another session. Whether it fires depends on the
 # 1-minute autovacuum naptime, which is why the same job ran 645 s or 1,074 s on
 # main. With it off the tables are never analyzed and the planner sizes them
-# from their real page count. Not for a job that measures committed data (the
+# from their real page count. Dead rows then pile up, so backend/conftest.py
+# runs a plain VACUUM after each slow test class (vacuum_dead_tables in
+# boards/tests/suite_isolation.py). Not for a job that measures committed data (the
 # fuzz jobs, the load test): those want the statistics.
 # A YAML list cannot extend another, so the shared flags are repeated here.
 .pg-ci-test-flags: &pg_ci_test_flags
@@ -1291,6 +1293,7 @@ backend-test-slow:
         - backend/**/migrations/**/*
         - backend/setup.cfg
         - backend/conftest.py
+        - backend/boards/tests/suite_isolation.py
         - backend/.coveragerc
         - backend/requirements*.txt
         - sample-boards/**/*

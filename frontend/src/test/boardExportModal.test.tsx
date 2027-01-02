@@ -43,7 +43,7 @@ describe('BoardExportModal', () => {
 
   it('renders JSON and CSV radio options', () => {
     render(<BoardExportModal {...defaultProps} />)
-    expect(screen.getByRole('radio', { name: /json/i })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /^json/i })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /csv/i })).toBeInTheDocument()
   })
 
@@ -54,11 +54,15 @@ describe('BoardExportModal', () => {
     ).toBeInTheDocument()
     expect(screen.getByText(EXPORT_FORMAT_HELP.json)).toHaveClass('text-fg-tertiary') // #3586
     expect(screen.queryByText('Card data only, no history')).not.toBeInTheDocument()
+    // Literal, so dropping the notice from the shared constant fails here (#3670).
+    expect(screen.getByText(/does not restore/)).toHaveTextContent(
+      /the done column, limits, sub-columns, blocked status or column order\. Use JSON/,
+    )
   })
 
   it('JSON radio is selected by default', () => {
     render(<BoardExportModal {...defaultProps} />)
-    expect(screen.getByRole('radio', { name: /json/i })).toBeChecked()
+    expect(screen.getByRole('radio', { name: /^json/i })).toBeChecked()
     expect(screen.getByRole('radio', { name: /csv/i })).not.toBeChecked()
   })
 
@@ -94,7 +98,7 @@ describe('BoardExportModal', () => {
     await user.click(screen.getByRole('radio', { name: /csv/i }))
 
     expect(screen.getByRole('radio', { name: /csv/i })).toBeChecked()
-    expect(screen.getByRole('radio', { name: /json/i })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: /^json/i })).not.toBeChecked()
   })
 
   // --- Export actions ---
@@ -228,7 +232,7 @@ describe('BoardExportModal', () => {
     render(<BoardExportModal {...defaultProps} />)
     // Both radios must be findable via accessible role — sr-only inputs are still in the
     // accessibility tree and reachable by arrow keys
-    expect(screen.getByRole('radio', { name: /json/i })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /^json/i })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /csv/i })).toBeInTheDocument()
   })
 

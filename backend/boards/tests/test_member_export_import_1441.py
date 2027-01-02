@@ -245,10 +245,17 @@ class MemberImportOnTests(_Base):
         self.assertTrue(all("a Visiban export" in n.verb for n in notes))
         self.assertFalse(notes.filter(recipient=self.user).exists())
 
-    def test_an_all_content_user_gets_no_row(self):
+    def test_an_all_content_user_gets_a_row_unless_a_site_admin_imports(self):
         BoardMembership.objects.filter(user=self.cy).delete()
         self.cy.delete()
         self._member("all1441", VIEWER, can_access_all_content=True)
+        new, summary = self._imported(
+            _payload([{"username": "all1441", "role": "viewer"}]), {"import_members": True},
+        )
+        self.assertEqual(self._roles(new), {"imp1441": ADMIN, "all1441": VIEWER})
+        self.assertEqual((summary["members"]["added"], summary["members"]["skipped"]), (1, 0))
+        self.user.is_site_admin = True
+        self.user.save(update_fields=["is_site_admin"])
         new, summary = self._imported(
             _payload([{"username": "all1441", "role": "viewer"}]), {"import_members": True},
         )

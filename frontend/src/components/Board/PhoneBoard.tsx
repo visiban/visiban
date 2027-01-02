@@ -26,7 +26,8 @@ import BoardCardItem from "../Card/BoardCardItem";
 import { canEditCardContent } from "../../utils/cardContentAccess";
 import type { CardMenuAnchor } from "../Card/CardContextMenu";
 import { columnTintStyle } from "../../utils/colorContrast";
-import { STATUS_LABEL, cardBoardStatus } from "../../constants/laneStatus";
+import { STATUS_LABEL } from "../../constants/laneStatus";
+import { laneStatusCounts } from "../../utils/laneJump";
 import ColumnPolicyPopover from "./ColumnPolicyPopover";
 import { anyClassOver, columnPolicy, policyButtonSummary } from "../../utils/columnPolicy";
 import { classFieldOf, classLimitRows } from "../../utils/classLimits";
@@ -44,6 +45,7 @@ import CommitmentBody from "./CommitmentBody";
 import ModalWrapper from "../shared/ModalWrapper";
 import { BlockedIcon, WarningIcon } from "../Common/StatusIcons";
 import { activeWipLimit } from "../../utils/wipLimit";
+import { sumWeight } from "../../utils/weight";
 
 interface Props {
   /** #3201: the visit's first-meet tip and the column it belongs under. */
@@ -437,7 +439,7 @@ export default function PhoneBoard({
   const subCounts = subs.map((sub, i) => ({ sub, n: columnCards.filter((c) => cardSubColumnIndex(c, column) === i).length }));
   const limit = activeWipLimit(column.wip_limit);
   const over = limit !== null && count > limit;
-  const totalWeight = columnCards.reduce((sum, c) => sum + c.weight, 0);
+  const totalWeight = sumWeight(columnCards);
   const overWeight = column.weight_limit !== null && totalWeight > column.weight_limit;
   // #2952: "Clock starts here" only on the commitment column, and only while a point is set.
   const clockHere = commitmentColumnId !== null && column.id === commitmentColumnId && commitmentInProgress !== null;
@@ -478,7 +480,6 @@ export default function PhoneBoard({
     e.preventDefault();
     selectColumn(ordered[(next + ordered.length) % ordered.length].id, true);
   };
-  const doneIds = new Set(columns.filter((c) => c.is_done).map((c) => c.id));
 
   const canAdd = canEdit && column.allow_card_creation;
   // #2211: the composer starts with the lane team's member; Unassign drops it for this card.
@@ -773,9 +774,7 @@ export default function PhoneBoard({
           const shown = filteredCardIds ? laneCards.filter((c) => filteredCardIds.has(c.id)) : laneCards;
           const collapsed = collapsedSwimlaneIds.has(lane.id);
           const allLane = cards.filter((c) => c.swimlane === lane.id);
-          const statusOf = (c: Card) => cardBoardStatus(c, doneIds.has(c.column));
-          const overdue = allLane.filter((c) => statusOf(c) === "overdue").length;
-          const stale = allLane.filter((c) => statusOf(c) === "stale").length;
+          const { overdue, stale } = laneStatusCounts(allLane, allColumns ?? columns);
           // Second line (#2329): the grid band's fields, limit line and rollup, from the
           // same helpers, so a lane reads the same at every width.
           // #2439 / #2658: every board shows its Band fields, and "Show N more" opens Details plus

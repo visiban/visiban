@@ -18,6 +18,7 @@
 
 import { wildcardMatch } from "./textMatch";
 import { parseMultiSelect } from "./customFieldValue";
+import { matchesPersonToken, type PeopleDirectory } from "./people";
 
 export type FieldRuleJoin = "and" | "or";
 /** Additive-only: the backend validates against the same enum. */
@@ -31,9 +32,9 @@ export type FieldRuleOp = "is" | "is_not" | "between" | "contains" | "not_contai
  * single-value rule keeps the shape it was saved with. An older client reads
  * only `value`, so it sees a several-value rule as incomplete and ignores it.
  */
-export type RuleFieldType = "dropdown" | "number" | "date" | "text" | "url" | "enum" | "checkbox" | "multi_select";
+export type RuleFieldType = "dropdown" | "number" | "date" | "text" | "url" | "enum" | "checkbox" | "multi_select" | "person";
 
-export const RULE_FIELD_TYPES: readonly RuleFieldType[] = ["dropdown", "number", "date", "text", "url", "enum", "checkbox", "multi_select"];
+export const RULE_FIELD_TYPES: readonly RuleFieldType[] = ["dropdown", "number", "date", "text", "url", "enum", "checkbox", "multi_select", "person"];
 
 /** Presence operators (#2247): they take no operand. */
 export function isPresenceOp(op: FieldRuleOp): op is "is_set" | "is_empty" {
@@ -73,7 +74,8 @@ export function isRuleFieldType(t: string): t is RuleFieldType {
 
 /** The operators a field type offers, in menu order. */
 export function opsForFieldType(t: RuleFieldType): FieldRuleOp[] {
-  if (t === "dropdown" || t === "multi_select") return ["is", "is_not"];
+  // #1392 — no presence operators: the server rejects them on custom fields.
+  if (t === "dropdown" || t === "multi_select" || t === "person") return ["is", "is_not"];
   // Checkbox: Yes or No only. No presence operators: the backend rejects them on custom fields.
   if (t === "checkbox") return ["is"];
   if (t === "enum") return ["is", "is_not", "is_set", "is_empty"];
@@ -146,7 +148,7 @@ function normalizeFor(t: RuleFieldType, raw: string | null | undefined): number 
 export function isRuleComplete(rule: FieldRule<unknown>, t: RuleFieldType | null | undefined): boolean {
   if (rule.field === null || !t) return false;
   if (!opsForFieldType(t).includes(rule.op)) return false;
-  if (t === "multi_select") return ruleValues(rule).length > 0;
+  if (t === "multi_select" || t === "person") return ruleValues(rule).length > 0;
   // #2659 — several values are a multi-select shape; on any other type the rule is unusable.
   if (rule.values !== undefined) return false;
   if (t === "enum" && isPresenceOp(rule.op)) return true;
@@ -162,7 +164,12 @@ export function isRuleComplete(rule: FieldRule<unknown>, t: RuleFieldType | null
  * item has no value for the field). The empty-value rule: no value (or an
  * unparsable one) fails `is`, `contains`, `wildcard` and `between`, and passes `is_not` and `not_contains`.
  */
-export function matchRule(rule: FieldRule<unknown>, t: RuleFieldType, raw: string | undefined): boolean {
+export function matchRule(rule: FieldRule<unknown>, t: RuleFieldType, raw: string | undefined, people?: PeopleDirectory): boolean {
+  if (t === "person") {
+    // #1392 — any-of the rule's tokens ("me", "former" or an id); `is_not` is none-of.
+    const hit = ruleValues(rule).some((token) => matchesPersonToken(people, token, raw));
+    return rule.op === "is_not" ? !hit : hit;
+  }
   if (t === "checkbox") {
     // #1848: a checkbox row is stored only when set, so a missing row is "false".
     return (raw === undefined ? "false" : raw) === rule.value;
@@ -284,8 +291,8 @@ export function ruleText(rule: FieldRule<unknown>, t: RuleFieldType, label: stri
   // Chips read "PCI in scope: Yes" and "Pricing regions: EMEA, APAC" (#2438,
   // #2659), like the card chips: several values are joined with ", ".
   if (t === "checkbox") return `${label}: ${rule.value === "true" ? "Yes" : "No"}`;
-  if (t === "multi_select") {
-    return `${label}: ${negatedValuesText(rule.op, ruleValues(rule))}`;
+  if (t === "multi_select" || t === "person") {
+    return `${label}: ${negatedValuesText(rule.op, t === "person" ? ruleValues(rule).map((v) => fmt(v)) : ruleValues(rule))}`;
   }
   if (t === "dropdown") return `${label} ${rule.op === "is_not" ? "is not" : "is"} ${rule.value ?? ""}`;
   if (isTextRuleType(t)) {

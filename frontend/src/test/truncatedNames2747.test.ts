@@ -85,6 +85,7 @@ const ALLOWED: Record<string, number> = {
   // Clips only in one state.
   'components/Board/ColumnHeader.tsx': 1, // sub-column cells (sr sentence); the name has the tooltip only, no native title beside it (#2939)
   'components/Board/ShowChips.tsx': 1, // toolbar count text (#2926), app copy
+  'components/Board/ColumnStaleCountButton.tsx': 1, // touch line (#3659): app copy and a number, whole in the button's `aria-label`
   'components/Board/LaneOrderControl.tsx': 1, // toolbar Lanes label (#2926); the popover names the order in full
   'components/Board/SwimlaneRow.tsx': 2, // one-line sticky band (#2926): the name; focusing it shows the full name in a tooltip (as the column header does)
   // The title does not offer the clipped text.
@@ -183,6 +184,8 @@ const UNTITLED_ALLOWED: Record<string, number> = {
   'components/Board/BoardView.tsx': 1, // drag overlay text, transient
   'components/Board/ChildrenModeView.tsx': 1, // drag overlay, transient
   'components/Board/ColumnHeader.tsx': 5, // per-pointer header clips with the focus tooltip, and app copy
+  'components/Board/ColumnStaleCountButton.tsx': 2, // touch line (#3659): app copy and a number, whole in the button's `title` and `aria-label`
+  'components/Board/StalenessPill.tsx': 1, // touch line (#3659): app copy; the popover it opens says it in full
   'components/Board/ColumnSettingsDialog.tsx': 2, // setting option labels and values, app copy
   'components/Board/ColumnFilterChip.tsx': 1, // the column header shows the full column name
   'components/Board/FilterChip.tsx': 1, // chip; the Filter panel lists each filter in full
@@ -436,7 +439,7 @@ const WRAPPED_CLASSES: Array<[path: string, wrapped: string, clipped: string]> =
   ['components/Page/parts.tsx', 'text-sm text-fg break-words">{message}', 'text-sm text-fg">{message}'],
   ['pages/Dashboard.tsx', 'text-fg-tertiary text-sm mb-1 break-words', 'truncate">{board?.name}'],
   ['pages/GroupDetail.tsx', 'text-fg-tertiary text-sm mb-1 break-words', 'truncate">{boardToDelete?.name}'],
-  ['pages/GroupDetail.tsx', 'text-sm text-fg break-words">\n              Transfer ownership', 'text-sm text-fg">\n              Transfer ownership'],
+  ['pages/GroupDetail.tsx', 'text-sm text-fg break-words">\n                  Transfer ownership', 'text-sm text-fg">\n                  Transfer ownership'],
   ['components/Board/DimensionMatrixPeek.tsx', 'grid-cols-[auto_minmax(0,1fr)]', 'grid-cols-[auto_1fr]'],
   ['components/Board/SwimlaneValues.tsx', 'panel || phone ? "break-words min-w-0 max-w-full"', 'panel ? "break-words min-w-0"'],
   // The share panel is a column that does not stretch its children: without the maximum a 24-character label left it.

@@ -15,7 +15,7 @@ Site admins flip a toggle at **/admin → Settings → Features**. It takes effe
 
 **Yes, but:**
 
-- **File uploads:** off blocks board admins too. Existing attachments are preserved and remain viewable and downloadable.
+- **File uploads:** off blocks board admins too. Existing attachments are preserved and remain viewable and downloadable. An [import with files](export-import.md#export-with-files) still creates the board, but imports none of its files.
 - **Registration mode:**
     - **Open** (`open`): anyone can sign up.
     - **Invite-only** (`invite_only`): only someone with a valid invite link can sign up, with a password or through a configured OAuth/OIDC provider.

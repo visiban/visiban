@@ -46,6 +46,9 @@ OPERATORS_BY_TYPE = {
     _FT.URL: frozenset({_Op.FILLED}),
     _FT.DATE: frozenset({_Op.FILLED}),
     _FT.DROPDOWN: frozenset({_Op.FILLED}),
+    # A stored person counts as filled after they leave the board (#1392): the
+    # field still says who it was.
+    _FT.PERSON: frozenset({_Op.FILLED}),
     _FT.NUMBER: frozenset({_Op.FILLED, _Op.GT, _Op.GTE, _Op.LT, _Op.LTE}),
     _FT.MULTI_SELECT: frozenset({_Op.FILLED, _Op.MIN_COUNT}),
     _FT.CHECKBOX: frozenset(),
@@ -670,3 +673,120 @@ def affected_set_complete_requirements(field_set):
         field_set=field_set,
     )
     return _affected_items(qs)
+
+
+# ---------------------------------------------------------------------------
+# What a field change does to the requirements that name the field (#3675)
+# ---------------------------------------------------------------------------
+
+#: ``requirement_problem`` codes: the field's type does not take the condition,
+#: fewer choices exist than it asks for, or no choice counts as done.
+PROBLEM_FIELD_TYPE = "field_type"
+PROBLEM_TOO_FEW_CHOICES = "too_few_choices"
+PROBLEM_NO_DONE_CHOICE = "no_done_choice"
+
+
+def requirement_problem(
+    *, operator, operand=None, field_type, is_dimension=False, choices=None, choice_resolutions=None,
+):
+    """Why no card could be filled in to meet this condition, or None (#3675).
+
+    About the field's definition, never a card: a card that still holds a
+    removed choice, or sits in a lane where the check is not applicable, may
+    go on meeting the condition. An absent definition part (no choices, no
+    resolutions) reads as a problem, never as fine.
+    """
+    if operator not in operators_for(field_type, is_dimension=is_dimension):
+        return PROBLEM_FIELD_TYPE
+    if operator == _Op.MIN_COUNT:
+        threshold = _number(operand)
+        if threshold is None or len(choices or ()) < threshold:
+            return PROBLEM_TOO_FEW_CHOICES
+    if operator == _Op.SATISFIED:
+        resolutions = choice_resolutions or {}
+        if not any(resolutions.get(c) in ("satisfied", "not_applicable") for c in choices or ()):
+            return PROBLEM_NO_DONE_CHOICE
+    return None
+
+
+def _definition_shape(field, changes=None):
+    """The definition parts ``requirement_problem`` reads, with *changes* applied."""
+    changes = changes or {}
+    return {
+        "field_type": changes.get("field_type", field.field_type),
+        "is_dimension": changes.get("is_dimension", field.is_dimension),
+        "choices": changes.get("choices_json", field.choices_json),
+        "choice_resolutions": changes.get("choice_resolutions", field.choice_resolutions),
+    }
+
+
+def _requirement_warning(req, field, problem):
+    """One item of the lists below: the ``affected_requirements`` keys of the
+    field-set dry run, plus the condition's number, the column's mode (null is
+    off) and ``problem``."""
+    return {
+        "requirement_uid": req.uid, "column_uid": req.column.uid, "column_name": req.column.name,
+        "operator": req.operator,
+        "field_uid": field.uid if field is not None else None,
+        "field_name": field.name if field is not None else None,
+        "field_set_name": req.field_set.name if req.field_set else None,
+        "operand": format_operand(req.operand),
+        "entry_enforcement": req.column.entry_enforcement,
+        "problem": problem,
+    }
+
+
+def _field_requirements(field):
+    return (
+        ColumnEntryRequirement.objects.filter(field_definition=field)
+        .select_related("column", "field_set").order_by("column__position", "position", "id")
+    )
+
+
+def requirements_removed_with_field(field):
+    """The requirements a delete of *field* removes (CASCADE), in column order."""
+    return [_requirement_warning(req, field, None) for req in _field_requirements(field)]
+
+
+def requirements_affected_by_change(field, changes, *, renames=None):
+    """The requirements on *field* that an unsaved edit would touch, in column order.
+
+    *changes* is the serializer's ``validated_data`` and *renames* its cleaned
+    ``choice_renames``. Listed: every requirement when the edit drops a choice
+    (a renamed one is not dropped), and any that gains a ``problem``. An edit
+    that touches neither lists nothing, even on a field whose requirement was
+    already impossible, so a plain rename never warns.
+    """
+    before, after = _definition_shape(field), _definition_shape(field, changes)
+    kept = set(after["choices"] or ()) | set(renames or ())
+    dropped = any(choice not in kept for choice in before["choices"] or ())
+    items = []
+    for req in _field_requirements(field):
+        problem = requirement_problem(operator=req.operator, operand=req.operand, **after)
+        was = requirement_problem(operator=req.operator, operand=req.operand, **before)
+        if dropped or (problem is not None and problem != was):
+            items.append(_requirement_warning(req, field, problem))
+    return items
+
+
+def impossible_requirements(*, field=None, column=None):
+    """The saved requirements of one field, or of one column, that no card can
+    be filled in to meet. One query. Names nothing unless asked for a field or
+    a column: with neither it raises rather than scan every board."""
+    if field is None and column is None:
+        raise ValueError("impossible_requirements needs a field or a column")
+    qs = ColumnEntryRequirement.objects.filter(field_definition__isnull=False)
+    if field is not None:
+        qs = qs.filter(field_definition=field)
+    if column is not None:
+        qs = qs.filter(column=column)
+    items = []
+    for req in qs.select_related("column", "field_definition", "field_set").order_by(
+        "column__position", "position", "id",
+    ):
+        problem = requirement_problem(
+            operator=req.operator, operand=req.operand, **_definition_shape(req.field_definition),
+        )
+        if problem is not None:
+            items.append(_requirement_warning(req, req.field_definition, problem))
+    return items

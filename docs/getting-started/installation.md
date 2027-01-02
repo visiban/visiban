@@ -28,7 +28,7 @@ In context:
 
 **Disk:** Image pulls and build cache take about 3–4 GB on their own. The main open-ended cost is file attachments: each card attachment can be up to 10 MB.
 
-The figures above assume light-to-moderate attachment use. If your team attaches a lot, plan for more storage. Object storage is not built in, tested or supported; see [Attachment storage](../architecture/scaling.md#attachment-storage).
+The figures above assume light-to-moderate attachment use. If your team attaches a lot, plan for more storage. You can also keep attachments in an S3-compatible bucket (not yet verified on a live service); see [Attachment storage](../architecture/scaling.md#attachment-storage).
 
 <a id="prerequisites"></a>
 

@@ -37,7 +37,8 @@ class ServeMediaView(APIView):
     delegates the actual file transfer to Nginx via X-Accel-Redirect (zero Python
     I/O overhead — used when ``USE_X_ACCEL_REDIRECT`` is true) or streams the
     bytes directly via FileResponse (used in development and on the Helm chart,
-    where the Nginx pod does not mount the media PVC).
+    where the Nginx pod does not mount the media PVC). With ``MEDIA_STORAGE=s3``
+    Django reads the file from the bucket and sends it itself.
 
     This replaces the unauthenticated /media/ Nginx proxy — see nginx/app.conf.template.
     Any request that reaches this view but cannot be matched to a known attachment
@@ -93,6 +94,23 @@ class ServeMediaView(APIView):
         disposition = content_disposition_header(
             not inline, _sanitize_attachment_filename(attachment.filename),
         )
+
+        if django_settings.MEDIA_STORAGE == "s3":
+            # Before the X-Accel check: Nginx has no file to send (#1466). Read
+            # whole, never streamed or redirected, so access is checked on every
+            # download, no bucket URL reaches the client, and an outage is a
+            # clean 503 (``api_exception_handler``) instead of a cut-off 200.
+            # The prefix is the one the bucket permissions are limited to.
+            if not path.startswith("attachments/") or ".." in path.split("/"):
+                raise Http404
+            try:
+                with attachment.file.storage.open(path, "rb") as fh:
+                    data = fh.read()
+            except FileNotFoundError:
+                raise Http404
+            resp = HttpResponse(data, content_type=content_type)
+            resp["Content-Disposition"] = disposition
+            return resp
 
         if not getattr(django_settings, "USE_X_ACCEL_REDIRECT", not django_settings.DEBUG):
             # Stream the file body through Django when X-Accel-Redirect is

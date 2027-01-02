@@ -13,7 +13,7 @@ entry criteria.
 
 | Field type | Conditions |
 |---|---|
-| Text, URL, date, dropdown | is filled |
+| Text, URL, date, dropdown, person | is filled |
 | Number | is filled, is more than, is at least, is less than, is at most |
 | Multi-select | is filled, has at least N choices |
 | [Check](dimension-fields.md#dimension-fields-13) | is done, is filled. *Not applicable* in a swimlane counts as done. |
@@ -84,7 +84,8 @@ Moving anyway asks for a reason (required, at most 500 characters), which is
 visible to everyone on the board and saved to the card's history. One reason
 covers every limit the move trips, entry requirements and WIP together.
 **Hard** columns offer no override to anyone. The notice says so, and adds that
-only a board admin can change the column's requirements.
+only a board admin can change the column's requirements. A board admin is told
+to change them in **Column settings** instead.
 
 When you create or add a child card into a column that refuses it, or move one
 with a child card's **Move**, the message lists what it needs and says that only
@@ -145,6 +146,36 @@ couldn't. Over MCP no override is possible (see above).
 Board import and the demo seed commands restore boards as exported and are
 not checked.
 
+## Changing or deleting a field a column requires
+
+Board settings tells you which columns use a field before you change it.
+
+- **Deleting a field** also deletes every entry requirement that names it. The
+  **Delete field?** dialog lists those columns: "This also removes the entry
+  requirements that use it on Proposal, Commit (off)." *(off)* marks a column that
+  keeps its requirements but doesn't check them. Cards no longer need the field to enter.
+- **Removing a choice** from a dropdown, multi-select or check asks before
+  **Save field** saves, and names every column that uses the field.
+- **A change that leaves a requirement no card can meet** asks the same way and says why:
+    - a column needs at least 3 choices and the field will have 1,
+    - no choice of a check will count as done, or
+    - the condition doesn't work with the field's new type.
+
+The save is never refused, and Visiban never rewrites the requirement for you. Until
+you change it in **Entry requirements**, a **Hard** column refuses every card that
+isn't already filled in. A condition no card can meet shows a warning
+under it there ("Tags has only 1 choice, so no card can meet this."), also when you
+type a number higher than the field's choices.
+
+Renaming a choice in the field editor, adding one, or reordering them doesn't ask.
+
+Deleting a [field set](swimlane-fields.md#field-sets) names the columns that lose a
+**Whole field set complete** requirement. Deleting a field that is only *in* such a
+set isn't listed: the column still requires the set, without that field.
+
+API callers get the same lists; see
+[Entry requirements a change touches](../api/board-custom-fields.md#entry-requirements-a-change-touches-since-13).
+
 ## Export and import
 
 A board export carries each column's requirements and mode, naming fields and
@@ -184,6 +215,7 @@ The board shows which cards don't meet their column's requirements, computed in 
     - A swimlane holding one of those cards is shown while the filter is on, even if you hid it in View or a swimlane filter hides it. Under **Focus lane**, you stay focused and the other swimlanes holding one open too. Clearing the filter brings your hidden swimlanes and focus back as they were.
     - An **Unmet entry in Commit** chip appears in the toolbar. Its × or Escape clears it, and so does selecting the marker again. It also clears itself when the last unmet card is fixed, or the column is deleted.
     - Only one column filter is on at a time: it replaces a stale-card filter, and the reverse. It is not part of the URL or a saved filter, and it is held while Children, Matrix or Relations is shown.
+    - On a tablet or other touch screen, the marker is on a second line of the column header, with the stale count and the stale threshold pill, so each is easy to tap.
     - On a phone, the column header shows **1 unmet**, which opens the same filter and switches to the sub-column that holds the first match.
 - **Filter.** Filters › **Entry requirements**: Any, "Unmet entry requirements (N)" or "Overridden (N)". It is offered only when some column has a mode set, and it is saved with a saved filter.
 - **Drag verdict.** Dragging a card forward into a Block or Hard column it doesn't meet shows a warning icon and "2 entry requirements unmet · Proposal" (a blocked icon for Hard) on the cell before the drop.

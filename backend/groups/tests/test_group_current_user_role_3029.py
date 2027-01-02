@@ -2,7 +2,7 @@
 
 The Groups browser draws a solid Admin chip for a direct role and a dashed one
 for an inherited role, and the detail panel names where access comes from.
-The role is the nearest membership in the capped parent chain (the rule boards
+The role is the highest membership in the capped parent chain (the rule boards
 inherit); the source names the ancestor holding it, null when it is direct.
 """
 from django.db import connection
@@ -52,12 +52,13 @@ class CurrentUserRoleTests(TestCase):
         self.assertEqual(rows[self.sub.id], ("admin", source))
         self.assertEqual(rows[self.leaf.id], ("admin", source))
 
-    def test_nearest_membership_wins(self):
+    def test_highest_membership_wins(self):
         self._join(self.parent, Role.ADMIN)
         self._join(self.sub, Role.VIEWER)
         rows = self._list()
-        self.assertEqual(rows[self.sub.id], ("viewer", None))
-        self.assertEqual(rows[self.leaf.id], ("viewer", {"id": self.sub.id, "name": "Sub"}))
+        source = {"id": self.parent.id, "name": "Parent"}
+        self.assertEqual(rows[self.sub.id], ("admin", source))
+        self.assertEqual(rows[self.leaf.id], ("admin", source))
 
     def test_navigation_only_ancestor_is_null(self):
         self._join(self.sub, Role.MEMBER)

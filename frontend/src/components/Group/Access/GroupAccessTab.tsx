@@ -6,7 +6,7 @@ import Avatar from "../../Common/Avatar";
 import { FilterPill, PageHeading, SectionLabel, Button } from "../../Page/parts";
 import AccessBadge from "../Browser/AccessBadge";
 import AccessRuleCards from "./AccessRuleCards";
-import { directRoleChange } from "./accessRoles";
+import { directRoleChange, effectiveGroupRole } from "./accessRoles";
 
 const ROLES: BoardRole[] = ["admin", "member", "collaborator", "viewer"];
 const label = (role: string) => role.charAt(0).toUpperCase() + role.slice(1);
@@ -151,17 +151,17 @@ export default function GroupAccessTab({
                       </span>
                     </td>
                     <td role="cell" className="px-4 py-2.5 max-sm:p-0 max-sm:block">
-                      <span className="text-fg">{m.has_all_content_access ? "Full access" : label(m.role)}</span>
+                      <span className="text-fg">{m.has_all_content_access ? "Full access" : label(effectiveGroupRole(m))}</span>
                       {change && m.inherited_role && (
                         <span className="block text-xs text-fg-tertiary sm:whitespace-nowrap">
-                          {change === "raised" ? "Raised" : "Lowered"} here from {label(m.inherited_role)}
+                          {change === "raised" ? `Raised here from ${label(m.inherited_role)}` : `Direct role here: ${label(m.role)}`}
                         </span>
                       )}
                     </td>
                     <td role="cell" className="px-4 py-2.5 max-sm:p-0 max-sm:block max-sm:min-w-0">
                       {m.is_inherited
                         ? <AccessBadge wrap variant="inherited" label={`Inherited from ${m.inherited_from ?? "a parent group"}`} />
-                        : <AccessBadge variant="direct" label={change ? `Direct · ${change === "raised" ? "raises" : "lowers"} inherited role` : "Direct"} />}
+                        : <AccessBadge variant="direct" label={change ? `Direct · ${change === "raised" ? "raises" : "below"} inherited role` : "Direct"} />}
                     </td>
                     <td role="cell" className="px-4 sm:pl-0 py-2.5 max-sm:p-0 max-sm:block max-sm:w-full max-sm:min-w-0 text-right max-sm:text-left">
                       {!m.is_inherited ? (

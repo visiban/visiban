@@ -76,6 +76,14 @@ describe('counting', () => {
   })
 })
 
+describe('a stored negative weight counts as 0 (#3673)', () => {
+  it('neither lowers a lane total nor makes room in it', () => {
+    const a = lane(1, 'A', { weight_limit: 2 })
+    const cards = [card(1, 1, { weight: 3 }), card(1, 1, { weight: -4 })]
+    expect(laneUsage(a, columns, cards)).toEqual({ count: 2, weight: 3 })
+  })
+})
+
 describe('laneLimitState', () => {
   it('is null without limits and picks the worst state', () => {
     expect(laneLimitState(lane(1, 'A'), { count: 9, weight: 9 })).toBeNull()

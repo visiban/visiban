@@ -67,7 +67,7 @@ import { useShellNavData } from "../contexts/ShellNavContext";
 import { useDropUnreadableBoard } from "../hooks/useDropUnreadableBoard";
 import { useDropUnreadableGroup } from "../hooks/useDropUnreadableGroup";
 import GroupAccessTab from "../components/Group/Access/GroupAccessTab";
-import { roleChangeErrorText } from "../components/Group/Access/accessRoles";
+import { effectiveGroupRole, inheritedAdminGroup, roleChangeErrorText } from "../components/Group/Access/accessRoles";
 import { useAccessMembers } from "../components/Group/Access/useAccessMembers";
 import { canDeleteBoard } from "../utils/canDeleteBoard";
 import { colorChipStyle } from "../utils/colorContrast";
@@ -833,7 +833,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
       evt.event === "member.removed"
     ) {
       // Refetch the members list rather than splicing the payload: the list
-      // includes inherited rows and nearest-ancestor dedup, so a full refetch
+      // includes inherited rows and one row per person, so a full refetch
       // is the only way to keep direct/inherited precedence correct (#998).
       // member.removed is emitted on the group channel when an admin removes a
       // member, so the panel converges in real time for other admins (#1051).
@@ -1286,10 +1286,14 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
     if (!group || newOwnerId === "" || transferring || transferConfirmation !== group.name) return;
     setTransferError(null);
     setTransferring(true);
+    const addsNewOwner = adminMembers.some((m) => m.user.id === newOwnerId && inheritedAdminGroup(m) !== null);
     try {
       const updated = await transferGroupOwnership(groupId, newOwnerId, transferConfirmation);
       // Only the owner changes, so a replay over a newer answer cannot revert other fields.
       writeGroup((prev) => (prev ? { ...prev, owner: updated.owner } : prev));
+      // An inherited admin now has a direct membership here (#3712): re-read their row,
+      // in case the group socket is down and its member frame never arrives.
+      if (addsNewOwner) refetchMembers();
       // The owner now is someone else, so the opener button is gone: land on the section heading.
       setShowTransfer(false);
       setTransferNewOwnerId("");
@@ -1395,20 +1399,27 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
   }, [groupId, writeGroup, refreshHealthListings]);
   const fetchGroupHealthHistory = useCallback(() => getGroupHealthHistory(groupId), [groupId]);
 
+  // The same rule as transfer-ownership on the server: an active account whose role in
+  // effect is admin (#3671). An admin through a parent group gets a direct admin
+  // membership with the transfer (#3712).
   const adminMembers = members.filter(
-    (m) => m.role === "admin" && m.user.id !== user.id
+    (m) => effectiveGroupRole(m) === "admin" && m.is_active !== false && m.user.id !== user.id
   );
   // #3471: a picked owner who has since left or is no longer an admin counts as not picked.
   const newOwnerId = adminMembers.some((m) => m.user.id === transferNewOwnerId) ? transferNewOwnerId : "";
 
+  // The role in effect, as the server checks it: an admin of a parent group is
+  // an admin here, whatever lower role their own row stores.
+  const ownRow = members.find((m) => m.user.id === user.id);
   const isAdmin = user.is_site_admin ||
     group?.owner.id === user.id ||
-    members.find((m) => m.user.id === user.id)?.role === "admin";
+    group?.current_user_role === "admin" || group?.current_user_role === "site_admin" ||
+    (ownRow !== undefined && effectiveGroupRole(ownRow) === "admin");
 
   // Creating or importing a board here is board placement, which the server
   // allows only for a group admin of this group or an ancestor (or a user with
-  // access to all content). Follow its answer rather than isAdmin, which looks
-  // only at this group's direct roles (#1692).
+  // access to all content). Follow its answer rather than isAdmin, which a site
+  // admin without that access also gets (#1692).
   const canPlaceBoards = group?.can_place_boards === true;
 
   // #2324 — `?import=1` (the empty board's Import cards) opens the import dialog
@@ -2003,7 +2014,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               <Avatar user={m.user} size="sm" />
               <span className="min-w-[8ch] flex-1 break-words text-sm text-fg">{memberName(m)}</span>
               <span className="shrink-0 text-xs bg-surface-hover text-fg-secondary px-1.5 py-0.5 rounded whitespace-nowrap capitalize">
-                {m.user.id === group.owner.id ? "Owner" : m.role}
+                {m.user.id === group.owner.id ? "Owner" : effectiveGroupRole(m)}
               </span>
               {m.is_inherited && m.inherited_from && (
                 <span className="min-w-0 break-words text-xs bg-surface-hover text-fg-secondary px-1.5 py-0.5 rounded">↑ {m.inherited_from}</span>
@@ -2049,6 +2060,10 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                     {!m.is_inherited && m.has_all_content_access === true && GROUP_ROLES.includes(m.role) && (
                       <p className="text-xs text-fg-secondary">{groupRoleNote(m.role)}</p>
                     )}
+                    {/* The picker holds the role stored here; say so when a parent group gives a higher one. */}
+                    {canManage && m.has_all_content_access !== true && effectiveGroupRole(m) !== m.role && (
+                      <p className="text-xs text-fg-secondary">Role in effect: <span className="capitalize">{effectiveGroupRole(m)}</span></p>
+                    )}
                     {isLocked && <p className="text-xs text-fg-secondary">{LOCKED_MEMBERSHIP_NOTE}</p>}
                   </div>
                 </div>
@@ -2057,7 +2072,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                     {m.has_all_content_access === true ? (
                       <GroupFullAccessChip userId={m.user.id} role={m.role} describeRole />
                     ) : (
-                      <span className="text-xs text-fg-secondary capitalize">{m.role}</span>
+                      <span className="text-xs text-fg-secondary capitalize">{effectiveGroupRole(m)}</span>
                     )}
                     <span className="min-w-0 break-words text-xs bg-surface-hover text-fg-secondary px-1.5 py-0.5 rounded">↑ {m.inherited_from}</span>
                   </div>
@@ -2106,7 +2121,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                     {m.has_all_content_access === true ? (
                       <GroupFullAccessChip userId={m.user.id} role={m.role} />
                     ) : (
-                      <p className="text-fg-secondary text-xs capitalize" title={isLocked ? LOCKED_MEMBERSHIP_NOTE : undefined}>{m.role}</p>
+                      <p className="text-fg-secondary text-xs capitalize" title={isLocked ? LOCKED_MEMBERSHIP_NOTE : undefined}>{effectiveGroupRole(m)}</p>
                     )}
                     {m.user.id === group.owner.id && (
                       <span className="text-xs bg-surface-hover text-fg-secondary px-1.5 py-0.5 rounded whitespace-nowrap">Owner</span>
@@ -2271,10 +2286,12 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
       {sectionHead("Danger zone", "These actions are permanent and cannot be undone.")}
       <section aria-label="Danger zone actions" className="border border-danger/40 rounded-[10px] p-[18px] bg-surface">
         <div className="flex flex-wrap gap-3">
+          {/* The hint is long: without a width it stretches the button and pushes Delete group to its own line. */}
           {group.owner.id === user.id && (
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col items-start gap-1 max-w-xs">
               <Button
                 variant="danger-outline"
+                aria-describedby="group-transfer-requirement"
                 buttonRef={transferTriggerRef}
                 aria-expanded={showTransfer}
                 aria-controls="group-transfer-panel"
@@ -2282,7 +2299,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
               >
                 Transfer ownership
               </Button>
-              <p className="text-xs text-fg-secondary">The new owner must already be a group admin.</p>
+              <p id="group-transfer-requirement" className="text-xs text-fg-secondary">The new owner must be an active admin of this group. An admin from a parent group is also added to this group directly as an admin.</p>
             </div>
           )}
           {userCanDeleteGroup && (
@@ -2296,63 +2313,72 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
         </div>
         {showTransfer && group.owner.id === user.id && (
           <div id="group-transfer-panel" role="group" aria-label="Transfer ownership details" className="mt-4 flex flex-col gap-4 max-w-md rounded-[10px] border border-danger/40 bg-danger/10 p-3">
-            <p className="text-sm text-fg break-words">
-              Transfer ownership of <span className="font-medium">{group.name}</span> to another admin.
-              You will remain as an admin after the transfer.
-            </p>
-            <div>
-              <label htmlFor="group-transfer-owner" className="text-sm font-medium text-fg-secondary block mb-1">New owner</label>
-              {adminMembers.length === 0 ? (
-                <p className="text-fg-secondary text-sm">No other admins found. Promote a member to admin first.</p>
-              ) : (
-                <SelectDropdown
-                  id="group-transfer-owner"
-                  ariaLabel="New owner"
-                  value={String(newOwnerId)}
-                  onChange={(v) => setTransferNewOwnerId(v === "" ? "" : Number(v))}
-                  options={[
-                    { value: "", label: "Select an admin…" },
-                    ...adminMembers.map((m) => ({
-                      value: String(m.user.id),
-                      label: m.user.display_name || m.user.username,
-                    })),
-                  ]}
-                  className="w-full"
-                />
-              )}
-            </div>
-            <div>
-              <label htmlFor="group-transfer-confirm" className="text-sm font-medium text-fg-secondary block mb-1 break-words">
-                Type the group name to confirm: <span className="text-fg font-medium">{group.name}</span>
-              </label>
-              <input
-                id="group-transfer-confirm"
-                type="text"
-                autoComplete="off"
-                value={transferConfirmation}
-                onChange={(e) => setTransferConfirmation(e.target.value)}
-                placeholder={group.name}
-                className="w-full h-9 max-sm:h-11 [@media(pointer:coarse)]:h-11 bg-surface border border-line-strong text-fg text-sm rounded px-3 focus:outline-none focus:ring-2 focus:ring-primary-emphasis placeholder-fg-muted"
-              />
-            </div>
-            {/* Reserved error slot: always rendered so an error does not shift the buttons, and the
-                alert is the slot itself so the failure is announced (#1437). */}
-            <p role="alert" aria-atomic="true" className="text-sm text-danger min-h-5" data-testid="group-transfer-error">
-              {transferError}
-            </p>
-            <p id="group-transfer-hint" className="sr-only">Select an admin and type the group name to enable transfer.</p>
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="quiet" onClick={closeTransfer}>Cancel</Button>
-              <Button
-                variant="danger"
-                onClick={() => { void handleTransferOwnership(); }}
-                aria-disabled={transferring || newOwnerId === "" || transferConfirmation !== group.name || undefined}
-                aria-describedby="group-transfer-hint"
-                className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
-              >
-                {transferring ? "Transferring…" : "Transfer ownership"}
-              </Button>
-            </div>
+            {adminMembers.length === 0 ? (
+              // No eligible admin: nothing to confirm, so no dead input or a label pointing at nothing.
+              // Members are loaded here: the page renders only after the first load.
+              <>
+                <p className="text-fg-secondary text-sm">No one can receive ownership yet. Make another member of this group an admin first.</p>
+                <div className="flex justify-end">
+                  <Button variant="quiet" onClick={closeTransfer}>Close</Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-fg break-words">
+                  Transfer ownership of <span className="font-medium">{group.name}</span> to another admin.
+                  You will remain as an admin after the transfer.
+                </p>
+                <div>
+                  <label htmlFor="group-transfer-owner" className="text-sm font-medium text-fg-secondary block mb-1">New owner</label>
+                  <SelectDropdown
+                    id="group-transfer-owner"
+                    ariaLabel="New owner"
+                    value={String(newOwnerId)}
+                    onChange={(v) => setTransferNewOwnerId(v === "" ? "" : Number(v))}
+                    options={[
+                      { value: "", label: "Select an admin…" },
+                      ...adminMembers.map((m) => ({
+                        value: String(m.user.id),
+                        label: inheritedAdminGroup(m) === null ? memberName(m) : `${memberName(m)} (admin from ${inheritedAdminGroup(m)})`,
+                      })),
+                    ]}
+                    className="w-full"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="group-transfer-confirm" className="text-sm font-medium text-fg-secondary block mb-1 break-words">
+                    Type the group name to confirm: <span className="text-fg font-medium">{group.name}</span>
+                  </label>
+                  <input
+                    id="group-transfer-confirm"
+                    type="text"
+                    autoComplete="off"
+                    value={transferConfirmation}
+                    onChange={(e) => setTransferConfirmation(e.target.value)}
+                    placeholder={group.name}
+                    className="w-full h-9 max-sm:h-11 [@media(pointer:coarse)]:h-11 bg-surface border border-line-strong text-fg text-sm rounded px-3 focus:outline-none focus:ring-2 focus:ring-primary-emphasis placeholder-fg-muted"
+                  />
+                </div>
+                {/* Reserved error slot: always rendered so an error does not shift the buttons, and the
+                    alert is the slot itself so the failure is announced (#1437). */}
+                <p role="alert" aria-atomic="true" className="text-sm text-danger min-h-5" data-testid="group-transfer-error">
+                  {transferError}
+                </p>
+                <p id="group-transfer-hint" className="sr-only">Select an admin and type the group name to enable transfer.</p>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button variant="quiet" onClick={closeTransfer}>Cancel</Button>
+                  <Button
+                    variant="danger"
+                    onClick={() => { void handleTransferOwnership(); }}
+                    aria-disabled={transferring || newOwnerId === "" || transferConfirmation !== group.name || undefined}
+                    aria-describedby="group-transfer-hint"
+                    className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
+                  >
+                    {transferring ? "Transferring…" : "Transfer ownership"}
+                  </Button>
+                </div>
+              </>
+            )}
           </div>
         )}
         {/* Same wording shape as Board Settings' note (#2034): the server

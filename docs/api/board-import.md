@@ -26,7 +26,7 @@ Payloads exceeding these limits return `400 Bad Request` with code `limit_exceed
 
 Since 1.3 a CSV import is also held to the 50,000-row limit and the 1,000-label limit below (`400` with code `limit_exceeded`).
 
-- **Header width:** the header line may have at most 100 columns, counting unnamed ones (a trailing comma adds one), or the import is refused with `400` and code `limit_exceeded` before any row is read. A board's own CSV export has at most 77. A CSV from another tool with a wider header is refused too, even if it imported before; remove the columns you do not need and import again.
+- **Header width:** the header line may have at most 100 columns, counting unnamed ones (a trailing comma adds one), or the import is refused with `400` and code `limit_exceeded` before any row is read. A board's own CSV export has at most 78. A CSV from another tool with a wider header is refused too, even if it imported before; remove the columns you do not need and import again.
 - **Rows:** a file with more than 5,000 rows is refused without the rest being read, so the message says "more than 5000 rows" rather than the exact count.
 - **Assignees:** since 1.3 the `Assignee` cells may name at most 1,000 distinct usernames (capitalization ignored; `400` `limit_exceeded` over it), as in a JSON import. An `Assignee` longer than 150 characters cannot match an account and imports the card unassigned.
 
@@ -75,7 +75,7 @@ The whole-import limit is counted from the file before anything is written, what
 
 **Malformed values in a JSON file** return `400 Bad Request` naming the item and key, and nothing is created. Since 1.2 this covers:
 
-- Column and swimlane `position`, card `weight` and `position`, and column `wip_limit` and `weight_limit` must be integers from 0 to 2,147,483,647. Only `wip_limit` and `weight_limit` may be `null`. *(1.3+)* A column `wip_limit` of `0` is accepted and stored as `null` (no limit).
+- Column and swimlane `position`, card `weight` and `position`, and column `wip_limit` and `weight_limit` must be integers from 0 to 2,147,483,647. Only `wip_limit` and `weight_limit` may be `null`. *(1.3+)* The one exception is a negative card `weight`, which older exports can hold: JSON and CSV imports store it as `0` and say how many in `import_summary.warnings`. *(1.3+)* A column `wip_limit` of `0` is accepted and stored as `null` (no limit).
 - Card positions are renumbered `0` to `n-1` inside each column and swimlane cell in `position` order, with ties broken by file order, so a file's absolute `position` values and any gaps between them are not preserved. A CSV import does the same in row order.
 - Column positions must be unique. A column with no `position` takes its index in the list, so an explicit position can collide with another column's default. Swimlane positions may repeat.
 - Text values must not be `null`, a list, or an object, and must not contain NUL characters. This covers column, swimlane, and label `color`; swimlane `contact_email` and `notes`; board and card `description`; card `next_action`; comment `body`; checklist `text`; movement `notes`; activity `from_value` and `to_value`.
@@ -116,6 +116,7 @@ Send the `.zip` from [`?format=zip`](board-export-json.md#get-apiv1boardsidexpor
 
 - `name`, `group_id` and `options` work as for JSON, the same permission and the `board_import` rate limit apply, and the board is created atomically from `board.json`.
 - Card files are stored through the same checks as an attachment upload.
+- With file uploads turned off in [Site admin](admin-settings.md), no file is stored, for site admins too. The board is still imported: `import_summary.files.skipped` counts the files and `import_summary.files.uploads_disabled` is `true`. The key is absent otherwise. The file type and per-card limits are not applied to files that are not stored.
 - An entry whose `source` is `description` or `comment` also gets the [inline image handling](cards.md#attachments) of an upload: the stored bytes, `size` and `content_sha256` are those of the cleaned image.
 - If it cannot be an inline image, or is past the [limit on inline images per import](../administration/limits-import.md#import-with-files), it is imported with its bytes unchanged and `source` `upload`, an `attachment:<id>` image of it becomes `attachment:missing`, and `import_summary.warnings` gives the count. The import does not fail for it.
 - Every byte is verified against the manifest and its SHA-256 name before anything is written.
@@ -127,7 +128,7 @@ A refusal returns `{"detail": "...", "code": "<code>"}`. `400` unless noted.
 | `code` | When |
 |---|---|
 | `archive_too_large` | The archive is over `IMPORT_ARCHIVE_MAX_BYTES` (ceiling 256 MiB). |
-| `archive_too_many_entries` | More entries than `IMPORT_ARCHIVE_MAX_ENTRIES` (ceiling 5,000). |
+| `archive_too_many_entries` | More entries than `IMPORT_ARCHIVE_MAX_ENTRIES` (ceiling 5,000), or a list of entries too large for that limit: over 400 bytes per allowed entry (2,000,000 bytes at 5,000), and never less than 64 KiB. |
 | `archive_file_too_large` | One file is over `MAX_UPLOAD_SIZE_BYTES`. |
 | `archive_uncompressed_too_large` | The members add up to more than 1 GiB uncompressed. |
 | `archive_compression_ratio` | A member is compressed more than 100:1. |
@@ -139,6 +140,7 @@ A refusal returns `{"detail": "...", "code": "<code>"}`. `400` unless noted.
 | `board_storage_quota_exceeded`, `instance_storage_quota_exceeded` | The files would exceed the board or instance [storage budget](../administration/limits-attachments.md#storage-budgets). A file attached to several cards counts once for each card, although one copy is stored, so the charge can be larger than the archive's files. |
 | `import_daily_limit` | The importer's rolling 24-hour `IMPORT_USER_DAILY_BYTES` allowance is used up |
 | `import_busy` | `429 Too Many Requests` with `Retry-After: 60`: the instance already runs its maximum of concurrent archive imports. |
+| `storage_unavailable` | `503 Service Unavailable`: the server keeps files in a bucket and [file storage is unavailable](index.md#file-storage-unavailable-503). |
 
 **Yes, but:**
 
@@ -208,7 +210,7 @@ Board structure (name, columns, swimlanes) is always imported. Every option is a
 
 - **`cards`:**
     - JSON: cards come with their assignees, due dates, weights, and MR/PR links, plus the "weight changed" activity entry for a non-default weight when `history` is on.
-    - CSV: title, description, priority, weight, due date, and assignee, with no MR/PR link.
+    - CSV: title, description, priority, weight, due date, assignee, and (1.3+) [whether the card is archived](#archived-cards-in-a-csv-import), with no MR/PR link.
     - The CSV assignee is the `Assignee` username, matched case-insensitively; blank or unknown usernames import unassigned.
 - **`checklist`:**
     - It includes the "checklist item added" activity entries the importer records for the items.
@@ -343,11 +345,24 @@ Values (`custom_field_values` on each card and swimlane, keyed by field name) go
 
 Card values follow the `cards` option; swimlane values are structure and always import. Values exported by Visiban are already in stored form and round-trip unchanged.
 
+Since 1.3, a [person field](board-custom-fields.md#person-fields-since-13) value is a username, matched like a card's `assignee`: case-insensitively, among the active people the importer can already see.
+
+- **No match:** the field is left unset and counted in `import_summary.skipped.person_values`.
+- **A match who isn't on the new board** is stored and reads "Former member" until they are added.
+- **History:** a `custom_field_changed` activity with `value_type: "person"` is matched the same way. If either name has no match, both stay as plain text and the marker is dropped.
+- **An id or an email** in the file never matches.
+
 *(1.3+)* A JSON file also restores each swimlane's own field order:
 
 - The board key `per_swimlane_field_order` must be `true` or `false`. A missing or `null` key imports as `false`.
 - Each swimlane's `custom_field_order` is a list of swimlane field names, or `null`. A value that is not a list of non-empty names, repeats a name, or has more than 30 entries returns `400 Bad Request`.
 - A name the file does not define is dropped. Orders are ignored unless `per_swimlane_field_order` is `true`.
+
+### Archived cards in a CSV import
+
+> **Added in 1.3**
+
+An optional `Archived` column (any case) says which cards are archived. `true`, `yes` or `1`, in any case, imports the card archived, dated at the time of the import. `false`, `no`, `0`, a blank cell or no column imports it live. Any other value also imports the card live and adds a message to `import_summary.warnings`. An archived card still counts toward the per-import card and row limits. The column is not read when the `cards` option is off.
 
 ### Custom fields in a CSV import
 
@@ -373,8 +388,8 @@ export writes, so card and swimlane field values survive a CSV round trip.
   Anything else keeps the column text: one cell that does not fit (`n/a`, `1/2`,
   `2026-02-30`, a formula such as `=4`), or fewer than three values. A
   swimlane column counts one value per swimlane, not one per card row, because the export
-  repeats a lane's value on every row. `url`, `dropdown` and `multi_select` are never
-  inferred.
+  repeats a lane's value on every row. `url`, `dropdown`, `multi_select` and
+  `person` are never inferred, so a person column comes back as text usernames.
 
   Inference changes a field's type, never a value: typed cells are stored as written.
   A field's type cannot change once it holds values, so a wrongly typed column cannot be
@@ -436,7 +451,7 @@ Only written cells are checked: `cards: false` skips `Title`, `Description`, `As
 | `Title` | At most 500 characters |
 | `Column`, `Swimlane` | At most 255 characters |
 | `Labels` | Each comma-separated label at most 50 characters |
-| `Weight` | An integer from -2147483648 to 2147483647 (a non-numeric value still imports as `1`) |
+| `Weight` | An integer from -2147483648 to 2147483647 (a non-numeric value still imports as `1`; since 1.3 a negative one imports as `0`, with a warning) |
 | `Due Date` | A real calendar date; `2020-02-30` is refused like any other invalid date |
 | `Title`, `Description`, `Assignee`, `Column`, `Swimlane`, `Labels` | No NUL (`\x00`) bytes (`Custom:` cells keep the drop-with-warning rule above) |
 | `name` form field | At most 255 characters and no NUL bytes, as for a JSON import |
@@ -482,7 +497,8 @@ The new board, shaped like `GET /api/v1/boards/{id}/`, plus an `import_summary` 
       "colors": 0,
       "assignees": 0,
       "team_members": 0,
-      "board_settings": 0
+      "board_settings": 0,
+      "person_values": 0
     }
   },
   "board": { "id": 512, "uid": "bd_1a2b3c4d5e6f7890", "name": "Imported: Roadmap", "...": "same fields as above" },
@@ -507,6 +523,7 @@ The new board, shaped like `GET /api/v1/boards/{id}/`, plus an `import_summary` 
 - **`import_summary.skipped.*`, base keys:** `cards`, `comments`, `checklist_items`, `label_refs` (label references on cards), `movements`, and `activities`.
 - **`import_summary.skipped.*`, added since 1.3:** `blocks` and `gate_transitions` (block and gate history of live and deleted cards, with `history` off; a blocked card's current block is card state and is written either way, so it is not counted) and `relations` (card relations, with `cards` off). The three are additive keys, `0` on a CSV import.
 - **`import_summary.skipped.*`, names (since 1.3):** `team_members` (swimlane default-team usernames that matched no user the importer can see) and `board_settings` (a `commitment_column`, `swimlane_rollup_field` or `class_of_service_field` name the file does not define, or that is not allowed) are also counted; both are `0` on a CSV import. `board_settings` also counts each swimlane `not_applicable_tracks` entry naming a dimension that no column in the file tracks, which is dropped, and each column `class_wip_limits` entry that is not a choice of the class of service field.
+- **`import_summary.skipped.*`, `person_values` (since 1.3):** person field values, on cards and swimlanes, whose username matched no user the importer can see, so the field was left unset. `0` on a CSV import.
 - **`import_summary.skipped.*`, `colors` (since 1.3):** different from the above: it counts column, swimlane, and label colors that were not hex and were replaced by the default (see [Color values](board-settings.md#color-values)).
 - **`import_summary.skipped.*`, `assignees` (since 1.3):** also different: it counts card `assignee` and checklist item `assignee` names (CSV: the `Assignee` cell) that matched no user the importer can see, so that card or item was imported unassigned. Each reference counts, not each distinct name, and cards and checklist items are counted only when imported (`cards` on, and `checklist` on for items).
 - **`import_summary.skipped.*`, not counted:** items the importer drops regardless of options (a label name with no definition, an activity with an unknown event type).

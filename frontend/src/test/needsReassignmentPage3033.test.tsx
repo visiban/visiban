@@ -123,6 +123,17 @@ describe('Needs reassignment page (#3033)', () => {
     expect(screen.getByRole('heading', { name: 'Needs reassignment' })).toHaveFocus()
   })
 
+  it('the picker leaves out a deactivated person', async () => {
+    const user = userEvent.setup()
+    mockBoardFull.mockResolvedValue({
+      members: [{ ...member(ana, 'member'), is_active: true }, { ...member(lee, 'admin'), is_active: false }],
+    })
+    renderAt()
+    await user.click(await screen.findByRole('button', { name: 'Reassign Upgrade control plane' }))
+    const people = await within(await screen.findByRole('dialog')).findByRole('list', { name: 'People' })
+    expect(within(people).getAllByRole('button').map((b) => b.textContent)).toEqual(['Ana Ortiz'])
+  })
+
   it('Unassign in the row picker sends a null assignee', async () => {
     const user = userEvent.setup()
     mockBulk.mockResolvedValue([{ card_id: 201, status: 'assigned', code: null }])

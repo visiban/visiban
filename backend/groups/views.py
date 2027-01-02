@@ -15,7 +15,7 @@ from rest_framework import serializers as drf_serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated, AllowAny
 
-from accounts.permissions import TokenHasScope
+from accounts.permissions import INVITE_CREATE_SCOPES, TokenHasScope
 from visiban.authorization import invite_creator_is_valid, principal_is_active
 from visiban.pagination import OffsetCountPagination
 from visiban.permissions import MustNotHavePendingPasswordChange, MustNotHavePendingUsernameChange
@@ -49,6 +49,7 @@ from .models import (
     GROUP_PARENT_CHAIN, Group, GroupFavorite, GroupHealthChange, GroupLabel, GroupMembership, GroupInviteLink,
     group_access_resolver, group_admin_resolver, group_role_resolver,
 )
+from .roles import GROUP_ROLE_RANK, highest_group_role
 from .serializers import (
     _PARENT_CHAIN_RELATED, GroupSerializer, GroupDetailSerializer, GroupLabelSerializer, GroupMembershipSerializer, direct_member_frame,
     HealthHistorySerializer, HealthStatusChangeSerializer, HealthStatusWriteSerializer,
@@ -65,6 +66,7 @@ from .serializers import (
 # boards.serializers/.models lazily, so this does not change the app's
 # dependency direction (groups still has no *runtime* import of boards) — it
 # only makes the response type visible to schema generation.
+from boards.permissions import reads_all_content_access
 from boards.serializers import EXPAND_QUERY_PARAMETER as _EXPAND_QUERY_PARAMETER
 from boards.serializers import BoardSerializer as _BoardSerializer
 from accounts.serializers import BoardUserSerializer
@@ -406,8 +408,8 @@ def _subtree_group_ids(group_pk):
 def _inherited_only_board_ids(subtree_ids, user_id):
     """Boards in ``subtree_ids`` where ``user_id`` has no direct BoardMembership.
 
-    A direct membership outranks any group-inherited role, so those boards can
-    never lose access through a group removal. Excluding them is only a
+    A direct membership gives access whatever the group gives, so those boards
+    can never lose access through a group removal. Excluding them is only a
     narrowing: the eviction still re-resolves every remaining board's role.
     """
     from boards.models import Board, BoardMembership
@@ -667,24 +669,30 @@ _GROUPS_STARRED_PARAMETER = OpenApiParameter(
 
 # list is the inherited ModelViewSet action, so its schema is set here.
 
-def _group_member_row(m, *, source, include_all_content, inherited_role=None):
+def _group_member_row(m, *, source, include_site_admin, include_all_content, inherited_role=None, include_is_active=False):
     """One row of ``GroupViewSet.members`` / ``members_paged`` (#1780).
 
     Shared so the bare list and its paged sibling can never disagree on a
     row's shape. ``source`` is ``(group_id, group_name)`` of the granting
     ancestor for an inherited row and None for a direct membership;
-    ``inherited_role`` is, on a direct row, the role of the user's nearest
-    ancestor membership (#3034), from which the client tells "raised here"
-    from "lowered here".
+    ``inherited_role`` is, on a direct row, the highest role the user inherits
+    from an ancestor (#3034). ``role`` stays the stored role, which is what the
+    role picker edits; the role in effect is the higher of the two.
 
     Effective-access signal for the Members panel (#2075): all-content access
     resolves to full access ahead of any membership, so a stored role on such
     a row is not in effect and must not be offered as an editable picker.
-    Sent only to group admins (``include_all_content``), so an ordinary
-    member cannot learn who holds instance-wide access. ``is_site_admin`` is
+    Sent only to group admins who are site admins (``include_all_content``):
+    who holds instance-wide access is an instance fact, as on a board's member
+    list. ``is_site_admin`` goes to every group admin (``include_site_admin``),
     on direct rows only: they carry the role and Remove controls, which
     update_member refuses on a site admin's row unless the caller is a site
     admin (#2164).
+
+    ``is_active`` is for the group owner only (``include_is_active``), on
+    direct rows and on inherited admin rows: transfer-ownership accepts both
+    but refuses a deactivated account, and the owner's picker must not offer
+    one (#3671, #3712).
     """
     from accounts.serializers import BoardUserSerializer
 
@@ -698,10 +706,12 @@ def _group_member_row(m, *, source, include_all_content, inherited_role=None):
         "joined_at": m.joined_at,
         **member_row_source_fields(source=source, inherited_role=inherited_role),
     }
+    if include_is_active and (direct or m.role == GroupMembership.Role.ADMIN):
+        row["is_active"] = m.user.is_active
     if include_all_content:
         row["has_all_content_access"] = bool(m.user.can_access_all_content)
-        if direct:
-            row["is_site_admin"] = bool(m.user.is_site_admin)
+    if include_site_admin and direct:
+        row["is_site_admin"] = bool(m.user.is_site_admin)
     return row
 
 
@@ -812,6 +822,8 @@ class GroupViewSet(viewsets.ModelViewSet):
         MustNotHavePendingUsernameChange,
         TokenHasScope,
     ]
+    # Lets an action below ask a scoped token for more (``TokenHasScope``).
+    required_scopes = ()
     serializer_class = GroupSerializer
 
     def get_serializer_class(self):
@@ -1725,11 +1737,11 @@ class GroupViewSet(viewsets.ModelViewSet):
         # Effective-access signal for the Members panel (#2075). All-content
         # access resolves to full access ahead of any membership, so a stored
         # role on such a row is not in effect and must not be offered as an
-        # editable picker. Sent only to the readers who see the role controls
-        # (group admins), so an ordinary member cannot learn who holds
-        # instance-wide access; one boolean per row, no extra queries (the
-        # user is already loaded).
-        include_all_content = user_is_group_admin(request.user, group)
+        # editable picker. Sent only to group admins who are site admins; one
+        # boolean per row, no extra queries (the user is already loaded).
+        include_site_admin = user_is_group_admin(request.user, group)
+        include_all_content = include_site_admin and reads_all_content_access(request.user)
+        include_is_active = group.owner_id == request.user.pk
 
         # Direct memberships
         direct = list(group.memberships.select_related("user"))
@@ -1737,8 +1749,8 @@ class GroupViewSet(viewsets.ModelViewSet):
 
         result = []
 
-        # Inherited memberships from ancestor groups (nearest ancestor wins,
-        # ancestors() returns nearest-first).
+        # Inherited memberships from ancestor groups (ancestors() returns
+        # nearest-first; the highest role wins, see groups.roles).
         # Collect ancestor PKs in a single traversal (uses the prefetched chain,
         # no extra queries), then issue ONE batched membership query instead of
         # one SELECT per ancestor level to avoid N+1 on deep hierarchies.
@@ -1759,25 +1771,29 @@ class GroupViewSet(viewsets.ModelViewSet):
             # Re-apply nearest-first ordering by sorting against the ancestors list.
             ancestor_rank = {pk: i for i, pk in enumerate(ancestor_ids)}
             sorted_memberships = sorted(inherited_memberships, key=lambda m: ancestor_rank.get(m.group_id, 999))
-        # The nearest ancestor role per user (#3034): a direct row's
+        # The highest ancestor role per user (#3034): a direct row's
         # inherited_role, and the row listed for a user with no direct one.
-        nearest = {}
+        by_user = {}
         for m in sorted_memberships:
-            nearest.setdefault(m.user_id, m)
+            by_user.setdefault(m.user_id, {})[m.group_id] = m.role
+        in_effect = {
+            uid: highest_group_role(ancestor_ids, by_group) for uid, by_group in by_user.items()
+        }
         result = [
             _group_member_row(
-                m, source=None, include_all_content=include_all_content,
-                inherited_role=nearest[m.user_id].role if m.user_id in nearest else None,
+                m, source=None, include_site_admin=include_site_admin, include_all_content=include_all_content,
+                inherited_role=in_effect[m.user_id][0] if m.user_id in in_effect else None,
+                include_is_active=include_is_active,
             )
             for m in direct
         ]
         for m in sorted_memberships:
-            if m.user_id not in seen_user_ids:
+            if m.user_id not in seen_user_ids and in_effect[m.user_id][1] == m.group_id:
                 result.append(_group_member_row(
                     m, source=(m.group_id, m.group.name),
-                    include_all_content=include_all_content,
+                    include_site_admin=include_site_admin, include_all_content=include_all_content,
+                    include_is_active=include_is_active,
                 ))
-                seen_user_ids.add(m.user_id)
 
         return Response(result)
 
@@ -1793,8 +1809,8 @@ class GroupViewSet(viewsets.ModelViewSet):
             "returned in pages. Direct members come first, then inherited members by "
             "ancestor distance (nearest first); within each, by membership `id` ascending. "
             "A user who is both a direct and an inherited member is listed once, as "
-            "direct; one inherited from several ancestors is listed once, from the "
-            "nearest. A membership added or removed during a walk can shift later rows."
+            "direct; one inherited from several ancestors is listed once, from the one "
+            "with the highest role (the nearest, for equal roles). A membership added or removed during a walk can shift later rows."
         ),
         responses=GroupMembershipSerializer(many=True),
     )
@@ -1812,8 +1828,9 @@ class GroupViewSet(viewsets.ModelViewSet):
         The bare list builds its deduplicated set in Python after reading
         every ancestor membership, which is the unbounded read. Here each
         membership gets a rank (0 for the group itself, 1 + distance for an
-        ancestor) and only a user's lowest-rank row survives, chosen by a
-        correlated subquery, so the database returns one page of winners and
+        ancestor) that orders the list, and a preference (the direct row, then
+        the highest role, then the nearest ancestor) that picks each user's one
+        surviving row in a correlated subquery, so the database returns one page of winners and
         a COUNT of them. The eligibility rule is the bare list's exactly: any
         direct row (listed as stored, so an admin can remove one with a bad
         role), and ancestor rows only with a valid role (#1829).
@@ -1822,7 +1839,8 @@ class GroupViewSet(viewsets.ModelViewSet):
         _require_group_member(request.user, group)
 
         from .models import user_is_group_admin
-        include_all_content = user_is_group_admin(request.user, group)
+        include_site_admin = user_is_group_admin(request.user, group)
+        include_all_content = include_site_admin and reads_all_content_access(request.user)
 
         ancestors = group.ancestors()
         ancestor_ids = [a.pk for a in ancestors]
@@ -1836,37 +1854,49 @@ class GroupViewSet(viewsets.ModelViewSet):
             Q(group_id=group.pk)
             | Q(group_id__in=ancestor_ids, role__in=GroupMembership.Role.values)
         )
-        best_rank = (
+        # groups.roles.highest_group_role in SQL: lower is preferred. A step
+        # per role is larger than any distance, so distance only breaks ties.
+        step = len(ancestor_ids) + 1
+        preference = Case(
+            When(group_id=group.pk, then=Value(0)),
+            *[
+                When(
+                    group_id=aid, role=role,
+                    then=Value((max(GROUP_ROLE_RANK.values()) - role_rank) * step + i + 1),
+                )
+                for role, role_rank in GROUP_ROLE_RANK.items()
+                for i, aid in enumerate(ancestor_ids)
+            ],
+            output_field=IntegerField(),
+        )
+        best = (
             eligible.filter(user_id=OuterRef("user_id"))
-            .annotate(_r=rank).order_by("_r").values("_r")[:1]
+            .annotate(_p=preference).order_by("_p").values("_p")[:1]
         )
         winners = (
-            eligible.annotate(_rank=rank)
-            .filter(_rank=Subquery(best_rank))
+            eligible.annotate(_rank=rank, _preference=preference)
+            .filter(_preference=Subquery(best))
             .select_related("user")
             .order_by("_rank", "id")
         )
         page = self.paginate_queryset(winners)
         # inherited_role of the page's direct rows (#3034): one query, for
-        # those users only, nearest ancestor first; only roles that grant.
+        # those users only, the highest role; only roles that grant.
         direct_user_ids = [m.user_id for m in page if m.group_id == group.pk]
-        nearest_role = {}
+        above = {}
         if direct_user_ids and ancestor_ids:
-            ancestor_rank = {aid: i for i, aid in enumerate(ancestor_ids)}
-            for uid, gid, role in sorted(
-                GroupMembership.objects.filter(
-                    group_id__in=ancestor_ids, user_id__in=direct_user_ids,
-                    role__in=GroupMembership.Role.values,
-                ).values_list("user_id", "group_id", "role"),
-                key=lambda r: ancestor_rank[r[1]],
-            ):
-                nearest_role.setdefault(uid, role)
+            for uid, gid, role in GroupMembership.objects.filter(
+                group_id__in=ancestor_ids, user_id__in=direct_user_ids,
+                role__in=GroupMembership.Role.values,
+            ).values_list("user_id", "group_id", "role"):
+                above.setdefault(uid, {})[gid] = role
         rows = [
             _group_member_row(
                 m,
                 source=None if m.group_id == group.pk else (m.group_id, ancestor_names[m.group_id]),
-                include_all_content=include_all_content,
-                inherited_role=nearest_role.get(m.user_id),
+                include_site_admin=include_site_admin, include_all_content=include_all_content,
+                inherited_role=highest_group_role(ancestor_ids, above.get(m.user_id, {}))[0],
+                include_is_active=group.owner_id == request.user.pk,
             )
             for m in page
         ]
@@ -2071,6 +2101,7 @@ class GroupViewSet(viewsets.ModelViewSet):
                 raise NotFound
             # The one writer of a membership's role (#3036): sends
             # group_member_role_changed on commit when the role changed.
+            previous_role = membership.role
             try:
                 set_member_role(membership, role, actor=request.user, source="api")
             except MembershipChangeRefused as exc:
@@ -2088,7 +2119,9 @@ class GroupViewSet(viewsets.ModelViewSet):
             membership_data = direct_member_frame(membership)
             group_id = group.pk
 
-            def _broadcast_membership_updated(gid=group_id, data=membership_data, uid=target_user.pk):
+            def _broadcast_membership_updated(
+                gid=group_id, data=membership_data, uid=target_user.pk, was=previous_role,
+            ):
                 from .broadcast import (
                     broadcast_group_event,
                     broadcast_member_descendant_direct_rows,
@@ -2099,7 +2132,7 @@ class GroupViewSet(viewsets.ModelViewSet):
                 broadcast_group_event(gid, _group_broadcast.EVT_MEMBER_UPDATED, data)
                 # Subgroups that list the user inherited from this group now
                 # show the new role (#2235).
-                broadcast_member_inherited_rows(gid, uid)
+                broadcast_member_inherited_rows(gid, uid, previous_role=was)
                 # The user's direct rows below carry inherited_role (#3034).
                 broadcast_member_descendant_direct_rows(gid, uid)
 
@@ -2629,7 +2662,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             name="GroupTransferOwnership",
             fields={
                 "new_owner_id": drf_serializers.IntegerField(
-                    help_text="User id of the new owner; must already be a direct admin of the group.",
+                    help_text="User id of the new owner; must be an active admin of the group, directly or through a parent group.",
                 ),
                 "confirmation": drf_serializers.CharField(
                     help_text="Must exactly match the group's name (case-sensitive).",
@@ -2776,7 +2809,10 @@ class GroupViewSet(viewsets.ModelViewSet):
     )
     # pagination_class=None (#1359 sweep): GET returns the full link list as a
     # bare array, never paginated — same envelope drift as saved-filters.
-    @action(detail=True, methods=["get", "post"], url_path="invite-links", pagination_class=None)
+    @action(
+        detail=True, methods=["get", "post"], url_path="invite-links", pagination_class=None,
+        required_scopes=INVITE_CREATE_SCOPES,
+    )
     def invite_links(self, request, pk=None):
         group = self.get_object()
         _require_group_admin(request.user, group)
@@ -2882,7 +2918,10 @@ class GroupViewSet(viewsets.ModelViewSet):
             502: InviteEmailErrorSerializer,
         },
     )
-    @action(detail=True, methods=["post"], url_path="invite-links/send")
+    @action(
+        detail=True, methods=["post"], url_path="invite-links/send",
+        required_scopes=INVITE_CREATE_SCOPES,
+    )
     def invite_link_send(self, request, pk=None):
         """Mint a single-use link and email it to one address (#731).
 
@@ -3641,10 +3680,9 @@ class JoinGroupView(APIView):
                 link.save(update_fields=["used_at"])
 
             if created:
-                # The nearest group role wins, so joining a group nearer a
-                # board with a lower role can end a group-derived admin role
-                # on it; share links the account enabled through that role
-                # end with it (#1865).
+                # A new membership only adds access, so nothing should lapse
+                # here; the sweep stays as a check on that, like every other
+                # write of a group role (#1865).
                 from boards.services.share_links import revoke_lapsed_share_links
                 revoke_lapsed_share_links(enabler=request.user)
 

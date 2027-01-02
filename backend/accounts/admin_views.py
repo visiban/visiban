@@ -81,7 +81,7 @@ from .models import (
 from .confirmation_mail import account_address, claim_admin_link, confirmed_elsewhere, send_link
 from .sign_in_confirmation import account_email_is_confirmed
 from .invite_utils import effective_site_invite_status, live_site_invite_count, revoke_site_invite_links
-from .permissions import IsSiteAdmin, IsSiteAdminReadOrSuperuserWrite, TokenHasScope
+from .permissions import INVITE_CREATE_SCOPES, IsSiteAdmin, IsSiteAdminReadOrSuperuserWrite, TokenHasScope
 from .signup_lock import lock_signup_email
 from .validators import (
     UsernameFormatValidator,
@@ -2264,6 +2264,7 @@ class AdminInviteLinkListCreateView(APIView):
     POST /api/admin/invite-links/  — create a new invite link
     """
     permission_classes = _ADMIN_PERMISSIONS
+    required_scopes = INVITE_CREATE_SCOPES
 
     @extend_schema(
         responses=InviteLinkSerializer(many=True),
@@ -2362,6 +2363,7 @@ class AdminInviteLinkSendView(APIView):
     travels in the email and is never returned.
     """
     permission_classes = _ADMIN_PERMISSIONS
+    required_scopes = INVITE_CREATE_SCOPES
 
     @extend_schema(
         request=InviteLinkEmailSerializer,

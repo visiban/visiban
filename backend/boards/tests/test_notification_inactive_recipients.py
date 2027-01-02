@@ -222,13 +222,14 @@ class InactiveRecipientTests(TestCase):
     @patch("boards.broadcast.broadcast_board_event")
     def test_assignment(self, _bc):
         card = self._card()
-        for user in (self.active, self.inactive):
+        # A deactivated account can't be assigned, so nothing is sent to one.
+        for user, expected in ((self.active, 200), (self.inactive, 400)):
             with self.captureOnCommitCallbacks(execute=True):
                 resp = self.client.patch(
                     f"/api/v1/boards/{self.board.pk}/cards/{card.pk}/",
                     {"assignee_id": user.pk},
                 )
-            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.status_code, expected)
         self._assert_recipient(self.active, True)
         self._assert_recipient(self.inactive, False)
 

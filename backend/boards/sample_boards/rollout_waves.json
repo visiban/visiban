@@ -523,6 +523,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -538,6 +539,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -553,6 +555,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": [
             {
               "requirement_uid": null,
@@ -578,6 +581,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -591,7 +595,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -602,7 +607,8 @@
           "imported_from_username": null,
           "item_text": "Site readiness",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "comment_added",
@@ -613,7 +619,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -670,6 +677,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -685,6 +693,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -700,6 +709,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -715,6 +725,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -730,6 +741,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -743,7 +755,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "priority_change",
@@ -754,7 +767,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -765,7 +779,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -776,7 +791,8 @@
           "imported_from_username": null,
           "item_text": "Site readiness",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -859,6 +875,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -874,6 +891,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -887,7 +905,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "label_change",
@@ -898,7 +917,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -909,7 +929,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -920,7 +941,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -931,7 +953,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -942,7 +965,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -953,7 +977,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_checked",
@@ -964,7 +989,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "comment_added",
@@ -975,7 +1001,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -1055,6 +1082,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1070,6 +1098,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1085,6 +1114,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": [
             {
               "requirement_uid": null,
@@ -1108,7 +1138,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -1119,7 +1150,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "comment_added",
@@ -1130,7 +1162,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -1141,7 +1174,8 @@
           "imported_from_username": null,
           "item_text": "Site readiness",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -1196,6 +1230,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -1209,7 +1244,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "label_change",
@@ -1220,7 +1256,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -1231,7 +1268,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -1242,7 +1280,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -1318,6 +1357,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1333,6 +1373,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1348,6 +1389,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": [
             {
               "requirement_uid": null,
@@ -1373,6 +1415,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -1386,7 +1429,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "label_change",
@@ -1397,7 +1441,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "priority_change",
@@ -1408,7 +1453,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -1419,7 +1465,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -1430,7 +1477,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -1441,7 +1489,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -1452,7 +1501,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -1463,7 +1513,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_checked",
@@ -1474,7 +1525,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_checked",
@@ -1485,7 +1537,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -1496,7 +1549,8 @@
           "imported_from_username": null,
           "item_text": "Site readiness",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -1549,6 +1603,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1564,6 +1619,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -1577,7 +1633,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "priority_change",
@@ -1588,7 +1645,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -1599,7 +1657,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -1610,7 +1669,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -1713,6 +1773,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1728,6 +1789,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1743,6 +1805,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -1756,7 +1819,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "priority_change",
@@ -1767,7 +1831,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -1778,7 +1843,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -1789,7 +1855,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -1800,7 +1867,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -1811,7 +1879,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -1822,7 +1891,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_checked",
@@ -1833,7 +1903,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "custom_field_changed",
@@ -1844,7 +1915,8 @@
           "imported_from_username": null,
           "item_text": "Site readiness",
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -1899,6 +1971,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -1912,7 +1985,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "priority_change",
@@ -1923,7 +1997,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -1934,7 +2009,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -1981,6 +2057,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -1996,6 +2073,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -2011,6 +2089,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2026,6 +2105,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2041,6 +2121,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2056,6 +2137,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -2069,7 +2151,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -2160,6 +2243,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2175,6 +2259,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -2188,7 +2273,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "label_change",
@@ -2199,7 +2285,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "priority_change",
@@ -2210,7 +2297,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -2221,7 +2309,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -2232,7 +2321,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "comment_added",
@@ -2243,7 +2333,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -2310,6 +2401,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -2323,7 +2415,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -2334,7 +2427,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -2345,7 +2439,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -2392,6 +2487,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2407,6 +2503,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -2422,6 +2519,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2437,6 +2535,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2452,6 +2551,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2467,6 +2567,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -2480,7 +2581,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -2491,7 +2593,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -2502,7 +2605,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -2609,6 +2713,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2624,6 +2729,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -2637,7 +2743,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "label_change",
@@ -2648,7 +2755,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "priority_change",
@@ -2659,7 +2767,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -2670,7 +2779,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -2681,7 +2791,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -2692,7 +2803,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -2703,7 +2815,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_checked",
@@ -2714,7 +2827,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -2781,6 +2895,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -2794,7 +2909,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -2805,7 +2921,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -2816,7 +2933,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -2863,6 +2981,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2878,6 +2997,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -2893,6 +3013,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2908,6 +3029,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2923,6 +3045,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -2938,6 +3061,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -2951,7 +3075,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -3044,6 +3169,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3059,6 +3185,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3072,7 +3199,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -3083,7 +3211,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -3094,7 +3223,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -3105,7 +3235,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_added",
@@ -3116,7 +3247,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "checklist_item_checked",
@@ -3127,7 +3259,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -3182,6 +3315,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3195,7 +3329,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "label_change",
@@ -3206,7 +3341,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "weight_change",
@@ -3217,7 +3353,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -3228,7 +3365,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -3275,6 +3413,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3290,6 +3429,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -3305,6 +3445,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3320,6 +3461,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3335,6 +3477,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3350,6 +3493,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3363,7 +3507,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -3374,7 +3519,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -3385,7 +3531,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -3477,6 +3624,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3490,7 +3638,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "priority_change",
@@ -3501,7 +3650,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "due_date_change",
@@ -3512,7 +3662,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -3559,6 +3710,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3574,6 +3726,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -3589,6 +3742,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3604,6 +3758,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3619,6 +3774,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3634,6 +3790,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3647,7 +3804,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -3721,6 +3879,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3736,6 +3895,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -3751,6 +3911,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3766,6 +3927,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3781,6 +3943,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3796,6 +3959,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3809,7 +3973,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -3883,6 +4048,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3898,6 +4064,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -3913,6 +4080,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3928,6 +4096,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3943,6 +4112,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -3958,6 +4128,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -3971,7 +4142,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -3982,7 +4154,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -3993,7 +4166,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -4079,6 +4253,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4094,6 +4269,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -4109,6 +4285,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4124,6 +4301,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4139,6 +4317,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4154,6 +4333,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -4167,7 +4347,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -4178,7 +4359,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -4189,7 +4371,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -4275,6 +4458,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4290,6 +4474,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -4305,6 +4490,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4320,6 +4506,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4335,6 +4522,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4350,6 +4538,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -4363,7 +4552,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -4437,6 +4627,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4452,6 +4643,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -4467,6 +4659,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4482,6 +4675,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4497,6 +4691,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4512,6 +4707,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -4525,7 +4721,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -4599,6 +4796,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4614,6 +4812,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -4629,6 +4828,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4644,6 +4844,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4659,6 +4860,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4674,6 +4876,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -4687,7 +4890,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -4698,7 +4902,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -4709,7 +4914,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -4795,6 +5001,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4810,6 +5017,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -4825,6 +5033,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4840,6 +5049,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4855,6 +5065,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -4870,6 +5081,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -4883,7 +5095,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -4894,7 +5107,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -4905,7 +5119,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -4991,6 +5206,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5006,6 +5222,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -5021,6 +5238,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5036,6 +5254,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5051,6 +5270,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5066,6 +5286,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -5079,7 +5300,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -5153,6 +5375,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5168,6 +5391,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -5183,6 +5407,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5198,6 +5423,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5213,6 +5439,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5228,6 +5455,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -5241,7 +5469,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -5252,7 +5481,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -5263,7 +5493,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -5349,6 +5580,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5364,6 +5596,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -5379,6 +5612,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5394,6 +5628,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5409,6 +5644,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5424,6 +5660,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -5437,7 +5674,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -5448,7 +5686,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -5459,7 +5698,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -5545,6 +5785,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5560,6 +5801,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -5575,6 +5817,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5590,6 +5833,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5605,6 +5849,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5620,6 +5865,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -5633,7 +5879,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -5707,6 +5954,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5722,6 +5970,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -5737,6 +5986,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5752,6 +6002,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5767,6 +6018,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5782,6 +6034,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -5795,7 +6048,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -5806,7 +6060,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -5817,7 +6072,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -5903,6 +6159,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5918,6 +6175,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -5933,6 +6191,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5948,6 +6207,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5963,6 +6223,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -5978,6 +6239,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -5991,7 +6253,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -6065,6 +6328,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6080,6 +6344,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -6095,6 +6360,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6110,6 +6376,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6125,6 +6392,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6140,6 +6408,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -6153,7 +6422,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -6227,6 +6497,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6242,6 +6513,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -6257,6 +6529,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6272,6 +6545,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6287,6 +6561,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6302,6 +6577,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -6315,7 +6591,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -6389,6 +6666,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6404,6 +6682,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -6419,6 +6698,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6434,6 +6714,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6449,6 +6730,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6464,6 +6746,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -6477,7 +6760,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -6551,6 +6835,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6566,6 +6851,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -6581,6 +6867,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6596,6 +6883,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6611,6 +6899,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6626,6 +6915,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -6639,7 +6929,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -6713,6 +7004,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6728,6 +7020,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -6743,6 +7036,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6758,6 +7052,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6773,6 +7068,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6788,6 +7084,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -6801,7 +7098,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -6875,6 +7173,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6890,6 +7189,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -6905,6 +7205,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6920,6 +7221,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6935,6 +7237,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -6950,6 +7253,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -6963,7 +7267,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -7037,6 +7342,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7052,6 +7358,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -7067,6 +7374,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7082,6 +7390,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7097,6 +7406,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7112,6 +7422,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -7125,7 +7436,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -7199,6 +7511,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7214,6 +7527,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -7229,6 +7543,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7244,6 +7559,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7259,6 +7575,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7274,6 +7591,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -7287,7 +7605,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -7361,6 +7680,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7376,6 +7696,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -7391,6 +7712,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7406,6 +7728,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7421,6 +7744,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7436,6 +7760,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -7449,7 +7774,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -7523,6 +7849,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7538,6 +7865,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -7553,6 +7881,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7568,6 +7897,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7583,6 +7913,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7598,6 +7929,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -7611,7 +7943,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -7685,6 +8018,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7700,6 +8034,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -7715,6 +8050,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7730,6 +8066,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7745,6 +8082,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7760,6 +8098,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -7773,7 +8112,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -7847,6 +8187,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7862,6 +8203,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -7877,6 +8219,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7892,6 +8235,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7907,6 +8251,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -7922,6 +8267,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -7935,7 +8281,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -8009,6 +8356,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8024,6 +8372,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -8039,6 +8388,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8054,6 +8404,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8069,6 +8420,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8084,6 +8436,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -8097,7 +8450,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -8171,6 +8525,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8186,6 +8541,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -8201,6 +8557,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8216,6 +8573,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8231,6 +8589,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8246,6 +8605,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -8259,7 +8619,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -8333,6 +8694,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8348,6 +8710,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -8363,6 +8726,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8378,6 +8742,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8393,6 +8758,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8408,6 +8774,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -8421,7 +8788,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -8495,6 +8863,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8510,6 +8879,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -8525,6 +8895,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8540,6 +8911,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8555,6 +8927,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8570,6 +8943,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -8583,7 +8957,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -8657,6 +9032,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8672,6 +9048,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -8687,6 +9064,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8702,6 +9080,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8717,6 +9096,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8732,6 +9112,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -8745,7 +9126,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -8819,6 +9201,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8834,6 +9217,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -8849,6 +9233,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8864,6 +9249,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8879,6 +9265,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8894,6 +9281,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -8907,7 +9295,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -8981,6 +9370,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -8996,6 +9386,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -9011,6 +9402,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9026,6 +9418,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9041,6 +9434,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9056,6 +9450,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -9069,7 +9464,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -9143,6 +9539,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9158,6 +9555,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -9173,6 +9571,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9188,6 +9587,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9203,6 +9603,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9218,6 +9619,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -9231,7 +9633,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -9305,6 +9708,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9320,6 +9724,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -9335,6 +9740,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9350,6 +9756,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9365,6 +9772,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9380,6 +9788,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -9393,7 +9802,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -9467,6 +9877,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9482,6 +9893,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -9497,6 +9909,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9512,6 +9925,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9527,6 +9941,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9542,6 +9957,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -9555,7 +9971,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -9629,6 +10046,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9644,6 +10062,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -9659,6 +10078,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9674,6 +10094,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9689,6 +10110,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9704,6 +10126,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -9717,7 +10140,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -9728,7 +10152,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -9739,7 +10164,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -9825,6 +10251,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9840,6 +10267,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -9855,6 +10283,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9870,6 +10299,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9885,6 +10315,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -9900,6 +10331,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -9913,7 +10345,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -9987,6 +10420,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10002,6 +10436,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -10017,6 +10452,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10032,6 +10468,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10047,6 +10484,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10062,6 +10500,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -10075,7 +10514,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -10086,7 +10526,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -10097,7 +10538,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -10183,6 +10625,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10198,6 +10641,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -10213,6 +10657,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10228,6 +10673,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10243,6 +10689,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10258,6 +10705,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -10271,7 +10719,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -10282,7 +10731,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -10293,7 +10743,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -10379,6 +10830,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10394,6 +10846,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -10409,6 +10862,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10424,6 +10878,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10439,6 +10894,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10454,6 +10910,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -10467,7 +10924,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -10541,6 +10999,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10556,6 +11015,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -10571,6 +11031,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10586,6 +11047,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10601,6 +11063,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10616,6 +11079,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -10629,7 +11093,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -10703,6 +11168,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10718,6 +11184,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -10733,6 +11200,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10748,6 +11216,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10763,6 +11232,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10778,6 +11248,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -10791,7 +11262,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -10865,6 +11337,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10880,6 +11353,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -10895,6 +11369,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10910,6 +11385,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10925,6 +11401,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -10940,6 +11417,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -10953,7 +11431,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -11027,6 +11506,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11042,6 +11522,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -11057,6 +11538,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11072,6 +11554,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11087,6 +11570,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11102,6 +11586,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -11115,7 +11600,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -11189,6 +11675,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11204,6 +11691,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -11219,6 +11707,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11234,6 +11723,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11249,6 +11739,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11264,6 +11755,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -11277,7 +11769,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -11351,6 +11844,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11366,6 +11860,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -11381,6 +11876,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11396,6 +11892,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11411,6 +11908,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11426,6 +11924,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -11439,7 +11938,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -11450,7 +11950,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -11461,7 +11962,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -11547,6 +12049,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11562,6 +12065,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -11577,6 +12081,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11592,6 +12097,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11607,6 +12113,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11622,6 +12129,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -11635,7 +12143,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -11646,7 +12155,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -11657,7 +12167,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -11743,6 +12254,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11758,6 +12270,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -11773,6 +12286,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11788,6 +12302,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11803,6 +12318,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11818,6 +12334,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -11831,7 +12348,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -11842,7 +12360,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -11853,7 +12372,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -11939,6 +12459,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11954,6 +12475,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -11969,6 +12491,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11984,6 +12507,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -11999,6 +12523,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12014,6 +12539,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -12027,7 +12553,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -12101,6 +12628,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12116,6 +12644,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -12131,6 +12660,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12146,6 +12676,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12161,6 +12692,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12176,6 +12708,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -12189,7 +12722,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -12263,6 +12797,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12278,6 +12813,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -12293,6 +12829,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12308,6 +12845,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12323,6 +12861,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12338,6 +12877,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -12351,7 +12891,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -12362,7 +12903,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -12373,7 +12915,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -12459,6 +13002,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12474,6 +13018,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -12489,6 +13034,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12504,6 +13050,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12519,6 +13066,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12534,6 +13082,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -12547,7 +13096,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -12621,6 +13171,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12636,6 +13187,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -12651,6 +13203,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12666,6 +13219,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12681,6 +13235,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12696,6 +13251,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -12709,7 +13265,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -12720,7 +13277,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -12731,7 +13289,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -12817,6 +13376,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12832,6 +13392,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -12847,6 +13408,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12862,6 +13424,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12877,6 +13440,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -12892,6 +13456,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -12905,7 +13470,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -12916,7 +13482,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -12927,7 +13494,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -13013,6 +13581,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13028,6 +13597,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -13043,6 +13613,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13058,6 +13629,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13073,6 +13645,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13088,6 +13661,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -13101,7 +13675,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -13112,7 +13687,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -13123,7 +13699,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -13209,6 +13786,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13224,6 +13802,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -13239,6 +13818,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13254,6 +13834,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13269,6 +13850,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13284,6 +13866,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -13297,7 +13880,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -13308,7 +13892,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -13319,7 +13904,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -13405,6 +13991,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13420,6 +14007,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -13435,6 +14023,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13450,6 +14039,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13465,6 +14055,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13480,6 +14071,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -13493,7 +14085,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -13504,7 +14097,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -13515,7 +14109,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -13601,6 +14196,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13616,6 +14212,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -13631,6 +14228,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13646,6 +14244,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13661,6 +14260,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13676,6 +14276,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -13689,7 +14290,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -13763,6 +14365,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13778,6 +14381,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -13793,6 +14397,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13808,6 +14413,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13823,6 +14429,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13838,6 +14445,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -13851,7 +14459,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -13925,6 +14534,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13940,6 +14550,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -13955,6 +14566,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13970,6 +14582,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -13985,6 +14598,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14000,6 +14614,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -14013,7 +14628,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -14087,6 +14703,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14102,6 +14719,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -14117,6 +14735,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14132,6 +14751,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14147,6 +14767,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14162,6 +14783,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -14175,7 +14797,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -14186,7 +14809,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -14197,7 +14821,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -14283,6 +14908,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14298,6 +14924,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -14313,6 +14940,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14328,6 +14956,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14343,6 +14972,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14358,6 +14988,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -14371,7 +15002,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -14382,7 +15014,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -14393,7 +15026,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -14479,6 +15113,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14494,6 +15129,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -14509,6 +15145,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14524,6 +15161,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14539,6 +15177,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14554,6 +15193,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -14567,7 +15207,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -14578,7 +15219,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -14589,7 +15231,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -14675,6 +15318,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14690,6 +15334,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -14705,6 +15350,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14720,6 +15366,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14735,6 +15382,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14750,6 +15398,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -14763,7 +15412,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -14774,7 +15424,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -14785,7 +15436,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -14871,6 +15523,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14886,6 +15539,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -14901,6 +15555,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14916,6 +15571,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14931,6 +15587,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -14946,6 +15603,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -14959,7 +15617,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -15033,6 +15692,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15048,6 +15708,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -15063,6 +15724,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15078,6 +15740,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15093,6 +15756,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15108,6 +15772,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -15121,7 +15786,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -15132,7 +15798,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -15143,7 +15810,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -15229,6 +15897,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15244,6 +15913,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -15259,6 +15929,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15274,6 +15945,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15289,6 +15961,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15304,6 +15977,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -15317,7 +15991,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -15391,6 +16066,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15406,6 +16082,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -15421,6 +16098,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15436,6 +16114,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15451,6 +16130,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15466,6 +16146,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -15479,7 +16160,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -15490,7 +16172,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -15501,7 +16184,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -15587,6 +16271,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15602,6 +16287,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -15617,6 +16303,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15632,6 +16319,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15647,6 +16335,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15662,6 +16351,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -15675,7 +16365,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -15749,6 +16440,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15764,6 +16456,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -15779,6 +16472,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15794,6 +16488,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15809,6 +16504,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15824,6 +16520,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -15837,7 +16534,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -15848,7 +16546,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -15859,7 +16558,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -15945,6 +16645,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15960,6 +16661,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -15975,6 +16677,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -15990,6 +16693,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16005,6 +16709,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16020,6 +16725,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -16033,7 +16739,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -16044,7 +16751,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -16055,7 +16763,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -16141,6 +16850,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16156,6 +16866,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -16171,6 +16882,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16186,6 +16898,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16201,6 +16914,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16216,6 +16930,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -16229,7 +16944,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -16240,7 +16956,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -16251,7 +16968,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -16337,6 +17055,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16352,6 +17071,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -16367,6 +17087,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16382,6 +17103,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16397,6 +17119,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16412,6 +17135,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -16425,7 +17149,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -16436,7 +17161,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -16447,7 +17173,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -16533,6 +17260,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16548,6 +17276,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -16563,6 +17292,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16578,6 +17308,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16593,6 +17324,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16608,6 +17340,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -16621,7 +17354,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -16632,7 +17366,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -16643,7 +17378,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,
@@ -16729,6 +17465,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16744,6 +17481,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": 0,
+          "to_sub_column": "Gather site details",
           "entry_unmet": null
         },
         {
@@ -16759,6 +17497,7 @@
           "from_gates_passed": 2,
           "from_gates_open": 0,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16774,6 +17513,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16789,6 +17529,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         },
         {
@@ -16804,6 +17545,7 @@
           "from_gates_passed": null,
           "from_gates_open": null,
           "to_gates_passed": null,
+          "to_sub_column": null,
           "entry_unmet": null
         }
       ],
@@ -16817,7 +17559,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "blocked",
@@ -16828,7 +17571,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         },
         {
           "event_type": "unblocked",
@@ -16839,7 +17583,8 @@
           "imported_from_username": null,
           "item_text": null,
           "assigned_by": null,
-          "column_name": null
+          "column_name": null,
+          "value_type": null
         }
       ],
       "blocked_at": null,

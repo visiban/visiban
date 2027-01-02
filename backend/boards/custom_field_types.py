@@ -23,6 +23,7 @@ and fire ``custom_field_value_changed`` for an edit nobody made.
 """
 
 import json
+import re
 
 from .models import CustomFieldDefinition
 
@@ -32,6 +33,32 @@ T = CustomFieldDefinition.FieldType
 #: read this rather than naming the types inline, so a later choice-bearing type
 #: is one edit, not two copies to keep in step.
 CHOICE_TYPES = frozenset({T.DROPDOWN, T.MULTI_SELECT})
+
+#: Types whose write check depends on the stored value: what the owner already
+#: holds may be sent back even when it could no longer be picked (a removed
+#: choice, a person who left the board).
+KEEPS_STORED_TYPES = frozenset({T.MULTI_SELECT, T.PERSON})
+
+#: What a reader sees, and what an export writes, for a person id that resolves
+#: to nobody it may name (#1392). Not a possible username: it holds a space.
+FORMER_MEMBER_TEXT = "Former member"
+
+#: A stored person value: a user id as the database writes it, so equal people
+#: are always equal strings. 19 digits is the width of a bigint.
+_PERSON_ID_RE = re.compile(r"[1-9][0-9]{0,18}")
+
+
+def parse_person_id(value):
+    """The user id a person value holds, or ``None`` if it is not one (#1392)."""
+    if isinstance(value, str) and _PERSON_ID_RE.fullmatch(value):
+        return int(value)
+    return None
+
+
+def activity_value_type(field_type):
+    """``CardActivity.value_type`` for a change to a field of this type (#1392)."""
+    return T.PERSON.value if field_type == T.PERSON else None
+
 
 #: The closed palette a choice may be colored from (#1391), as *keys* — never
 #: hex. The frontend owns how each key renders (a ``{light, dark}`` fg/bg pair

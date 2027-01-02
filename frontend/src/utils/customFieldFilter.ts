@@ -5,6 +5,7 @@ import { isIsoDate } from "./dueRangeFilter";
 import { dimensionFilterSummary, isDimensionFilterActive } from "./dimensionFilter";
 import { isNumberFilterActive, isValidNumberFilterValue, matchesNumberFilter, numberFilterDisplay } from "./numberFilter";
 import { isValidDimensionFilterKeys } from "./dimensionFilter";
+import { matchesPersonToken, personTokenLabel, type PeopleDirectory } from "./people";
 
 // #1847 — operators for the date, text/URL, dropdown/checkbox and multi-select
 // custom-field card filters, on the #2357 number model (utils/numberFilter.ts):
@@ -210,13 +211,28 @@ export function isLegacyOp(v: CustomFieldFilterValue): boolean {
 
 /** Whether the entry uses a #1847 operator rather than the legacy "is any of" (and its #2653 dimension keys). */
 export function hasChoiceOperator(v: ChoiceFilterOpKeys): boolean {
-  return v.op !== undefined && v.op !== "in";
+  return v.op !== undefined && (v.op !== "in" || isPersonEntry(v));
+}
+
+/**
+ * A person entry (#1392) says "in" out loud and keeps its tokens in `operands`,
+ * with `values` empty, so a client that predates the type reads it as inactive.
+ */
+function isPersonEntry(v: { op?: string; operands?: string[] }): boolean {
+  return v.op === "in" && v.operands !== undefined;
+}
+
+/** A person field's card filter under `op`; "empty" and "not_empty" take no tokens. */
+export function personFilterValue(op: ChoiceFilterOp, tokens: readonly string[]): ChoiceValue {
+  return op === "in" || op === "not_in"
+    ? { kind: "choice", values: [], op, operands: [...tokens] }
+    : { kind: "choice", values: [], op };
 }
 
 export function isChoiceOperatorActive(v: ChoiceValue): boolean {
   if (v.op === "not_in") return (v.operands?.length ?? 0) > 0;
   if (v.op === "empty" || v.op === "not_empty") return true;
-  return v.values.length > 0;
+  return isPersonEntry(v) ? v.operands!.length > 0 : v.values.length > 0;
 }
 
 /**
@@ -224,10 +240,16 @@ export function isChoiceOperatorActive(v: ChoiceValue): boolean {
  * #1848) against a #1847 choice operator. "is none of" matches a card with no
  * value: it holds none of them.
  */
-export function matchesChoiceOperator(v: ChoiceValue, cardValue: string | undefined): boolean {
+export function matchesChoiceOperator(v: ChoiceValue, cardValue: string | undefined, people?: PeopleDirectory): boolean {
   const has = hasText(cardValue);
   if (v.op === "empty") return !has;
   if (v.op === "not_empty") return has;
+  // A stored person value is an id, so its tokens are resolved. `people` is given for a person field only,
+  // which keeps a dropdown choice that happens to be "me" an ordinary choice.
+  if (isPersonEntry(v) || (v.op === "not_in" && people !== undefined)) {
+    const hit = (v.operands ?? []).some((t) => matchesPersonToken(people, t, cardValue));
+    return v.op === "not_in" ? !hit : hit;
+  }
   if (v.op === "not_in") return cardValue === undefined || !(v.operands ?? []).includes(cardValue);
   return cardValue !== undefined && v.values.includes(cardValue);
 }
@@ -270,13 +292,13 @@ export function isCustomFieldFilterValueActive(v: CustomFieldFilterValue): boole
  * "is any of" entry is matched by filterCards itself (it needs the card and
  * the board clock, matchesDimensionFilter).
  */
-export function matchesCustomFieldFilter(v: CustomFieldFilterValue, cardValue: string | undefined, todayStr: string): boolean {
+export function matchesCustomFieldFilter(v: CustomFieldFilterValue, cardValue: string | undefined, todayStr: string, people?: PeopleDirectory): boolean {
   switch (v.kind) {
     case "number": return matchesNumberFilter(v, cardValue);
     case "date": return matchesDateFilter(v, cardValue, todayStr);
     case "text": return matchesTextFilter(v, cardValue);
     case "multi_choice": return matchesMultiFilter(v, cardValue);
-    case "choice": return matchesChoiceOperator(v, cardValue);
+    case "choice": return matchesChoiceOperator(v, cardValue, people);
   }
 }
 
@@ -337,6 +359,8 @@ export function customFieldFilterText(
   def: Pick<CustomFieldDefinition, "field_type"> & Partial<CustomFieldDefinition>,
   v: CustomFieldFilterValue,
   userDateFormat: string,
+  /** #1392 — resolves a person entry's tokens; absent, every id reads "Former member". */
+  people?: PeopleDirectory,
 ): string {
   const fmt = (raw: string) => formatCustomFieldValue(def as CustomFieldDefinition, raw, userDateFormat);
   const list = (xs: string[]) => (def.field_type === "checkbox" ? xs.map((x) => (x === "true" ? "Yes" : "No")) : xs).join(", ");
@@ -363,6 +387,10 @@ export function customFieldFilterText(
       }
     }
     case "choice":
+      if (def.field_type === "person") {
+        const names = (v.operands ?? []).map((t) => personTokenLabel(people, t)).join(", ");
+        return v.op === "not_in" ? `not ${names}` : names;
+      }
       if (v.op === "not_in") return `not ${list(v.operands ?? [])}`;
       if (isDimensionFilterActive(v)) return dimensionFilterSummary(v); // #2653
       return list(v.values);

@@ -385,6 +385,38 @@
         }
       }
     },
+    "serviceAccountName": {
+      "description": "Existing ServiceAccount for the backend pod (#1466).",
+      "type": "string"
+    },
+    "objectStorage": {
+      "description": "Card attachments in an S3-compatible bucket (#1466).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "bucket": {
+          "type": "string"
+        },
+        "region": {
+          "type": "string"
+        },
+        "endpointUrl": {
+          "type": "string"
+        },
+        "existingSecret": {
+          "type": "string"
+        },
+        "accessKeyIdKey": {
+          "type": "string"
+        },
+        "secretAccessKeyKey": {
+          "type": "string"
+        }
+      }
+    },
     "mediaPersistence": {
           "type": "object",
           "additionalProperties": false,
@@ -935,6 +967,31 @@
         },
         "sweepWebhookSecrets": {
           "description": "manage.py sweep_webhook_secrets — deletes expired previous webhook signing secrets (#2119).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "schedule": {
+              "description": "Standard 5-field cron expression, interpreted in scheduledJobs.timeZone.",
+              "type": "string",
+              "minLength": 1
+            },
+            "args": {
+              "description": "Appended to `python manage.py <command>`.",
+              "type": "array",
+              "items": {
+                "type": [
+                  "string",
+                  "integer"
+                ]
+              }
+            }
+          }
+        },
+        "clearSessions": {
+          "description": "manage.py clearsessions — removes expired sign-in sessions from the database.",
           "type": "object",
           "additionalProperties": false,
           "properties": {

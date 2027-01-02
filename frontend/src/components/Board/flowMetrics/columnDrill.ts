@@ -20,6 +20,9 @@ export function dwellEntries(entries: FlowAgeDwell[], names: Map<string, string>
         subColumns: entry.sub_columns.map((sub) => ({
           uid: sub.sub_column_uid, isWait: sub.is_wait, days: sub.value_days, blockedDays: sub.blocked_days,
         })),
+        named: entry.time_by_sub_column?.map((sub) => ({
+          uid: sub.sub_column_uid, days: sub.value_days, blockedDays: sub.blocked_days,
+        })),
       },
     }),
   }));

@@ -6,7 +6,8 @@
 # Before raising this above 1 (#1466): media must be reachable from every
 # replica. The default media PVC is ReadWriteOnce, so a second replica only
 # starts if the scheduler places it on the same node; for multi-node scale-out
-# use a ReadWriteMany storage class (see backend.mediaPersistence). Point
+# use a ReadWriteMany storage class (see backend.mediaPersistence), or turn on
+# backend.objectStorage and turn the media PVC off. Point
 # externalDatabase and externalRedis at shared instances rather than the
 # bundled single-replica ones. See docs/architecture/scaling.md.
 backendReplicaCount: 1
@@ -386,6 +387,32 @@ backend:
     # Raise it if your migrations legitimately take longer than this to apply.
     lockTimeout: 900
 
+  # Existing ServiceAccount for the backend pod, for AWS IRSA or EKS Pod
+  # Identity with objectStorage below (#1466). The chart does not create it, and
+  # no other pod uses it. Empty renders nothing.
+  serviceAccountName: ""
+
+  # Keep card attachments in an S3-compatible bucket instead of on the media
+  # PVC (#1466, new in 1.3). Off by default. Downloads still go through Visiban;
+  # clients never get a bucket URL. Not yet verified on a live service. Copy
+  # existing files first: see "Object storage" in the chart README. Never point
+  # two installs, or a restored copy, at one bucket.
+  objectStorage:
+    enabled: false
+    # Renders MEDIA_S3_BUCKET/_REGION/_ENDPOINT_URL when bucket is set, even
+    # with enabled false, so files can be copied before the switch.
+    bucket: ""
+    # Required without endpointUrl.
+    region: ""
+    # For a store that is not AWS, such as https://s3.example.internal:9000.
+    endpointUrl: ""
+    # Secret holding the access key. Empty = the AWS default credential chain
+    # (workload identity). The chart takes no inline keys. Keys go to the
+    # backend app container only.
+    existingSecret: ""
+    accessKeyIdKey: access-key-id
+    secretAccessKeyKey: secret-access-key
+
   # Persistent volume for user-uploaded media (attachments, avatars).
   mediaPersistence:
     enabled: true
@@ -758,6 +785,7 @@ backup:
   # Sets older than this are pruned after each SUCCESSFUL run; 0 keeps all.
   retentionDays: 14
   # false = database only (e.g. backend.mediaPersistence.enabled is false).
+  # With backend.objectStorage.enabled the run is database only either way.
   includeMedia: true
   # Keep it on the SAME major as postgresql.image (or your external server):
   # pg_dump refuses a newer server, and a dump from a newer pg_dump is not
@@ -872,6 +900,11 @@ scheduledJobs:
   sweepWebhookSecrets:
     enabled: true
     schedule: "0 4 * * *"
+    args: []
+  # Removes expired sign-in sessions from the database (Django's clearsessions).
+  clearSessions:
+    enabled: true
+    schedule: "30 4 * * *"
     args: []
 
 # -- Outbound webhook dispatcher (#863): a single-replica Deployment running

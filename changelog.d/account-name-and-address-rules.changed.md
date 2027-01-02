@@ -1,0 +1,2 @@
+- Signing up through a sign-in provider applies the same address rule as the Welcome step.
+- Saving your profile or the choose-username form with your username unchanged leaves the stored username as it is, and the response shows it.

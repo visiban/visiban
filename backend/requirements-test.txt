@@ -25,3 +25,6 @@ diff-cover==10.5.1
 # stateful test runs on. MPL-2.0 (not GPL; test-only, never shipped in an image),
 # no known CVEs as of 2026-11-24.
 hypothesis==6.168.0
+# In-process S3 for boards/tests/test_media_object_storage_1466.py (#1466). Apache-2.0,
+# test-only, never shipped in an image.
+moto==5.2.7

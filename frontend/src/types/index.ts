@@ -498,11 +498,19 @@ export interface EffectiveBoardMember {
   /**
    * Whether the member has all-content access (#1301), which always resolves
    * to full access and overrides `role` (the stored board role when a
-   * membership exists). Present only for a board admin or site admin reader
-   * (or an instance site admin); a row with
-   * `role: "site_admin"` has it implicitly.
+   * membership exists). Present only for a site admin reader (board role
+   * `site_admin`, or an instance site admin). Any other reader, a board admin
+   * included, gets no key: absent means "not told", and the row is handled by
+   * its `role` alone. A row with `role: "site_admin"` has it implicitly.
    */
   has_all_content_access?: boolean;
+  /**
+   * False for a deactivated account, which can't be assigned or named in a
+   * person field (since 1.3). `/full/` sends it on every row to every reader
+   * (#1392, ADR 0037). A `member.*` frame and the `/members/` response never
+   * carry it, so absent means "not read yet", not deactivated.
+   */
+  is_active?: boolean;
   joined_at: string;
 }
 
@@ -613,6 +621,19 @@ export interface AffectedEntryRequirement {
   field_uid: string | null;
   field_name: string | null;
   field_set_name?: string | null;
+}
+
+/** Why no card can meet an entry requirement (#3675): the field's type, too few choices, or no choice that counts as done. */
+export type EntryRequirementProblem = "field_type" | "too_few_choices" | "no_done_choice";
+
+/** One entry requirement a field change touches, or that no card can meet (#3675). In a field's
+ *  `?dry_run=true` `affected_requirements` and in `entry_requirement_warnings` on a saved field or column. */
+export interface EntryRequirementWarning extends AffectedEntryRequirement {
+  operand: string | null;
+  /** The column's mode; null when its requirements are off. */
+  entry_enforcement: EntryEnforcement | null;
+  /** Null when a card can still meet it. */
+  problem: EntryRequirementProblem | null;
 }
 
 /** One sub-column of a gated stage (#1102). */
@@ -846,7 +867,11 @@ export type CustomFieldType =
   // #1391. Several of `choices` at once. Still a string on the wire: a
   // canonical JSON array string (`'["a","b"]'`), parsed with
   // `parseMultiSelect` in utils/customFieldValue.ts.
-  | "multi_select";
+  | "multi_select"
+  // #1392 (ADR 0037). One user's id in decimal digits, as a string. Resolve it
+  // against `BoardFull.members`: a row with a board role (not `site_admin`)
+  // and `is_active` not false gives the name; anything else is "Former member".
+  | "person";
 
 /** How many cards hold one choice of a dropdown field (#3489). Mirrors `ChoiceUsageSerializer`. */
 export interface ChoiceUsage {
@@ -2058,6 +2083,12 @@ export interface CardMovement {
   from_gates_open?: number | null;
   to_gates_passed?: number | null;
   /**
+   * #3709 — the name, as of the move, of the sub-column at `to_gates_passed`.
+   * `null` outside a gated stage and on rows recorded before it, which show the
+   * position: never look their name up in the column's current sub-columns.
+   */
+  to_sub_column_name?: string | null;
+  /**
    * #2655 — the Warn record: the entry requirements (#1923) the card did not
    * meet when it entered a `warn` column on this move, create or restore.
    * Ids, operators and names only, never a card's value. `null` on every
@@ -2171,6 +2202,13 @@ export interface CardActivity {
    * `override_used` entries' `data`. Optional so older fixtures still type.
    */
   column_name?: string | null;
+  /**
+   * `"person"` on a `custom_field_changed` row whose `from_value` and
+   * `to_value` are user ids (#1392); null when they are plain text. On the
+   * timeline it is sent only in `custom_field_changed` entries' `data`.
+   * Optional so older fixtures still type.
+   */
+  value_type?: string | null;
 }
 
 export interface CardTimelineEntry {
@@ -2802,7 +2840,7 @@ export interface Group {
    */
   can_place_boards: boolean;
   /**
-   * #3029: the caller's role here, from the nearest membership in this group
+   * #3029: the caller's role here, the highest membership in this group
    * or its ancestors (what boards in it inherit); "site_admin" for
    * can_access_all_content; null with no membership or on a navigation-only
    * group. Display only. Optional for older servers.
@@ -2877,19 +2915,22 @@ export interface GroupMembership {
    */
   inherited_from_group?: { id: number; name: string } | null;
   /**
-   * #3034: on a direct row, the role the person would hold from their nearest
-   * ancestor membership without it (null when they inherit nothing). Higher
-   * `role` = "raised here", lower = "lowered here". Null on an inherited row.
+   * #3034: on a direct row, the highest role the person inherits from an
+   * ancestor group (null when they inherit nothing). The role in effect is the
+   * higher of `role` and this one. Null on an inherited row.
    */
   inherited_role?: BoardRole | null;
-  // Present only for a group admin reader (the members list is otherwise
-  // unchanged). All-content access resolves to full access ahead of `role`,
+  // Present only for a group admin reader who is a site admin; absent means
+  // "not told", and the row is handled by `role`. All-content access resolves to full access ahead of `role`,
   // so a row with this set is shown as "Full access" with no role picker (#2075).
   has_all_content_access?: boolean;
   // Present on direct rows for a group admin reader (#2164). The server refuses
   // to change or remove a site admin's membership unless the caller is a site
   // admin, so the Members panel locks such a row for everyone else.
   is_site_admin?: boolean;
+  // Present for the group owner only, on direct rows (#3671) and on inherited
+  // admin rows (#3712). A deactivated account cannot receive ownership.
+  is_active?: boolean;
 }
 
 export type RegistrationMode = "open" | "invite_only" | "closed";
@@ -3644,6 +3685,8 @@ export interface ImportSkippedCounts {
   team_members?: number;
   /** Board settings naming a column or field the file lacks, left unset (#2761); absent from older servers. */
   board_settings?: number;
+  /** Person field values whose username matched no user, left unset (#1392); absent from older servers. */
+  person_values?: number;
 }
 
 export interface ImportSummary {
@@ -3679,6 +3722,9 @@ export interface ImportFilesSummary {
   bytes: number;
   /** References left out: a URL that is not http or https, or over the per-card limit. */
   references_skipped: number;
+  /** Present and true when `skipped` files were left out because file uploads are turned off in
+   *  Site admin. */
+  uploads_disabled?: boolean;
 }
 
 /** `POST /api/v1/boards/import/` response: the board plus an additive summary.
@@ -4105,6 +4151,12 @@ export interface FlowAgeDwell {
   unrecorded_days?: number;
   /** The stage's sub-columns in board order that held the card (a row with no time and no blocked time is omitted, so it may list fewer than the stage defines); empty with no record. Blocked is never subtracted. */
   sub_columns?: { sub_column_uid: string; is_wait: boolean; value_days: number; blocked_days: number }[];
+  /**
+   * The same time by the sub-column the record can name (#3719), null when it cannot. Sent only when
+   * `sub_columns` names a part by its position alone and that name differs from the recorded one;
+   * totals come from `sub_columns` either way.
+   */
+  time_by_sub_column?: { sub_column_uid: string | null; value_days: number; blocked_days: number }[];
 }
 
 export interface FlowAgeSample {

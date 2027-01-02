@@ -20,6 +20,7 @@ See [Configuration](configuration.md), [Operate a Helm install](helm-operations.
 | OIDC and social sign-in (token exchange, user info, signing keys) | Public roots (certifi), or `REQUESTS_CA_BUNDLE` | Public roots + your file |
 | Git Lens (GitHub and GitLab APIs) | Public roots (certifi), or `REQUESTS_CA_BUNDLE` | Public roots + your file |
 | SMTP (`EMAIL_USE_TLS` or `EMAIL_USE_SSL`) | The image's system store | The image's system store + your file |
+| Object storage (`MEDIA_STORAGE=s3`) | Public roots (certifi); `AWS_CA_BUNDLE` and `REQUESTS_CA_BUNDLE` are not read | Public roots + your file |
 
 SMTP builds on the system store, not on certifi, and that doesn't change: the setting only adds your roots to whatever each client already trusted.
 

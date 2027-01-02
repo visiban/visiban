@@ -249,6 +249,48 @@ describe('a one-card move from the card menu answers as a drag does (#3664)', ()
     await waitFor(() => expect(screen.getAllByRole('button', { name: moveButton })[0]).toHaveFocus())
   })
 
+  // #3701: the form's own move is marked as reported by the form, through BoardView's wrappers to useBoard.
+  // The forced move behind the form's Move anyway link is marked the same way.
+  const FORMS = [
+    ['peek Move form', 'summary', /^Move to…$/, () => screen.getByTestId('card-summary-move-form')],
+    ['card sheet Move popover', 'open', /^Move card: in /, () => document.querySelector<HTMLElement>('[data-move-popover]')!],
+  ] as const
+  it.each(
+    FORMS.flatMap(([name, how, opener, form]) => [
+      [name, 'Move', how, opener, form] as const,
+      [name, 'Move anyway', how, opener, form] as const,
+    ]),
+  )('a refusal of the %s %s is not announced a second time by the toast', async (_name, send, how, opener, form) => {
+    const adapter = client.defaults.adapter
+    client.defaults.adapter = (config) => Promise.resolve({ data: Object.assign([], { results: [], boards: [], count: 0, next: null }), status: 200, statusText: 'OK', headers: {}, config })
+    onTestFinished(() => { client.defaults.adapter = adapter })
+    // Only a board admin is offered Move anyway. Its forced move is refused too, with a fuller column: a toast that
+    // repeats its own words is never announced again, marked or not.
+    if (send === 'Move anyway') {
+      vi.mocked(moveCard).mockImplementation((_board, _id, _data, force) => Promise.reject(new AxiosError('x', 'ERR', undefined, undefined, { status: 409, statusText: '', headers: {}, config: { headers: new AxiosHeaders() }, data: force ? { ...REFUSALS[14], current_count: 7 } : REFUSALS[14] })))
+    }
+    await open(send === 'Move anyway' ? 'admin' : 'member', 'right-click')
+    act(() => {
+      window.dispatchEvent(how === 'summary'
+        ? new CustomEvent('visiban:card-action', { detail: { cardIds: [1], action: 'summary' } })
+        : new CustomEvent('visiban:open-card', { detail: { cardId: 1 } }))
+    })
+    fireEvent.click((await screen.findAllByRole('button', { name: opener }, { timeout: 10_000 }))[0])
+    fireEvent.click(within(form()).getAllByRole('combobox')[how === 'open' ? 1 : 0]) // the card sheet lists Swimlane first
+    fireEvent.click(await screen.findByRole('option', { name: /Full/ }))
+    fireEvent.click(within(form()).getByRole('button', { name: /^Move( card)?$/ }))
+    await refusal('right-click', 'Full')
+    if (send === 'Move anyway') {
+      fireEvent.click(await within(form()).findByRole('button', { name: /^Move anyway/ }))
+      await waitFor(() => expect(moveCard).toHaveBeenLastCalledWith(1, 1, expect.objectContaining({ column_id: 14 }), true))
+      await waitFor(() => expect(screen.getByTestId('move-blocked-toast')).toHaveTextContent('7'))
+    }
+    // The announcer writes on a timer; give it the turn an announcement would have taken.
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+    expect(screen.getByTestId('toast-announcer-assertive')).toHaveTextContent('')
+    expect(form()).toBeInTheDocument()
+  })
+
   it('several cards keep the bulk summary: no reason toast, no override', async () => {
     await open('admin', 'right-click')
     act(() => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [1, 2], action: 'move', value: 12 } })) })

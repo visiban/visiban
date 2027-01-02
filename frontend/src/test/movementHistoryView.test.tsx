@@ -77,10 +77,10 @@ function makeMovement(overrides: Partial<CardMovement> = {}): CardMovement {
   }
 }
 
-function renderView() {
+function renderView(board = fakeBoard) {
   return render(
     <MemoryRouter initialEntries={['/boards/1?view=history']}>
-      <MovementHistoryView board={fakeBoard} />
+      <MovementHistoryView board={board} />
     </MemoryRouter>
   )
 }
@@ -131,6 +131,18 @@ describe('MovementHistoryView — with data', () => {
     renderView()
     const note = await screen.findByTestId('history-gate-note')
     expect(note).toHaveTextContent('left 2 sub-columns early, entered at sub-column 2')
+  })
+
+  it('shows the recorded sub-column name, not the one at that position today (#3709)', async () => {
+    mockGetMovements.mockResolvedValue({ results: [makeMovement({ to_gates_passed: 1, to_sub_column_name: 'Sign-off' })], count: 1 })
+    renderView({ ...fakeBoard, columns: fakeBoard.columns.map((c) => c.id === 11 ? { ...c, sub_columns: [{ name: 'Doing' }, { name: 'Review' }] } : c) } as BoardFull)
+    expect(await screen.findByTestId('history-gate-note')).toHaveTextContent('entered at Sign-off')
+  })
+
+  it("keeps the number when the column's sub-columns are known: today's names are not history (#3674)", async () => {
+    mockGetMovements.mockResolvedValue({ results: [makeMovement({ to_gates_passed: 1 })], count: 1 })
+    renderView({ ...fakeBoard, columns: fakeBoard.columns.map((c) => c.id === 11 ? { ...c, sub_columns: [{ name: 'Doing' }, { name: 'Review' }] } : c) } as BoardFull)
+    expect(await screen.findByTestId('history-gate-note')).toHaveTextContent('entered at sub-column 2')
   })
 
   it('shows count line with total count', async () => {
@@ -796,4 +808,43 @@ describe('MovementHistoryView detail on a phone (#3384)', () => {
     fireEvent.click(await screen.findByTestId('history-row'))
     expect(screen.getByRole('dialog', { name: 'Movement detail' })).toHaveAttribute('aria-modal', 'true')
   })
+})
+
+describe('MovementHistoryView — detail panel wording (#3674)', () => {
+  beforeEach(() => { vi.clearAllMocks() })
+
+  async function openPanel(over: Partial<CardMovement>) {
+    mockGetMovements.mockResolvedValue({ results: [makeMovement(over)], count: 1 })
+    renderView()
+    fireEvent.click(await waitFor(() => screen.getByTestId('history-row')))
+    return screen.getByRole('complementary', { name: 'Movement detail' })
+  }
+
+  it.each([['archived', 'Archived'], ['unarchived', 'Restored']] as const)('words a %s row as %s with no From/To pair', async (type, word) => {
+    const panel = await openPanel({ movement_type: type })
+    expect(within(panel).getByText(word)).toBeInTheDocument()
+    expect(within(panel).queryByText(/^(From|To)$/)).not.toBeInTheDocument()
+  })
+
+  it('names a deleted unnamed column as the table does', async () => {
+    const panel = await openPanel({ from_column: null, from_column_name: '', to_column: null, to_column_name: '' })
+    expect(within(panel).getAllByText('a deleted column')).toHaveLength(2)
+  })
+
+  it('shows a dash as the origin of a created row', async () => {
+    const panel = await openPanel({
+      from_column: null, from_column_name: '', from_column_uid: '',
+      from_swimlane: null, from_swimlane_name: '', from_swimlane_uid: '',
+    })
+    expect(within(panel).getByText('From').parentElement?.textContent).toBe('From —')
+  })
+
+  it.each([['archived', 'Archived', 'italic'], ['unarchived', 'Restored', 'text-accent-violet']] as const)(
+    'draws a %s row under Other movements as the table does', async (type, word, cls) => {
+      mockGetMovements.mockResolvedValue({ results: [makeMovement(), makeMovement({ id: 2, movement_type: type })], count: 2 })
+      renderView()
+      fireEvent.click((await screen.findAllByTestId('history-row'))[0])
+      const panel = screen.getByRole('complementary', { name: 'Movement detail' })
+      expect(within(panel).getByText(word)).toHaveClass(cls)
+    })
 })

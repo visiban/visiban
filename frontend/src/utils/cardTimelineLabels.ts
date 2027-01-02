@@ -1,7 +1,9 @@
+import { movementWording } from "./movementText";
 import type { CardActivity, CardGateTransition, CardMovement, CardTimelineEntry, PlannedReleaseParentMove } from "../types";
 import { userDisplayName } from "../types";
 import { formatBlockedDuration } from "./blockedState";
 import { formatDateStr } from "./date";
+import { personName, type PeopleDirectory } from "./people";
 
 /** Longest item name a History label quotes before an ellipsis (#2199). */
 const ITEM_TEXT_IN_LABEL_MAX = 40;
@@ -76,7 +78,8 @@ function parentMoveText(data: Record<string, unknown>): string | null {
 export function activityLabel(
   event_type: string,
   data: Record<string, unknown>,
-  userDateFormat = "MM/DD/YYYY"
+  userDateFormat = "MM/DD/YYYY",
+  people?: PeopleDirectory
 ): string {
   const d = data as unknown as CardActivity;
   switch (event_type) {
@@ -162,8 +165,11 @@ export function activityLabel(
       return `Waiting until: ${fmt(d.from_value)} → ${fmt(d.to_value)}${d.item_text ? `: ${d.item_text}` : ""}`;
     }
     // Any custom field value change (#1921); item_text names the field.
-    case "custom_field_changed":
-      return `${d.item_text ? cappedName(d.item_text) : "Custom field"}: ${d.from_value || "(none)"} → ${d.to_value || "(none)"}`;
+    case "custom_field_changed": {
+      // #1392: only a row marked "person" holds user ids. The field's current type is never consulted.
+      const shown = (v: string) => (v && d.value_type === "person" ? cappedName(personName(people, v)) : v || "(none)");
+      return `${d.item_text ? cappedName(d.item_text) : "Custom field"}: ${shown(d.from_value)} → ${shown(d.to_value)}`;
+    }
     // #2703: dimension plan edits; item_text names the check.
     case "dimension_owner_changed":
       return `${d.item_text ? cappedName(d.item_text) : "Check"} owner: ${d.from_value || "Unassigned"} → ${d.to_value || "Unassigned"}`;
@@ -236,7 +242,7 @@ export function activityLabel(
     case "archived":
       return "Card archived";
     case "reactivated":
-      return "Card reactivated";
+      return "Card restored";
     default:
       return event_type.replace(/_/g, " ");
   }
@@ -272,12 +278,15 @@ function gateWhere(
  * time (the caller appends the relative time). A move reads as a verb phrase
  * ("Jordan moved to Review"); an activity uses its History row text.
  */
-export function lastActivitySummary(entry: CardTimelineEntry, userDateFormat = "MM/DD/YYYY"): string {
+export function lastActivitySummary(entry: CardTimelineEntry, userDateFormat = "MM/DD/YYYY", people?: PeopleDirectory): string {
   const who = entry.actor ? userDisplayName(entry.actor) : "Someone";
   if (entry.kind === "move") {
     const m = entry.data as unknown as CardMovement;
-    const to = m.to_column_name || "another column";
-    return m.from_column === null ? `${who} created it in ${to}` : `${who} moved to ${to}`;
+    const { kind, to } = movementWording(m);
+    if (kind === "archived") return `${who} archived it`;
+    if (kind === "restored") return `${who} restored it`;
+    if (kind === "created") return `${who} created it in ${to}`;
+    return `${who} moved to ${kind === "lane" ? m.to_swimlane_name || "another lane" : to}`;
   }
   if (entry.kind === "gate") {
     const g = entry.data as unknown as CardGateTransition;
@@ -289,9 +298,9 @@ export function lastActivitySummary(entry: CardTimelineEntry, userDateFormat = "
   // #2551: the sentence already says who moved the parent, and the row has no
   // actor by design, so "Someone:" in front of it would contradict it.
   if (entry.event_type === "planned_released" && !entry.actor && parentMoveText(entry.data)) {
-    return activityLabel(entry.event_type, entry.data, userDateFormat);
+    return activityLabel(entry.event_type, entry.data, userDateFormat, people);
   }
-  return `${who}: ${activityLabel(entry.event_type, entry.data, userDateFormat)}`;
+  return `${who}: ${activityLabel(entry.event_type, entry.data, userDateFormat, people)}`;
 }
 
 /** "Internal", "External", or "Uncategorized" for a stored block category ("" or unknown, #3020). */

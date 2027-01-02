@@ -228,6 +228,18 @@ describe("CardDimensionsSection (#2617)", () => {
     await waitFor(() => expect((filledAlerts()[0] ?? null)).not.toBeInTheDocument());
   });
 
+  it("owner picker leaves out a deactivated member, unless they are the owner", () => {
+    const withGone = {
+      ...board,
+      members: [{ role: "member", user: user(1, "Marcus Hale") }, { role: "member", is_active: false, user: user(2, "Priya Raman") }],
+    } as unknown as BoardFull;
+    const { unmount } = renderSection(makeCard({}, [plan(1)]), {}, withGone);
+    expect(optionTexts(screen.getAllByLabelText(/, Owner$/)[0])).toEqual(["Unassigned", "Marcus Hale"]);
+    unmount();
+    renderSection(makeCard({}, [plan(1, { owner: user(2, "Priya Raman") })]), {}, withGone);
+    expect(optionTexts(screen.getAllByLabelText(/, Owner$/)[0])).toEqual(["Unassigned", "Priya Raman", "Marcus Hale"]);
+  });
+
   it("owner picker offers Unassigned and assignable members only, saves on change, and reverts with a message on failure", async () => {
     putPlan.mockRejectedValueOnce(new Error("boom"));
     renderSection(makeCard({}, [plan(1, { owner: user(1, "Marcus Hale") })]));

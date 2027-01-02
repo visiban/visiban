@@ -522,12 +522,22 @@ class GroupInheritedBoardAccessTests(TestCase):
         self.assertIsNone(get_board_role(self.user, board))
 
     def test_explicit_board_role_overrides_group_role(self):
-        """Explicit BoardMembership takes precedence over an inherited group role."""
+        """Explicit BoardMembership takes precedence over an inherited group role below admin."""
+        from groups.models import GroupMembership
+        GroupMembership.objects.create(
+            group=self.root_group, user=self.user, role=GroupMembership.Role.MEMBER
+        )
+        board = self._make_group_board(self.root_group)
+        # Override: explicit viewer beats group member
+        BoardMembership.objects.create(board=board, user=self.user, role=BoardMembership.Role.VIEWER)
+        self.assertEqual(get_board_role(self.user, board), BoardMembership.Role.VIEWER)
+
+    def test_explicit_board_role_does_not_limit_a_group_admin(self):
+        """A group admin administers every board in the group, whatever lower row one stores."""
         from groups.models import GroupMembership
         GroupMembership.objects.create(
             group=self.root_group, user=self.user, role=GroupMembership.Role.ADMIN
         )
         board = self._make_group_board(self.root_group)
-        # Override: explicit viewer beats group admin
         BoardMembership.objects.create(board=board, user=self.user, role=BoardMembership.Role.VIEWER)
-        self.assertEqual(get_board_role(self.user, board), BoardMembership.Role.VIEWER)
+        self.assertEqual(get_board_role(self.user, board), BoardMembership.Role.ADMIN)

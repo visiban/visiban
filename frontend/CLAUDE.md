@@ -238,14 +238,15 @@ Card density, system signals, card-face chips and links, thresholds, bulk action
 - **Cards** — Card face rules: lane-team pre-assignment, chips, peek, aging, blocked state and the phone layout. → `frontend/ui-conventions/cards.md`
 - **Card-face quick-edit chip affordance (custom fields, #371)** — Pinned checkbox/dropdown custom-field chips on the card face are always visible, a scoped exception. → `frontend/ui-conventions/cards.md`
 - **Number custom-field formatting (#1391, #3017)** — Every read-only number value goes through `formatCustomFieldValue` → `formatNumberValue`; the Format block's Preset chips set `number_style`, which drives the editor only. → `frontend/ui-conventions/cards.md`
-- **Custom-field choice color picker (#1391)** — `ChoiceColorPicker` is one control per dropdown/multi-select choice row in both field-editor tabs. → `frontend/ui-conventions/cards.md`
-- **Card metadata row coexistence** — Two metadata items for one datum in `CardItem` need a mutual-exclusion rule. → `frontend/ui-conventions/cards.md`
-- **Card-face external links (#352)** — One nested link, the MR/PR badge: lens nested-link rules plus drag safety. → `frontend/ui-conventions/cards.md`
-- **URL custom-field links (#1390)** — `CustomFieldLink` is the one renderer for a URL custom-field value. → `frontend/ui-conventions/cards.md`
-- **Threshold and status encoding** — A color-tinted element without its own visible label also carries a glyph and text (WCAG 1.4.1). → `frontend/ui-conventions/cards.md`
+- **Custom-field choice color picker (#1391)** — `ChoiceColorPicker` is the one color control per choice row, both field tabs. → `frontend/ui-conventions/cards.md`
+- **Card metadata row coexistence** — Two `CardItem` items for one datum exclude each other. → `frontend/ui-conventions/cards.md`
+- **Card-face external links (#352)** — The MR/PR badge: nested-link rules plus drag safety. → `frontend/ui-conventions/cards.md`
+- **URL custom-field links (#1390)** — `CustomFieldLink` alone renders a URL value. → `frontend/ui-conventions/cards.md`
+- **Threshold and status encoding** — A color tint with no visible label also has a glyph and text (WCAG 1.4.1). → `frontend/ui-conventions/cards.md`
 - **Threshold marks on custom fields (#1122, #2217, #2221)** — Shape and weight, never hue. → `frontend/ui-conventions/cards.md`
-- **Bulk operations (#1733)** — Bulk operations report partial failure and keep the selection. → `frontend/ui-conventions/cards.md`
-- **Card context menu (#2059)** — `CardContextMenu` acts on a card without opening it; `BoardView` owns its state and executor. → `frontend/ui-conventions/cards.md`
+- **Bulk operations (#1733)** — Report partial failure; keep the selection. → `frontend/ui-conventions/cards.md`
+- **Card context menu (#2059)** — `CardContextMenu`: `BoardView` owns its state and executor. → `frontend/ui-conventions/cards.md`
+- **Person custom fields (#1392)** — Resolve only via `utils/people.ts`; text only on the board. → `frontend/ui-conventions/cards.md`
 
 ### Card detail and children — `frontend/ui-conventions/card-detail.md`
 

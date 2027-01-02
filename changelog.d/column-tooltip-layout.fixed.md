@@ -1,0 +1,1 @@
+- The column header's tooltip is easier to read: figures, limit warnings and the words it explains are bold, the explanations sit apart from the column's status, lines no longer break mid-sentence in normal widths, and the box stays inside the board at its edges.

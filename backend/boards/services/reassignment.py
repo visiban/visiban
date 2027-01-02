@@ -10,10 +10,11 @@ no move touches (a direct membership, another group, a role change,
 it clears the moment access is restored or the card is reassigned.
 
 "Assignable" is the ladder of ``boards.utils._get_assignable_member_ids``: an
-explicit ``BoardMembership`` row decides alone (a viewer or out-of-enum row is
-not assignable even if a group would grant more), the board owner and
+explicit ``BoardMembership`` row decides (a viewer or out-of-enum row is not
+assignable even if a group would make them a member; an admin of the board's
+groups is not limited by a lower row), the board owner and
 ``can_access_all_content`` accounts are always assignable, and a user with no
-explicit row is judged by the nearest ancestor group's role. That helper costs
+explicit row is judged by the highest role in the group chain. That helper costs
 two to three queries per board; this module resolves any number of boards in a
 **fixed five queries** (``AccessSnapshot`` plus the card scan), because the
 queue and the digest run over every board a viewer administers. A parity test
@@ -31,8 +32,9 @@ Two reasons are reported (owner decision on architect review B):
   viewer may not own work, so the card still needs a new assignee.
 
 Who may read a reason: ``reason()`` is the full rule, and it depends on account
-state (``is_active``, ``can_access_all_content``) that only board admins and
-site admins are entitled to (owner ruling, 2026-12-16). Anything that serves a
+state (``is_active``, ``can_access_all_content``). Site admins get all of it.
+Board admins get the reason the member list implies, plus one piece of account
+state: a deactivated account always reads as no access. Anything that serves a
 reason to a reader goes through ``reason_for_reader()`` (or passes
 ``reader_roles`` to ``cards_needing_reassignment``), which gives every other
 reader, and a reader whose role is unknown, only what the board's member list
@@ -46,11 +48,11 @@ from dataclasses import dataclass
 REASON_NO_ACCESS = "no_access"
 REASON_VIEW_ONLY = "view_only"
 REASONS = (REASON_NO_ACCESS, REASON_VIEW_ONLY)
-# Reader roles that see the full rule: the board's admins and site admins.
+# Reader roles that see a deactivated assignee as one: the board's admins and
+# site admins. Who holds ``can_access_all_content`` is for site admins only.
 ACCOUNT_STATE_READER_ROLES = frozenset({"admin", "site_admin"})
 # Explicit marker for callers that act on the full rule without showing a
-# reason to a reader (the digest's recipients are board admins; bulk assign
-# only tests assignability). Never inferred from a missing value. Group moves
+# reason to a reader. Never inferred from a missing value. Group moves
 # call ``reason()`` directly, without the marker, to decide which cards to
 # write; the counts the group access diff shows go through
 # ``reason_for_reader()`` (#3271).
@@ -129,8 +131,6 @@ class AccessSnapshot:
         self.inactive_ids = set(
             User.objects.filter(pk__in=list(judged), is_active=False).values_list("pk", flat=True)
         ) if judged else set()
-        self._board_roles = BoardMembership.Role.values
-        self._group_role_values = GroupMembership.Role.values
         self._viewer = BoardMembership.Role.VIEWER
 
     def with_ancestors(self, ancestors):
@@ -159,13 +159,22 @@ class AccessSnapshot:
         return clone
 
     def _inherited_role(self, board_id, user_id):
-        # Nearest ancestor wins; an out-of-enum group role is skipped, as in
-        # boards.utils._group_inherited_roles.
-        for gid in self.ancestors.get(board_id, ()):
-            role = self.group_roles.get(gid, {}).get(user_id)
-            if role is not None and role in self._group_role_values:
-                return role
-        return None
+        from groups.roles import highest_group_role
+
+        chain = self.ancestors.get(board_id, ())
+        return highest_group_role(
+            chain, {gid: self.group_roles.get(gid, {}).get(user_id) for gid in chain},
+        )[0]
+
+    def _member_role(self, board_id, user_id):
+        """The role from the explicit row or the group chain, or None; ``get_board_role``'s rungs 3 and 4."""
+        from boards.permissions import explicit_board_role
+
+        explicit = self.explicit.get(board_id, {})
+        inherited = self._inherited_role(board_id, user_id)
+        if user_id in explicit:
+            return explicit_board_role(explicit[user_id], inherited)
+        return inherited
 
     def reason(self, board_id, user_id):
         """``None`` when *user_id* is assignable on the board, else the reason.
@@ -181,13 +190,7 @@ class AccessSnapshot:
             return REASON_NO_ACCESS
         if user_id == board.owner_id or user_id in self.site_admin_ids:
             return None
-        explicit = self.explicit.get(board_id, {})
-        if user_id in explicit:
-            role = explicit[user_id]
-            if role not in self._board_roles:
-                return REASON_NO_ACCESS
-            return REASON_VIEW_ONLY if role == self._viewer else None
-        role = self._inherited_role(board_id, user_id)
+        role = self._member_role(board_id, user_id)
         if role is None:
             return REASON_NO_ACCESS
         return REASON_VIEW_ONLY if role == self._viewer else None
@@ -195,28 +198,29 @@ class AccessSnapshot:
     def reason_for_reader(self, board_id, user_id, reader_role):
         """``reason()`` as a reader with *reader_role* on the board may see it.
 
-        Board admins and site admins get ``reason()`` unchanged. Every other
-        reader, and an absent or unknown *reader_role* (#1075: fail closed),
-        gets the reason the board's member list already implies for them: the
-        assignee's listed role decides, and nothing about the account itself
-        (deactivated, or holding instance-wide access) changes the answer.
+        Site admins get ``reason()`` unchanged. Every other reader, and an
+        absent or unknown *reader_role* (#1075: fail closed), gets the reason
+        the board's member list already implies for them: the assignee's listed
+        role decides, and instance-wide access never changes the answer. Board
+        admins also see a deactivated account as no access, whatever its role.
         """
-        if reader_role in ACCOUNT_STATE_READER_ROLES:
+        if reader_role == "site_admin":
             return self.reason(board_id, user_id)
+        if reader_role in ACCOUNT_STATE_READER_ROLES and user_id in self.inactive_ids:
+            return REASON_NO_ACCESS
         return self._listed_role_reason(board_id, user_id)
 
     def _listed_role_reason(self, board_id, user_id):
         # The role a non-site-admin reader sees for the assignee in ``/full/``
-        # members (#1714): owner, explicit row, nearest group role; instance-wide
+        # members (#1714): owner, explicit row, group role; instance-wide
         # accounts with none of these are not listed, so they read as no access.
         board = self.boards.get(board_id)
         if board is None or user_id is None:
             return REASON_NO_ACCESS
         if user_id == board.owner_id:
             return None
-        explicit = self.explicit.get(board_id, {})
-        role = explicit[user_id] if user_id in explicit else self._inherited_role(board_id, user_id)
-        if role is None or (user_id in explicit and role not in self._board_roles):
+        role = self._member_role(board_id, user_id)
+        if role is None:
             return REASON_NO_ACCESS
         return REASON_VIEW_ONLY if role == self._viewer else None
 
@@ -234,8 +238,7 @@ class AccessSnapshot:
         if board is None:
             return set()
         admin = BoardMembership.Role.ADMIN
-        explicit = self.explicit.get(board_id, {})
-        ids = {uid for uid, role in explicit.items() if role == admin}
+        ids = {uid for uid, role in self.explicit.get(board_id, {}).items() if role == admin}
         if board.owner_id is not None:
             ids.add(board.owner_id)
         candidates = {
@@ -244,10 +247,24 @@ class AccessSnapshot:
             for uid in self.group_roles.get(gid, {})
         }
         ids.update(
-            uid for uid in candidates
-            if uid not in explicit and self._inherited_role(board_id, uid) == admin
+            uid for uid in candidates if self._member_role(board_id, uid) == admin
         )
         return ids
+
+
+def reader_role_for(user, role):
+    """The reader role *user*'s board *role* gives for a reason.
+
+    ``site_admin`` for a site admin with any role on the board, the readers
+    whose member list shows every account (``site_admin_roster_visible``), so
+    this agrees with ``boards.utils.assignable_ids_for``. Any other role, an
+    absent role and an absent user's role are returned as they are (#1075).
+    """
+    from boards.permissions import SITE_ADMIN, site_admin_roster_visible
+
+    if role is not None and site_admin_roster_visible(role, getattr(user, "is_site_admin", False)):
+        return SITE_ADMIN
+    return role
 
 
 def _open_assigned_cards(boards):

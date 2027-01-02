@@ -47,6 +47,22 @@ test.describe('board export', () => {
     await expect(page.getByText('Download started')).toBeVisible({ timeout: 2_000 })
   })
 
+  test('the export dialog fits a landscape phone and its body scrolls', async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 320 })
+    await routeAuth(page)
+    await routeBoard(page)
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
+    await page.keyboard.press('Control+Shift+E')
+    const dialog = page.getByRole('dialog', { name: 'Export Board' })
+    const box = (await dialog.boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.y + box.height).toBeLessThanOrEqual(320)
+    await expect(dialog.getByRole('button', { name: 'Export JSON' })).toBeInViewport({ ratio: 1 })
+    const body = dialog.getByTestId('export-body')
+    expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight && getComputedStyle(el).overflowY === 'auto')).toBe(true)
+  })
+
   test('viewer without permission does not see the Export button', async ({ page }) => {
     await routeAuth(page)
     // Re-bind the board routes with a lower-privileged viewer and a

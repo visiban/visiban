@@ -1,17 +1,23 @@
 """Sending the link that confirms an account email, and how often (#3647).
 
-Two kinds of request lead to a link, and each has its own allowance per address:
+Three kinds of request lead to a link, and each has its own allowance per address:
 
 - **a sign-in**: the password was right, or a linked provider vouched for the
   person, and the account email still has to be confirmed
   (``accounts.sign_in_confirmation``). A signed-in site admin who asks for a link
   to their own address counts here too (``claim_admin_link``);
+- **an email change**: a signed-in person changes their email to the address,
+  adds it on ``/accounts/email/``, or asks for that link again
+  (``send_email_change_link``);
 - **a request from anyone**: ``POST /auth/registration/resend-email/``, and
   another registration for an address that is in use.
 
-Together an address gets at most ``2 * LINKS_PER_HOUR`` of these an hour. Half
-of that is only for sign-ins, so a person who just typed the right password gets
-a link whatever has been asked for elsewhere.
+Together an address gets at most ``3 * LINKS_PER_HOUR`` of these an hour, plus
+the one mail a new account gets when it registers. Each kind counts only its
+own.
+
+Registrations also keep allauth's own ``confirm_email`` limit, one mail per
+address and cooldown. Nothing else uses it.
 
 allauth hashes the address before it becomes a cache key, and nothing in this
 module logs one.
@@ -27,7 +33,7 @@ from visiban.mail import database_released_while_sending
 
 logger = logging.getLogger(__name__)
 
-# Per address and hour, for sign-ins and for requests from anyone separately.
+# Per address and hour, for each of the three kinds separately.
 LINKS_PER_HOUR = 5
 
 # Requests handled at the same time in one process. A request above it is
@@ -78,6 +84,30 @@ def claim_admin_link(email) -> int:
     if not _claim("sign_in_hour", email, f"{LINKS_PER_HOUR}/h/key"):
         return 3600
     return 0
+
+
+def claim_email_change_link(email) -> bool:
+    """Whether a signed-in person's email change may send *email* a link now."""
+    return _claim_cooldown("email_change", email) and _claim(
+        "email_change_hour", email, f"{LINKS_PER_HOUR}/h/key"
+    )
+
+
+def send_email_change_link(request, address) -> bool:
+    """Send a signed-in person the link for an address they are adding or changing to.
+
+    Takes the place of allauth's ``send_verification_email_to_address``. False when the allowance is used up: nothing is
+    sent, and links sent earlier still work. A failed send raises.
+    """
+    from allauth.account.internal.flows.email_verification import (
+        add_email_verification_sent_message,
+    )
+
+    if not claim_email_change_link(address.email):
+        return False
+    send_link(request, address)
+    add_email_verification_sent_message(request, address.email, signup=False)
+    return True
 
 
 def claim_public_mail(email) -> bool:

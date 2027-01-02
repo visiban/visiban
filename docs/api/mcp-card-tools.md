@@ -211,7 +211,7 @@ With `include_meta: true`, an object instead (and no in-band notice, since the d
 
 Creates a card, appended to the end of its column/swimlane cell (or inserted at `position` if given). Requires `admin` or `member` board role and the `mcp:write` scope.
 
-**Arguments:** `board_id`, `column_id`, `swimlane_id`, `title` (required); `description`, `priority` (default `"medium"`), `assignee` (username of any board member whose role is not `viewer`), `labels` (array of names), `due_date` (`YYYY-MM-DD`), `position` — all optional.
+**Arguments:** `board_id`, `column_id`, `swimlane_id`, `title` (required); `description`, `priority` (default `"medium"`), `assignee` (username of someone you may assign, see [Who you can assign](card-crud.md#who-you-can-assign)), `labels` (array of names), `due_date` (`YYYY-MM-DD`), `position` — all optional.
 
 **Returns:** the created card, same shape as one row of `list_cards`. Writes a `CardMovement` record with no "from" column (matching how the REST API records card creation) and broadcasts `card.created` on the board's WebSocket channel.
 
@@ -243,9 +243,10 @@ Moves a card to a new column and/or swimlane and/or position. Requires `admin` o
 
 **Returns:** `{"card": <card>, "movement": <movement-or-null>}`, plus `gate_transitions` (*added in 1.3*) when the move crosses a sub-column gate.
 
-`movement` is `null` for a pure position reorder within the same cell (no column/swimlane change). Otherwise it carries `{id, from_column, to_column, from_swimlane, to_swimlane, from_column_uid, to_column_uid, from_swimlane_uid, to_swimlane_uid, moved_at, moved_by, imported_from_username, entry_unmet}`. It carries no `notes`.
+`movement` is `null` for a pure position reorder within the same cell (no column/swimlane change). Otherwise it carries `{id, from_column, to_column, from_swimlane, to_swimlane, from_column_uid, to_column_uid, from_swimlane_uid, to_swimlane_uid, to_sub_column, moved_at, moved_by, imported_from_username, entry_unmet}`. It carries no `notes`.
 
 - The four `*_uid` keys (*added in 1.3*) are the column and swimlane UIDs captured when the movement was written, `null` where the matching name is `null` (no "from" cell on a creation row) or where an old row predates UID capture.
+- `to_sub_column` (*added in 1.3*) is the name, as of the move, of the sub-column the card entered, `null` when the column has none or the movement was recorded without it.
 - `entry_unmet` (*added in 1.3*) lists the [entry requirements](card-moves.md#entry-requirements-since-13-1923) a Warn column let the card in without, `null` otherwise.
 - `imported_from_username` is `null` except on a row created by a board import with history (since 1.2), where it holds the username the import file named and `moved_by` is the user who imported it.
 
@@ -302,7 +303,7 @@ Changes a card's plan for one [dimension field](../features/dimension-fields.md#
 
 - `card_id` (required).
 - `field` (required): the dimension field's name on the card's board, matched exactly (field names are unique per board; a card's planned dimensions are listed by name in its `dimension_plans`).
-- `owner` (optional): the username of an assignable board member, matched case-insensitively like `assignee` (see [User fields](#user-fields)).
+- `owner` (optional): the username of someone you [may assign](card-crud.md#who-you-can-assign), or of the current owner, matched case-insensitively like `assignee` (see [User fields](#user-fields)).
 - `next_action` (optional, up to 200 characters).
 - `target_date` (optional, `YYYY-MM-DD`).
 

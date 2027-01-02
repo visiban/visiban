@@ -97,12 +97,12 @@ Classified from a code review on 2026-10-04; see the tracking issues for known g
 | `Column.is_done` | Cycle-time and throughput analytics | Shapes metrics only |
 | `BoardMembership.role` | `get_board_role()` / `get_board_roles()` in `boards/permissions.py`, shared by REST, WebSocket, and MCP | The per-action matrix is in [Roles & Permissions](../features/rbac/roles.md#permission-table) |
 | `BoardMembership.is_moderator` | `can_modify_others_content()` in `boards/permissions.py`, called by the card service and the comment, attachment, and checklist views | Field visibility on `member.*` events is gated separately by `moderator_field_visible()` |
-| `GroupMembership.role` | Inherited into board roles through `get_board_role()` (nearest ancestor wins; explicit board membership overrides) | — |
+| `GroupMembership.role` | Inherited into board roles through `get_board_role()` (the highest role in the group chain wins; explicit board membership overrides, except for a group admin) | — |
 | `Board.share_token_expires_at` | `boards/views/share.py` returns `410 Gone` after expiry | — |
 | `CustomFieldDefinition.show_on_card` (max 2), `SwimlaneCustomFieldDefinition.show_on_row` (max 8) | Serializer validation | `show_on_row` is a legacy flag kept for the API contract |
 | `SwimlaneCustomFieldDefinition.is_admin_only` | Read filter in `SwimlaneSerializer` / `SwimlaneAdminSerializer`, REST and broadcast payloads | — |
 | `SiteSetting.registration_mode` | `RegistrationAdapter` and `SocialRegistrationAdapter.is_open_for_signup` in `accounts/adapter.py` | Covers password and social signup |
-| `SiteSetting.uploads_enabled` | Card attachment upload (`boards/views/cards.py`) | Scoped to attachments, as its description says |
+| `SiteSetting.uploads_enabled` | Card attachment upload (`boards/views/cards.py`), and the files of a board import with files (`boards/views/import_export.py`) | Scoped to attachments, as its description says |
 | `SiteSetting.maintenance_mode` | `MaintenanceModeMiddleware`, plus `_require_maintenance_off()` for `/mcp` | — |
 | `SiteSetting.maintenance_scheduled_start_at` | The same two, through `get_maintenance_state()` | Since 1.3 (#1128) |
 | `SiteSetting.maintenance_expected_end_at` | None | Display only: an estimate, which never ends maintenance |
@@ -122,7 +122,7 @@ Classified from a code review on 2026-10-04; see the tracking issues for known g
 - **`Column.allow_card_creation`:** direct creation by board import is expected, because import builds the board. Creating a card in the Django admin is checked by `CardAdminForm`.
 - **`Column.is_done`:** it is not a write rule and does not read as one.
 - **`CustomFieldDefinition.show_on_card`, `SwimlaneCustomFieldDefinition.show_on_row`:** `show_on_row` has no effect on the board since 1.3, where the swimlane band shows fields by order.
-- **`SiteSetting.uploads_enabled`:** board import (JSON, CSV, Trello) also takes a multipart file and does not consult it.
+- **`SiteSetting.uploads_enabled`:** board import (JSON, CSV, Trello) also takes a multipart file and does not consult it, since it stores no attachment. An import with files (a `.zip`) still imports the board, but stores none of its files.
 - **`User.is_site_admin`:** it also exempts the user from the maintenance-mode write block. It does **not** grant board or group access (`boards/permissions.py` `get_board_role`); that is `can_access_all_content`.
 - **`User.is_superuser`, `User.is_staff`:**
     - `is_staff` is not exposed by any API serializer. `is_superuser` is read-only on the admin users API (`AdminUserSerializer`) and on the caller's own `/auth/me/` and `/auth/user/` (`CurrentUserSerializer`).

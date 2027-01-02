@@ -80,7 +80,7 @@ export default function ColumnSeparator({ isAdmin, onOpenAdd, currentWidth, setW
 
       {isAdmin && (highlighted || persistPlus) && (
         // z-[2]: above the commitment bar (z-[1]), which sits under the "+" at the track's center (#2931).
-        <div className="absolute inset-0 z-[2] flex items-center justify-center pointer-events-none">
+        <div className="absolute inset-0 top-[var(--board-header-fold,0px)] z-[2] flex items-center justify-center pointer-events-none">
           <SeparatorPlus className="text-[10px]" />
         </div>
       )}

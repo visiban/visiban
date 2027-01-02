@@ -23,14 +23,14 @@ from accounts import views as account_views
 from accounts.models import SCOPE_WRITE, PersonalAccessToken, User
 
 #: Stock dj-rest-auth views that may serve an ``api/v1/auth/`` route, with why.
-APPROVED_STOCK_VIEWS = {
-    "dj_rest_auth.views.LogoutView": "AllowAny by design; ends only the caller's own session or token.",
-}
+#: None at the moment.
+APPROVED_STOCK_VIEWS: dict[str, str] = {}
 
 #: Path (without leading slash, with trailing slash) -> the view class it must
 #: resolve to. Each is checked with and without the trailing slash.
 EXPECTED = {
     "api/v1/auth/login/": account_views.ThrottledLoginView,
+    "api/v1/auth/logout/": account_views.LogoutView,
     "api/v1/auth/password/reset/": account_views.ThrottledPasswordResetView,
     "api/v1/auth/password/reset/confirm/": account_views.ThrottledPasswordResetConfirmView,
     "api/v1/auth/user/": account_views.UserDetailsView,
@@ -97,14 +97,6 @@ class AuthRouteResolutionTests(SimpleTestCase):
             for form in (f"/{path}", f"/{path.rstrip('/')}"):
                 with self.subTest(form=form):
                     self.assertIs(_resolved_class(form), cls)
-
-    def test_approved_stock_routes_resolve_in_both_forms(self):
-        for path, key in (
-            ("api/v1/auth/logout/", "dj_rest_auth.views.LogoutView"),
-        ):
-            for form in (f"/{path}", f"/{path.rstrip('/')}"):
-                with self.subTest(form=form):
-                    self.assertEqual(_dotted(_resolved_class(form)), key)
 
     def test_registration_resolves_to_invite_register_view(self):
         self.assertIs(_resolved_class("/api/v1/auth/registration/"), account_views.InviteRegisterView)

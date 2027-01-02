@@ -104,15 +104,15 @@ class ExportCsvSubColumnTests(TestCase):
         r = self.client.get(f"/api/v1/boards/{self.board.id}/export/")
         return r.getvalue().decode("utf-8")
 
-    def test_sub_column_is_last_and_names_the_cards_position(self):
+    def test_sub_column_names_the_cards_position(self):
         self._card("First", self.stage)
         self._card("Second", self.stage, gates_passed=1)
         self._card("Out of range", self.stage, gates_passed=3)
         self._card("Plain", self.col)
 
         rows = list(csv.reader(io.StringIO(self._export())))
-        self.assertEqual(rows[0][-3:], ["Custom: Ref", "Sub-column", "References"])
-        by_title = {row[1]: row[-2] for row in rows[1:]}
+        self.assertEqual(rows[0][-4:], ["Custom: Ref", "Sub-column", "References", "Archived"])
+        by_title = {row[1]: row[-3] for row in rows[1:]}
         # The formula prefix is quoted like every other user-controlled cell.
         self.assertEqual(by_title, {"First": "'=Doing", "Second": "Ready", "Out of range": "Ready", "Plain": ""})
 
@@ -135,7 +135,7 @@ class ExportCsvSubColumnTests(TestCase):
 
 
 class ExportCsvReferences2897Tests(TestCase):
-    """#2897: the card CSV lists references in a last "References" column, the
+    """#2897: the card CSV lists references in a "References" column, the
     CSV importer ignores it, and CSV descriptions go through the resolver."""
 
     def setUp(self):
@@ -155,14 +155,14 @@ class ExportCsvReferences2897Tests(TestCase):
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         return r.getvalue().decode("utf-8")
 
-    def test_references_column_is_last_in_panel_order_and_sanitized(self):
+    def test_references_column_is_in_panel_order_and_sanitized(self):
         card = self._card("With refs")
         CardReference.objects.create(card=card, url="https://b.example/", title="=Second", position=1)
         CardReference.objects.create(card=card, url="https://a.example/", title="First", position=0)
         self._card("No refs")
         rows = list(csv.reader(io.StringIO(self._export())))
-        self.assertEqual(rows[0][-1], "References")
-        by_title = {row[1]: row[-1] for row in rows[1:]}
+        self.assertEqual(rows[0][-2:], ["References", "Archived"])
+        by_title = {row[1]: row[-2] for row in rows[1:]}
         # A reference titled with its own URL (or untitled) is written once.
         self.assertEqual(by_title["With refs"], "First <https://a.example/>; =Second <https://b.example/>")
         self.assertEqual(by_title["No refs"], "")
@@ -172,7 +172,7 @@ class ExportCsvReferences2897Tests(TestCase):
         CardReference.objects.create(card=card, url="https://a.example/", title="@cmd", position=0)
         CardReference.objects.create(card=card, url="https://u.example/", title="https://u.example/", position=1)
         rows = list(csv.reader(io.StringIO(self._export())))
-        self.assertEqual(rows[1][-1], "'@cmd <https://a.example/>; https://u.example/")
+        self.assertEqual(rows[1][-2], "'@cmd <https://a.example/>; https://u.example/")
 
     def test_csv_import_ignores_the_references_column(self):
         card = self._card("Refs")

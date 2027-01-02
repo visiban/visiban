@@ -1,5 +1,6 @@
 import type { Card, CardMovement, Column, CustomFieldDefinition, Swimlane } from "../types";
 import { movementEntryNote } from "./cardTimelineLabels";
+import { movementWording } from "./movementText";
 import { getTrackStates, isDimensionField, movementGateNote } from "./stages";
 
 /**
@@ -76,13 +77,8 @@ export function pinnedNote(definitions: CustomFieldDefinition[]): string {
 
 /** One history line: "Qualified to Discovery", "Created in Prospect", "Archived". */
 export function describeMovement(m: CardMovement): string {
-  if (m.movement_type === "archived") return "Archived";
-  if (m.movement_type === "unarchived") return "Restored";
-  if (!m.from_column_name && !m.from_column) return `Created in ${m.to_column_name || "a deleted column"}`;
-  if (m.from_column === m.to_column && m.from_swimlane !== m.to_swimlane) {
-    return `Moved to ${m.to_swimlane_name || "another lane"}`;
-  }
-  const base = `${m.from_column_name || "?"} to ${m.to_column_name || "?"}`;
+  const { kind, text } = movementWording(m, " to ");
+  if (kind !== "move") return text;
   const notes = [movementGateNote(m), movementEntryNote(m)].filter(Boolean);
-  return notes.length ? `${base}, ${notes.join(", ")}` : base;
+  return notes.length ? `${text}, ${notes.join(", ")}` : text;
 }

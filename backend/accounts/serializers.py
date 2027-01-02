@@ -950,6 +950,7 @@ class UserSerializer(serializers.ModelSerializer):
           accounts/email_change.py). Otherwise it is written directly, as before.
         - Under ``mandatory``, sending the current address back while a change is
           pending withdraws that change.
+        - A username or email equal to the stored value is not written.
         """
         from contextlib import nullcontext
 
@@ -963,7 +964,13 @@ class UserSerializer(serializers.ModelSerializer):
         from .signup_lock import lock_signup_email
 
         new_username = validated_data.get("username")
-        if new_username is not None and new_username != instance.username:
+        # Like the email below, a username equal to the loaded value is not
+        # written: the stored username may differ from the loaded one.
+        username_unchanged = new_username is not None and new_username == instance.username
+        if username_unchanged:
+            validated_data.pop("username")
+            new_username = None
+        elif new_username is not None:
             validated_data["must_change_username"] = False
 
         pending_email = None
@@ -986,7 +993,7 @@ class UserSerializer(serializers.ModelSerializer):
 
         verified_hash = getattr(self, "_verified_password_hash", None)
         requested_email = pending_email or validated_data.get("email")
-        renamed_to = new_username if new_username != instance.username else None
+        renamed_to = new_username
         # One transaction from the locks to the last write, so the password
         # that was accepted is still the stored one when the address changes,
         # and the address and the username are still free.
@@ -1035,6 +1042,9 @@ class UserSerializer(serializers.ModelSerializer):
                 instance.refresh_from_db(fields=["email"])
             elif cancel_pending:
                 cancel_email_change(instance)
+        if username_unchanged:
+            # The response shows the stored name.
+            instance.refresh_from_db(fields=["username"])
         return instance
 
     @staticmethod

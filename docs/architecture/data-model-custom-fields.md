@@ -4,7 +4,7 @@ How custom field definitions and values are stored. The full entity tree is on [
 
 ## CustomFieldDefinition / CustomFieldValue
 
-Per-board typed metadata on cards (#371); a `Label` is an untyped tag. A `CustomFieldDefinition` is the board-scoped schema: a name, a `field_type` of `text` / `number` / `date` / `dropdown` / `checkbox` / `url` / `multi_select`, and for dropdowns and multi-selects a `choices_json` list. A `CustomFieldValue` is one card's value for one definition, unique per `(card, field_definition)`.
+Per-board typed metadata on cards (#371); a `Label` is an untyped tag. A `CustomFieldDefinition` is the board-scoped schema: a name, a `field_type` of `text` / `number` / `date` / `dropdown` / `checkbox` / `url` / `multi_select` / `person`, and for dropdowns and multi-selects a `choices_json` list. A `CustomFieldValue` is one card's value for one definition, unique per `(card, field_definition)`.
 
 Three decisions worth knowing before changing either model:
 
@@ -15,7 +15,10 @@ Three decisions worth knowing before changing either model:
 
     The `url` type is the proof: it added a validation branch, not a column, and so
   did `multi_select` (#1391), which stores a canonical JSON array *string* (deduplicated,
-  in choice order — `boards/custom_field_types.py`) in the same column. Typed
+  in choice order — `boards/custom_field_types.py`) in the same column. `person` (#1392,
+  [ADR 0037](../adr/0037-person-custom-field.md)) stores a user id as text, so the database
+  does not enforce the reference and a value outlives the person's access. History rows
+  mark such values with `CardActivity.value_type`. Typed
   columns are deferred to the enterprise analytics work that would actually need SUM/AVG.
 - **EAV with a cap of 30 definitions per board** (and 2 pinned to the card face). The
   `/full/` endpoint reads every card and every value, so an uncapped field count is a

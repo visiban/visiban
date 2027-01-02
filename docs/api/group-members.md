@@ -20,27 +20,29 @@ List group members. Requires group membership. Returns every direct and inherite
 | `is_inherited` | boolean | `true` when the member's access comes from a parent (ancestor) group rather than a direct membership on this group |
 | `inherited_from` | string / null | Display name of the ancestor group that grants access, when `is_inherited` is `true`; `null` otherwise |
 | `inherited_from_group` | object / null | *(1.3+)* `{ "id": 3, "name": "Acme Corp" }` of the ancestor group that grants access on an inherited row (the same group as `inherited_from`, with its id); `null` on a direct row |
-| `inherited_role` | string / null | *(1.3+)* On a direct row, the role the person would hold from their nearest ancestor membership without this row |
+| `inherited_role` | string / null | *(1.3+)* On a direct row, the highest role the person inherits from an ancestor group |
 | `has_all_content_access` | boolean | Whether the member has all-content access, which resolves to full access and overrides `role` |
 | `is_site_admin` | boolean | Whether the member is a site admin |
+| `is_active` | boolean | *(1.3+)* Whether the member's account is active |
 
 **Yes, but:**
 
 - **`id`:** an inherited member's access comes from an ancestor group's membership rather than a direct row on this group. Callers must not assume this field is always an integer.
-- **`id`, owner:** a group's owner holds a direct `admin` `GroupMembership` row. It is created with the group and kept by [Transfer ownership](#transfer-ownership) (which requires the new owner to already be a direct admin and keeps the previous owner as one), and the owner's membership cannot be removed or demoted.
+- **`id`, owner:** a group's owner holds a direct `admin` `GroupMembership` row. It is created with the group and kept by [Transfer ownership](#transfer-ownership) (which gives the new owner that row if they were an admin only through a parent group, and keeps the previous owner as an admin), and the owner's membership cannot be removed or demoted.
 - **`id`, upgrades:** Upgrading restores that row on any group whose owner lacked it, promoting an existing membership or adding one, so the owner's `id` here is not `null` *(1.2+)*.
 - **`id`, site admins:** a site admin with no membership of their own does not appear in this list at all.
-- **`inherited_role`:** the value is `admin`, `member`, `collaborator` or `viewer`, or `null` when they inherit nothing. Compare it with `role` to tell a raised row from a lowered one. Always `null` on an inherited row.
-- **`has_all_content_access`:** Present on every row only when the requesting user is a group admin *(1.3+)*; omitted otherwise.
+- **`inherited_role`:** the value is `admin`, `member`, `collaborator` or `viewer`, or `null` when they inherit nothing. `role` is the stored direct role; the role in effect is the higher of the two. Always `null` on an inherited row.
+- **`has_all_content_access`:** Present on every row only when the requesting user is a group admin and a site admin (`is_site_admin` or all-content access) *(1.3+)*; omitted otherwise.
 - **`is_site_admin`:**
     - Only a site admin can change or remove a site admin's membership ([`PATCH`](#patch-apiv1groupsidmembersuser_id) and `DELETE` answer `403` for anyone else), so clients use it to withhold those controls.
     - Present on direct rows (`is_inherited: false`) only when the requesting user is a group admin *(1.3+)*; omitted on inherited rows and for other readers.
+- **`is_active`:** Present only when the requesting user is the group owner, on direct rows and on inherited rows whose `role` is `admin`; a deactivated account can't receive [ownership](#transfer-ownership). Omitted on the role-change response and `member.*` events.
 
 ### `GET /api/v1/groups/{id}/members/paged/`
 
 > **Added in 1.3**
 
-The same members as `GET /api/v1/groups/{id}/members/`, with the same access rule and the same per-row fields (including the admin-only `has_all_content_access` and `is_site_admin`), returned in pages. Requires group membership.
+The same members as `GET /api/v1/groups/{id}/members/`, with the same access rule and the same per-row fields (including `has_all_content_access` and `is_site_admin`, for the same readers), returned in pages. Requires group membership.
 
 **Query parameters**
 
@@ -57,7 +59,7 @@ The same members as `GET /api/v1/groups/{id}/members/`, with the same access rul
 
 Rows are ordered direct members first, then inherited members by ancestor distance (nearest first), and by membership `id` within each.
 
-- A user is listed once: as a direct member if they have a direct row, otherwise from the nearest ancestor whose role grants access.
+- A user is listed once: as a direct member if they have a direct row, otherwise from the ancestor that gives them the highest role (the nearest one, for equal roles).
 - This order differs from the bare list's, which is not guaranteed to be stable.
 - A membership added or removed during a walk shifts the rows after it, as with any offset-paginated endpoint.
 
@@ -72,7 +74,7 @@ Change a member's role. Requires group admin.
 
 Valid roles: `admin`, `member`, `collaborator`, `viewer`
 
-**Response** `200 OK` with the membership `{ "id", "user", "role", "joined_at" }` plus, *(1.3+)*, the same source keys a direct row of `GET .../members/` carries: `is_inherited` (`false`), `inherited_from` and `inherited_from_group` (both `null`) and `inherited_role` (the role the person would hold from their nearest ancestor membership, or `null`). It is the same payload as the `member.updated` frame.
+**Response** `200 OK` with the membership `{ "id", "user", "role", "joined_at" }` plus, *(1.3+)*, the same source keys a direct row of `GET .../members/` carries: `is_inherited` (`false`), `inherited_from` and `inherited_from_group` (both `null`) and `inherited_role` (the highest role the person inherits from an ancestor group, or `null`). It is the same payload as the `member.updated` frame.
 
 Since 1.2, a request body that is not a JSON object returns `400 Bad Request`. A non-numeric `{user_id}` in the path is `404`.
 
@@ -129,7 +131,7 @@ Transfer group ownership to another user. Requires the **current owner** (not ju
 { "new_owner_id": 42, "confirmation": "Engineering" }
 ```
 
-- `new_owner_id` — the user ID of the new owner; must already be a group **admin**, and *(1.3+)* an active account
+- `new_owner_id` — the user ID of the new owner; must already be an **admin** of this group, and *(1.3+)* be an active account. *(1.3+)* An admin role inherited from a parent group counts
 - `confirmation` — must exactly match the group's name (case-sensitive) to prevent accidental transfers
 
 Since 1.2, a `new_owner_id` that is not an integer, or is beyond the 64-bit integer range, returns `400 Bad Request`. A body that is not a JSON object was already a `400` for the group owner. *(1.3+)* The caller's access is checked first: a caller with no access gets `404` and a non-owner gets `403`, whatever the body.
@@ -138,12 +140,17 @@ Since 1.2, a `new_owner_id` that is not an integer, or is beyond the 64-bit inte
 
 The previous owner becomes a regular admin after transfer. Returns the updated group object.
 
+*(1.3+)* A new owner who was an admin only through a parent group also gets a direct `admin` membership on this group, in the same transaction:
+
+- With no direct membership here, one is created, and the [group channel](websocket-group-channel.md#group-channel-since-11) gets `member.added`.
+- A lower direct role is raised to `admin`, and the group channel gets `member.updated`.
+
 **Error responses**
 - `403 Forbidden` — you are not the current owner, or *(1.3+)* you are the owner but do not hold an admin membership on this group itself
 - `400 Bad Request` — request body is not a JSON object
 - `400 Bad Request` — confirmation does not match group name
-- `400 Bad Request` — `new_owner_id` is not a member of this group
-- `400 Bad Request` — `new_owner_id` is a member but not an admin
+- `400 Bad Request` — `new_owner_id` has no membership on this group and is not an admin of a parent group
+- `400 Bad Request` — `new_owner_id` has a direct membership but is not an admin, here or through a parent group
 - `400 Bad Request` *(1.3+)* — `new_owner_id` is a deactivated account (`New owner must be an active user.`)
 - `400 Bad Request` — the group's owner changed while the request was being processed (`Only the group owner can transfer ownership.`)
 - `404 Not Found` *(1.2+)* — the group was deleted while the request waited for it

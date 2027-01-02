@@ -105,8 +105,10 @@ class ViewerAssigneeRejectionTests(TestCase):
 
     @patch(PATCH_BROADCAST)
     def test_all_content_user_without_membership_can_be_assigned(self, _):
-        """Intended assignable set (#1716): instance-wide content access keeps a
-        user assignable on any board."""
+        """Intended assignable set (#1716): a site admin may assign someone with
+        instance-wide content access on any board."""
+        User.objects.filter(pk=self.admin_user.pk).update(is_site_admin=True)
+        self.admin_user.refresh_from_db()
         all_content = User.objects.create_user(
             username="all_content_user", password="pass", can_access_all_content=True
         )
@@ -355,12 +357,16 @@ class MemberSetLadderTests(TestCase):
         self.assertIn(u.id, assignable)
         self.assertIn(u.id, effective)
 
-    def test_nearest_ancestor_role_decides(self):
-        """Viewer in the child group, member in the parent: the nearest group
-        wins, as in get_board_role, so the user is not assignable."""
-        u = self._user("nearest_viewer")
+    def test_highest_ancestor_role_decides(self):
+        """Viewer in the child group, member in the parent: the highest role
+        decides, as in get_board_role, so the user is assignable until the
+        parent role is lowered too."""
+        u = self._user("child_viewer")
         self.GM.objects.create(group=self.child, user=u, role=self.GM.Role.VIEWER)
         self.GM.objects.create(group=self.parent, user=u, role=self.GM.Role.MEMBER)
+        assignable, _ = self._ids()
+        self.assertIn(u.id, assignable)
+        self.GM.objects.filter(group=self.parent, user=u).update(role=self.GM.Role.VIEWER)
         assignable, _ = self._ids()
         self.assertNotIn(u.id, assignable)
 
@@ -416,9 +422,9 @@ class MemberSetLadderTests(TestCase):
 
         users = {}
         for name, child_role, parent_role in [
-            ("m1", "viewer", "member"),    # nearest viewer wins
-            ("m2", "member", "viewer"),    # nearest member wins
-            ("m3", "bogus", "member"),     # invalid nearest role skipped
+            ("m1", "viewer", "member"),    # the parent's member role wins
+            ("m2", "member", "viewer"),    # the child's member role wins
+            ("m3", "bogus", "member"),     # invalid role skipped
             ("m4", "bogus", None),         # invalid only: no access
             ("m5", "bogus", "viewer"),     # invalid skipped, viewer decides
         ]:
@@ -494,7 +500,7 @@ class ClearAssigneesLadderTests(TestCase):
         card.refresh_from_db()
         self.assertIsNone(card.assignee_id)
 
-    def test_clears_assignee_whose_nearest_group_role_is_viewer(self):
+    def test_clears_assignee_only_when_the_highest_group_role_is_viewer(self):
         from groups.models import Group, GroupMembership
 
         owner = User.objects.create_user(username="ng_owner", password="pass")
@@ -502,11 +508,16 @@ class ClearAssigneesLadderTests(TestCase):
         parent = Group.objects.create(name="Ng parent", owner=owner)
         child = Group.objects.create(name="Ng child", owner=owner, parent=parent)
         GroupMembership.objects.create(group=child, user=u, role=GroupMembership.Role.VIEWER)
-        GroupMembership.objects.create(group=parent, user=u, role=GroupMembership.Role.MEMBER)
+        above = GroupMembership.objects.create(group=parent, user=u, role=GroupMembership.Role.MEMBER)
         board, col, swim = _make_board(owner)
         board.group = child
         board.save()
         card = self._assigned_card(owner, board, col, swim, u)
+        call_command("clear_viewer_assignees", stdout=io.StringIO())
+        card.refresh_from_db()
+        self.assertEqual(card.assignee_id, u.id)
+        above.role = GroupMembership.Role.VIEWER
+        above.save(update_fields=["role"])
         call_command("clear_viewer_assignees", stdout=io.StringIO())
         card.refresh_from_db()
         self.assertIsNone(card.assignee_id)
@@ -584,7 +595,7 @@ class FullRosterLadderTests(TestCase):
         GroupMembership.objects.create(group=parent, user=u3, role="viewer")
         BoardMembership.objects.create(board=board, user=u2, role="bogus")
         GroupMembership.objects.create(group=child, user=u2, role="admin")
-        # invalid nearest group role is skipped; the farther valid one decides
+        # an invalid group role is skipped; the valid one above it decides
         GroupMembership.objects.create(group=child, user=u4, role="bogus")
         GroupMembership.objects.create(group=parent, user=u4, role="member")
         client = APIClient()
@@ -596,7 +607,7 @@ class FullRosterLadderTests(TestCase):
         fresh = Board.objects.select_related("group__parent").get(pk=board.pk)
         for u in (u1, u3, u4):
             self.assertEqual(roster.get(u.id), get_board_role(u, fresh), u.username)
-        self.assertEqual(roster[u1.id], "viewer")
+        self.assertEqual(roster[u1.id], "member")
         self.assertEqual(roster[u3.id], "member")
         self.assertEqual(roster[u4.id], "member")
         # out-of-enum explicit row stays listed so admins can remove it

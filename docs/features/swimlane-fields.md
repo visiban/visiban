@@ -8,7 +8,7 @@ Board admins define typed fields on rows in **Board Settings → Swimlane fields
 
 ## Swimlane (row) custom fields
 
-Swimlane fields are a separate per-board schema from [card fields](custom-fields.md), with the same seven [types](custom-fields.md#field-types): Text, Number, Date, Dropdown, Checkbox, URL, and Multi-select. A multi-select shows up to three picks on the band, then **+N**; **Details** shows all.
+Swimlane fields are a separate per-board schema from [card fields](custom-fields.md), with the same [types](custom-fields.md#field-types): Text, Number, Date, Dropdown, Checkbox, URL, Multi-select, and Person (1.3+). A multi-select shows up to three picks on the band, then **+N**; **Details** shows all.
 
 Up to **30 swimlane fields** (*changed in 1.3*), **2 to 6** of them on the lane band ([as many as fit](#band-fit)).
 
@@ -24,6 +24,7 @@ Open **Board Settings → Swimlane fields**, or **Manage swimlane fields** under
 - **Count:** the header shows, for example, `12 of 30`, warns at **28–29 fields**, and disables **+ Add field** at **30 fields**.
 - **Editor:** as for [card fields](custom-fields.md#adding-or-editing-a-field), including [number format](custom-fields.md#number-formatting), [thresholds](#threshold-marks-on-swimlane-fields) (1.3+) and [choice colors](custom-fields.md#choice-colors), but with no pin toggle.
 - **Admin only:** **on by default** for a new field. An admin-only value is withheld from every non-admin role over the API and WebSocket. A padlock marks it in the settings list, the band and the Edit Swimlane modal.
+- **Person fields and Admin only:** only board admins can see who is named, or filter by it. A named person who isn't a board admin can't use an admin-only field to find their lanes. [Person fields](custom-fields.md#person-fields) otherwise work as on cards.
 
 !!! note "Field type is locked once a swimlane holds a value"
     A swimlane field's **type cannot be changed once any swimlane on the board holds a value for it**, and the API enforces this. Add a new field, then delete this one. Deleting a field permanently deletes all of its values; you confirm by typing its name.

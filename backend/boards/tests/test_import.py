@@ -1184,8 +1184,8 @@ class BoardImportBulkCreateEdgeCaseTests(TestCase):
         self.assertEqual(resp.status_code, 400)
         self.assertIn("due_date", resp.data["detail"])
 
-    def test_negative_weight_returns_400(self):
-        """A card with a negative weight returns 400."""
+    def test_negative_weight_is_stored_as_zero_with_a_warning(self):
+        """A card with a negative weight is imported as 0 and reported (#3673)."""
         data = self._base_payload()
         data["cards"] = [{
             "title": "Neg Weight Card",
@@ -1196,8 +1196,9 @@ class BoardImportBulkCreateEdgeCaseTests(TestCase):
             "position": 0,
         }]
         resp = self._post(data)
-        self.assertEqual(resp.status_code, 400)
-        self.assertIn("weight", resp.data["detail"])
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(Card.objects.get(title="Neg Weight Card").weight, 0)
+        self.assertIn("Negative card weights imported as 0: 1.", resp.data["import_summary"]["warnings"])
 
     def test_string_weight_returns_400(self):
         """A card with a non-integer weight returns 400."""

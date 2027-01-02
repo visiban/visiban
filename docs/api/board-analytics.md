@@ -162,7 +162,7 @@ ANALYTICS_EXTENSIONS.append(delivery_risk)
 | `"admin"` | Board admins, including the owner |
 | `"site_admin"` | Users with all-content access only |
 
-- The summary resolves the caller's board role the way it authorizes the request (all-content access, then owner, then explicit membership, then the nearest group membership) and drops every panel above that role **before calling any panel**. A dropped panel's callable is never invoked.
+- The summary resolves the caller's board role the way it authorizes the request (all-content access, then owner, then group admin, then explicit membership, then the highest group role) and drops every panel above that role **before calling any panel**. A dropped panel's callable is never invoked.
 - **Fail closed:** a callable with no `min_role` (or `None`) is admin-only, and so is one with an invalid value (unknown, miscased or not a string), which also logs a server warning naming the callable. Panels registered before 1.2 are therefore admin-only until their author sets `min_role`.
 - A callable class can set `min_role` as a class attribute. For a bound method, set it on the function in the class body; a bound method object does not accept new attributes.
 - A panel can still narrow its output by checking `request.user`, but needn't gate access itself.
@@ -530,6 +530,7 @@ For an id the detail reads `<param> must be an integer.` (*changed in 1.3*). An 
       "from_gates_passed": null,
       "from_gates_open": null,
       "to_gates_passed": null,
+      "to_sub_column_name": null,
       "entry_unmet": null,
       "imported_from_username": null,
       "card_deleted": false
@@ -556,6 +557,7 @@ Each result object fields:
 | `movement_type` | string | One of `move`, `archived`, `unarchived` |
 | `notes` | string | Optional notes recorded at move time |
 | `from_gates_passed`, `from_gates_open`, `to_gates_passed` | integer / null | The [gate position](cards.md#new-read-fields) at each end of the movement (*Added in 1.3*) |
+| `to_sub_column_name` | string / null | The [name of the sub-column](card-stages.md#new-read-fields) the card entered, as of the move (*Added in 1.3*) |
 | `entry_unmet` | array / null | *Added in 1.3*. The [Warn record](cards.md#entry-requirements-since-13-1923) of unmet entry requirements, or `null` |
 | `card_deleted` | boolean | Read-only, never `null`: `true` when the card was hard-deleted (*Added in 1.3*) |
 | `imported_from_username` | string / null | `null` unless the record was created by a board import with history (*Since 1.2*) |

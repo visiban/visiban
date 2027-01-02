@@ -40,7 +40,7 @@ from ..serializers import (
     CustomFieldSetSerializer,
     assert_field_set_cap,
 )
-from ._helpers import get_board_for_user, lock_board_and_row_or_404, lock_board_row_or_404
+from ._helpers import get_board_for_user, is_dry_run, lock_board_and_row_or_404, lock_board_row_or_404
 
 #: The fields of a definition a copy carries. Everything that shapes how a
 #: value is typed and displayed; never ``show_on_card`` (the pin cap is the
@@ -91,10 +91,6 @@ def plan_field_set_copy(source_set, target_board):
         plan.append(("create", src, name))
     return plan
 
-
-
-def _is_dry_run(request):
-    return str(request.query_params.get("dry_run", "")).lower() in ("1", "true")
 
 
 def _widened_by_membership(board, instance, field_ids):
@@ -217,7 +213,7 @@ class CustomFieldSetViewSet(viewsets.ModelViewSet):
 
     def update(self, request, *args, **kwargs):
         board = self._require_admin()
-        if _is_dry_run(request):
+        if is_dry_run(request):
             # #1923 (owner Q3): which entry requirements a membership change
             # would widen to every lane, for the editor's inline confirm.
             # Validates exactly as a save would, writes nothing.
@@ -272,13 +268,21 @@ class CustomFieldSetViewSet(viewsets.ModelViewSet):
 
     def destroy(self, request, *args, **kwargs):
         self._require_admin()
-        if _is_dry_run(request):
+        if is_dry_run(request):
             # #1923 (owner Q3): the requirements on this set's fields whose
             # lane scope widens to every lane once the set is gone. Nothing
             # is deleted.
-            from ..services.entry_requirements import affected_requirements
+            # #3675: ``removed_requirements`` are the set's own "set complete"
+            # rows, which the delete removes with the set.
+            from ..services.entry_requirements import (
+                affected_requirements, affected_set_complete_requirements,
+            )
 
-            return Response({"affected_requirements": affected_requirements(field_set=self.get_object())})
+            field_set = self.get_object()
+            return Response({
+                "affected_requirements": affected_requirements(field_set=field_set),
+                "removed_requirements": affected_set_complete_requirements(field_set),
+            })
         return super().destroy(request, *args, **kwargs)
 
     def perform_destroy(self, instance):

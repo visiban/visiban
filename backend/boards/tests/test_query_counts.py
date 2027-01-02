@@ -1842,8 +1842,8 @@ class CardMutationQueryCountTests(TestCase):
     # +2 on create and update (#1632): the board row FOR SHARE that every card
     # create/update now takes first, and the re-read of the labels the write
     # names, so a concurrent label delete answers 400, not 500.
-    # +1 on create (#2822): the SubColumn exists() that decides whether the
-    # creation movement records to_gates_passed. Read after the column lock on
+    # +1 on create (#2822): the SubColumn names that decide whether the creation
+    # movement records to_gates_passed, and under what name (#3709). Read after the column lock on
     # purpose; folding it into the locking SELECT could read a pre-wait snapshot.
     BUDGET_CREATE = 43              # +1 #1922: dimension_plans prefetch on the broadcast re-fetch (the 201 body reads a parked []); measured 40 (41 pre-#1883, 38 stale; 36 pre-#1632, 33 pre-#449, 31 pre-#371)
     # +1 on update (#1587): update_card locks the card row before the write so
@@ -1986,12 +1986,12 @@ class CardMutationQueryCountTests(TestCase):
             )
         self.assertEqual(r.status_code, 200)
         self.assertEqual(
-            # 34 = 31 + the card row lock update_card takes first (#1587)
+            # 33 = 30 + the card row lock update_card takes first (#1587)
             # + the board row FOR SHARE and the label_ids re-read (#1632)
             # - the two movements prefetches (card fetch + response re-fetch)
             # that last-move subquery annotations replaced (#1883).
-            len(ctx), 34,  # -2 #2890: no attachments prefetch on the two _card_queryset reads; +2 #1922: the dimension_plans prefetch runs on both _card_queryset reads (the card fetch and the response re-fetch); +1 #2446: announce_parent_changed reads the card's child links on every board; +1 #2654: announce_child_shown_changed reads its parent links (a title change, on a board that is not a parent tier)
-            f"PATCH cards/{{id}}/ used {len(ctx)} queries — expected exactly 34. "
+            len(ctx), 33,  # -1: a caller who is not a site admin reads no instance-wide accounts; -2 #2890: no attachments prefetch on the two _card_queryset reads; +2 #1922: the dimension_plans prefetch runs on both _card_queryset reads (the card fetch and the response re-fetch); +1 #2446: announce_parent_changed reads the card's child links on every board; +1 #2654: announce_child_shown_changed reads its parent links (a title change, on a board that is not a parent tier)
+            f"PATCH cards/{{id}}/ used {len(ctx)} queries — expected exactly 33. "
             "If this grew by exactly one, check for a reader that fell back "
             "from a to_attr-parked list to the manager's .all() (#1223); if "
             "it is a legitimate change, re-measure and move this number in "

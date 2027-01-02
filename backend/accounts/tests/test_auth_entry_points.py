@@ -186,9 +186,9 @@ REST_GATE_ALLOWLIST: dict[str, Allow] = {
     "accounts.views.SocialSignupRedirectView": _allow(
         "Public: redirect to the SPA signup page.", "^accounts/3rdparty/signup/$"
     ),
-    "dj_rest_auth.views.LogoutView": _allow(
-        "AllowAny by dj-rest-auth design: it ends only the caller's own session or token, and "
-        "has nothing to end without one.",
+    "accounts.views.LogoutView": _allow(
+        "AllowAny: it ends only the caller's own session or login token, has nothing to end "
+        "without one, and refuses a personal access token.",
         "^api/v1/auth/logout/?$",
     ),
     "accounts.views.ResendConfirmationView": _allow(

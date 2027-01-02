@@ -221,6 +221,7 @@ BASE_PAYLOAD = {
                 "from_column": "To do", "to_column": "Doing", "from_swimlane": "Other", "to_swimlane": "Lane",
                 "moved_by": _ME, "moved_at": "2026-11-02T09:00:00+00:00", "notes": "Started",
                 "movement_type": "move", "from_gates_passed": 0, "from_gates_open": 1, "to_gates_passed": 1,
+                "to_sub_column": "Was Review",
                 "entry_unmet": ["Estimate"],
             }, {
                 "from_column": "To do", "to_column": "To do", "from_swimlane": "Other", "to_swimlane": "Other",
@@ -230,6 +231,9 @@ BASE_PAYLOAD = {
             "activities": [{
                 "event_type": "custom_field_changed", "from_value": "1", "to_value": "3", "actor": _ME,
                 "created_at": "2026-11-05T09:00:00+00:00", "item_text": "Estimate",
+            }, {
+                "event_type": "custom_field_changed", "from_value": "", "to_value": _ME, "actor": _ME,
+                "created_at": "2026-11-05T10:00:00+00:00", "item_text": "AE", "value_type": "person",
             }, {
                 "event_type": "override_used", "from_value": "", "to_value": "entry_requirements",
                 "actor": _ME, "created_at": "2026-11-02T09:00:00+00:00", "column_name": "Doing",

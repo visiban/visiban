@@ -38,6 +38,8 @@ import CustomFieldQuickEditPopover from "./CustomFieldQuickEditPopover";
 import CustomFieldLink from "./CustomFieldLink";
 import MultiSelectChips from "./MultiSelectChips";
 import { explicitChoiceColor, formatCustomFieldValue, formatNumberCompact, isValidForType, normalizeUrl, parseMultiSelect, urlDisplayHostname, thresholdLevel, thresholdPhrase } from "../../utils/customFieldValue";
+import { usePeople } from "../../contexts/PeopleContext";
+import { personName } from "../../utils/people";
 import ThresholdMark from "./ThresholdMark";
 import { ChoiceBadge, ChoiceDot } from "./ChoiceValue";
 import { getCard, updateCard } from "../../api/cards";
@@ -344,6 +346,7 @@ const CardItem = memo(function CardItem(props: Props) {
 const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listeners, setNodeRef, isDragging, card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, openOnHold = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, staleColumn, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, canConfigureColumns = false, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds, isExample = false }: FaceProps) {
   // Re-reads the clock below when the board's coarse tick moves (#3371); the value itself is not used.
   const faceClock = useContext(CardFaceClockContext);
+  const people = usePeople();
   // Dimension fields (#1921) never render as pinned value chips; pinned ones are state chips (#1922, DimensionChips).
   // #2891: the board's card section switches (display only; all on without a provider).
   const sections = useCardSections();
@@ -922,7 +925,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
         notify({ key, variant: "danger", title: `Only the card's creator or an admin can change ${def.name}.` });
       } else {
         notify({
-          key, variant: "danger", title: `Couldn't change ${def.name} to ${value ? formatCustomFieldValue(def, value, userDateFormat) : "Not set"}.`,
+          key, variant: "danger", title: `Couldn't change ${def.name} to ${value ? formatCustomFieldValue(def, value, userDateFormat, people) : "Not set"}.`,
           // #1103: a class of service pick its column has no room for.
           // The reason only: this card does not know whether the viewer is an admin, so it names no next step (#1103).
           message: limitBlockedMessage(err, undefined, false) ?? undefined,
@@ -1142,7 +1145,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
   const pinnedChipText = (def: CustomFieldDefinition): string => {
     const entry = card.custom_field_values.find((v) => v.field_definition === def.id);
     if (!entry || entry.value === "") return `${def.name}: not set`;
-    return `${def.name}: ${isValidForType(def, entry.value) ? formatCustomFieldValue(def, entry.value, userDateFormat) : entry.value}`;
+    return `${def.name}: ${isValidForType(def, entry.value) ? formatCustomFieldValue(def, entry.value, userDateFormat, people) : entry.value}`;
   };
   // #2910: the value-width reservation. A chip whose value cannot render whole (in the row; at Dense,
   // in the 30% field slot) is dropped into +N (Dense: into the row's spoken words), never clipped to
@@ -1169,7 +1172,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
       const cap = denseRow ? Math.max(1, Math.min(width * DENSE_FIELD_SHARE, width * 0.6 - othersPx)) : width;
       return chipValueFits(entriesPx, 0, Math.min(cap, 224));
     }
-    const displayText = valid ? formatCustomFieldValue(def, value, userDateFormat) : value;
+    const displayText = valid ? formatCustomFieldValue(def, value, userDateFormat, people) : value;
     const faceText = valid && def.field_type === "number"
       ? formatNumberCompact(value, { prefix: def.number_prefix, suffix: def.number_suffix, decimals: def.number_decimals })
       : displayText;
@@ -1226,7 +1229,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
 
                   const value = entry!.value;
                   const valid = isValidForType(def, value);
-                  const displayText = valid ? formatCustomFieldValue(def, value, userDateFormat) : value;
+                  const displayText = valid ? formatCustomFieldValue(def, value, userDateFormat, people) : value;
                   // #2387: a number reads in compact form on the face ($33k); the
                   // title keeps the full value ($33,000). Its value span is
                   // `shrink-0 max-w-full`: flexbox shrinks every shrinkable item at
@@ -1519,6 +1522,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
       const drawn = !valid ? ""
         : def.field_type === "number" ? formatNumberCompact(entry.value, { prefix: def.number_prefix, suffix: def.number_suffix, decimals: def.number_decimals })
         : def.field_type === "dropdown" ? entry.value
+        : def.field_type === "person" ? personName(people, entry.value)
         : def.field_type === "date" ? new Date(`${entry.value.slice(0, 10)}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })
         : "";
       const node = !valid ? null

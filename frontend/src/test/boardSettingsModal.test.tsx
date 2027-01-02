@@ -744,7 +744,7 @@ describe('BoardSettingsModal — site-admin member lock (#1290)', () => {
     expect(screen.getByText(/Board role: Viewer — not in effect while this account has all-content access\./)).toBeInTheDocument()
     // No moderator controls for a row whose access is already full.
     expect(screen.getAllByText('Moderator')).toHaveLength(1)
-    // A board admin who is not a site admin gets no admin link.
+    // No admin link without the caller's own site-admin flag.
     expect(screen.queryByText(/Manage in Admin/)).toBeNull()
   })
 
@@ -885,6 +885,23 @@ describe('BoardSettingsModal — site-admin member lock (#1290)', () => {
       expect(screen.getAllByRole('combobox')).toHaveLength(1)
     })
     expect(screen.getByText('Full access')).toBeInTheDocument()
+  })
+
+  // A board admin who is not a site admin is not told who has all-content
+  // access: the key is absent, and the row reads like any other.
+  it('shows an ordinary role picker and remove flow when the all-content flag is absent', async () => {
+    const user = userEvent.setup()
+    mockRemoveBoardMember.mockResolvedValue(undefined)
+    const { has_all_content_access: _absent, ...plain } = storedViewerAllContent
+    const board: BoardFull = { ...storedBoard, members: [storedBoard.members[0], { ...plain, is_active: true }] }
+    render(<BoardSettingsModal currentUserId={null} board={board} isAdmin={true} onClose={vi.fn()} />)
+    expect(screen.getAllByRole('combobox')).toHaveLength(2)
+    expect(screen.queryByText('Full access')).toBeNull()
+    expect(screen.queryByText(/all-content/)).toBeNull()
+    await user.click(screen.getAllByTitle('Remove direct board role')[1])
+    await waitFor(() => expect(announced()).toBe('Remove Viewer Ish from this board?'))
+    await user.click(screen.getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(screen.queryByText('Viewer Ish')).toBeNull())
   })
 
   it('leaves an ordinary row unchanged: picker, no all-content note (#1301)', () => {
@@ -1609,7 +1626,7 @@ describe('BoardSettingsModal — Export section', () => {
     render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} />)
 
     await user.click(screen.getByRole('tab', { name: 'Export' }))
-    expect(screen.getByRole('radio', { name: /JSON/i })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /^JSON/i })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /CSV/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Export JSON' })).toBeInTheDocument()
   })
@@ -1651,7 +1668,7 @@ describe('BoardSettingsModal — Export section', () => {
     render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={onClose} />)
 
     await user.click(screen.getByRole('tab', { name: 'Export' }))
-    expect(screen.getByRole('radio', { name: /JSON/i })).toBeChecked()
+    expect(screen.getByRole('radio', { name: /^JSON/i })).toBeChecked()
     await user.click(screen.getByRole('button', { name: 'Export JSON' }))
 
     expect(mockExportBoardJson).toHaveBeenCalledWith(1)
@@ -1845,7 +1862,7 @@ describe('BoardSettingsModal — initialTab prop', () => {
     render(
       <BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} initialTab="data" />
     )
-    expect(screen.getByRole('radio', { name: /JSON/i })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /^JSON/i })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /CSV/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Export JSON' })).toBeInTheDocument()
   })

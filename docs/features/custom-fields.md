@@ -26,6 +26,7 @@ This page covers card fields. Two related pages cover the rest:
 | Checkbox | `☑` | `true` / `false` | Displayed as **Yes** / **No** |
 | URL | `↗` | A web address | At most 500 characters; see [URL fields](#url-fields) |
 | Multi-select | `☰` | Any number of a fixed list of choices | Requires at least one choice; see [Multi-select fields](#multi-select-fields) |
+| Person (1.3+) | person icon | One person on the board | See [Person fields](#person-fields) |
 
 **Yes, but:**
 
@@ -65,7 +66,7 @@ Up to **2 fields per board** can be pinned, so their values show on the card fac
 
 ### Deleting a field
 
-Click **✕** on a field's row, or **Delete field** at the bottom left of its editor, and type the field's exact name to confirm. Any [computed value](computed-values.md) that reads the field is deleted with it.
+Click **✕** on a field's row, or **Delete field** at the bottom left of its editor, and type the field's exact name to confirm. Any [computed value](computed-values.md) that reads the field is deleted with it. If a column requires the field, the dialog names that column: its [entry requirement](entry-requirements.md#changing-or-deleting-a-field-a-column-requires) is deleted too.
 
 !!! danger "This cannot be undone"
     Deleting a field permanently deletes **every card's stored value for it**. To stop showing a field on the card face, unpin it instead.
@@ -174,6 +175,19 @@ With the keyboard, ↑ and ↓ move and Enter (or Space, with an empty search) t
 
 Renaming or removing a choice **never changes values already on cards or swimlanes**, except that [checks](dimension-fields.md#rename-a-choice) and the board's [class of service](board-column-limits.md#class-of-service-limits) field offer to update their cards when you rename a choice (1.3+). The old text still shows (without a [color](#choice-colors)) and exports, but the filter list offers only current choices. A multi-select lists such values under **No longer a choice**, checked; uncheck to drop them for good.
 
+If a column's entry requirements use the field, removing a choice [asks before it saves](entry-requirements.md#changing-or-deleting-a-field-a-column-requires).
+
+### Person fields
+
+A person field names one person on the board, such as an account executive or a property manager (1.3+). Naming a person doesn't assign or notify them.
+
+- **Who you can pick:** board admins, members, collaborators and viewers with an active account. You are listed first. Type to search by name, and use **Clear** to remove the value.
+- **Where it shows:** as text, for example `AE: Priya Shah`, on the card face, the swimlane band and the hover peek. The card panel and the picker also show the person's avatar.
+- **Former member:** if the person leaves the board or their account is deactivated, the field reads **Former member**. The value is kept, so the name comes back if their access does. It still counts as filled.
+- **Export:** an export gives the username of a named person who has left the board or been deactivated, where the app shows **Former member**, so that an import can match them again. Only a deleted account exports as `Former member`.
+- **History:** changes read like `AE: Priya Shah → Former member`.
+- **Filtering and search:** see [Filtering by a person](#filtering-by-a-person). Card search and the Filter panel's field search match the shown name, never a user id. Lane [sorting](swimlane-sorting.md) is by name, A → Z or Z → A.
+
 ### Choice colors
 
 Each dropdown or multi-select choice, on card or [swimlane fields](swimlane-fields.md), can have a color. In the field editor, click its round swatch and pick **Slate**, **Blue**, **Green**, **Amber**, **Red**, **Violet**, **Pink**, or **Teal**, or **Reset to automatic** (a small automatic dot); it saves with **Save field**.
@@ -204,6 +218,7 @@ The filter bar shows a control for each **pinned** field; **+ Custom fields** ad
 | Checkbox | Multi-select of Yes / No |
 | URL | Substring match on the full address; the text [operators](#filter-operators) |
 | Multi-select | Multi-select list of choices; [operators](#filter-operators) in the Filter panel |
+| Person | Multi-select of **Me** and people; [operators](#filter-operators) in the Filter panel |
 | Check | [Filter by a check](dimension-fields.md#dimension-filters) |
 
 - **Matching:** a never-checked checkbox counts as **No**. A multi-select matches **any** checked choice, whole values only (`web` never matches `webhooks`).
@@ -223,6 +238,7 @@ In the [Filter panel](filtering.md#filter-panel), each field row except checkbox
 | Text, URL | **contains**, **is exactly**, **starts with**, **is empty**, **has a value** | `Owner: is "Bob"`, `Site: starts with "https://"` |
 | Dropdown | **is any of**, **is none of**, **is empty**, **has a value** | `Tier: not Gold, Silver` |
 | Multi-select | **has any of**, **has all of**, **has none of**, **is empty**, **has a value** | `Tags: all of web, api`, `Tags: none of web` |
+| Person | **is any of**, **is none of**, **is empty**, **has a value** | `AE: Me, Ana Li`, `AE: not Former member` |
 
 - **Date ranges:** **before** and **after** exclude the picked day; **between** includes both, and either may be blank. A start after the end warns and matches nothing.
 - **In a period:** **overdue** (before today), **today**, **next 7 days** (today and six more, the same window as **Due this week**) or **last 30 days** (today and the 29 before), in the instance time zone. **overdue** includes cards in done columns, unlike the built-in Due date **Overdue**.
@@ -231,6 +247,14 @@ In the [Filter panel](filtering.md#filter-panel), each field row except checkbox
 - **Switching operators** keeps what you typed where it fits.
 - **Filter bar:** its control sets the plain operator; with another in use it is read-only there (change it in the Filter panel, click it to open its editor, or remove its chip).
 - **Saved filters** keep the operator. A release before 1.3 ignores it and filters nothing on that field.
+
+### Filtering by a person
+
+The list holds **Me**, then the board's people by name, then **Former member** when a loaded value names someone who is no longer on the board (1.3+).
+
+- **Me** means whoever is looking. A saved filter or shared link that uses it shows each person their own cards.
+- **Former member** matches every value that names no active board person.
+- **Lanes:** [lane filters](lane-filters.md#lane-filters) offer the same list for swimlane person fields. **is Me** there shows only your lanes.
 
 ### Number filter operators
 

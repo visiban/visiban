@@ -26,7 +26,7 @@
         "A child board: a card here is the smallest piece of work"
       ]
     },
-    "sha256": "b6daa2b9d71f67664cd3c69ee886ed49006d2768a5fbdb6b095db0cbb545fa32",
+    "sha256": "7eae4b57da31752349cc90430955c99bb13bea2a593bf7d721193180e5e33dc2",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -46,7 +46,7 @@
     "file": "sales_overlay.json",
     "order": 2,
     "recipe": null,
-    "sha256": "0bc0b204705f1076ebe4b773c273cfe0ff94ee4e1d7c28a3c1f0f212665e4595",
+    "sha256": "24317122649d4cf2ab32b48d3a85cfd2675cc6fc32ae0c3480f051f601ade53d",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": {
@@ -461,7 +461,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -472,7 +473,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -483,7 +485,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -494,7 +497,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -511,7 +515,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -528,7 +533,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -539,7 +545,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -556,7 +563,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -567,7 +575,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -578,7 +587,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -595,7 +605,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_unlinked",
@@ -606,7 +617,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -617,7 +629,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -634,7 +647,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -651,7 +665,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -662,7 +677,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -679,7 +695,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -690,7 +707,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -701,7 +719,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -718,7 +737,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -735,7 +755,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -746,7 +767,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -763,7 +785,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -780,7 +803,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -797,7 +821,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -814,7 +839,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -825,7 +851,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -842,7 +869,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -859,7 +887,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -876,7 +905,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -887,7 +917,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -904,7 +935,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -915,7 +947,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -932,7 +965,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -949,7 +983,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -966,7 +1001,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -983,7 +1019,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "needed_changed",
@@ -994,7 +1031,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1011,7 +1049,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1028,7 +1067,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1045,7 +1085,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1062,7 +1103,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1079,7 +1121,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1096,7 +1139,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1113,7 +1157,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1130,7 +1175,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1147,7 +1193,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1164,7 +1211,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1181,7 +1229,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1198,7 +1247,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1215,7 +1265,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1232,7 +1283,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1249,7 +1301,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1266,7 +1319,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1283,7 +1337,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "needed_changed",
@@ -1294,7 +1349,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "planned_released",
@@ -1305,7 +1361,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1322,7 +1379,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1339,7 +1397,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "needed_changed",
@@ -1350,7 +1409,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1367,7 +1427,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1384,7 +1445,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1401,7 +1463,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1418,7 +1481,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1435,7 +1499,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1452,7 +1517,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1469,7 +1535,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1486,7 +1553,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "parent_unlinked",
@@ -1497,7 +1565,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "parent_linked",
@@ -1508,7 +1577,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "needed_changed",
@@ -1519,7 +1589,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1536,7 +1607,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1553,12 +1625,13 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         }
       ],
-      "sha256": "6276d88f2d68e3d8ace9e719d53a6834d1c374aa73158cd87175122db4b93145"
+      "sha256": "7ea661622824fb204897c41e0c65e1fb304021f4ffa7b365adaa8e1320f41a4c"
     }
   },
   {
@@ -1576,7 +1649,7 @@
     "file": "simple_kanban.json",
     "order": 3,
     "recipe": null,
-    "sha256": "912f3c93d77a9308b9e1941d3c13481a0bb66c23da9ee6c82bc3f0f842e15f87",
+    "sha256": "98f4cd2773f5ca3b2708ff0e615f9330842087c64f8611ff37e2b10298ecd1f3",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -1608,7 +1681,7 @@
         "Forecast totals: Forecast and Win probability are fields that somebody fills in"
       ]
     },
-    "sha256": "ce4c14cec53d0d6ecebf40f115b58ca728d7346f33c73e045c10692cca3e6ff4",
+    "sha256": "5bd3b5203e19144b795ebfffa65a8b46e4245267ed8ec40787f2e2c6ce37fdbe",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": {
@@ -1927,7 +2000,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1944,7 +2018,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -1955,7 +2030,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -1972,7 +2048,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -1983,7 +2060,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2000,7 +2078,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -2011,7 +2090,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2028,7 +2108,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -2039,7 +2120,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2056,7 +2138,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2073,7 +2156,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -2084,7 +2168,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2101,7 +2186,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -2112,7 +2198,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2129,7 +2216,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -2140,7 +2228,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2157,7 +2246,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -2168,7 +2258,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2185,7 +2276,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -2196,7 +2288,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2213,7 +2306,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -2224,7 +2318,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2241,7 +2336,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2258,7 +2354,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2275,7 +2372,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2292,7 +2390,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2309,7 +2408,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2326,7 +2426,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2343,7 +2444,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2360,7 +2462,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2377,7 +2480,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2394,7 +2498,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "needed_changed",
@@ -2405,7 +2510,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2422,7 +2528,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2439,7 +2546,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2456,7 +2564,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2473,7 +2582,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2490,7 +2600,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2507,7 +2618,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2524,7 +2636,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2541,7 +2654,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "needed_changed",
@@ -2552,7 +2666,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2569,7 +2684,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2586,7 +2702,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2603,7 +2720,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2620,7 +2738,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2637,7 +2756,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2654,7 +2774,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2671,7 +2792,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2688,12 +2810,13 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         }
       ],
-      "sha256": "a13f7d453d5f2557d5ae231303a7a798e7ad2f3569ad41920458dd407e15f678"
+      "sha256": "921f2c44936730f4013e52bf7128300d5eab1f87d42d7fcd93e62bd2824f2689"
     }
   },
   {
@@ -2711,7 +2834,7 @@
     "file": "product_roadmap.json",
     "order": 5,
     "recipe": null,
-    "sha256": "a0b035ebb0d3f754d362abfc29d4db458eb632a4896d1a3a7ca5752b3ffaf75c",
+    "sha256": "4af8bf06958c42b101bf2f9deefa8d5aaf39bd463e5e32ecc37d47cbad4f19d0",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": {
@@ -2898,7 +3021,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2915,7 +3039,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2932,7 +3057,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2949,7 +3075,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -2960,7 +3087,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -2977,7 +3105,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -2988,7 +3117,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3005,7 +3135,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3022,7 +3153,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3039,7 +3171,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -3050,7 +3183,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3067,7 +3201,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3084,7 +3219,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3101,7 +3237,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "needed_changed",
@@ -3112,7 +3249,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3129,7 +3267,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3146,7 +3285,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3163,7 +3303,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3180,7 +3321,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "needed_changed",
@@ -3191,7 +3333,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3208,7 +3351,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3225,7 +3369,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3242,7 +3387,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3259,7 +3405,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3276,7 +3423,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3293,7 +3441,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3310,7 +3459,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "needed_changed",
@@ -3321,7 +3471,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3338,12 +3489,13 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         }
       ],
-      "sha256": "031174240b328c4cbea7edbd744b8c8fcdf80aa4a49ea244c8a7466264145c17"
+      "sha256": "9ff9c1bcb471654316b9e1ebab825e913ea1d237ac677f074dd00c6da4bc117a"
     }
   },
   {
@@ -3361,7 +3513,7 @@
     "file": "customer_support.json",
     "order": 6,
     "recipe": null,
-    "sha256": "dd7370e99095674e6bda23f4a53d191b241b335e0f8e759280bdde9b9162226a",
+    "sha256": "f94475b044ff4fcbb66149279449e328a1a6a857a5025a0100434caf2f68c111",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3381,7 +3533,7 @@
     "file": "customer_success.json",
     "order": 7,
     "recipe": null,
-    "sha256": "023fe7a1bc375318816db647c9946ac2a977bfa38a6884f53bf502406b80529a",
+    "sha256": "0f48345735c1ed459f45c4739ed603e71469bb02892c4695c69b48f1ce0f92ed",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3401,7 +3553,7 @@
     "file": "project_delivery.json",
     "order": 8,
     "recipe": null,
-    "sha256": "e22a3e0ca9dc548344735ca628a1c4571e58116347befe916987a52bb87fa192",
+    "sha256": "10efc76ec20b30b82c77452782c352c036ba6ecf5f7f97cf15220b49be0a4859",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3421,7 +3573,7 @@
     "file": "content_production.json",
     "order": 9,
     "recipe": null,
-    "sha256": "7107ebba529b21117fb387870cfe109917edf312d89a687164501ae9f89962d0",
+    "sha256": "4957f56fe143cf58f7a9551466915b2974d1115ba6997728d1b046e85ab40104",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3441,7 +3593,7 @@
     "file": "hiring_recruiting.json",
     "order": 10,
     "recipe": null,
-    "sha256": "95696188c80a7f8206484a38a5a20091d1bbbea256c260a5de4ce1acbfd5a9f5",
+    "sha256": "a68932963254d20f70ab498be209b6778e0ed7a2b570ce947cd5ffcf8df7a546",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3461,7 +3613,7 @@
     "file": "infra_devops.json",
     "order": 11,
     "recipe": null,
-    "sha256": "3732a58c239c8362ec6ddbc6eafdf3d0c90a60cb2662b3d4feb4ed9b2f3cc8e3",
+    "sha256": "25b03cfdb63f3093cc2040a0b80bee50e0b88dd25e4cda657865daec94e3c9b3",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3493,7 +3645,7 @@
         "Legal holds and retention rules: the board records the work, not the records policy"
       ]
     },
-    "sha256": "ec0a999befc1808aad4aedc41d815c7e8e9a35599b39cc2ecee03c2e8e2f52c2",
+    "sha256": "2a678376d2be2481df0690a7a2d4a531f125b8faee22b220bbfdeafbf1646c9c",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3513,7 +3665,7 @@
     "file": "software_team.json",
     "order": 13,
     "recipe": null,
-    "sha256": "511a3dc00ee534ab9246785ae09c1c820fc855c88788824d63df08fc4cea8168",
+    "sha256": "45f9ddd53eb8bced2c96e6c09ac96ed5b49a899746e2422b5592084941203f2a",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3533,7 +3685,7 @@
     "file": "property_management.json",
     "order": 14,
     "recipe": null,
-    "sha256": "4f8b0be2053c0501fa07b6f4fae942120b8e81f89e1854b16c49b0b030581d57",
+    "sha256": "e9606f96f8c67b8bb26efafca96603d5f3cdbad2b6f76471c33565a8bd2d3ecb",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3553,7 +3705,7 @@
     "file": "construction.json",
     "order": 15,
     "recipe": null,
-    "sha256": "acc3ffe6c3f09b061db7d2633f5b3e2c84ef3020740bdb9e3d098f76e3f3bc1b",
+    "sha256": "4e5595272d875073d8d1b6a80a5c5dbad5225406c69e97737235d2daedb77441",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -3585,7 +3737,7 @@
         "Deployment: the board records the go-ahead, it does not ship anything"
       ]
     },
-    "sha256": "3598a2be3185dff210e4bdd0a1029c254ad376e38efa8fc5f6c135fcb88420e6",
+    "sha256": "eeefd0f9fedb8cf637a1f2e294a7caac4fbd994f2a2475a8bf4963e7ccd02c35",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": {
@@ -3712,7 +3864,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3729,7 +3882,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3746,7 +3900,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3763,7 +3918,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -3774,7 +3930,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3791,7 +3948,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3808,7 +3966,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -3819,7 +3978,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3836,7 +3996,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3853,7 +4014,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3870,7 +4032,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3887,7 +4050,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3904,7 +4068,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3921,7 +4086,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3938,7 +4104,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -3955,7 +4122,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "needed_changed",
@@ -3966,12 +4134,13 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         }
       ],
-      "sha256": "1a913b09da77127ae3a4cbe0ba324df85d4517c5c15afeab64fd6aca0c24bb36"
+      "sha256": "7f49bc98f407dfa7801df799138c6623defc4e8e7368dc5a65cfade1ba7f89ef"
     }
   },
   {
@@ -3989,7 +4158,7 @@
     "file": "content_moderation.json",
     "order": 17,
     "recipe": null,
-    "sha256": "d15b3ae06b89b80f4a104a3b35f3462f43d9dd95ff84a0ad90e311c6b2ef2f01",
+    "sha256": "7a264dd6d2a63ee3555c2fa1697e348a288ba72ff47f1436dd43f117cef308cb",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -4009,7 +4178,7 @@
     "file": "logistics_exceptions.json",
     "order": 18,
     "recipe": null,
-    "sha256": "8d510b78edf585e343cf81367ec26b55e363e4a09262629a3176378e093c16f4",
+    "sha256": "18b4cd2e230a92eac269a40c2330c0a66616b615f9479c93b4c9b1f583968f31",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -4029,7 +4198,7 @@
     "file": "rollout_waves.json",
     "order": 19,
     "recipe": null,
-    "sha256": "acdc72756f306e64a5337e8eed76529dd1173eb9b361c2053a9a97aadc8abf43",
+    "sha256": "40c298960ce5a964819fd245e9ae3cff0e203bd21c29492e038614d89ef42fdd",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -4061,7 +4230,7 @@
         "Contract terms and invoices: keep them in your CRM or finance system"
       ]
     },
-    "sha256": "162d13c09e0111197e0103ef1a9d58dbd5d98f6f1a471a4a19003ddc8f6415b5",
+    "sha256": "9f2c80f5563852d9ce5f601c337ca922419403ee97b77ebd6ed47ea39e218938",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -4080,7 +4249,7 @@
     "file": "platform_program.json",
     "order": 21,
     "recipe": null,
-    "sha256": "858b2b1b4a5732155fa1616a259a2e7a5725f68b2355a5a0f4632f0f12075b7a",
+    "sha256": "e918b3a0415b4eff34b0bf4d72cb2ab03d6339258bfc9a4f8a365c8ca13ece2c",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": {
@@ -4231,7 +4400,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -4242,7 +4412,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -4253,7 +4424,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -4270,7 +4442,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -4281,7 +4454,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -4298,7 +4472,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -4309,7 +4484,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -4326,7 +4502,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -4337,7 +4514,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "child_linked",
@@ -4348,7 +4526,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -4365,7 +4544,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -4382,7 +4562,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -4399,7 +4580,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -4416,7 +4598,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -4433,7 +4616,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "needed_changed",
@@ -4444,7 +4628,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -4461,7 +4646,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             },
             {
               "event_type": "needed_changed",
@@ -4472,7 +4658,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -4489,7 +4676,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -4506,7 +4694,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -4523,7 +4712,8 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         },
@@ -4540,12 +4730,13 @@
               "imported_from_username": null,
               "item_text": null,
               "assigned_by": null,
-              "column_name": null
+              "column_name": null,
+              "value_type": null
             }
           ]
         }
       ],
-      "sha256": "3383b90c39fb29d42ce50d6489119717cb4899061fb93373397b6f13ae88b99d"
+      "sha256": "ec192c46e0ebe336861054bd8624eb2dcfd357a66066de483f87546b28744099"
     }
   },
   {
@@ -4562,7 +4753,7 @@
     "file": "simple_kanban_one_lane.json",
     "order": 22,
     "recipe": null,
-    "sha256": "5f59eb8e5de43659a368745e9376a17dcdd15e30b003b37dcca8565deae6338c",
+    "sha256": "af9aabaf8427ed8573a06a2ce2659f4ff6befb7cf1efd659321eb878d6fbbfe4",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -4582,7 +4773,7 @@
     "file": "deal_support.json",
     "order": 23,
     "recipe": null,
-    "sha256": "80bafbf0e7dbc7449b91eb8618ce682f0d667e8a3a423969b15449313dd11d81",
+    "sha256": "62a8450d6cb2c91dbd8cea7d6b9daf5fbf97bb56f09871a691f26618b0526a45",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null
@@ -4614,7 +4805,7 @@
         "A request form: somebody with access to the board adds each card"
       ]
     },
-    "sha256": "e1daaea6f3e724326d14e19fe2953c6e1036e13ca83de97758a67598195c26dd",
+    "sha256": "38d7ce26e3d76d2d4249b738385b8b0f2f4a22e248b5b903532bcc148e15a704",
     "schema_version": 2,
     "date_anchor": "2026-03-15",
     "bundle": null

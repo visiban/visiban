@@ -46,7 +46,23 @@ Visiban has been deployed!
    through this chart's ingress.
 {{- end }}
 
+{{- $objectStorage := .Values.backend.objectStorage | default dict }}
+{{- if $objectStorage.enabled }}
+
+5. Card attachments are stored in the bucket "{{ $objectStorage.bucket }}".
+   Visiban does not back up the bucket: turn on versioning and keep old versions
+   at least as long as your database backups. Never point two installs, or a
+   restored copy, at one bucket. Copy files uploaded before the switch with:
+     kubectl exec -n {{ .Release.Namespace }} deploy/{{ include "visiban.fullname" . }}-backend -c backend -- \
+       python manage.py copy_media_to_object_storage --yes
 {{- if .Values.backend.mediaPersistence.enabled }}
+   The media PVC ({{ include "visiban.fullname" . }}-media) is still mounted. Once the
+   files are copied, set backend.mediaPersistence.enabled=false.
+{{- if not .Values.backend.mediaPersistence.keepOnUninstall }}
+   keepOnUninstall is false, so that upgrade DELETES the PVC and its files.
+{{- end }}
+{{- end }}
+{{- else if .Values.backend.mediaPersistence.enabled }}
 
 5. Media uploads are stored on a {{ .Values.backend.mediaPersistence.size }} PVC
    ({{ include "visiban.fullname" . }}-media). Only the backend pod mounts this
@@ -149,12 +165,13 @@ WARNING: more than one backend replica (backendReplicaCount or backendAutoscalin
   supports it) or constrain backend pods to one node via affinity.
 {{- end }}
 
-{{- if and $multiReplica (not .Values.backend.mediaPersistence.enabled) }}
+{{- if and $multiReplica (not .Values.backend.mediaPersistence.enabled) (not $objectStorage.enabled) }}
 
 WARNING: more than one backend replica (backendReplicaCount or backendAutoscaling)
   with mediaPersistence.enabled=false. Each pod keeps its own uploads, which the
   other replicas cannot see and which are lost when the pod is removed. Enable
-  mediaPersistence with a ReadWriteMany storage class.
+  mediaPersistence with a ReadWriteMany storage class, or
+  backend.objectStorage.
 {{- end }}
 
 {{- if and (eq .Values.backend.email.backend "console") (not .Values.backend.email.host) }}
@@ -177,9 +194,10 @@ NOTE: Scheduled jobs are off (scheduledJobs.enabled=false). Nothing runs the
 {{- else }}
 
 Scheduled jobs (CronJobs, times in {{ .Values.scheduledJobs.timeZone | default "the cluster controller's zone (usually UTC)" }}):
-{{- range $key := list "notifyDueSoon" "notifyStaleCards" "notifyNeedsReassignment" "computeHealthStatus" "sweepWebhookSecrets" "pruneBoardEvents" "pruneNotifications" "pruneBoardPreviewLogs" }}
+{{- range $key := list "notifyDueSoon" "notifyStaleCards" "notifyNeedsReassignment" "computeHealthStatus" "sweepWebhookSecrets" "clearSessions" "pruneBoardEvents" "pruneNotifications" "pruneBoardPreviewLogs" }}
 {{- $cfg := index $.Values.scheduledJobs $key }}
 {{- if and (eq $key "sweepWebhookSecrets") (not $cfg) }}{{- $cfg = dict "enabled" true "schedule" "0 4 * * *" }}{{- end }}
+{{- if and (eq $key "clearSessions") (not $cfg) }}{{- $cfg = dict "enabled" true "schedule" "30 4 * * *" }}{{- end }}
   - {{ $key }}: {{ if $cfg.enabled }}"{{ $cfg.schedule }}"{{ else }}off{{ end }}
 {{- end }}
   List them: kubectl get cronjobs -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }},app.kubernetes.io/component=scheduler

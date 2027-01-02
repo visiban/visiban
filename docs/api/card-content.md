@@ -143,7 +143,7 @@ The upload `201` and the [`PATCH`](#patch-apiv1boardsboard_idcardsidattachmentsa
 ]
 ```
 
-To download a file, fetch its `url` with the same `Authorization` header as API requests; attachments are served via the authenticated `/media/<path>` route. JPEG, PNG, GIF and WebP files are sent `inline` with their image type; every other file is sent as `application/octet-stream` with `Content-Disposition: attachment`. Unauthenticated requests return `401 Unauthorized`; users without board membership get `404 Not Found`.
+To download a file, fetch its `url` with the same `Authorization` header as API requests; attachments are served via the authenticated `/media/<path>` route. JPEG, PNG, GIF and WebP files are sent `inline` with their image type; every other file is sent as `application/octet-stream` with `Content-Disposition: attachment`. Unauthenticated requests return `401 Unauthorized`; users without board membership get `404 Not Found`. Since 1.3, a download answers `503` `storage_unavailable` when [file storage is unavailable](index.md#file-storage-unavailable-503).
 
 ```bash
 curl -O -J http://localhost:8000/media/attachments/abc123.pdf \
@@ -156,6 +156,7 @@ Upload an attachment (`multipart/form-data`). **Minimum role: Collaborator.**
 - **Max size:** 10 MB by default, operator-configurable via the `MAX_UPLOAD_SIZE_BYTES` env var.
 - **Quotas (since 1.3):** a card also has a count and byte quota, and uploads have their own rate limit (see the errors below and [Attachment limits](../administration/limits-attachments.md#attachment-limits)).
 - Returns `404 Not Found` if the card was deleted concurrently, or if it is archived (*since 1.3*); the request has no effect.
+- Returns `503` `storage_unavailable` when [file storage is unavailable](index.md#file-storage-unavailable-503) (*since 1.3*); nothing is stored.
 
 | Form field | Type | Required | Description |
 |---|---|---|---|
@@ -522,8 +523,9 @@ Every link and file write that changes something broadcasts [`card.updated`](web
     - Responses add `assignee` (a nested user object, or `null`) and `due_date`
       (`YYYY-MM-DD`, or `null`).
     - Write the assignee with `assignee_id` (a user id, or `null` to unassign) on
-      `POST` and `PATCH`. It must be an assignable member of the board (admin,
-      member or collaborator; never a viewer), otherwise the request answers `400`.
+      `POST` and `PATCH`. It must be someone you may assign (see
+      [Who you can assign](card-crud.md#who-you-can-assign)) or the item's current
+      assignee, otherwise the request answers `400`.
     - Assigning and dating are edits, so the creator-only rule below applies: a
       collaborator or member may change them only on items they created.
     - An assignee who later leaves the board stays assigned, as on cards.

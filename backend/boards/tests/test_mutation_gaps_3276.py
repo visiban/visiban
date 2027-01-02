@@ -38,15 +38,15 @@ class GroupDerivedBoardRolesTests(TestCase):
         with self.assertNumQueries(0):
             self.assertEqual(group_derived_board_roles([], board), {})
 
-    def test_roles_resolve_per_user_nearest_ancestor_first_in_one_query(self):
+    def test_roles_resolve_per_user_to_the_highest_in_one_query(self):
         GroupMembership.objects.create(
             group=self.parent, user=self.alice, role=GroupMembership.Role.ADMIN
         )
         GroupMembership.objects.create(
-            group=self.parent, user=self.bob, role=GroupMembership.Role.ADMIN
+            group=self.parent, user=self.bob, role=GroupMembership.Role.MEMBER
         )
         GroupMembership.objects.create(
-            group=self.child, user=self.bob, role=GroupMembership.Role.MEMBER
+            group=self.child, user=self.bob, role=GroupMembership.Role.VIEWER
         )
         board = self._board(self.child)
         with self.assertNumQueries(1):

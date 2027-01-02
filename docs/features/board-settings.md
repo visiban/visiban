@@ -54,6 +54,7 @@ Every column header also shows its stale count to everyone, in amber, while the 
 
 - Select it to show that column's stale cards at once; a **Stale in Review** chip appears in the toolbar, and its × or Escape clears it.
 - A swimlane holding one of those cards is shown while the filter is on, even if you hid it in View or a swimlane filter hides it. Under **Focus lane**, you stay focused and the other swimlanes holding one open too. Clearing the filter brings your hidden swimlanes and focus back as they were.
+- On a tablet or other touch screen the count, the stale threshold pill, the entry-requirement marker and the commitment point symbol sit on a second line of the column header, under the column name. On a phone held sideways that line is above the column name and scrolls away with the board, to leave room for the cards.
 - On a collapsed column the count takes the strip's one status glyph only when no WIP or entry glyph needs it, and is always part of the strip's accessible name.
 
 | Column | Meaning |
@@ -138,8 +139,7 @@ In detail, the link is turned off automatically, as if that admin had toggled it
 
 - deactivated or deleted,
 - changed to a role below board admin, or removed from the board,
-- added to the board directly with a role below board admin while they were an admin through a group (a direct board role takes precedence over a group role),
-- demoted or removed in the group that made them an admin of the board, or joined a group nearer the board with a lower role, or that group arrangement changes (the board moves to another group or out of one, or a group is moved or deleted),
+- demoted or removed in the group that made them an admin of the board, or that group arrangement changes (the board moves to another group or out of one, or a group is moved or deleted),
 - no longer given access to all content (site admin), when that is how they administered the board.
 
 An admin who still administers the board another way (for example as its owner, or through a direct board admin role) keeps the link.

@@ -1435,6 +1435,55 @@ class AppendOnlyViolation(Exception):
     """An application write tried to change or delete a ``CardMovement`` (#1469)."""
 
 
+def fill_entered_sub_columns(movements):
+    """Set ``to_sub_column_name`` on unsaved ``CardMovement`` rows that lack it (#3709).
+
+    ``save()`` and ``bulk_create`` both call this, so a future writer cannot
+    forget it. ``to_gates_passed`` is an index into the column's sub-columns as
+    they are now, which is right only for a move happening now. An imported row
+    (``imported_from_username`` is not NULL) is history from another time and
+    board, so it is never looked up: it keeps the name its file carried, or
+    NULL. One query for the whole batch, and none when every row with a gate
+    position already has its name, as ``services.cards`` writes it.
+    """
+    pending = [
+        mv for mv in movements
+        if mv.to_gates_passed is not None
+        and mv.to_sub_column_name is None
+        and mv.to_column_id is not None
+        and mv.imported_from_username is None
+    ]
+    if not pending:
+        return
+    names = {}
+    for column_id, name in (
+        SubColumn.objects.filter(column_id__in={mv.to_column_id for mv in pending})
+        .order_by("position", "id")
+        .values_list("column_id", "name")
+    ):
+        names.setdefault(column_id, []).append(name)
+    for mv in pending:
+        mv.to_sub_column_name = sub_column_name_at(names.get(mv.to_column_id, ()), mv.to_gates_passed)
+
+
+def sub_column_name_at(names, index):
+    """The name at gate position ``index`` of a column's ordered sub-column names, or ``None``."""
+    return names[index] if 0 <= index < len(names) else None
+
+
+class CardMovementQuerySet(models.QuerySet):
+    """``bulk_create`` skips ``save()``, so it fills the sub-column names itself (#3709).
+
+    On the queryset, not only the manager, so ``filter().bulk_create()``,
+    ``using().bulk_create()`` and ``abulk_create()`` cannot skip it.
+    """
+
+    def bulk_create(self, objs, *args, **kwargs):
+        objs = list(objs)
+        fill_entered_sub_columns(objs)
+        return super().bulk_create(objs, *args, **kwargs)
+
+
 class CardMovement(models.Model):
     """
     Automatic audit log entry created whenever a card is moved between
@@ -1623,6 +1672,16 @@ class CardMovement(models.Model):
         null=True,
         blank=True,  # pragma: no mutate -- schema constant (migration-check)
     )
+    # The name of the sub-column at ``to_gates_passed`` when the move was
+    # written (#3709), kept through a later rename, reorder or removal, like
+    # the *_name fields above. NULL when that end is not a gated stage and on
+    # older rows, which show the position: never look their name up in the
+    # column's current sub-columns. Filled by ``fill_entered_sub_columns``.
+    to_sub_column_name = models.CharField(
+        max_length=100,  # pragma: no mutate -- schema constant (migration-check)
+        null=True,
+        blank=True,  # pragma: no mutate -- schema constant (migration-check)
+    )
     # The Warn record (#1923): the entry requirements the card did not meet
     # when it entered a ``warn`` column. Requirement/field uids and operators
     # only, never field values. NULL when nothing was unmet or not checked.
@@ -1631,6 +1690,8 @@ class CardMovement(models.Model):
         blank=True,  # pragma: no mutate -- schema constant (migration-check)
         default=None,
     )
+
+    objects = models.Manager.from_queryset(CardMovementQuerySet)()
 
     class Meta:
         db_table = "card_movements"
@@ -1686,7 +1747,8 @@ class CardMovement(models.Model):
         too. On insert, fill the board and card snapshots from the card when
         the caller did not; services pass the card instance, so this reads the
         cached object and costs no query. ``bulk_create`` skips ``save()``,
-        so the import path sets them itself.
+        so the import path sets them itself. The entered sub-column's name is
+        filled on both paths (``fill_entered_sub_columns``).
         """
         if self.pk is not None or not self._state.adding:
             raise AppendOnlyViolation(
@@ -1700,6 +1762,7 @@ class CardMovement(models.Model):
                 self.card_uid = card.uid
             if not self.card_title:
                 self.card_title = card.title
+        fill_entered_sub_columns([self])
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
@@ -2094,6 +2157,16 @@ class CardActivity(models.Model):
     # before it existed; History then names no column.
     column_name = models.CharField(
         max_length=255,  # pragma: no mutate -- schema constant (Column.name)
+        null=True,
+        blank=True,  # pragma: no mutate -- schema constant (migration-check)
+    )
+    # #1392: what ``from_value`` / ``to_value`` hold on a ``custom_field_changed``
+    # row when it is not plain text. ``person`` (the only value so far) means
+    # user ids. The row keeps only the field's name, so after a rename, or a
+    # delete and recreate with another type, nothing else says that "42" is a
+    # person. NULL on every other row.
+    value_type = models.CharField(
+        max_length=20,  # pragma: no mutate -- schema constant (CustomFieldDefinition.field_type)
         null=True,
         blank=True,  # pragma: no mutate -- schema constant (migration-check)
     )
@@ -3228,6 +3301,11 @@ class CustomFieldDefinition(models.Model):
         # entries ordered as in ``choices_json`` (see
         # ``boards.custom_field_types``). The wire value stays a string.
         MULTI_SELECT = "multi_select", "Multi-select"
+        # One person (#1392, ADR 0037). Still text-backed: the value is the
+        # user's id as a decimal string, checked against the board's member
+        # list on write and kept when the person leaves. The database does not
+        # enforce the reference, so every reader has to resolve it.
+        PERSON = "person", "Person"
 
     # EAV with a cap: /full/ joins every card against every value row, so an
     # uncapped field count is a Cartesian blow-up waiting to happen. 500 cards

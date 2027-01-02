@@ -223,13 +223,13 @@ arrives by any other route, any non-API write.
 
 **Assignable and notification member sets:**
 
-- An explicit row is judged by that row alone, so a row outside `BoardMembership.Role.values` grants nothing and group membership doesn't re-admit it.
-- A group role outside `GroupMembership.Role.values` is skipped and the nearest ancestor group decides.
+- An explicit row is judged by that row, so a row outside `BoardMembership.Role.values` grants nothing and group membership doesn't re-admit it. The one exception is an admin of the board's groups, whom a lower valid row doesn't limit (`boards/permissions.py` `explicit_board_role`).
+- The highest role in the group chain decides (`groups/roles.py` `highest_group_role`). A group role outside `GroupMembership.Role.values` is skipped.
 - Pinned by `boards/tests/test_viewer_assignee.py` `MemberSetLadderTests` (#1866).
 
 **Board roster on `/full/`:**
 
-- Group-inherited roles use the same nearest-ancestor rule.
+- Group-inherited roles use the same rule: the highest role in the chain, and admin for a group admin with a lower explicit row.
 - Explicit rows are listed as stored, including out-of-enum ones, so admins can see and remove them. Those display differences are tracked in #1905.
 - Pinned by `FullRosterLadderTests`.
 
@@ -244,7 +244,7 @@ arrives by any other route, any non-API write.
 **Board role resolution (all transports):**
 
 - A stored board membership role outside `BoardMembership.Role.values` resolves to no access.
-- A stored group role outside `GroupMembership.Role.values` is skipped in the ancestor walk (`_nearest_ancestor_role`).
+- A stored group role outside `GroupMembership.Role.values` is skipped in the ancestor walk (`highest_group_role`).
 - The moderator flag is honored only on a stored `member` or `admin` role (`boards/permissions.py` `can_modify_others_content`).
 - A flag on a collaborator or viewer row is ignored, and the members endpoint (not the Django admin) clears it when that row is promoted to member or admin unless the request sets `is_moderator` (#1944).
 
@@ -264,7 +264,7 @@ arrives by any other route, any non-API write.
 
 **Group member roster:**
 
-- An inherited row whose stored role is outside the enum is skipped, and the nearest ancestor row within the enum is listed instead.
+- An inherited row whose stored role is outside the enum is skipped, and the ancestor row with the highest role within the enum is listed instead.
 - Direct rows are listed as stored, including out-of-enum ones, so admins can see and remove them (#1829).
 
 **Group invite preview and join, consumed links:** a member of the group may follow a consumed link of theirs without the creator check. Only a row within `GroupMembership.Role.values` counts as membership (#1829).
@@ -349,7 +349,10 @@ with it. The order is also recorded in `groups/services.py`, above
 **Group ownership transfer (REST):**
 
 - The new owner must already be an admin, on an active account, and the previous owner stays an admin (#1828).
+- An admin role from an ancestor group counts (#3712). The transfer then writes that person's direct `admin` row in the same transaction, so the owner always holds one.
 - The new owner's account row is locked first, then the group row `FOR UPDATE`, which queues with the member-change lock.
+- For a new owner without a direct admin row, the ancestor rows are locked with the group in one pk-ordered statement, and the chain is read again from the locked rows. So a removal or demotion on the ancestor, or a move of an ancestor, can't end the role between the check and the write. An ancestor that isn't locked ends the chain, so an unresolved role is refused.
+- Pinned by `groups/tests/test_transfer_to_inherited_admin_3712.py`.
 
 **User delete (Django admin):**
 
@@ -606,18 +609,28 @@ the capped walk, not only the parent).
 - Re-saving a row's unchanged role is not a write.
 - Existing rows are left as they are, and a move that leaves a direct role below a newly inherited admin is tolerated: the rule governs role writes, not the later context of a row.
 
-**Why.** Group admin rights count an admin role anywhere in the chain
-(`user_is_group_admin`), but board roles are nearest-wins (`get_board_role`).
-A direct `viewer` row under an inherited `admin` would leave the person
-administering the group while seeing its boards as a viewer: two answers to
-"what is their role here", and the Access tab could not show one true effective
-role. Lowering below an inherited `member`, `collaborator` or `viewer` stays
-possible and is shown as "lowered here".
+**Why.** The highest role in the chain is the one in effect, for the group and
+for its boards, so a direct `viewer` row under an inherited `admin` would change
+nothing. Refusing it tells the admin that the person was not limited. A row
+below an inherited `member`, `collaborator` or `viewer` can be written; it has
+no effect while the inherited role stands, and the Access tab says so.
+
+**One lookup rule.** `groups/roles.py` `highest_group_role` is the only place
+that picks a role out of a group chain. Every reader goes through it, or repeats
+it in SQL where noted:
+
+- Board roles: `boards/permissions.py` `get_board_role`, `get_board_roles`, `group_derived_board_role(s)`; `boards/utils.py` `_group_inherited_roles`; the `/full/` roster; `boards/services/reassignment.py` `AccessSnapshot`. The board socket, MCP, exports and webhooks use these.
+- Group roles: `groups/models.py` `group_role_resolver`; `groups/services.py` `highest_inherited_role`; the members list; `groups/access_diff.py`; the subgroup frames in `groups/broadcast.py`.
+- SQL: `groups/counts.py` `raising_direct_memberships` and the winner subquery in `GroupViewSet.members_paged`.
+- Group admin checks (`user_is_group_admin` and its bulk forms) ask for an admin role anywhere in the chain, which is the same answer.
+
+A new reader calls the helper and joins `groups/tests/test_role_lookup_consistency.py`,
+which asks every lookup about one tree and compares the answers.
 
 | Surface | Entry point | Enforced via |
 |---|---|---|
 | REST member role change | `groups/views.py` `GroupViewSet.update_member` (PATCH) | `groups/services.py` `set_member_role` calls `refuse_role_below_inherited_admin` before writing; the view answers `400` with `code: below_inherited_admin` |
-| Ownership transfer (REST and Django admin) | `groups/services.py` `transfer_group_ownership` | Writes `admin` only, through `set_member_role` and the previous owner's admin row, so the rule cannot refuse it |
+| Ownership transfer (REST and Django admin) | `groups/services.py` `transfer_group_ownership` | Writes `admin` only: through `set_member_role`, as a new direct row for an inherited admin (#3712), and as the previous owner's row. So the rule cannot refuse it |
 | Invite link join | `groups/views.py` `JoinGroupView.post` | Calls `refuse_role_below_inherited_admin` before `get_or_create`, when no membership exists yet; a refusal answers `400` with the same code and leaves the invite unconsumed |
 | Invite-only registration and its confirmation grant | `groups/invite_registration.py` `_grant_membership` | Same check before `get_or_create`; a refusal raises `InviteTokenError` with the code, rolling back the claim |
 | Group create | `groups/views.py` `GroupViewSet.perform_create` | Writes the creator's `admin` row only |

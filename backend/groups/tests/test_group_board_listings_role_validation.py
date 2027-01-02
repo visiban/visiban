@@ -86,7 +86,7 @@ class GroupBoardListingRoleValidationTests(TestCase):
             with self.subTest(surface=surface):
                 self.assertEqual(self.client.get(url).status_code, 404)
 
-    def test_invalid_nearest_ancestor_role_falls_through_to_farther_valid_one(self):
+    def test_invalid_group_role_falls_through_to_the_valid_one_above(self):
         """The ladder skips an invalid group role and keeps walking up, so a
         valid membership on the root still grants the child board."""
         GroupMembership.objects.create(group=self.child, user=self.member, role="viewer")

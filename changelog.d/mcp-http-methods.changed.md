@@ -1,0 +1,1 @@
+`GET /mcp` answers `405 Method Not Allowed` and `subscriptions/listen` is not served: the MCP server is stateless and has no server-initiated messages. Every method other than `POST` and the CORS preflight answers `405`.

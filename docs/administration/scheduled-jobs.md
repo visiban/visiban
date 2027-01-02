@@ -8,12 +8,13 @@ Visiban has no task queue, and nothing runs these commands on a web request. Wit
     Visiban ships an opt-in scheduler for Docker Compose and native CronJobs
     for Kubernetes.
 
-Visiban has eight maintenance commands to run on a schedule. If nothing schedules them:
+Visiban has nine maintenance commands to run on a schedule. If nothing schedules them:
 
 - users who turn on **Due date approaching** or **Card has gone stale** in
   their notification preferences never receive those notifications, in the bell
   or by email;
 - the `notifications` and `board_events` tables grow without bound;
+- expired sign-in sessions stay in the `django_session` table;
 - boards with [auto health status](../features/health-status.md) turned on are calculated at once when auto is turned on (including on a board created with it on), and after that only when a board admin uses **Recompute now**. Those boards' *Computed …* time keeps aging, and a lane added since shows "Never computed".
 
 | Command | What it does | Default time (UTC) | On by default when the scheduler is enabled |
@@ -25,6 +26,7 @@ Visiban has eight maintenance commands to run on a schedule. If nothing schedule
 | `prune_notifications` | **Deletes** notifications, read or unread, older than the retention window (default 90 days) | 03:30 | No |
 | `prune_board_preview_logs` | *(1.3+)* **Deletes** [Preview as…](../features/preview-as-a-member.md#preview-history) history older than the retention window (default 90 days) | 03:45 | No |
 | `sweep_webhook_secrets` | *(1.3+)* Deletes the stored copy of an expired previous [webhook signing secret](../features/webhooks.md) on every board; it never signed after expiry | 04:00 | Yes |
+| `clearsessions` | *(1.3+)* Removes expired sign-in sessions from the database; nobody who is signed in is signed out. Does nothing with a cache-only `SESSION_ENGINE` | 04:30 | Yes |
 | `compute_health_status` | *(1.3+)* Computes the [auto health status](../features/health-status.md) of every board that turned it on; other boards are untouched | 02:00 | Yes |
 
 The scheduler is off by default on both deployment paths, so upgrading changes nothing until you turn it on. Once it is on:
@@ -96,6 +98,7 @@ Each job's time comes from an `.env` variable. A value is `HH:MM` (24-hour, **UT
 | `SCHEDULE_PRUNE_BOARD_PREVIEW_LOGS` | `off` |
 | `SCHEDULE_COMPUTE_HEALTH` | `02:00` |
 | `SCHEDULE_SWEEP_WEBHOOK_SECRETS` | `04:00` |
+| `SCHEDULE_CLEAR_SESSIONS` | `04:30` |
 
 This keeps the notification scans and the board-event prune at their defaults and turns on the notification prune. Set `SCHEDULE_PRUNE_BOARD_EVENTS=off` to keep change-feed events forever:
 
@@ -126,6 +129,7 @@ Without the `scheduler` profile, schedule the same commands from host cron:
 30 7 * * * docker compose -f /opt/visiban/docker-compose.prod.yml run --rm backend python manage.py notify_needs_reassignment
 0 2 * * *  docker compose -f /opt/visiban/docker-compose.prod.yml run --rm backend python manage.py compute_health_status
 0 4 * * *  docker compose -f /opt/visiban/docker-compose.prod.yml run --rm backend python manage.py sweep_webhook_secrets
+30 4 * * * docker compose -f /opt/visiban/docker-compose.prod.yml run --rm backend python manage.py clearsessions
 0 3 * * *  docker compose -f /opt/visiban/docker-compose.prod.yml run --rm backend python manage.py prune_board_events
 30 3 * * * docker compose -f /opt/visiban/docker-compose.prod.yml run --rm backend python manage.py prune_notifications
 45 3 * * * docker compose -f /opt/visiban/docker-compose.prod.yml run --rm backend python manage.py prune_board_preview_logs
@@ -157,7 +161,7 @@ scheduledJobs:
 |---|---|---|
 | `scheduledJobs.enabled` | `false` | Master switch. Nothing is rendered while it is off. |
 | `scheduledJobs.timeZone` | `""` | IANA zone for every schedule (CronJob `.spec.timeZone`, Kubernetes 1.27+) |
-| `scheduledJobs.<job>.enabled` | `true` for `notifyDueSoon`, `notifyStaleCards`, `notifyNeedsReassignment`, `computeHealthStatus` and `sweepWebhookSecrets`; `false` for `pruneBoardEvents`, `pruneNotifications` and `pruneBoardPreviewLogs` | Per-job switch |
+| `scheduledJobs.<job>.enabled` | `true` for `notifyDueSoon`, `notifyStaleCards`, `notifyNeedsReassignment`, `computeHealthStatus`, `sweepWebhookSecrets` and `clearSessions`; `false` for `pruneBoardEvents`, `pruneNotifications` and `pruneBoardPreviewLogs` | Per-job switch |
 | `scheduledJobs.<job>.schedule` | See the table at the top of this page | Standard 5-field cron expression |
 | `scheduledJobs.<job>.args` | `[]` | Extra arguments for `manage.py <command>` |
 | `scheduledJobs.activeDeadlineSeconds` | `3600` | A run still going after this is killed and marked failed. |
@@ -187,6 +191,21 @@ To trigger a run by hand, for example to test SMTP delivery:
 ```bash
 kubectl create job -n <namespace> --from=cronjob/visiban-notify-due-soon notify-due-soon-manual
 ```
+
+## Expired sessions job
+
+`clearsessions` *(1.3+)* is Django's own command. It deletes the rows of sessions whose expiry has passed (by default two weeks after the session was last saved). Nothing else removes them.
+
+**Watch out:** the scheduler is opt-in, so an install that leaves it off keeps every expired session. Run the command once a day another way:
+
+- **Compose, without the `scheduler` profile:** the `clearsessions` line in the host cron list above.
+- **Kubernetes, without `scheduledJobs.enabled`:** run it in the backend pod, by hand or from a job of your own:
+
+    ```bash
+    kubectl exec -n <namespace> deploy/<release>-backend -c backend -- python manage.py clearsessions
+    ```
+
+The first run on an old install can delete many rows in one statement. It doesn't block sign-ins, but run it at a quiet time.
 
 ## Auto health status job
 

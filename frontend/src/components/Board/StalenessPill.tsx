@@ -73,14 +73,14 @@ export default function StalenessPill({ columnName, days, boardDays, isAdmin, on
           // box top-aligned in the 44px row (drawn pill 10px above its neighbors' midline) whose 44px hit area ran 2px into
           // both neighbors across the 8px gap; -mx-1 keeps the full 44px row height and 4px clear on each side.
           ? "shrink-0 inline-flex items-center justify-center w-11 h-11 -mx-1 rounded-full text-fg-secondary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-          : "shrink-0 inline-flex items-center gap-1 h-5 px-1.5 rounded-full border border-line-strong text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:-my-3"}
+          : "shrink-0 inline-flex items-center gap-1 h-5 px-1.5 rounded-full border border-line-strong text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover transition motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:justify-center [@media(pointer:coarse)]:shrink"}
       >
         {phone ? (
           <span data-testid="column-stale-pill-drawn" className="inline-flex items-center justify-center w-6 h-6 rounded-full border border-line-strong"><ClockGlyph never={never} /></span>
         ) : <ClockGlyph never={never} />}
         {/* Admin text (#3303, owner ruling 2026-12-21): the short "Stale 14d" from a ~215px header (content box 193px), the long "Stale after 14 days · N stale cards" once the header is wide enough (content box 300px). Both are aria-hidden; the aria-label starts with the short text (label in name), then the long form, at every width. */}
         {!phone && isAdmin && <span aria-hidden="true" data-testid="column-stale-pill-short" className="hidden [@container(min-width:193px)]:inline [@container(min-width:300px)]:hidden whitespace-nowrap tabular-nums">{staleLimitShort(days)}</span>}
-        {!phone && isAdmin && <span aria-hidden="true" data-testid="column-stale-pill-text" className="hidden [@container(min-width:300px)]:inline whitespace-nowrap tabular-nums">{staleHeaderPill(days, staleCount)}</span>}
+        {!phone && isAdmin && <span aria-hidden="true" data-testid="column-stale-pill-text" className="hidden [@container(min-width:300px)]:inline whitespace-nowrap tabular-nums [@media(pointer:coarse)]:min-w-0 [@media(pointer:coarse)]:truncate">{staleHeaderPill(days, staleCount)}</span>}
         {/* Non-admin thresholds are the content box (header minus ~22px padding and border): 238/178px = a 260/200px header, the canvas widths (#3060). */}
         {!phone && !isAdmin && <span aria-hidden="true" className="hidden [@container(min-width:238px)]:inline">{never ? "Never" : "Stale"}</span>}
         {!phone && !isAdmin && !never && <span aria-hidden="true" className="hidden [@container(min-width:178px)]:inline tabular-nums">{days}d</span>}

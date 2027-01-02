@@ -17,7 +17,7 @@ const board = {
   custom_field_definitions: [field(1, LONG), field(2, 'Budget owner')],
   custom_field_sets: [{ id: 1, uid: 'fsuid000001', name: `Set ${LONG}`, description: null, position: 0, default_size: 'summary', scope: 'all', swimlanes: [], field_ids: [1], created_at: '2026-01-01T00:00:00Z' }],
   swimlane_custom_field_definitions: [field(3, LONG)],
-  // One long-named lane whose cards are half overdue, half stale (an overdue card counts once), so the lane list shows every label.
+  // One long-named lane whose cards are all stale and half of them overdue too (counted under both, #3708), so the lane list shows every label.
   swimlanes: [{ ...SWIMLANE, name: LONG }, { ...SWIMLANE, id: 2, uid: 'swim000002g', name: 'Second lane', position: 1 }],
   cards: [CARD, ...Array.from({ length: 11 }, (_, i) => ({ ...CARD, id: 20 + i, uid: `card0000${20 + i}n`, title: `Lane card ${i}`, position: i + 1 }))]
     .map((c, i) => ({ ...c, due_date: i % 2 ? '2020-01-01' : null, is_stale: true, column_entered_at: '2020-01-01T00:00:00Z', last_moved_at: '2020-01-01T00:00:00Z' })),
@@ -110,7 +110,7 @@ for (const width of [320, 390, 1440]) {
     await setup(page, width)
     await page.getByRole('button', { name: 'Lanes', exact: true }).click()
     const option = page.getByRole('dialog', { name: 'Lanes' }).getByRole('option', { name: new RegExp(LONG) })
-    for (const label of ['6 overdue', '6 stale', '12 cards', 'Current']) await expect(option).toContainText(label)
+    for (const label of ['6 overdue', '12 stale', '12 cards', 'Current']) await expect(option).toContainText(label)
     await expectRowFits(option, option.locator('span.break-words'))
   })
 }

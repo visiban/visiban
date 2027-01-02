@@ -65,7 +65,7 @@ Each card belongs to exactly one column and one swimlane. Cards have:
 | Assignee | Any board member |
 | Labels | Board-scoped, multi-select; displayed on the card as a neutral chip with the label's color as a dot and the full name |
 | Due date | Optional; saved when you leave the field or press Enter, so a date typed digit by digit is saved once, whole (a date you picked is also saved if the card closes or you leave or hide the page first, but a year still being typed is not). **Escape** puts the saved date back. On a card with no date, days before today (in your time zone) are disabled in the picker. The date is shown in the footer at Comfortable and Standard (words, with a flag icon when overdue) and in the status line when it applies |
-| Weight | Numeric effort estimate (default 1); on the card face only while the board has an active weight limit |
+| Weight | Numeric effort estimate, 0 or more (default 1); on the card face only while the board has an active weight limit. A negative weight saved before 1.3 is kept and counts as 0 in weight totals |
 | Checklist | Sub-tasks with checked state, an optional assignee and due date per item, and a progress bar with a session-only **Hide completed** toggle. An item's date is saved when you leave the field or press Enter, or if the card closes or you leave or hide the page first, unless the year is still being typed. **Escape** discards it. If someone else changes it while you are picking, a note shows theirs with **Use theirs**, and only leaving the field saves over it. |
 | Attachments | Files up to 10 MB (configurable via `MAX_UPLOAD_SIZE_BYTES`) |
 | Comments | Threaded, visible to all board members |
@@ -80,6 +80,8 @@ Limits and exceptions:
 - **Comments:** type `@` to mention a member. Timestamps are relative ("5m ago", "3h ago") when recent, full date and time when older. See [Rich comments and inline images](cards-comments.md#rich-comments-and-inline-images).
 - **Edit a comment** *(1.3+)* with **Edit** beside its delete button (Ctrl or Cmd+Enter saves, Escape cancels). It shows "edited", only newly @mentioned members are notified, and the edit is recorded in the card's [history](card-history.md).
 - **Drafts** *(1.3+):* an unsent comment is kept for the card until you post it, empty the box or sign out. It stays in that browser tab and is never sent to the server.
+- **Unsaved comment edits** *(1.3+):* an edit you haven't saved is kept the same way, also when your session ends or you close the card. The comment then shows **Unsaved edit** with **Resume editing**. Saving, **Cancel**, deleting the comment or signing out drops it. If the comment changed since you began, the editor says so and shows the saved text: **Save** replaces it, **Cancel** keeps it.
+- **If your role drops to viewer** *(1.3+):* an unsent comment or unsaved edit stays on screen, read-only, with **Copy text** and **Discard text**. Nothing is sent.
 
 ## Next action
 

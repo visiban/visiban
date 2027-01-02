@@ -23,6 +23,7 @@ import { canOverride, overrideEligibility, overrideHint, overrideLabel } from ".
 import GateReasonField from "./GateReasonField";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
 import type { EntryFillTarget } from "../Board/entryResolve";
+import { sendFromMoveForm } from "../../utils/refusalOrigin";
 import { entryNeedsLine, entryNextStep, entryRefusal, isHardLimit, limitBlockedMessage, limitCounts, limitNextStep, limitRefusal, type LimitRefusal } from "../Board/moveBlockedMessages";
 import type { MoveOutcome } from "../../hooks/useBoard";
 import {
@@ -37,6 +38,8 @@ import { peekDimensions } from "../../utils/dimensionPanel";
 import { todayInTimezone } from "../../utils/date";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import CustomFieldValueDisplay from "./CustomFieldValueDisplay";
+import { usePeople } from "../../contexts/PeopleContext";
+import { formatCustomFieldValue } from "../../utils/customFieldValue";
 import { colorChipStyle } from "../../utils/colorContrast";
 import Avatar from "../Common/Avatar";
 import { activeDueDate } from "../../utils/plannedFields";
@@ -252,6 +255,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   // Closing the editor returns focus to the field's trigger button, when it still exists. Only focus the editor held,
   // which its unmount drops to <body>: a scroll or a resize can close it while the person is in another control (#3630).
   const returnFocusFieldRef = useRef<number | null>(null);
+  const people = usePeople();
   const closeEditor = () => {
     returnFocusFieldRef.current = quickEdit?.fieldId ?? null;
     setQuickEdit(null);
@@ -296,7 +300,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     const live = liveValueOf(def.id);
     const merges = def.field_type === "multi_select";
     if (base && !merges && card.version !== base.version && live !== base.value) {
-      const msg = `${def.name} changed while you were editing; it is now ${live === "" ? "empty" : `"${live}"`}. Your entry is kept. Save again to replace it.`;
+      const msg = `${def.name} changed while you were editing; it is now ${live === "" ? "empty" : `"${formatCustomFieldValue(def, live, userDateFormat, people)}"`}. Your entry is kept. Save again to replace it.`;
       setEditNotice(msg);
       setQuickEdit((q) => (q ? { ...q, base: { version: card.version, value: live } } : q));
       return;
@@ -327,6 +331,10 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   // "+ Add card" must not also fire) and does not move focus, so focus can
   // return to the card on close. A card click is left to the card's own
   // handler, which swaps the peek; a control elsewhere closes the peek AND works.
+  // "Inside" is the React tree, not the DOM, as in CardDetail: a menu portaled to
+  // document.body from here (the person picker, #1392) is marked by onPointerDownCapture.
+  const insidePointerEvents = useRef(new WeakSet<Event>());
+  const markPointerInside = (e: React.PointerEvent) => { insidePointerEvents.current.add(e.nativeEvent); };
   const cardIdRef = useRef(card.id);
   cardIdRef.current = card.id;
   const onCloseRef = useRef(onClose);
@@ -339,6 +347,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     const onPointerDown = (e: PointerEvent) => {
       pending = null;
       ownFacePress = false;
+      if (insidePointerEvents.current.has(e)) return;
       if (e.button !== 0) return;
       const t = e.target;
       if (!(t instanceof Element)) return;
@@ -554,6 +563,10 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   const placeRef = useRef("");
   const outdatedRefusal = (sent: string, err: unknown) =>
     sent !== placeRef.current && (limitRefusal(err) !== null || entryRefusal(err) !== null);
+  // Whether the form, as it is when a refusal arrives, will show it (#3701): never one it is about to drop.
+  // The board passes the 409 body; `outdatedRefusal` reads it off a response.
+  const formReports = (form: HTMLDivElement | null, sent: string) => (body: unknown) =>
+    !!form?.isConnected && !outdatedRefusal(sent, { response: { status: 409, data: body } });
   useLayoutEffect(() => {
     placeRef.current = `${targetColumn}:${targetGates}:${targetSwimlane}`;
     refocusAfterClear.current = moveError !== null && !!moveFormRef.current?.contains(document.activeElement);
@@ -573,10 +586,11 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     inFlightRef.current = true;
     setMoving(true);
     const sent = placeRef.current;
+    const form = moveFormRef.current;
     try {
-      const result = reason === undefined
-        ? await onForceMoveCard(card.id, targetColumn, targetSwimlane, 9999, ...gateArg)
-        : await onForceMoveCard(card.id, targetColumn, targetSwimlane, 9999, gateArg[0], reason);
+      const result = await sendFromMoveForm(formReports(form, sent), () => reason === undefined
+        ? onForceMoveCard(card.id, targetColumn, targetSwimlane, 9999, ...gateArg)
+        : onForceMoveCard(card.id, targetColumn, targetSwimlane, 9999, gateArg[0], reason));
       if (result.ok === false) {
         if (outdatedRefusal(sent, result.error)) return;
         const refusal = limitRefusal(result.error);
@@ -617,11 +631,12 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
     setMoveError(null);
     setMoveRefusalFrom(null);
     const sent = placeRef.current;
+    const form = moveFormRef.current;
     try {
       // 9999 appends to the end of the target cell, as the card sheet's Move does.
-      const result = sentGateReason
-        ? await onMoveCard(card.id, targetColumn, targetSwimlane, 9999, targetGates, sentGateReason)
-        : await onMoveCard(card.id, targetColumn, targetSwimlane, 9999, ...gateArg);
+      const result = await sendFromMoveForm(formReports(form, sent), () => sentGateReason
+        ? onMoveCard(card.id, targetColumn, targetSwimlane, 9999, targetGates, sentGateReason)
+        : onMoveCard(card.id, targetColumn, targetSwimlane, 9999, ...gateArg));
       if (result && result.ok === false) {
         if (outdatedRefusal(sent, result.error)) return;
         setMoveError(moveFailureMessage(result.error));
@@ -688,7 +703,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
   const notch = anchored ? placement.notch : null;
 
   return (
-    <div className="contents" onKeyDownCapture={markCardSheetKey} data-shortcut-scope="card-sheet">
+    <div className="contents" onPointerDownCapture={markPointerInside} onKeyDownCapture={markCardSheetKey} data-shortcut-scope="card-sheet">
       {placement.mode === "docked" && (
         <div className="fixed inset-0 z-50 bg-backdrop/20 pointer-events-none" aria-hidden="true" data-testid="card-summary-backdrop" />
       )}
@@ -834,7 +849,7 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
                     <button
                       type="button"
                       data-testid={`summary-edit-${definition.id}`}
-                      aria-label={`${definition.name}: ${value === null ? "Not set" : value}, edit`}
+                      aria-label={`${definition.name}: ${value === null ? "Not set" : formatCustomFieldValue(definition, value, userDateFormat, people)}, edit`}
                       {...(definition.field_type === "checkbox" ? { role: "switch", "aria-checked": value === "true" } : {})}
                       onClick={(e) => {
                         if (definition.field_type === "checkbox") { void commitField(definition.id, value === "true" ? "false" : "true"); return; }
@@ -922,8 +937,8 @@ export default function CardSummary({ card, board, canEdit, onClose, onCardUpdat
       })()}
       <div className="border-t border-line px-4 py-3">
         {moveOpen && (
-          // data-move-popover (#2571): this form reports a refusal inline, so MoveBlockedToast neither
-          // announces it again nor opens its phone summary sheet over it.
+          // data-move-popover marks an open Move form for Escape and shortcut scoping. That it reports its own move's
+          // refusal is carried with the move (`sendFromMoveForm`, #3701), not read from this attribute.
           <div ref={moveFormRef} className="mb-3 space-y-2" data-testid="card-summary-move-form" data-move-popover="" data-focus-group={`card-summary-move-${card.id}`}>
             <div className="text-sm font-medium text-fg-secondary">
               Column

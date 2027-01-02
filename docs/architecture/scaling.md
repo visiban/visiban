@@ -80,7 +80,7 @@ Daphne is an ASGI server handling HTTP and WebSocket in one process. WebSockets 
 
 The chart's defaults are single-replica, and these block a second replica until you change them:
 
-- **Media storage.** `backend.mediaPersistence` defaults to a ReadWriteOnce volume, so a second replica starts only on the same node. For multi-node scale-out use a ReadWriteMany storage class (see [Attachment storage](#attachment-storage)).
+- **Media storage.** `backend.mediaPersistence` defaults to a ReadWriteOnce volume, so a second replica starts only on the same node. For multi-node scale-out use a ReadWriteMany storage class or object storage (see [Attachment storage](#attachment-storage)).
 - **Graceful rollout.** Each backend and analytics pod is one daphne process, so a rollout can cut in-flight requests and WebSockets, and clients reconnect.
     - `backend.preStopSleepSeconds` lets the pod leave the Service endpoints before it receives SIGTERM, and `backend.terminationGracePeriodSeconds` bounds how long Kubernetes waits before SIGKILL (both off by default). Neither makes daphne hold WebSockets open until they finish.
     - `backend.startupProbe.enabled` guards a slow start.
@@ -189,16 +189,18 @@ Since 1.3 the database alone decides readiness, so a Valkey outage does not take
 
 ### Attachment storage
 
-**This is the one hard blocker for horizontal scaling.**
+**Replicas must share attachment storage.**
 
 By default uploads live on the container's local filesystem (`MEDIA_ROOT`). With two backend replicas, each has its own disk, so files uploaded via replica A are invisible to replica B.
 
-**Before adding a second backend replica, put `MEDIA_ROOT` on storage that every replica shares,** such as a `ReadWriteMany` volume on Kubernetes. That needs no code change.
+Before adding a second backend replica, use one of these:
 
-!!! warning "Not supported"
-    Object storage is not built in, tested or supported. [ADR 0035](../adr/0035-object-storage-media-backend.md) (Proposed) records the options (#1466).
+- **A shared filesystem:** put `MEDIA_ROOT` on storage that every replica shares, such as a `ReadWriteMany` volume on Kubernetes or NFS.
+- **Object storage** <span class="vb-version" title="Added in 1.3">1.3+</span>: keep attachments in an S3-compatible bucket. Set `MEDIA_STORAGE=s3` and the [`MEDIA_S3_*` variables](../administration/configuration-env-vars.md), or `backend.objectStorage` on Helm with `backend.mediaPersistence.enabled=false`. The [chart README](https://gitlab.com/visiban/visiban/-/blob/main/helm/visiban/README.md#object-storage) has the order for moving existing files.
 
-**When to act:** before adding a second backend replica. Use shared storage (a `ReadWriteMany` volume or NFS).
+Object storage is off by default and **not yet verified on a live service**; no provider is listed as supported. Downloads still go through Visiban, which reads each file whole before sending it. Use one bucket per install: two installs on one bucket, a restored copy included, delete each other's files. [ADR 0035](../adr/0035-object-storage-media-backend.md) records the design.
+
+**When to act:** before adding a second backend replica.
 
 ---
 
@@ -228,6 +230,7 @@ location /ws/ {
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection "upgrade";
     proxy_set_header Host $host;
+    proxy_set_header Daphne-Root-Path "";
     proxy_read_timeout 86400;  # Keep WebSocket connections alive
 }
 ```
