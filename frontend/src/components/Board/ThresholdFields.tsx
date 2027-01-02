@@ -38,6 +38,9 @@ const CHIP_ACTIVE = "border-primary-emphasis bg-primary-emphasis/10 text-fg font
 const CHIP_IDLE = "border-line-strong text-fg-secondary";
 
 const INPUT_GRID = "grid grid-cols-1 min-[400px]:grid-cols-2 gap-3";
+// A date box plus its 44px clear button needs 11rem. A screen breakpoint cannot say that: the settings side nav
+// makes the panel narrower at 640px than at 480px, so the columns follow the room there is (#2219).
+const DATE_GRID = "grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3";
 
 interface InputProps {
   label: string;
@@ -84,8 +87,8 @@ function DateInput({ label, clearLabel, value, onChange, disabled, invalid, help
     <div className="flex flex-col gap-1 min-w-0">
       <label htmlFor={id} className="text-xs text-fg-secondary">{label}</label>
       <div className="flex items-center gap-1.5">
-        <div className={`max-sm:min-h-11 relative flex-1 min-w-0 rounded focus-within:ring-2 ${invalid ? "focus-within:ring-danger-emphasis" : "focus-within:ring-primary-emphasis"} ${disabled ? "opacity-50" : ""}`}>
-          <div className={`max-sm:min-h-11 text-sm bg-surface-hover border rounded px-3 py-1.5 select-none flex items-center justify-between gap-2 pointer-events-none ${invalid ? "border-danger" : "border-line-strong"} ${value ? "text-fg" : "text-fg-secondary"}`}>
+        <div className={`max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 relative flex-1 min-w-0 rounded focus-within:ring-2 ${invalid ? "focus-within:ring-danger-emphasis" : "focus-within:ring-primary-emphasis"} ${disabled ? "opacity-50" : ""}`}>
+          <div className={`max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11 text-sm bg-surface-hover border rounded px-3 py-1.5 select-none flex items-center justify-between gap-2 pointer-events-none ${invalid ? "border-danger" : "border-line-strong"} ${value ? "text-fg" : "text-fg-secondary"}`}>
             <span aria-hidden="true">{value ? formatDateStr(value, userDateFormat) : userDateFormat.toLowerCase()}</span>
             <svg aria-hidden="true" className="w-4 h-4 opacity-70 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="1.5" y="2.5" width="13" height="12" rx="1.5" /><path d="M5 1v3M11 1v3M1.5 6h13" /></svg>
           </div>
@@ -111,7 +114,7 @@ function DateInput({ label, clearLabel, value, onChange, disabled, invalid, help
             type="button"
             // The button unmounts with the date, so focus goes back to the input instead of <body>.
             onClick={() => { onChange(""); inputRef.current?.focus(); }}
-            className="max-sm:min-h-11 max-sm:min-w-11 px-1 text-fg-muted hover:text-danger transition text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
+            className="min-w-6 min-h-6 max-sm:min-h-11 max-sm:min-w-11 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 px-1 text-fg-muted hover:text-danger transition text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
             title={clearLabel}
             aria-label={clearLabel}
           >
@@ -231,7 +234,7 @@ export default function ThresholdFields({ isDate, draft, onChange, shownOn, user
           </fieldset>
         </div>
       ) : fixedDate ? (
-        <div className={INPUT_GRID}>
+        <div className={DATE_GRID}>
           {date("warnDate", `Warn on or ${side === "above" ? "after" : "before"}`, "Clear warning date")}
           {date("alertDate", `Alert on or ${side === "above" ? "after" : "before"}`, "Clear alert date")}
         </div>

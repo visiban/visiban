@@ -85,9 +85,39 @@ async function expectPhoneLayout(dialog: Locator, block: Locator) {
   }
 }
 
-for (const phone of [false, true]) {
-  test.describe(phone ? 'at 320px with touch' : 'on a desktop', () => {
-    if (phone) test.use({ viewport: { width: 320, height: 700 }, hasTouch: true })
+/**
+ * The fixed-date boxes and their clear buttons stay inside their own column: nothing in the date box is cut off.
+ * Logs the widths, so a layout change can be compared.
+ */
+async function expectDateColumnsFit(block: Locator, touch: boolean) {
+  const columns = await block.locator('input[type="date"]').evaluateAll((els) => els.map((input) => {
+    const box = input.previousElementSibling as HTMLElement
+    const column = input.closest('.flex-col') as HTMLElement
+    const [text, icon] = [box.firstElementChild!, box.lastElementChild!]
+    const clear = column.querySelector('button')!.getBoundingClientRect()
+    const r = (el: Element) => el.getBoundingClientRect()
+    return {
+      column: r(column).width, box: r(box).width, boxHeight: r(box).height, text: r(text).width, textScroll: text.scrollWidth,
+      textHeight: r(text).height, boxOverflow: box.scrollWidth - box.clientWidth, iconRight: r(box).right - r(icon).right,
+      clearWidth: clear.width, clearHeight: clear.height, clearPastColumn: clear.right - r(column).right,
+    }
+  }))
+  console.log(`#2219 date columns ${JSON.stringify(block.page().viewportSize())} touch=${touch}: ${JSON.stringify(columns)}`)
+  expect(columns).toHaveLength(2)
+  for (const c of columns) {
+    expect(c.boxOverflow).toBeLessThanOrEqual(0)
+    expect(c.iconRight).toBeGreaterThanOrEqual(0)
+    expect(c.textHeight, 'the date stays on one line').toBeLessThanOrEqual(24)
+    expect(c.clearPastColumn).toBeLessThanOrEqual(0.5)
+    for (const size of [c.clearWidth, c.clearHeight]) expect(size).toBeGreaterThanOrEqual(touch ? 44 : 24)
+    if (touch) expect(c.boxHeight).toBeGreaterThanOrEqual(44)
+  }
+}
+
+for (const [width, touch] of [[1280, false], [320, true], [400, true], [400, false], [768, true], [640, true]] as const) {
+  const phone = width < 640
+  test.describe(width === 1280 ? 'on a desktop' : `at ${width}px with ${touch ? 'touch' : 'a mouse'}`, () => {
+    if (width !== 1280) test.use({ viewport: { width, height: 700 }, hasTouch: touch })
 
     test('a Low or high band on a card field', async ({ page }) => {
       const { dialog, sent } = await openBoard(page)
@@ -106,7 +136,7 @@ for (const phone of [false, true]) {
 
       const tops = await Promise.all(['Alert at or below', 'Warn at or below', 'Warn at or above', 'Alert at or above']
         .map(async (l) => (await block.getByLabel(l).boundingBox())!.y))
-      if (phone) {
+      if (width === 320) {
         // All four stack, in number-line order.
         expect([...tops].sort((a, b) => a - b)).toEqual(tops)
         expect(new Set(tops).size).toBe(4)
@@ -144,7 +174,9 @@ for (const phone of [false, true]) {
       await expect(block.getByText('31/03/2027', { exact: true })).toBeVisible()
       await expect(block.getByTestId('threshold-legend')).toContainText("Compares each swimlane's date with the dates set here, not with today.")
       expect(await slotHeight(block)).toBe(before)
-      if (phone) await expectPhoneLayout(dialog, block)
+      await expectDateColumnsFit(block, touch)
+      // From 640px up the direction radios keep their desktop size, so only the date controls are checked at 768.
+      if (phone && touch) await expectPhoneLayout(dialog, block)
 
       await dialog.getByRole('button', { name: 'Save field' }).click()
       await expect.poll(() => sent.at(-1)).toMatchObject({
