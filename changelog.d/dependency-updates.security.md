@@ -1,1 +1,0 @@
-Updated the bundled Python and JavaScript dependencies to their newest compatible releases, among them React 19.2.9, react-router 7.18.8, certifi 2026.11.20 and urllib3 2.8.1. No package moves to a new major version. The backend image ships pip 26.3.1, which fixes CVE-2025-8869, CVE-2026-1703, CVE-2026-3219, CVE-2026-6357, CVE-2026-8643 and CVE-2026-13346

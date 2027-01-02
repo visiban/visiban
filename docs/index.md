@@ -1,7 +1,7 @@
 # Visiban
 
 !!! note "Latest release"
-    **1.2.1** is the current stable release. See the [release notes](https://gitlab.com/visiban/visiban/-/releases/v1.2.1) for what's new, and the [installation guide](getting-started/installation.md) to get started.
+    **1.2.2** is the current stable release. See the [release notes](https://gitlab.com/visiban/visiban/-/releases/v1.2.2) for what's new, and the [installation guide](getting-started/installation.md) to get started.
 
 An open-source Kanban board where every row is an entity and every move is on the record. Each swimlane is a customer, account, or project, with typed fields of its own, WIP limits, card aging and dwell-time analytics, and a permanent audit trail of every card movement. An API and [MCP server](features/mcp-server.md) let you connect your own tools.
 

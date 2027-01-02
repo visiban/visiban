@@ -1,2 +1,0 @@
-- Checks that read a request's path always use the path the request is routed on.
-- The next and previous links of the card timeline and the deprecated `set_collapsed` link header are built from the routed path too, and a provider sign-in to an existing account clears the pending invite from the session.

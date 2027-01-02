@@ -1,1 +1,0 @@
-- **Signing out through the API:** `POST /api/v1/auth/logout/` refuses a personal access token with `403` and deletes nothing. A browser session and the login API token sign out as before. To stop using an access token, revoke it.

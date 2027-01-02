@@ -1,1 +1,0 @@
-- A required password change now asks for a password that is different from the one in use, on every page and endpoint where it can be made. An ordinary password change is unchanged. The reset page also shows why the server refused a password.

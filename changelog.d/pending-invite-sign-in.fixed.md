@@ -1,1 +1,0 @@
-A provider sign-in started from an invite link uses that invite, and trying again after canceling at the provider keeps it: the browser now returns to the login page, which sends the site, group or board invite along with the next try. A sign-in started without an invite uses none

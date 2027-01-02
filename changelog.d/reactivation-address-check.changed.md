@@ -1,1 +1,0 @@
-- Reactivating an account now applies the same address rule as sign-up: it is refused, naming the other account, while another active account signs in with its email address or username. `manage.py find_shared_email_accounts` lists active accounts that share an address.

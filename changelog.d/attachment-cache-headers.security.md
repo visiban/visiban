@@ -1,1 +1,0 @@
-- Attachment downloads now send `Cache-Control: private, no-store`, so browsers and proxies do not keep copies. A proxy or CDN in front of Visiban must honor it.

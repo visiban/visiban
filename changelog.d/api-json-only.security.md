@@ -1,1 +1,0 @@
-- The API answers in JSON only. The HTML view of API endpoints is gone: an `Accept` header that allows only `text/html` now gets `406`, and `?format=api` gets `404` (board export still returns CSV for it).

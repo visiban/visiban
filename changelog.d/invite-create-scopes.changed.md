@@ -1,1 +1,0 @@
-- **Access tokens that create invites:** creating or emailing a board, group or site invite with a scoped access token now needs `read` as well as `write` (and `admin` for a site invite, as before). Scripts that create invites with a `write`-only token get `403` until they use a token with both. Revoking an invite, signed-in sessions and the login API token are unchanged.
