@@ -280,7 +280,11 @@ Docker's and containerd's runc-based runtimes don't add a capability to an alrea
 
 ## Network policies
 
-Turn on network policies to restrict pod-to-pod traffic to only the paths Visiban needs:
+Turn on network policies to restrict pod-to-pod traffic to only the paths Visiban needs. Do this for every new install.
+
+**Existing install?** First list what connects to the release besides your ingress controller, for example a metrics scraper or a script that calls the backend or the database Service. The policies block all of it. To go back, set `networkPolicy.enabled=false` and upgrade again.
+
+Since 1.3 the install notes end with a security warning until the policies are on:
 
 ```bash
 helm install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> \

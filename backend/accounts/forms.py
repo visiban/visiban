@@ -15,7 +15,7 @@ from . import credentials
 from .confirmation_mail import claim_reset_mail
 from .social_connect import PROVIDER_LABELS
 from .no_password_notices import mark_reset_notice_handled
-from .tokens import AddressBoundTokenGenerator
+from .tokens import AddressBoundTokenGenerator, link_went_to_account_email
 
 logger = logging.getLogger(__name__)
 
@@ -226,12 +226,17 @@ class VisibanResetPasswordKeyForm(ResetPasswordKeyForm):
                 raise PermissionDenied("This password reset link is no longer valid.")
             # Read before the save: a first password gets its own notice.
             first_password = not locked.has_usable_password()
+            through_account_email = link_went_to_account_email(locked, self.temp_key)
             original = self.user
             self.user = locked
             super().save()
             # Keep the view's own instance consistent with the stored row.
             original.password = locked.password
-            credentials.finalize_password_reset(self.user, first_password=first_password)
+            credentials.finalize_password_reset(
+                self.user,
+                first_password=first_password,
+                through_account_email=through_account_email,
+            )
             # allauth's view sends ``password_reset`` with its own instance next.
             mark_reset_notice_handled(original)
 

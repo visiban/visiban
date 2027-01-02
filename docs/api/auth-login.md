@@ -155,7 +155,7 @@ Request a password reset email. **No authentication required.**
 - For an OAuth-only account, the link is valid only while **the address it was sent to** is still verified on the account. *Changed in 1.2.*
     - If that address has since been unverified or removed, `POST /api/v1/auth/password/reset/confirm/` refuses the link with `400 {"token": ["Invalid value"]}` and no password is set — even if another address on the account is verified.
     - Any change to which of the account's addresses are verified voids its outstanding links; request a new one.
-    - Links for accounts that already have a password are unaffected.
+    - For accounts that already have a password, a link sent to the account's own `email` is unaffected. *(Changed in 1.3)* A link sent to another confirmed address stops working if that address is no longer confirmed.
     - The server-rendered pages at `/accounts/password/reset/` and `/accounts/password/reset/key/<uid>-<token>/` redirect to the app's `/forgot-password` and `/reset-password/<uid>/<token>` pages (*1.2*); a URL-mounted allauth view applies the same rules.
 - If the email belongs to an OAuth-only account whose address was never verified, an alternate email is sent directing the user back to their OAuth provider instead, and no reset token is issued.
 - **Rate limited** — 5 requests per hour per IP in production (raised to 9999/hour in debug mode, a finite budget; `VISIBAN_DISABLE_THROTTLING` is the CI-only full bypass). Exceeding the limit returns `429 Too Many Requests`.
@@ -187,9 +187,11 @@ Set a new password using the token from the reset email. **No authentication req
 
 **Response** `200 OK { "detail": "Password has been reset with the new password." }` on success; `400 Bad Request` on invalid/expired token or mismatched passwords; `429 Too Many Requests` when the per-IP `password_reset_confirm` throttle (10 requests/hour) is exceeded.
 
-When the account has connected sign-in providers, they stay connected, and the account's email address and every verified address (at most ten in all) are sent a notice that names them (**added in 1.3**). The response does not change.
+When the account has connected sign-in providers, they stay connected (except in the two cases below), and the account's email address and every verified address (at most ten in all) are sent a notice that names them (**added in 1.3**). The response does not change.
 
 With email confirmation required, a reset on an account that has never signed in and has no verified address disconnects its sign-in providers instead. The owner can connect a provider again after signing in.
+
+*(Changed in 1.3)* When the link was sent to the account's own `email` and that address isn't confirmed, the reset keeps only that address: every other address on the account is removed, confirmed or not, and its sign-in providers are disconnected, whatever the email confirmation setting. An email to the account's `email` names the disconnected providers. One case sends no email: with required confirmation, an account that never signed in and has no confirmed address. The address stays unconfirmed. A link sent to another address confirmed on the account keeps the confirmed addresses and the sign-in providers.
 
 *(1.3+)* While a password change is required (`must_change_password`), the new password must differ from the one in use. The same password answers `400` `{"new_password2": ["Choose a new password that is different from the one you use now."]}` and nothing changes: the flag, the tokens and the reset link stay as they were.
 

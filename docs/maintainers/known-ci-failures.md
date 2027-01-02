@@ -893,6 +893,17 @@ These keep the default retry:
 A job that still shows a `runner_system_failure` after two retries points at the runner, not the
 job; see #2406.
 
+## `backend-test-slow` shard hits its 30 minute job timeout with every test passing
+
+**Signature:** a `backend-test-slow` shard reaches the 30 minute timeout with every test passing.
+
+**Root cause:** the test Postgres runs with `autovacuum=off` (see `.pg-ci-test-flags`), so the rows each `TestCase` class rolls back stay on disk as dead tuples and later tests scan them.
+One test took 23 s alone and 106 s after one demo-site seed class, and 210 to 593 s in CI against 26 s recorded.
+
+**Fix:** `backend/conftest.py` vacuums the bloated tables after each class that ran a `slow` test.
+If the timeout returns, compare the slow tests' times in the job log with `backend/.test_durations` before raising the timeout or adding shards.
+Do not turn autovacuum back on, and do not use `VACUUM ANALYZE`: an ANALYZE that sees a table as empty gives far worse plans.
+
 ## `backend-test` shard stalls: faulthandler dump, `[pg-activity-watch]`, `lock timeout` (#2534, #2536)
 
 **Signature:** a `backend-test` shard (or a `backend-test-pg-matrix` leg) goes silent until the

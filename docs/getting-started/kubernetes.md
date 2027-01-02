@@ -61,6 +61,11 @@ secret:
 postgresql:
   auth:
     password: "$(openssl rand -hex 32)"
+
+valkey:
+  auth:
+    enabled: true
+    password: "$(openssl rand -hex 32)"
 EOF
 )
 ```
@@ -82,7 +87,12 @@ backend:
     corsAllowedOrigins: https://boards.example.com
     frontendUrl: https://boards.example.com
     siteDomain: boards.example.com
+
+networkPolicy:
+  enabled: true
 ```
+
+**Keep the Valkey password and the network policies on.** The chart leaves both off by default so that an upgrade changes nothing for existing installs. Network policies need a CNI that enforces them, such as Calico or Cilium; without one they have no effect. See [Network policies](../administration/helm-operations.md#network-policies).
 
 **Email can wait.** Since 1.2, `backend.email.backend` defaults to `""` (unset) instead of `"smtp"`. You can install first, and a superuser can then configure SMTP from **Site admin → Email**, with no redeploy. To set it up now, add this under `backend:` in `values.secret.yaml`:
 
@@ -242,6 +252,7 @@ Adding `localhost` (or `*`, `127.0.0.1`, and the other catch-all or loopback ent
 | `postgresql.auth.existingSecret` | `""` | Name of a pre-existing K8s Secret for the PG password (key: `password`) |
 | `postgresql.auth.password` | `visiban` | Database password; you must set your own |
 | `backend.image.tag` | current release tag (e.g. `vX.Y.Z`) | Backend image tag — bumped by `scripts/release.sh` on every release |
+| `frontend.cacheSizeLimit` | `4Gi` | Most disk the frontend pod may use for uploads and responses in transit (added in 1.3). Empty means no limit. See [Large request bodies](../administration/limits-import.md#large-request-bodies) |
 | `frontend.image.tag` | current release tag (e.g. `vX.Y.Z`) | Frontend image tag — bumped by `scripts/release.sh` on every release |
 | `postgresql.enabled` | `true` | Use bundled PostgreSQL 17; set `false` to use `externalDatabase` (any [supported major](../administration/upgrade.md#supported-postgresql-versions)) |
 | `postgresql.subchartEnabled` | `false` | Removed in chart 0.8.0. Must stay `false`; `true` fails the render |

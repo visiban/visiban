@@ -14,6 +14,7 @@ from rest_framework.authtoken.models import Token
 
 from accounts import credentials, password_signals
 from accounts.models import User
+from accounts.no_password_notices import mark_reset_notice_handled
 
 
 class PasswordSignalReceiverTests(TestCase):
@@ -53,7 +54,13 @@ class PasswordSignalReceiverTests(TestCase):
             # A reset cannot know whether it was the first, so the backstop
             # never repeats the first-password notice.
             password_reset.send(sender=User, request=None, user=self.user)
-            reset.assert_called_once_with(self.user)
+            # Nor does it know the address the link went to, so it counts as
+            # the account email unless a reset form finalized this user object.
+            reset.assert_called_once_with(self.user, through_account_email=True)
+            reset.reset_mock()
+            mark_reset_notice_handled(self.user)
+            password_reset.send(sender=User, request=None, user=self.user)
+            reset.assert_called_once_with(self.user, through_account_email=False)
 
     def test_receivers_are_connected_exactly_once_after_reconnecting(self):
         """``dispatch_uid`` keeps a second ``connect_password_signals`` call

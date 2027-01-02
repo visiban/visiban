@@ -249,6 +249,7 @@ class AttachmentApiTests(_S3Mixin, _BoardMixin, TestCase):
         self.assertEqual(got.content, PNG)
         self.assertEqual(got["Content-Type"], "image/png")
         self.assertIn("inline", got["Content-Disposition"])
+        self.assertEqual(got["Cache-Control"], "private, no-store")
         self.assertNotIn("X-Accel-Redirect", got)
         self.assertNotIn("Location", got)
 
@@ -656,7 +657,9 @@ class OutageTests(_BoardMixin, TestCase):
             self.server.mode = mode
             default_storage._refuse_until = 0
             with self.subTest(mode=mode), self.captured_logs() as lines:
-                self.assert_unavailable(self.client.get(f"/media/{NAME}"), lines)
+                got = self.client.get(f"/media/{NAME}")
+                self.assert_unavailable(got, lines)
+                self.assertEqual(got["Cache-Control"], "private, no-store")
                 if mode == "denied":
                     self.assertIn("visiban.media_storage WARNING Media storage get failed: ClientError/AccessDenied", lines)
 

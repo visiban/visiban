@@ -479,6 +479,11 @@ frontend:
       cpu: 200m
       memory: 128Mi
 
+  # Most disk nginx may use for uploads and responses in transit. Kubernetes
+  # replaces a pod that goes over it, instead of letting the node fill up.
+  # Each board import can take 266 MB. "" = no limit.
+  cacheSizeLimit: 4Gi
+
   # Pod- and container-level securityContext for the frontend (nginx)
   # Deployment (#1224), matching the hardening in templates/valkey.yaml
   # (#1200) and backend.securityContext / postgresql.securityContext (#1210).
@@ -731,7 +736,8 @@ externalRedis:
 # -- Network policies restrict pod-to-pod traffic to only the paths Visiban
 # needs (ingress→frontend, frontend→backend, backend→postgres/valkey).
 # Requires a CNI plugin that supports NetworkPolicy (Calico, Cilium, etc.).
-# Off by default for upgrade compatibility; recommended on. See valkey.auth.
+# Off by default for upgrade compatibility; turn it on for every new install.
+# The install notes end with a warning until it is on. See valkey.auth.
 networkPolicy:
   enabled: false
 

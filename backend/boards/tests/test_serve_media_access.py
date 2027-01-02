@@ -325,3 +325,40 @@ class ServeMediaCrossBoardDuplicateTests(TestCase):
         self.client.force_authenticate(self.outsider)
         r = self.client.get(f"/media/{self.path}")
         self.assertEqual(r.status_code, status.HTTP_404_NOT_FOUND)
+
+
+class ServeMediaCacheHeaderTests(TestCase):
+    """Every /media/ answer tells caches not to keep it, whichever way the file is delivered."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user(username="owner_cc", password="pass")
+        board, col, swim = _make_board(self.owner, "Cache headers")
+        card = Card.objects.create(
+            board=board, column=col, swimlane=swim,
+            title="Card", priority="medium", position=0, created_by=self.owner,
+        )
+        self.attachment = CardAttachment.objects.create(
+            card=card, file=SimpleUploadedFile("report.pdf", b"%PDF-1.4 x"),
+            filename="report.pdf", size=10, uploaded_by=self.owner,
+        )
+        self.client = APIClient()
+
+    def _assert_not_cacheable(self, response):
+        self.assertEqual(response.headers.get("Cache-Control"), "private, no-store")
+
+    def test_download_on_both_delivery_paths(self):
+        self.client.force_authenticate(self.owner)
+        for accel in (False, True):
+            with self.subTest(accel=accel), override_settings(USE_X_ACCEL_REDIRECT=accel):
+                r = self.client.get(f"/media/{self.attachment.file.name}")
+                self.assertEqual(r.status_code, status.HTTP_200_OK)
+                self._assert_not_cacheable(r)
+
+    def test_refusals(self):
+        anon = self.client.get(f"/media/{self.attachment.file.name}")
+        self.assertEqual(anon.status_code, status.HTTP_401_UNAUTHORIZED)
+        self._assert_not_cacheable(anon)
+        self.client.force_authenticate(self.owner)
+        missing = self.client.get("/media/attachments/none.pdf")
+        self.assertEqual(missing.status_code, status.HTTP_404_NOT_FOUND)
+        self._assert_not_cacheable(missing)
