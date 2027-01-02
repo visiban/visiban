@@ -445,6 +445,11 @@ These notes also apply when you upgrade straight from 1.2.0 or earlier to 1.2.2.
     - **Who notices:** someone who asks for a reset with an address they added and never confirmed. They should use the account's own email address.
     - **An account with a blank email** can be reset only through an address confirmed on it. If there is none, set an email or a password for the person.
 
+!!! note "The notice after a password reset lists the account's other addresses"
+    Since 1.2.2 the email sent after a password reset also lists the account's other addresses, each shortened (for example `j***@e***.com`), and says to remove any the owner doesn't recognize on the `/accounts/email/` page. It is now sent when the account has another address, even with no sign-in provider connected. An administrator setting the password and `changepassword` send it too. The notice after a first password is set lists them as well.
+
+    - **Who notices:** someone whose account has more than one address. Expect this email where none was sent before.
+
 !!! note "A reset through an unconfirmed account email keeps only that address"
     Since 1.2.2, when a reset link was sent to an account's own email address and that address isn't confirmed, the reset disconnects the account's sign-in providers and removes its other addresses, confirmed or not. An email to the account's address names the disconnected providers, except for a never-used account with `EMAIL_VERIFICATION=mandatory`. An account whose own email address is confirmed keeps them, and so does a reset through another confirmed address.
 
@@ -583,7 +588,7 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
     Since 1.2.1 an address a user adds and confirms on the `/accounts/email/` page is added to the account and never replaces the account's email (#3446). To change the account's email, use **Settings → Profile** or **Make Primary** on that page. An account with no email takes the first address it confirms.
 
 !!! note "A password reset lists connected sign-in providers"
-    Since 1.2.1 the owner gets an email after a password reset that names the sign-in providers still connected to the account (#3555). An administrator setting the password and `changepassword` send it too. An account with no connected provider gets no such email.
+    Since 1.2.1 the owner gets an email after a password reset that names the sign-in providers still connected to the account (#3555). An administrator setting the password and `changepassword` send it too. An account with no connected provider gets no such email (1.2.2 changes this, see above).
 
     With `EMAIL_VERIFICATION=mandatory`, setting a password in one of these ways on an account that has never signed in and has no verified address disconnects its providers (#3601). The owner can connect one again after signing in.
 

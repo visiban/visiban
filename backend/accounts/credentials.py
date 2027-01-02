@@ -613,12 +613,14 @@ def finalize_password_reset(user, *, first_password=False, through_account_email
     email that is not confirmed yet, which also removes the other addresses
     (``keep_only_unconfirmed_account_email``); providers that rule removes are
     named to the account email. The owner is told
-    which ones are connected and where to disconnect one, once per reset,
-    whichever route or signal finalizes it. An account with none gets no such
-    notice.
+    which ones are connected and where to disconnect one, and which other
+    addresses are on the account, once per reset,
+    whichever route or signal finalizes it. An account with no provider and no
+    other address gets no such notice.
 
     *first_password* is as for ``finalize_password_change``, which sends that
-    notice; after a reset it names the providers too, so one message covers both.
+    notice; it names the other addresses, and after a reset the providers too, so
+    one message covers both.
 
     *through_account_email* is false when the link went to another address
     confirmed on the account (``accounts.tokens.link_went_to_account_email``,
@@ -626,7 +628,7 @@ def finalize_password_reset(user, *, first_password=False, through_account_email
     """
     from .no_password_notices import (
         notify_account_email_of_removed_providers,
-        notify_addresses_of_reset_with_providers,
+        notify_addresses_of_reset,
         reset_provider_names,
     )
 
@@ -638,7 +640,7 @@ def finalize_password_reset(user, *, first_password=False, through_account_email
         provider_names = reset_provider_names(user)
         finalize_password_change(user, first_password=first_password)
         if not first_password:
-            notify_addresses_of_reset_with_providers(user, provider_names)
+            notify_addresses_of_reset(user, provider_names)
 
 
 def revoke_credentials_after_operator_reset(user):
@@ -662,7 +664,7 @@ def revoke_credentials_after_operator_reset(user):
     (``finalize_password_reset``).
     """
     from .no_password_notices import (
-        notify_addresses_of_reset_with_providers,
+        notify_addresses_of_reset,
         reset_provider_names,
     )
 
@@ -673,7 +675,7 @@ def revoke_credentials_after_operator_reset(user):
         withdraw_unconfirmed_addresses(user)
         disconnect_providers_of_unused_account(user)
         # After the withdrawal, so the recipients are the addresses that remain.
-        notify_addresses_of_reset_with_providers(user, reset_provider_names(user))
+        notify_addresses_of_reset(user, reset_provider_names(user))
 
 
 def require_password_change_after_admin_set(user):
@@ -698,7 +700,7 @@ def require_password_change_after_admin_set(user):
     kept.
     """
     from .no_password_notices import (
-        notify_addresses_of_reset_with_providers,
+        notify_addresses_of_reset,
         reset_provider_names,
     )
 
@@ -712,4 +714,4 @@ def require_password_change_after_admin_set(user):
         withdraw_unconfirmed_addresses(user)
         if user.has_usable_password():
             disconnect_providers_of_unused_account(user)
-            notify_addresses_of_reset_with_providers(user, reset_provider_names(user))
+            notify_addresses_of_reset(user, reset_provider_names(user))

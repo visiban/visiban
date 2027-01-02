@@ -1,0 +1,1 @@
+- The email sent after a password reset, or after a first password is set, now lists the account's other addresses in shortened form. After a reset it is sent when there are other addresses, even with no connected sign-in provider.
