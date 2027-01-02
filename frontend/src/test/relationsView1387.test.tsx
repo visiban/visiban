@@ -470,10 +470,13 @@ describe("the card a link asks for (#3551)", () => {
     await flush();
     expect(region()).toHaveFocus();
     expect(said()).toBe(`${why} 2 relations between 3 cards.`);
+    expect(screen.getByRole("note")).toHaveTextContent(why);
     await wait(3100);
     view.update({ focusRequest: { cardId, nonce: 2 } });
     await flush();
     expect(said()).toBe(why);
+    view.update({ focusRequest: null });
+    expect(screen.queryByRole("note")).toBeNull();
   });
 
   it("draws its group even when no filter matches it, until the request goes", async () => {

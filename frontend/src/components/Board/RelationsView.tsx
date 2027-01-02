@@ -112,6 +112,9 @@ export default function RelationsView({ board, canAddRelations, matchIds, onClea
   // #3551: the requested card takes focus once the relations are in, once per request. Before the effect below, which
   // adds `missed` to the first count it reads out.
   const missed = useRef("");
+  const [miss, setMiss] = useState<{ cardId: number; nonce: number; text: string } | null>(null);
+  // The same words on screen, until the request goes, another one comes, or the card turns up.
+  const missNote = miss && miss.nonce === focusRequest?.nonce && !layout.byId.has(miss.cardId) ? miss.text : null;
   const focusedFor = useRef<number | null>(null);
   const acted = useRef(false);
   const request = focusRequest?.nonce ?? null;
@@ -142,6 +145,7 @@ export default function RelationsView({ board, canAddRelations, matchIds, onClea
     region?.focus({ preventScroll: true });
     const title = cardsById.get(focusRequest.cardId)?.title;
     const text = title ? `${title} is not among the relations shown.` : "That card is no longer on this board.";
+    setMiss({ ...focusRequest, text });
     if (counted.current.text === null) missed.current = text;
     else say(text);
   }, [landed, focusRequest, cardsById, say]);
@@ -258,6 +262,12 @@ export default function RelationsView({ board, canAddRelations, matchIds, onClea
           {truncated && <p data-testid="relations-truncated" className="text-xs text-fg-secondary">{truncated}</p>}
           {(!list || hasLoop) && <RelationsKey lines={!list} loop={hasLoop} />}
         </div>
+      )}
+      {missNote && (
+        <p role="note" data-testid="relations-missed-card" className="px-3 max-[599px]:px-4 py-1 text-xs text-fg-secondary border-b border-line bg-surface break-words">
+          <span aria-hidden="true" className="inline-flex align-text-bottom mr-1"><InfoIcon size={12} /></span>
+          {missNote}
+        </p>
       )}
       {ignoredNote && (
         <p role="note" data-testid="relations-ignored-filters" className="px-3 max-[599px]:px-4 py-1 text-xs text-fg-secondary border-b border-line bg-surface break-words">
