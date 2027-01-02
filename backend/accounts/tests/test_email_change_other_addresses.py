@@ -174,6 +174,88 @@ class OtherAddressesTests(TestCase):
                     self.assertEqual(response.status_code, 302)
                     self.assertEqual(self._rows(), expected)
 
+    def _primary_row_ahead_of_the_account_email(self, account_email):
+        """An unconfirmed primary row for THIRD beside a confirmed SECOND."""
+        self._account()
+        EmailAddress.objects.filter(user=self.user, email=FIRST).update(
+            email=THIRD, verified=False
+        )
+        User.objects.filter(pk=self.user.pk).update(email=account_email)
+        self.user.refresh_from_db()
+
+    def test_profile_change_to_the_unconfirmed_primary_row_keeps_only_it(self):
+        for mode in ("optional", "none"):
+            for account_email in ("", FIRST):
+                with self.subTest(mode=mode, account_email=account_email), override_settings(
+                    ACCOUNT_EMAIL_VERIFICATION=mode
+                ):
+                    self._primary_row_ahead_of_the_account_email(account_email)
+                    self._patch(THIRD)
+                    self.assertEqual(self._rows(), {(THIRD, True, False)})
+
+    @_PLAIN_STATIC
+    def test_admin_change_to_the_unconfirmed_primary_row_keeps_only_it(self):
+        admin = User.objects.create_superuser("root", "root@example.com", PASSWORD)
+        for mode in ("mandatory", "optional", "none"):
+            for account_email in ("", FIRST):
+                with self.subTest(mode=mode, account_email=account_email), override_settings(
+                    ACCOUNT_EMAIL_VERIFICATION=mode
+                ):
+                    self._primary_row_ahead_of_the_account_email(account_email)
+                    self.client.force_login(admin)
+                    url = reverse("admin:accounts_user_change", args=[self.user.pk])
+                    version = _ROW_VERSION_RE.search(self.client.get(url).content.decode()).group(1)
+                    response = self.client.post(
+                        url, _form_data(self.user, email=THIRD, row_version=version)
+                    )
+                    self.assertEqual(response.status_code, 302)
+                    self.assertEqual(self._rows(), {(THIRD, True, False)})
+
+    def test_a_confirmed_primary_row_that_only_folds_to_the_new_email_is_removed(self):
+        """PostgreSQL matches U+017F to S case-insensitively; SQLite does not."""
+        folded = "\u017f" + SECOND[1:]
+        EmailAddress.objects.filter(user=self.user, email=FIRST).delete()
+        EmailAddress.objects.filter(pk=self.second.pk).update(email=folded, primary=True)
+        User.objects.filter(pk=self.user.pk).update(email=folded)
+        self.user.refresh_from_db()
+        self._save(SECOND)
+        self.assertEqual(self._rows(), {(SECOND, True, False)})
+
+    @override_settings(ACCOUNT_EMAIL_VERIFICATION="mandatory")
+    def test_make_primary_on_the_pending_address_ends_the_pending_change(self):
+        self.user = User.objects.create_user(username="fresh", email=FIRST, password=PASSWORD)
+        EmailAddress.objects.create(user=self.user, email=FIRST, primary=True)
+        self.assertEqual(self._patch(WAITING)["pending_email"], WAITING)
+        self.client.force_login(self.user)
+        reauthenticate(self.client, PASSWORD)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post("/accounts/email/", {"email": WAITING, "action_primary": ""})
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, WAITING)
+        self.assertIsNone(self.user.pending_email_address_id)
+        self.assertEqual(self._rows(), {(WAITING, True, False)})
+        api = APIClient()
+        api.force_login(self.user)
+        self.assertIsNone(api.get(PROFILE_PATHS[0]).json()["pending_email"])
+
+    def test_make_primary_writes_nothing_for_a_row_rewritten_before_the_lock(self):
+        self.user.email = ""
+        self.user.save(update_fields=["email"])
+        EmailAddress.objects.filter(user=self.user).delete()
+        row = EmailAddress.objects.create(user=self.user, email=THIRD)
+        self.client.force_login(self.user)
+        reauthenticate(self.client, PASSWORD)
+
+        def rewrite_then_lock(email):
+            EmailAddress.objects.filter(pk=row.pk).update(email=WAITING)
+            lock_signup_email(email)
+
+        with patch("accounts.signup_lock.lock_signup_email", side_effect=rewrite_then_lock):
+            self.client.post("/accounts/email/", {"email": THIRD, "action_primary": ""})
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "")
+        self.assertEqual(self._rows(), {(WAITING, False, False)})
+
     @override_settings(ACCOUNT_EMAIL_VERIFICATION="mandatory")
     def test_a_change_that_waits_for_its_link_keeps_the_others(self):
         self.assertEqual(self._patch(THIRD)["pending_email"], THIRD)

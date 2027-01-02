@@ -192,9 +192,9 @@ def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
 
     allauth's own flows (``EmailAddress.set_as_primary``, signup) write the
     primary row first and then copy it to ``User.email``. When the primary row
-    already holds the new address the other rows are addresses the user
-    manages, so only a row for the previous address that was never confirmed is
-    deleted. Otherwise the column was written on
+    already holds the new address, a row for the previous address that was never
+    confirmed is deleted; the others are addresses the user manages and stay,
+    unless the new address is unconfirmed (below). Otherwise the column was written on
     its own: the old primary row and any row for the previous address are
     deleted, the row for the new address becomes the primary one, and a change
     still awaiting confirmation is withdrawn, so it cannot later replace the
@@ -231,6 +231,12 @@ def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
                 rows.filter(
                     primary=False, verified=False, email__iexact=previous_email.strip()
                 ).delete()
+            # The primary row can already hold an address nobody confirmed, or
+            # one that only the database's case folding equates with the new one.
+            confirmed = rows.filter(verified=True).values_list("email", flat=True)
+            if not any(same_address(address, new_email) for address in confirmed):
+                keep_only_account_email(user.pk, new_email)
+                cancel_email_change(user)
             return
         stale = Q(primary=True)
         if previous_email:

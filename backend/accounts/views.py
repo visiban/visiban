@@ -2880,7 +2880,7 @@ class VisibanEmailView(AllauthEmailView):
                 if credentials.lock_session_user(request) is None:
                     return HttpResponseRedirect(self.get_success_url())
                 email_address = EmailAddress.objects.filter(
-                    pk=email_address.pk, user_id=request.user.pk
+                    pk=email_address.pk, user_id=request.user.pk, email=email_address.email
                 ).first()
                 if email_address is None:
                     return HttpResponseRedirect(self.get_success_url())
@@ -2899,5 +2899,7 @@ class VisibanEmailView(AllauthEmailView):
                         email_change.keep_only_account_email(
                             request.user.pk, email_address.email
                         )
+                        # The row a pending change tracked can be the one kept.
+                        email_change.cancel_email_change(request.user)
                     return HttpResponseRedirect(self.get_success_url())
         return None
