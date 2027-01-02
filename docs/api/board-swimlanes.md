@@ -437,7 +437,7 @@ A create is a tier write: it materializes a board without tiers first, and the n
 
 ### Thresholds on admin-only fields (since 1.3)
 
-Every board role can read a swimlane field's definition, but the thresholds of a field with `is_admin_only: true` follow its **values**: only callers with the `admin` or `site_admin` role see them. Everyone else gets the same five keys with their "off" values (`""` and `null`), so the shape never depends on the role, and a client can't tell "off" from "withheld".
+Every board role can read a swimlane field's definition, but the thresholds of a field with `is_admin_only: true` follow its **values**: only callers with the `admin` or `site_admin` role see them. Everyone else gets the same keys with their "off" values (`""` and `null`), so the shape never depends on the role, and a client can't tell "off" from "withheld".
 
 - **Where it applies:** the list and single reads below, `GET /boards/{id}/full/`, the [WebSocket events](websocket-events-fields.md#custom-field-events-since-12), the [change feed](events.md) and webhooks (which read as a viewer). A JSON export by a non-admin leaves the whole admin-only definition out.
 - **Change feed:** the field's **current** `is_admin_only` decides, so an event recorded while the field was shared no longer shows its thresholds once the field is admin-only or deleted.

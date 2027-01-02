@@ -374,7 +374,7 @@ Both follow the same rules, except that an admin-only swimlane field's threshold
   carry every threshold key; an admin-only swimlane field's read as off below `admin`.
 - **Events.** `custom_field.created` / `custom_field.updated` and the
   `swimlane_custom_field.*` [events](websocket-events-fields.md#custom-field-events-since-12) carry the
-  full definition, so the five fields arrive with them.
+  full definition, so the threshold fields arrive with them.
 
 ### Choice colors
 
