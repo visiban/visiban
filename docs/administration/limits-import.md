@@ -91,7 +91,7 @@ Also refused: a symlink, encrypted, duplicate or unexpected entry (`archive_unsa
 |---|---|
 | Under `/api/`, not signed in | Just under 1 MB, with a declared length |
 | Under `/api/`, signed in with a session or a token | `35M`; `266M` on `/api/v1/boards/import/` |
-| `/accounts/`, `/mcp`, `/media/`, `/static/`, `/ws/`, and the board analytics routes under `/api/` | `1M` |
+| `/accounts/`, `/mcp`, `/media/`, `/static/`, `/ws/`, and the board analytics routes under `/api/` (on Helm, only while `backend.analyticsProcess.enabled` is on, the default) | `1M` |
 
 One account can have this many bodies of 1 MB or more, or of undeclared length, in transit at once. One more gets a `429` from nginx, without a JSON body; send it again when another has finished.
 
@@ -108,7 +108,7 @@ The limits count the account, whatever session, token or address it uses, so peo
 - **Who is counted:** the answer carries the account's id in an `X-Visiban-Account` header. If a backend answers without it, as 1.2 does, those requests share one limit until it is upgraded.
 - **Extensions:** an endpoint under `/api/` with its own kind of credentials can't receive a large or chunked body through the bundled nginx. Give its path its own `location`.
 
-**Temporary space:** bodies and large responses in transit share one directory. With the default limits, the bodies one account has in transit can hold at most 882 MB (2 imports x 266 MB + 10 uploads x 35 MB). Several accounts together can hold more, so size the space for the number of people importing.
+**Temporary space:** bodies and large responses in transit share one directory. With the default limits, the bodies counted under [Large request bodies](#large-request-bodies) can hold at most 882 MB per account (2 imports x 266 MB + 10 uploads x 35 MB), on Helm in each frontend pod. Smaller bodies are not counted. Several accounts together can hold more, so size the space for the number of people importing.
 
 - **Compose:** it is in memory, limited by `NGINX_TEMP_SIZE` (default `25%` of the host's RAM). Keep it above 266 MB for each import you expect at the same time. An export waiting for a slow download uses it too, and one with files can be up to 1 GiB, so leave room for the largest export you expect. When it is full, uploads fail with a `500` and large downloads can be cut short until space is free.
 - **Helm:** it is on the node's disk, limited by `frontend.cacheSizeLimit` (default `4Gi`). It holds large downloads too, so size it for the largest export. Kubernetes replaces a frontend pod that goes over it.
