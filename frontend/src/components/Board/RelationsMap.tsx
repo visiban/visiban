@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, 
 import { MAP_PADDING, placeRelations, relationKeyTarget, relationNeighbors, relationPath, type RelationEdge, type RelationLayout, type RelationPlacement } from "../../utils/relationGraph";
 import { BlockedFilledIcon, LoopIcon } from "../Common/StatusIcons";
 import Tooltip from "../Common/Tooltip";
-import { relationCardStatus, relationDescription, type RelationsBodyProps } from "./relationsText";
+import { NO_MATCH, relationCardStatus, relationDescription, type RelationsBodyProps } from "./relationsText";
 
 /** Used where nothing is laid out (jsdom), so the map still has a shape. */
 const FALLBACK_WIDTH = 1200;
@@ -15,6 +15,7 @@ interface NodeProps {
   column: string;
   status: "Blocked" | "Waiting" | null;
   loop: boolean;
+  noMatch: boolean;
   description: string;
   x: number;
   y: number;
@@ -23,7 +24,7 @@ interface NodeProps {
   onOpenCard: (cardId: number) => void;
 }
 
-const MapNode = memo(function MapNode({ id, title, column, status, loop, description, x, y, emphasized, tabStop, onOpenCard }: NodeProps) {
+const MapNode = memo(function MapNode({ id, title, column, status, loop, noMatch, description, x, y, emphasized, tabStop, onOpenCard }: NodeProps) {
   const descriptionId = useId();
   const titleRef = useRef<HTMLSpanElement>(null);
   const columnRef = useRef<HTMLSpanElement>(null);
@@ -41,7 +42,7 @@ const MapNode = memo(function MapNode({ id, title, column, status, loop, descrip
         tabIndex={tabStop ? 0 : -1}
         onClick={() => onOpenCard(id)}
         style={{ left: x, top: y }}
-        className={`absolute flex flex-col w-[208px] h-20 px-2.5 py-2 text-left rounded border bg-surface focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${emphasized ? "border-fg-secondary ring-1 ring-fg-secondary" : "border-line-boundary"}`}
+        className={`absolute flex flex-col w-[208px] h-20 px-2.5 py-2 text-left rounded border ${noMatch ? "bg-sunken" : "bg-surface"} focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${emphasized ? "border-fg-secondary ring-1 ring-fg-secondary" : "border-line-boundary"}`}
       >
         <span ref={titleRef} className="line-clamp-2 break-words text-sm leading-5 font-medium text-fg">{title}</span>{" "}
         <span className="mt-auto flex items-center gap-2 text-xs leading-4">
@@ -55,6 +56,11 @@ const MapNode = memo(function MapNode({ id, title, column, status, loop, descrip
         {loop && (
           <span className="absolute -top-2.5 right-2 inline-flex items-center gap-1 rounded-full border border-line-boundary bg-surface px-1.5 text-xs leading-4 text-fg-secondary">
             <LoopIcon size={12} />Loop
+          </span>
+        )}{" "}
+        {noMatch && (
+          <span className="absolute -top-2.5 left-2 rounded-full border border-line-boundary bg-surface px-1.5 text-xs leading-4 whitespace-nowrap text-fg-secondary">
+            {NO_MATCH}
           </span>
         )}
         <span id={descriptionId} hidden>{description}</span>
@@ -96,7 +102,7 @@ const cardIdAt = (target: EventTarget): number | null => {
  * Relations view's map (#1387): fixed-size card buttons over a decorative line layer. One Tab stop; the arrow keys move
  * between cards. The lines carry nothing the buttons' descriptions do not also say.
  */
-export default function RelationsMap({ layout, cardsById, columnName, onOpenCard, lastFocused }: RelationsBodyProps & { lastFocused: number | null }) {
+export default function RelationsMap({ layout, cardsById, columnName, onOpenCard, matchIds, lastFocused }: RelationsBodyProps & { lastFocused: number | null }) {
   const hintId = useId();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [viewWidth, setViewWidth] = useState(FALLBACK_WIDTH);
@@ -130,7 +136,7 @@ export default function RelationsMap({ layout, cardsById, columnName, onOpenCard
     if (to !== null) scrollRef.current?.querySelector<HTMLElement>(`[data-relation-card="${to}"]`)?.focus();
   }, [layout]);
 
-  const descriptions = useMemo(() => new Map(layout.nodes.map((n) => [n.id, relationDescription(layout, cardsById, n.id)])), [layout, cardsById]);
+  const descriptions = useMemo(() => new Map(layout.nodes.map((n) => [n.id, relationDescription(layout, cardsById, n.id, matchIds)])), [layout, cardsById, matchIds]);
   // Relates to under Blocks, and the active card's lines over both.
   const lines = useMemo(() => {
     const layer = (e: { type: string; from: number; to: number }) => (e.from === active || e.to === active ? 2 : 0) + (e.type === "blocks" ? 1 : 0);
@@ -169,6 +175,7 @@ export default function RelationsMap({ layout, cardsById, columnName, onOpenCard
               column={columnName(card.column)}
               status={relationCardStatus(card)}
               loop={node.loop}
+              noMatch={matchIds !== null && !matchIds.has(node.id)}
               description={descriptions.get(node.id) ?? ""}
               x={x}
               y={y}

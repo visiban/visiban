@@ -91,7 +91,7 @@ The toolbar's **Overdue**, **Stale** and **Due soon** quick filters are describe
 
 ## Filter to your cards from the command palette
 
-<kbd>⌘K</kbd> (<kbd>Ctrl+K</kbd>) offers **Filter: assigned to me**, which filters the board to your cards and opens the filter bar. It is listed only on the Board tab in Cards and Matrix views, where the filter bar is (not on Summary, Analytics, History or the Lens, or in Children or Relations view).
+<kbd>⌘K</kbd> (<kbd>Ctrl+K</kbd>) offers **Filter: assigned to me**, which filters the board to your cards and opens the filter bar. It is listed only on the Board tab in Cards, Matrix and Relations views, where the filter bar is (not on Summary, Analytics, History or the Lens, or in Children view).
 
 ## Go further
 

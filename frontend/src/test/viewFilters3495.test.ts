@@ -35,7 +35,7 @@ const ROWS: [string, Partial<FilterState>, matrix: string | null][] = [
 
 describe('ignoredFilterNames (#3495)', () => {
   it('is empty with no filter on, in every view', () => {
-    for (const view of ['cards', 'children', 'matrix'] as const) expect(ignoredFilterNames(view, input())).toEqual([])
+    for (const view of ['cards', 'children', 'matrix', 'relations'] as const) expect(ignoredFilterNames(view, input())).toEqual([])
   })
 
   it('Cards view applies everything', () => {
@@ -54,6 +54,10 @@ describe('ignoredFilterNames (#3495)', () => {
     expect(ignoredFilterNames('matrix', input(filter))).toEqual(matrix === null ? [] : [matrix])
   })
 
+  it.each(ROWS)('Relations view applies %s (#3550)', (_name, filter) => {
+    expect(ignoredFilterNames('relations', input(filter))).toEqual([])
+  })
+
   it('the table has a case for every filter key', () => {
     // Every key of FilterState but the ones that filter nothing alone: the joins and the open-controls list.
     type Key = Exclude<keyof FilterState, 'cardJoin' | 'labelJoin' | 'visibleCustomFieldFilterIds'>
@@ -66,11 +70,12 @@ describe('ignoredFilterNames (#3495)', () => {
     expect([...new Set(ROWS.flatMap(([, f]) => Object.keys(f)))].sort()).toEqual(Object.keys(keys).sort())
   })
 
-  it('adds the quick filters and the column stale filter in Children and Matrix', () => {
+  it('adds the quick filters and the column stale filter in Children, Matrix and Relations', () => {
     const given = input({}, { quickFilters: ['overdue', 'stale'], staleColumnName: 'Review (QA)' })
     const expected = ['quick filters (Overdue, Stale)', 'stale cards in Review (QA)']
     expect(ignoredFilterNames('children', given)).toEqual(expected)
     expect(ignoredFilterNames('matrix', given)).toEqual(expected)
+    expect(ignoredFilterNames('relations', given)).toEqual(expected)
     expect(expected.every(isQuickFilterName)).toBe(true)
   })
 

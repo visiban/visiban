@@ -28,7 +28,7 @@ const node = (name: RegExp) => screen.getByRole("button", { name });
 type ViewProps = React.ComponentProps<typeof RelationsView>;
 function setup(props: Partial<ViewProps> = {}) {
   const base: ViewProps = {
-    board: { id: 5, cards: CARDS, columns: COLUMNS }, canAddRelations: true, ignoredNote: null, refreshKey: 0, phone: false,
+    board: { id: 5, cards: CARDS, columns: COLUMNS }, canAddRelations: true, matchIds: null, onClearFilters: vi.fn(), ignoredNote: null, refreshKey: 0, phone: false,
     onOpenCard: vi.fn(), onBackToCards: vi.fn(), ...props,
   };
   const ui = (p: ViewProps) => <div data-board-mode-region role="region" aria-label="Board" tabIndex={-1}><RelationsView {...p} /></div>;
@@ -330,6 +330,82 @@ describe("states", () => {
     fireEvent.click(screen.getByRole("button", { name: "List" }));
     fireEvent.click(screen.getByRole("button", { name: "Map" }));
     expect(node(/Pricing/)).toHaveAttribute("tabindex", "0");
+  });
+});
+
+describe("filters (#3550)", () => {
+  // SSO rollout blocks Usage export, which blocks Pricing page; Launch note relates to Extra.
+  const MORE = [...CARDS, card(5, "Extra")];
+  const CHAIN = [blocks(1, 1, 2), blocks(2, 2, 3), relates(3, 4, 5)];
+  const board = { id: 5, cards: MORE, columns: COLUMNS };
+  beforeEach(() => { read.mockResolvedValue(page(CHAIN)); });
+
+  it("keeps a chain whole through a card that does not match, and marks that card in words", async () => {
+    setup({ board, matchIds: new Set([1, 3]) });
+    await flush();
+    expect([...document.querySelectorAll("[data-relation-edge]")].map((e) => e.getAttribute("data-relation-edge")).sort()).toEqual(["1", "2"]);
+    const marked = screen.getByRole("button", { name: "Usage export To do Blocked Doesn't match filters" });
+    expect(marked).toHaveAccessibleDescription("Blocked by SSO rollout. Blocks Pricing page. Doesn't match filters.");
+    expect(marked).toHaveClass("bg-sunken");
+    expect(marked.className).not.toMatch(/opacity/);
+    expect(node(/SSO/)).toHaveAccessibleName("SSO rollout Doing");
+    expect(node(/SSO/)).toHaveAccessibleDescription("Blocks Usage export.");
+    expect(screen.queryByText("Launch note")).toBeNull();
+  });
+
+  it("says how many cards match, on screen and aloud", async () => {
+    const view = setup({ board, matchIds: new Set([1, 3]) });
+    await flush();
+    expect(screen.getByTestId("relations-count")).toHaveTextContent("2 relations between 3 cards");
+    expect(screen.getByTestId("relations-matched")).toHaveTextContent("2 of 5 related cards match filters");
+    expect(said()).toBe("2 relations between 3 cards. 2 of 5 related cards match filters.");
+    view.update({ matchIds: new Set([4]) });
+    await flush();
+    expect(said()).toBe("Now 1 relation between 2 cards. 1 of 5 related cards matches filters.");
+    view.update({ matchIds: null });
+    expect(screen.queryByTestId("relations-matched")).toBeNull();
+    expect(screen.getByTestId("relations-count")).toHaveTextContent("3 relations between 5 cards");
+    expect(screen.queryByText("Doesn't match filters")).toBeNull();
+  });
+
+  it("marks the card in the list, in its own block and under its neighbors", async () => {
+    setup({ board, phone: true, matchIds: new Set([1, 3]) });
+    await flush();
+    expect(screen.getByRole("heading", { name: "Usage export To do Blocked Doesn't match filters" })).toBeInTheDocument();
+    expect(within(screen.getAllByRole("list", { name: "Blocks" })[0]).getByRole("button")).toHaveAccessibleName("Usage export To do Doesn't match filters");
+    expect(screen.getAllByText("Doesn't match filters")).toHaveLength(3);
+    expect(screen.queryByText("Launch note")).toBeNull();
+  });
+
+  it("has its own empty state when nothing matches, with a way to clear", async () => {
+    const view = setup({ board, matchIds: new Set([404]) });
+    await flush();
+    const none = screen.getByTestId("relations-no-match");
+    expect(none).toHaveTextContent("No related cards match your filters");
+    expect(screen.queryByTestId("relations-empty")).toBeNull();
+    expect(screen.queryByTestId("relations-count")).toBeNull();
+    expect(said()).toBe("No related cards match your filters.");
+    fireEvent.click(within(none).getByRole("button", { name: "Clear filters" }));
+    expect(view.onClearFilters).toHaveBeenCalledOnce();
+  });
+
+  it("keeps saying a board has no relations, whatever the filters", async () => {
+    read.mockResolvedValue(page([]));
+    setup({ board, matchIds: new Set([1]) });
+    await flush();
+    expect(screen.getByTestId("relations-empty")).toHaveTextContent("No relations on this board");
+  });
+
+  it("past the limit, says the filters cover only the relations it has", async () => {
+    read.mockResolvedValue(page(CHAIN, { total: 812, truncated: true }));
+    const view = setup({ board, matchIds: new Set([4]) });
+    await flush();
+    const covers = "Filters cover only 3 of 812 relations: Blocks first, then the newest.";
+    expect(screen.getByTestId("relations-truncated")).toHaveTextContent(covers);
+    expect(screen.getByTestId("relations-count")).toHaveTextContent("1 relation between 2 cards");
+    expect(said()).toContain(covers);
+    view.update({ matchIds: new Set() });
+    expect(screen.getByTestId("relations-no-match")).toHaveTextContent(covers);
   });
 });
 

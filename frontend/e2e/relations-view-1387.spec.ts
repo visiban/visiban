@@ -56,6 +56,13 @@ async function shot(target: Page | Locator, name: string) {
   await expect(target).toHaveScreenshot(name, SHOT)
 }
 
+/** The server's card search, over this spec's cards: titles only. */
+const routeSearch = (page: Page) => page.route(/\/api\/v1\/boards\/\d+\/cards\/\?search=/, (route) => {
+  const q = new URL(route.request().url()).searchParams.get('search')!.toLowerCase()
+  const found = CARDS.filter((c) => c.title.toLowerCase().includes(q))
+  return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'X-Total-Count': String(found.length) }, body: JSON.stringify(found) })
+})
+
 const map = (page: Page) => page.getByTestId('relations-scroll')
 const node = (page: Page, name: string | RegExp) => map(page).getByRole('button', { name })
 const overflows = (el: Locator) => el.evaluate((n) => n.scrollWidth > n.clientWidth)
@@ -69,7 +76,6 @@ test.describe('map, 1280', () => {
     await page.getByTestId('show-mode').getByRole('button', { name: 'Relations' }).click()
     await expect(map(page)).toBeVisible()
     await expect(page).toHaveURL(/layout=relations/)
-    await expect(page.getByRole('button', { name: /^Filters/ })).toHaveCount(0)
     await page.keyboard.press('Escape')
     await page.keyboard.press('m')
     await expect(map(page)).toHaveCount(0)
@@ -114,6 +120,40 @@ test.describe('map, 1280', () => {
     await expect(page.getByTestId('relations-view').getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0)
     await page.getByRole('button', { name: 'Back to Cards view' }).click()
     await expect(page.locator('[data-card-id="1"]')).toBeVisible()
+  })
+
+  for (const theme of ['dark', 'light'] as const) {
+    test(`a filter keeps whole groups, marks the rest in words and clears from the empty state, ${theme} (#3550)`, async ({ page }) => {
+      await routeSearch(page)
+      await open(page, { theme })
+      await page.keyboard.press('/')
+      const search = page.getByRole('search').getByRole('textbox').first()
+      await expect(search).toBeFocused()
+      // Launch note (3) is blocked by 1 and 2, and 4 relates to both: four cards stay, one matches.
+      await search.fill('launch')
+      await expect(page.getByTestId('relations-matched')).toHaveText('1 of 9 related cards matches filters')
+      await expect(page.getByTestId('relations-count')).toHaveText('5 relations between 4 cards')
+      await expect(map(page).getByText("Doesn't match filters", { exact: true })).toHaveCount(3)
+      const marked = node(page, /^Usage export spec.*Doesn't match filters$/)
+      const ground = await surfaceColor(marked)
+      for (const text of ['Usage export spec', 'Blocked']) {
+        expect(contrastRatio(await textColor(marked.getByText(text, { exact: true }).first()), ground)).toBeGreaterThanOrEqual(4.5)
+      }
+      expect(contrastRatio(await borderColor(marked), await surfaceColor(map(page)))).toBeGreaterThanOrEqual(3)
+      await search.fill('nothing like this')
+      await expect(page.getByTestId('relations-no-match')).toBeVisible()
+      await page.getByTestId('relations-no-match').getByRole('button', { name: 'Clear filters' }).click()
+      await expect(page.getByTestId('relations-count')).toHaveText('9 relations between 9 cards')
+      await expect(page.getByRole('button', { name: /^Filters/ })).toBeFocused()
+    })
+  }
+
+  test('the mark and the Loop chip fit side by side (#3550)', async ({ page }) => {
+    await routeSearch(page)
+    await open(page, { search: '?layout=relations&f_search=contract' })
+    const both = node(page, /^Security questionnaire.*Loop Doesn't match filters$/)
+    const [loop, mark] = [await both.getByText('Loop', { exact: true }).boundingBox(), await both.getByText("Doesn't match filters", { exact: true }).boundingBox()]
+    expect(mark!.x + mark!.width).toBeLessThanOrEqual(loop!.x)
   })
 
   test('500 of 812 relations still draw, say so, and take the arrow keys', async ({ page }) => {
@@ -166,6 +206,16 @@ for (const width of [390, 320]) {
       expect((await long.boundingBox())!.height).toBeGreaterThan(60)
       expect(await overflows(list)).toBe(false)
       if (width === 390) await shot(page.getByTestId('relations-view'), 'relations-list-phone.png')
+    })
+
+    test('filters apply to the list, from the Filters sheet button (#3550)', async ({ page }) => {
+      await open(page, { search: '?layout=relations&f_blocked=1' })
+      await expect(page.getByTestId('board-controls').getByRole('button', { name: 'Filters, 1 active' })).toBeVisible()
+      await expect(page.getByTestId('relations-matched')).toHaveText('6 of 9 related cards match filters')
+      const list = page.getByTestId('relations-list')
+      await expect(list.getByRole('heading', { name: /^SSO rollout.*Doesn't match filters$/ })).toBeVisible()
+      expect(await overflows(list)).toBe(false)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     })
 
     test('the View sheet fits four views', async ({ page }) => {

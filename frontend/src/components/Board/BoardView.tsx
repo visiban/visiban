@@ -3284,9 +3284,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         e.preventDefault();
         showAs.set(next);
         return;
-      } else if ((childrenModeRef.current || relationsModeRef.current) && !(e.key === "f" && viewRef.current === "lens") && (e.key === "e" || e.key === "c" || e.key === "f" || e.key === "/" || e.key === "j" || e.key === "k")) {
-        // Children and Relations view never honor the grid's collapse state or the filter bar (#2370 fix A8, A9).
-        // The Lens tab has its own filter row, so `f` reaches it while either is the board's view (#1387).
+      } else if (((childrenModeRef.current || relationsModeRef.current) && (e.key === "e" || e.key === "c" || e.key === "j" || e.key === "k"))
+        || (childrenModeRef.current && ((e.key === "f" && viewRef.current !== "lens") || e.key === "/"))) {
+        // Children and Relations view never honor the grid's collapse state, nor Children view the filter bar (#2370 fix
+        // A8, A9). The Lens tab has its own filter row, so `f` reaches it while Children is the board's view (#1387).
         return;
       } else if (e.key === "e") {
         // `e` collapses/expands everything — mirrors the SplitButton primary
@@ -3790,7 +3791,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     ...(relationsAvailable ? ["relations" as const] : []),
   ];
   const currentLayout: BoardShowMode = childrenMode ? "children" : matrixMode ? "matrix" : relationsMode ? "relations" : "cards";
-  // Children and Relations view apply no filters and draw no lanes, so the controls for both are absent there.
+  // Children and Relations view draw no lanes, so the lane controls are absent there. Children view applies no filters
+  // either, so the filter controls are absent there too; Relations view applies them (#3550).
   const ownView = childrenMode || relationsMode;
   // The Filter panel rows the matrix endpoint can apply server-side (#1924, #2746): search, assignee, label,
   // priority and each dimension's Resolution, Unassigned and Stale. The rest has no matrix query param and is named in the note.
@@ -3981,7 +3983,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [columnFilterGone]);
   const staleFilterColumnName = heldColumnFilter?.kind === "stale" ? filterColumn?.name ?? null : null;
   const unmetFilterColumnName = heldColumnFilter?.kind === "entry" ? filterColumn?.name ?? null : null;
-  // #3495 — what Children and Matrix views leave out, for View > Show as and each view's own note.
+  // #3550 — the cards Relations view counts as matching: the Filter panel's result, less the lanes the lane rules hide.
+  // Not `filteredCardIds`, which also holds the quick filters this view does not apply. Null with no filter on.
+  const relationsMatchIds = useMemo(() => {
+    if (!relationsMode || (panelFilteredCardIds === null && !isLaneFilterActive(effectiveFilters.laneFilter))) return null;
+    return new Set(board.cards.filter((c) => (panelFilteredCardIds?.has(c.id) ?? true) && !laneFilterHiddenIds.has(c.swimlane)).map((c) => c.id));
+  }, [relationsMode, panelFilteredCardIds, effectiveFilters.laneFilter, board.cards, laneFilterHiddenIds]);
+  // #3495 — what Children, Matrix and Relations views leave out, for View > Show as and each view's own note.
   const viewFilterInput = {
     filters: effectiveFilters, defs: board.custom_field_definitions, laneFilterApplied: matrixLaneIds !== null,
     quickFilters: showChips.length > 0 ? showChips : heldChips, staleColumnName: staleFilterColumnName, unmetColumnName: unmetFilterColumnName,
@@ -4471,6 +4479,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const clearMatrixFilters = useCallback((activeCount: number) => {
     changeWithUndo(EMPTY_FILTER, `${activeCount} filter${activeCount === 1 ? "" : "s"} cleared`);
   }, [changeWithUndo]);
+  // Relations view's "no match" state (#3550) clears the lane rules too: there they narrow the cards like any filter.
+  // The button goes with the state, so focus lands on the toolbar's Filters button.
+  const clearRelationsFilters = useCallback(() => {
+    const next = { ...EMPTY_FILTER, laneFilter: withLaneItems(filters.laneFilter, []) };
+    if (!next.laneFilter) delete next.laneFilter;
+    const cleared = countActiveFilters(effectiveFilters);
+    changeWithUndo(next, `${cleared} filter${cleared === 1 ? "" : "s"} cleared`);
+    focusFiltersTrigger();
+  }, [filters.laneFilter, effectiveFilters, changeWithUndo]);
   // #2696 — a bar chip or "+N more" asks the panel to open; `seq` makes each ask a new one.
   const [panelRequest, setPanelRequest] = useState<FilterPanelRequest | null>(null);
   const panelSeq = useRef(0);
@@ -4495,9 +4512,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   columnRulesDrawnRef.current = columnRulesDrawn;
   const columnRulesSwitchRef = useRef(columnRulesSwitch);
   columnRulesSwitchRef.current = columnRulesSwitch;
-  // #3537: the Filters panel is drawn on the Board tab in Cards and Matrix modes (not Children or Relations). Elsewhere the
+  // #3537: the Filters panel is drawn on the Board tab in Cards, Matrix and Relations views (not Children). Elsewhere the
   // palette offers neither "Open Advanced filters" nor (#3543) "Filter: assigned to me", and both events are ignored.
-  const filterPanelDrawn = view === "board" && !ownView;
+  const filterPanelDrawn = view === "board" && !childrenMode;
   const filterPanelDrawnRef = useRef(filterPanelDrawn);
   filterPanelDrawnRef.current = filterPanelDrawn;
   useEffect(() => {
@@ -4537,8 +4554,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [isPhone, requestPanel]);
   // The popover belongs to the bar: hiding the bar, or leaving the board's cards, takes it with it.
   useEffect(() => {
-    if (!showFilters || ownView || view !== "board") setChipEditor(null);
-  }, [showFilters, ownView, view]);
+    if (!showFilters || childrenMode || view !== "board") setChipEditor(null);
+  }, [showFilters, childrenMode, view]);
   // "Show filter bar" in the no-match state lands on the bar's first chip, so one filter can go instead of all.
   const focusFirstChipRef = useRef(false);
   const showFilterBarFromNoMatch = useCallback(() => {
@@ -6187,8 +6204,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // stay in the one toolbar row (#2348).
   const filtersControl = (
     <>
-              {ownView ? (
-                // Children mode (and Relations view, #1387) honors none of the Filter panel's rows (its options live in View), so the panel and
+              {childrenMode ? (
+                // Children mode honors none of the Filter panel's rows (its options live in View), so the panel and
                 // its chips are absent (#2370 fix A8). On phones View is its own labeled button now (#3126).
                 null
               ) : (
@@ -6509,7 +6526,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             <div data-testid="board-toolbar" className="min-h-11 flex items-center px-4 border-b border-line">{tabStrip}</div>
           </BoardTabsRowReveal>
           <div ref={setControlsRowEl} data-testid="board-controls" className="flex flex-wrap items-center gap-1 px-4 pt-2 pb-2.5">
-            {!ownView && filtersControl}
+            {!childrenMode && filtersControl}
             {lanesMenuShown && lanesMenu}
             {viewControl}
             {quickFiltersShown && <div data-testid="board-phone-quick-filters" className="basis-full min-w-0 pt-1 [&>*]:flex-wrap [&>*]:gap-y-1.5">{toolbarChips}</div>}
@@ -6607,7 +6624,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
       {/* Filter row — own row so it doesn't compress the toolbar. Children mode never honors it (#2370 fix A8). */}
       {/* #2744 — shown and hidden with a 150ms height animation; Children mode drops it at once. */}
-      {!ownView && (
+      {!childrenMode && (
         <FilterBarReveal shown={showFilters}>
           {/* Preset tab pills — one-click load of saved filters, above the chip row */}
           {savedFilters.length > 0 && (
@@ -6727,7 +6744,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {laneReorder.prompt}
       {saveBoardOrder.dialog}
       {/* #2205 — every lane filtered out; takes precedence over the card empty state. */}
-      {allLanesFilteredOut && (
+      {/* Relations view draws no lanes and says for itself when nothing matches (#3550). */}
+      {allLanesFilteredOut && !relationsMode && (
         <div role="status" className="mx-4 mt-2 px-4 py-2 bg-surface border border-line rounded-lg text-fg-tertiary text-sm flex items-center gap-3">
           No lanes match your lane filters.
           <button
@@ -6891,6 +6909,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             key={board.id}
             board={board}
             canAddRelations={canEdit && !demoMode}
+            matchIds={relationsMatchIds}
+            onClearFilters={clearRelationsFilters}
             ignoredNote={relationsIgnoredFilters.length > 0 ? `Filters not applied in Relations view: ${relationsIgnoredFilters.join(", ")}. They apply again in Cards view.` : null}
             refreshKey={relationsTick}
             phone={isPhone}

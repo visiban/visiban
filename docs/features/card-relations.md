@@ -78,11 +78,21 @@ Hover a relation row and click **✕**. Either card can remove the link; both sh
 
 **List**, beside **Map**, shows the same relations in words: one block per card, with **Blocked by**, **Blocks** and **Relates to** under it. On a phone the list is the only form.
 
+### With filters on
+
+[Filters](filtering.md) apply to the map and the list. **Filters** is in the toolbar, as in Cards view.
+
+- **Linked cards stay together.** If any card in a group of linked cards matches, the whole group stays, so a chain of blocked cards is never cut in the middle. A group with no match is hidden.
+- **Cards that don't match** in a group that stays are marked **Doesn't match filters**.
+- **The count** says how many cards match, for example "3 of 9 related cards match filters". It counts cards in hidden groups too.
+- **Lane filters** count: a card in a lane they hide does not match.
+- **Nothing matches?** The view says so and offers **Clear filters**, which clears lane filters too.
+- **Quick filters** (**Overdue**, **Stale**, **Due soon**) and a column's stale or unmet filter do not apply here. A note names any that are on, and they apply again in Cards view.
+
 ### What it leaves out
 
-- **Filters.** Relations view applies none. With filters on, a note names them, and they apply again in Cards view.
 - **Cards with no relations, and archived cards.** An archived card takes its links off the map, as it stops counting as a blocker.
-- **Relations past 500.** On a board with more, the view shows 500 and says how many there are: Blocks first, then the newest. The left-to-right order and some loops may then be incomplete.
+- **Relations past 500.** On a board with more, the view shows 500 and says how many there are: Blocks first, then the newest. The left-to-right order and some loops may then be incomplete. Filters cover only those 500.
 
 ---
 

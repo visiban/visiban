@@ -222,7 +222,7 @@ function buildSections({ showLens, canOpenSettings, canExport, canSwitchShowAs, 
         { key: "Home / End", description: "First or last card on the map" },
         { key: "Enter / Space", description: "Open the focused card" },
       ],
-      note: "E, C, F, /, J and K do nothing in Relations view.",
+      note: "E, C, J and K do nothing in Relations view.",
       noteWithoutSingleKeys: null,
     },
     {

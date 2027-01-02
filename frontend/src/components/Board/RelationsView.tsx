@@ -3,19 +3,22 @@ import { useBoardRelations } from "../../hooks/useBoardRelations";
 import { useLiveAnnouncer } from "../../hooks/useLiveAnnouncer";
 import type { BoardFull } from "../../types";
 import { LIVE_PILL_THROTTLE_MS } from "../../utils/childrenMode";
-import { arrangeRelations, relationNeighbors, type RelationLayout } from "../../utils/relationGraph";
+import { arrangeRelations, relationNeighbors, relationsInMatchingGroups, type RelationLayout } from "../../utils/relationGraph";
 import ActiveMark from "../Common/ActiveMark";
 import { InfoIcon, LoopIcon } from "../Common/StatusIcons";
 import { segmentPadding } from "../Common/segmentPadding";
 import { buttonClasses } from "../Page/buttonClasses";
 import RelationsList from "./RelationsList";
 import RelationsMap from "./RelationsMap";
-import { relationsCount, relationsTruncated } from "./relationsText";
+import { relationsCount, relationsMatched, relationsTruncated } from "./relationsText";
 
 interface Props {
   board: Pick<BoardFull, "id" | "cards" | "columns">;
   /** The person may add relations here: the empty state says how. */
   canAddRelations: boolean;
+  /** The cards the board's filters match, or null with no filter on (#3550). */
+  matchIds: ReadonlySet<number> | null;
+  onClearFilters: () => void;
   /** "Filters not applied in Relations view: …", or null with none on. */
   ignoredNote: string | null;
   /** Changes when the board's relations may have changed. */
@@ -27,6 +30,7 @@ interface Props {
 
 const ANNOUNCE_CLEAR_MS = 3000;
 const NONE_HEADING = "No relations on this board";
+const NO_MATCH_HEADING = "No related cards match your filters";
 
 /** Where focus was, so a live refresh that takes the element away can put it back. */
 interface HeldFocus { cardId: number | null; row: string | null; title: string }
@@ -36,7 +40,7 @@ interface HeldFocus { cardId: number | null; row: string | null; title: string }
  * only; titles, columns and blocked state come from the board store, so a rename or a move shows at once and never
  * shifts the map.
  */
-export default function RelationsView({ board, canAddRelations, ignoredNote, refreshKey, phone, onOpenCard, onBackToCards }: Props) {
+export default function RelationsView({ board, canAddRelations, matchIds, onClearFilters, ignoredNote, refreshKey, phone, onOpenCard, onBackToCards }: Props) {
   const { data, failed, retrying, retry } = useBoardRelations(board.id, refreshKey);
   const [form, setForm] = useState<"map" | "list">("map");
   const list = phone || form === "list";
@@ -47,8 +51,14 @@ export default function RelationsView({ board, canAddRelations, ignoredNote, ref
   const columnName = useCallback((id: number) => columnNames.get(id) ?? "", [columnNames]);
 
   // A relation whose card is not on this board view (just archived, or not here yet) is not drawn or counted. The
-  // layout is rebuilt only when the set of relations changes, not when a card does.
-  const relations = useMemo(() => (data?.results ?? []).filter((r) => cardsById.has(r.from_card) && cardsById.has(r.to_card)), [data, cardsById]);
+  // layout is rebuilt only when the set of relations drawn changes, not when a card does.
+  const loaded = useMemo(() => (data?.results ?? []).filter((r) => cardsById.has(r.from_card) && cardsById.has(r.to_card)), [data, cardsById]);
+  const relations = useMemo(() => (matchIds ? relationsInMatchingGroups(loaded, matchIds) : loaded), [loaded, matchIds]);
+  const matched = useMemo(() => {
+    if (!matchIds) return null;
+    const related = new Set(loaded.flatMap((r) => [r.from_card, r.to_card]));
+    return relationsMatched([...related].filter((id) => matchIds.has(id)).length, related.size);
+  }, [loaded, matchIds]);
   const [held, setHeld] = useState<{ key: string; layout: RelationLayout }>(() => ({ key: "", layout: arrangeRelations([]) }));
   const key = relations.map((r) => `${r.id}:${r.relation_type}:${r.from_card}:${r.to_card}`).join();
   let layout = held.layout;
@@ -60,6 +70,8 @@ export default function RelationsView({ board, canAddRelations, ignoredNote, ref
   const cards = layout.nodes.length;
   const landed = data !== null;
   const empty = landed && shown === 0;
+  // Nothing drawn, for one of two reasons: the board has no relations, or the filters match none of their cards.
+  const emptyHeading = loaded.length > 0 ? NO_MATCH_HEADING : NONE_HEADING;
   const hasLoop = layout.nodes.some((n) => n.loop);
 
   const { message, announce } = useLiveAnnouncer();
@@ -72,12 +84,14 @@ export default function RelationsView({ board, canAddRelations, ignoredNote, ref
   useEffect(() => () => clearTimeout(clearTimer.current), []);
   useEffect(() => { say("Loading relations"); }, [say]);
 
-  const summary = empty ? `${NONE_HEADING}.` : data?.truncated ? relationsTruncated(shown, data.total, list) : `${relationsCount(shown, cards)}.`;
+  const truncated = data?.truncated ? relationsTruncated(loaded.length, data.total, list, matchIds !== null) : null;
+  const counts = `${relationsCount(shown, cards)}.${matched ? ` ${matched}.` : ""}`;
+  const summary = [empty ? `${emptyHeading}.` : truncated && !matched ? null : counts, truncated].filter(Boolean).join(" ");
   // A later refresh says only a changed count, at most once per LIVE_PILL_THROTTLE_MS, the latest one winning.
   const counted = useRef<{ text: string | null; at: number; timer: ReturnType<typeof setTimeout> | undefined }>({ text: null, at: 0, timer: undefined });
-  const count = `${shown}:${cards}`;
-  const latest = useRef({ count, empty, summary, ignoredNote });
-  useEffect(() => { latest.current = { count, empty, summary, ignoredNote }; });
+  const count = empty ? emptyHeading : counts;
+  const latest = useRef({ count, summary, ignoredNote });
+  useEffect(() => { latest.current = { count, summary, ignoredNote }; });
   // The card that had focus and is gone, set by the layout effect below, which runs before this effect.
   const leftTitle = useRef<string | null>(null);
   useEffect(() => {
@@ -94,14 +108,13 @@ export default function RelationsView({ board, canAddRelations, ignoredNote, ref
     if (state.text === count) { if (left) say(left); return; }
     if (empty) {
       state.text = count;
-      say([left, `${NONE_HEADING}.`].filter(Boolean).join(" "));
+      say([left, `${count}.`].filter(Boolean).join(" "));
       return;
     }
     const tell = (lead = "") => {
       state.text = latest.current.count;
       state.at = Date.now();
-      const [relationCount, cardCount] = latest.current.count.split(":").map(Number);
-      say(`${lead}Now ${relationsCount(relationCount, cardCount)}.`);
+      say(`${lead}Now ${latest.current.count}`);
     };
     const wait = state.at + LIVE_PILL_THROTTLE_MS - Date.now();
     if (wait <= 0) { tell(left && `${left} `); return; }
@@ -156,7 +169,7 @@ export default function RelationsView({ board, canAddRelations, ignoredNote, ref
       {retrying ? "Retrying…" : "Retry"}
     </button>
   );
-  const body = { layout, cardsById, columnName, onOpenCard };
+  const body = { layout, cardsById, columnName, onOpenCard, matchIds };
 
   return (
     <div
@@ -188,9 +201,9 @@ export default function RelationsView({ board, canAddRelations, ignoredNote, ref
               ))}
             </div>
           )}
-          {data.truncated
-            ? <p data-testid="relations-truncated" className="text-xs text-fg-secondary">{relationsTruncated(shown, data.total, list)}</p>
-            : <p data-testid="relations-count" className="text-sm text-fg-secondary">{relationsCount(shown, cards)}</p>}
+          {(!truncated || matched) && <p data-testid="relations-count" className="text-sm text-fg-secondary">{relationsCount(shown, cards)}</p>}
+          {matched && <p data-testid="relations-matched" className="text-sm text-fg-secondary">{matched}</p>}
+          {truncated && <p data-testid="relations-truncated" className="text-xs text-fg-secondary">{truncated}</p>}
           {(!list || hasLoop) && <RelationsKey lines={!list} loop={hasLoop} />}
         </div>
       )}
@@ -218,7 +231,13 @@ export default function RelationsView({ board, canAddRelations, ignoredNote, ref
         </div>
       ) : (
         <p aria-hidden="true" className="p-4 text-sm text-fg-secondary">Loading relations…</p>
-      )) : empty ? (
+      )) : empty && loaded.length > 0 ? (
+        <div data-testid="relations-no-match" className="mx-3 mt-3 rounded-lg border border-line bg-surface px-4 py-8 text-center">
+          <p className="text-sm font-medium text-fg">{NO_MATCH_HEADING}</p>
+          {truncated && <p className="mt-1 text-sm text-fg-secondary">{truncated}</p>}
+          <button type="button" onClick={onClearFilters} className={buttonClasses("secondary", { className: "mt-3" })}>Clear filters</button>
+        </div>
+      ) : empty ? (
         <div data-testid="relations-empty" className="mx-3 mt-3 rounded-lg border border-line bg-surface px-4 py-8 text-center">
           <p className="text-sm font-medium text-fg">{NONE_HEADING}</p>
           <p className="mt-1 text-sm text-fg-secondary">

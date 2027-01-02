@@ -1,7 +1,7 @@
 import { memo, useId } from "react";
 import type { RelationLink, RelationNode } from "../../utils/relationGraph";
 import { BlockedFilledIcon, LoopIcon } from "../Common/StatusIcons";
-import { relationCardStatus, type RelationsBodyProps } from "./relationsText";
+import { NO_MATCH, relationCardStatus, type RelationsBodyProps } from "./relationsText";
 
 const FOCUS = "focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis";
 
@@ -19,14 +19,15 @@ export default function RelationsList({ layout, ...rest }: RelationsBodyProps) {
   );
 }
 
-const RelationsListItem = memo(function RelationsListItem({ node, cardsById, columnName, onOpenCard }: Omit<RelationsBodyProps, "layout"> & { node: RelationNode }) {
+const RelationsListItem = memo(function RelationsListItem({ node, cardsById, columnName, onOpenCard, matchIds }: Omit<RelationsBodyProps, "layout"> & { node: RelationNode }) {
   const labelId = useId();
   const card = cardsById.get(node.id);
   if (!card) return null;
   const status = relationCardStatus(card);
+  const noMatch = (id: number) => matchIds !== null && !matchIds.has(id);
   const groups: [string, RelationLink[]][] = [["Blocked by", node.blockedBy], ["Blocks", node.blocks], ["Relates to", node.relatesTo]];
   return (
-    <li className="rounded border border-line bg-surface pb-1">
+    <li className={`rounded border border-line pb-1 ${noMatch(node.id) ? "bg-sunken" : "bg-surface"}`}>
       <h3>
         <button type="button" data-relation-card={node.id} onClick={() => onOpenCard(node.id)} className={`group w-full min-h-11 px-3 py-2 text-left rounded ${FOCUS}`}>
           <span className="block break-words text-sm font-semibold text-fg group-hover:underline">{card.title}</span>{" "}
@@ -37,7 +38,8 @@ const RelationsListItem = memo(function RelationsListItem({ node, cardsById, col
                 {status === "Blocked" && <BlockedFilledIcon size={12} />}{status}
               </span>
             )}{" "}
-            {node.loop && <span className="inline-flex items-center gap-1"><LoopIcon size={12} />Loop</span>}
+            {node.loop && <span className="inline-flex items-center gap-1"><LoopIcon size={12} />Loop</span>}{" "}
+            {noMatch(node.id) && <span>{NO_MATCH}</span>}
           </span>
         </button>
       </h3>
@@ -56,7 +58,8 @@ const RelationsListItem = memo(function RelationsListItem({ node, cardsById, col
                     className={`w-full min-h-11 flex flex-wrap items-center gap-x-2 px-3 py-2 text-left rounded hover:bg-surface-hover ${FOCUS}`}
                   >
                     <span className="min-w-0 break-words text-sm text-fg">{other.title}</span>{" "}
-                    <span className="min-w-0 break-words text-xs text-fg-secondary">{columnName(other.column)}</span>
+                    <span className="min-w-0 break-words text-xs text-fg-secondary">{columnName(other.column)}</span>{" "}
+                    {noMatch(cardId) && <span className="text-xs text-fg-secondary">{NO_MATCH}</span>}
                   </button>
                 </li>
               );

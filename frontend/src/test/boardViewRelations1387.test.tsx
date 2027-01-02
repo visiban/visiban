@@ -55,9 +55,10 @@ vi.mock('../hooks/useFirstOpenReplay', async (importOriginal) => {
   }
 })
 import React from 'react'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ADD_CARD_EVENT } from '../utils/addCardEvent'
+import { serializeLaneFilterParam, withLaneItems } from '../utils/laneFilter'
 import BoardView from '../components/Board/BoardView'
 import type { BoardFull, User } from '../types'
 import type { BoardContextType } from '../contexts/BoardContext'
@@ -445,13 +446,13 @@ describe('BoardView and Relations view (#1387)', () => {
     expect(written(new URLSearchParams('layout=relations')).toString()).toBe('show=stale')
   })
 
-  it.each([false, true])('hides the grid controls and View holds only Show as (phone: %s)', async (phone) => {
+  it.each([false, true])('hides the grid controls but not Filters, and View holds only Show as (phone: %s)', async (phone) => {
     env.phone = phone
     mockSearchParams = new URLSearchParams('layout=relations&focus=20')
     setBoard({ cards: [BLOCKED] })
     show()
     expect(relationsProps.current!.phone).toBe(phone)
-    expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /^Filters/ })).toBeInTheDocument()
     expect(screen.queryByTestId('lanes-menu-trigger')).toBeNull()
     expect(screen.queryByText('Focused on:')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /^View/ }))
@@ -460,14 +461,62 @@ describe('BoardView and Relations view (#1387)', () => {
     expect(screen.queryByText('Preset')).toBeNull()
   })
 
-  it('E, C, F, / , J and K do nothing', () => {
+  it('E, C, J and K do nothing', () => {
     mockSearchParams = new URLSearchParams('layout=relations')
     setBoard({ cards: [BLOCKED] })
     show()
     const before = mockSetSearchParams.mock.calls.length
-    for (const key of ['e', 'c', 'f', '/', 'j', 'k']) expect(fireEvent.keyDown(document.body, { key })).toBe(true)
+    for (const key of ['e', 'c', 'j', 'k']) expect(fireEvent.keyDown(document.body, { key })).toBe(true)
     expect(screen.queryByTestId('filter-bar')).toBeNull()
     expect(mockSetSearchParams.mock.calls.length).toBe(before)
+  })
+
+  it.each(['f', '/'])('%s opens the filter bar (#3550)', (key) => {
+    mockSearchParams = new URLSearchParams('layout=relations')
+    setBoard({ cards: [BLOCKED] })
+    show()
+    fireEvent.keyDown(document.body, { key })
+    expect(screen.getByTestId('filter-bar')).toBeInTheDocument()
+    expect(shown()).toBe(true)
+  })
+
+  describe('filters (#3550)', () => {
+    const LANES = [20, 21].map((id) => ({ ...makeBoard().swimlanes[0], id, uid: `laneuid000${id}`, name: `Lane ${id}` }))
+    const CARDS = [BLOCKED, FREE, { ...FREE, id: 92, title: 'Audit log', swimlane: 21 }]
+    const LANE_20 = serializeLaneFilterParam(withLaneItems(undefined, [{ kind: 'rule', id: 1, join: 'and', field: 'lane', op: 'is', value: '20' }]))!
+    const matches = (params: Record<string, string>) => {
+      mockSearchParams = new URLSearchParams({ layout: 'relations', ...params })
+      setBoard({ cards: CARDS, swimlanes: LANES })
+      show()
+      const ids = relationsProps.current!.matchIds
+      return ids && [...ids].sort()
+    }
+
+    it('passes null with no filter on', () => expect(matches({})).toBeNull())
+
+    it('passes the cards a Filter panel row matches', () => {
+      expect(matches({ f_blocked: '1' })).toEqual([91])
+      expect(relationsProps.current!.ignoredNote).toBeNull()
+    })
+
+    it('passes the cards of the lanes a lane filter keeps, and no second empty state', () => {
+      expect(matches({ f_lanes: LANE_20 })).toEqual([90, 91])
+      expect(screen.queryByText('No lanes match your lane filters.')).toBeNull()
+    })
+
+    it('needs both when both are on', () => expect(matches({ f_lanes: LANE_20, f_blocked: '1' })).toEqual([91]))
+
+    it('does not apply a quick filter, and says so', () => {
+      expect(matches({ show: 'stale' })).toBeNull()
+      expect(relationsProps.current!.ignoredNote).toBe('Filters not applied in Relations view: quick filters (Stale). They apply again in Cards view.')
+    })
+
+    it('Clear filters drops the lane rules too, and lands on Filters', async () => {
+      matches({ f_lanes: LANE_20, f_blocked: '1' })
+      act(() => relationsProps.current!.onClearFilters())
+      await waitFor(() => expect(relationsProps.current!.matchIds).toBeNull())
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Filters/ })).toHaveFocus())
+    })
   })
 
   it.each([
@@ -508,14 +557,14 @@ describe('BoardView and Relations view (#1387)', () => {
     expect(screen.getByTestId('relations-stub')).toHaveAttribute('data-loaded-for', '2')
   })
 
-  it('draws no Filters panel, so the palette offers no Open Advanced filters and the event is ignored (#3537)', () => {
+  it('draws the Filters panel, so the palette offers Open Advanced filters and the event opens it (#3537, #3550)', () => {
     mockSearchParams = new URLSearchParams('layout=relations')
     setBoard({ cards: [BLOCKED] })
     show()
     expect(shown()).toBe(true)
-    expect(advancedFiltersBoard.current).toBeNull()
+    expect(advancedFiltersBoard.current).toBe(1)
     act(() => { window.dispatchEvent(new Event(OPEN_ADVANCED_FILTERS_EVENT)) })
-    expect(screen.queryByTestId('filter-bar')).toBeNull()
+    expect(screen.getByTestId('filter-bar')).toBeInTheDocument()
   })
 
   it('opens a card, and goes back to Cards', async () => {

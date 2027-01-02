@@ -200,6 +200,21 @@ function orderRanks(ranks: number[][], near: Map<number, number[]>, rank: Map<nu
   }
 }
 
+/**
+ * The relations to draw with filters on (#3550): every connected group with at least one matching card, whole. Dropping
+ * single cards instead would cut a chain of blocked cards in the middle, or show its two ends as unrelated. `keep` is a
+ * card whose group stays even when none of it matches.
+ */
+export function relationsInMatchingGroups(relations: readonly BoardRelation[], matchIds: ReadonlySet<number>, keep: number | null = null): BoardRelation[] {
+  const near = new Map<number, number[]>();
+  for (const r of relations) {
+    push(near, r.from_card, r.to_card);
+    push(near, r.to_card, r.from_card);
+  }
+  const kept = new Set(findComponents([...near.keys()], near).filter((ids) => ids.some((id) => id === keep || matchIds.has(id))).flat());
+  return relations.filter((r) => kept.has(r.from_card));
+}
+
 /** Ranks, rows, loops and neighbors for a board's relations. The result does not depend on the input's order. */
 export function arrangeRelations(relations: readonly BoardRelation[]): RelationLayout {
   const sorted = [...relations].sort((a, b) => a.id - b.id);

@@ -46,15 +46,15 @@ function activeRowNames(f: FilterState): string[] {
 
 /**
  * The active filters a view will not apply (#3495): the one source for View > Show as and for the notes in
- * Children and Matrix views. Cards view applies everything. Children view applies none. Matrix names keep
- * their "(reason)".
+ * Children, Matrix and Relations views. Cards view applies everything. Children view applies none. Relations view applies
+ * every Filter panel row (#3550) but no quick or column filter. Matrix names keep their "(reason)".
  */
 export function ignoredFilterNames(view: BoardShowMode, input: ViewFilterInput): string[] {
   if (view === "cards") return [];
   const { filters, defs, laneFilterApplied, quickFilters, staleColumnName, unmetColumnName = null } = input;
   const out = view === "matrix"
     ? matrixIgnoredFilterNames(filters, defs, { laneFilterApplied })
-    : activeRowNames(filters);
+    : view === "relations" ? [] : activeRowNames(filters);
   if (quickFilters.length > 0) out.push(`${QUICK_PREFIX}${quickFilters.map((k) => SHOW_CHIP_LABEL[k]).join(", ")})`);
   if (staleColumnName !== null) out.push(`${STALE_PREFIX}${staleColumnName}`);
   if (unmetColumnName !== null) out.push(`${UNMET_PREFIX}${unmetColumnName}`);

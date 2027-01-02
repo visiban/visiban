@@ -59,7 +59,8 @@ export interface TourStepOptions {
    * add-card, open-card and comment steps are left out there and "Step N of M" stays true. Children mode also has no
    * Filters button and no quick filters, so its Filters step is left out; Matrix draws Filters but not the quick
    * filters, so its Filters step names Filters only. Children mode's View holds only that mode's options, so its
-   * toolbar step does not name card density. Relations view (#1387) leaves out the same steps as Children.
+   * toolbar step does not name card density. Relations view (#1387) draws no lanes, columns or cards either, and its Filters
+   * step is Matrix's (#3550).
    */
   mode?: TourBoardMode;
   /**
@@ -160,15 +161,15 @@ export function buildTourSteps({ canComment, canMoveCards, coarsePointer = false
           shield: true,
         } satisfies TourStep]
       : []),
-    ...(mode === "children" || mode === "relations"
+    ...(mode === "children"
       ? []
       : [{
           // #3123: the quick filters come first in the toolbar, Filters right after. querySelector takes the first match
-          // in document order, so the quick filters win; Matrix draws only Filters, and its copy names only that.
+          // in document order, so the quick filters win; Matrix and Relations draw only Filters, and the copy names only that.
           id: "filters",
           selector: '[data-tour-step="quick-filters"], [data-tour-step="filter"]',
           title: "Filter to focus",
-          body: mode === "matrix"
+          body: mode === "matrix" || mode === "relations"
             ? `Filters narrows the board by assignee, label, or due date${letterKeys ? "; press F to show or hide the filter bar" : ""}.`
             : `Overdue, Stale, and Due soon narrow the board in one ${click.toLowerCase()}. ${TOUR_STALE_MEANING} Next to them, Filters narrows by assignee, label, or due date${letterKeys ? "; press F to show or hide the filter bar" : ""}.`,
         } satisfies TourStep]),

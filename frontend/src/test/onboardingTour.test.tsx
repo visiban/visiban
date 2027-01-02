@@ -800,8 +800,10 @@ describe('buildTourSteps refresh (#975, #3261)', () => {
     expect(toolbar({ ...all[0], mode: 'children', phone: true })).toBe(`Board, Summary, and Analytics start this row: each is a different view of the same work. ${TOUR_VIEW_CHILDREN}`)
     expect(toolbar({ ...all[0], mode: 'matrix' })).toContain(TOUR_VIEW_DENSITY)
     expect(toolbar({ ...all[0], mode: 'relations' })).toContain(TOUR_VIEW_RELATIONS)
-    const ids = (mode: 'children' | 'relations') => buildTourSteps({ ...all[0], mode }).map((s) => s.id)
-    expect(ids('relations')).toEqual(ids('children'))
+    // Relations view draws Filters but not the quick filters, like Matrix (#3550).
+    const steps = (mode: 'matrix' | 'relations') => buildTourSteps({ ...all[0], mode }).filter((s) => s.id !== 'toolbar')
+    expect(steps('relations')).toEqual(steps('matrix'))
+    expect(steps('relations').map((s) => s.id)).toContain('filters')
     expect(toolbar(all[0])).toContain(TOUR_VIEW_DENSITY)
   })
 

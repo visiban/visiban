@@ -72,8 +72,8 @@ These keys work on every signed-in page (the overlay's **Everywhere** section):
     - They are not listed while the palette is acting on a card. No new shortcut key.
 - **Column rules and Advanced filters** <span class="vb-version" title="Added in 1.3">1.3+</span>: on a board, the palette offers these:
     - **Show column rules** or **Hide column rules**: your own [View › Show column rules](board-toolbar.md) switch. It is listed only on the Board tab in Cards view (Children, Matrix and Relations do not show column rules). It is not listed for board admins, who always see the rules, nor on a board where no column has a rule of its own yet, and it is unavailable while the board's **Always show column rules** lock is on.
-    - **Open Advanced filters**, which opens the [Filter panel](filtering.md#filter-panel) on Advanced. It is listed only on the Board tab in Cards and Matrix views, where the Filter panel is (not in Children or Relations view).
-    - **Filter: assigned to me**, which filters the board to your cards and opens the filter bar. It is listed only on the Board tab in Cards and Matrix views, not on Summary, Analytics, History or the Lens, and not in Children or Relations view.
+    - **Open Advanced filters**, which opens the [Filter panel](filtering.md#filter-panel) on Advanced. It is listed only on the Board tab in Cards, Matrix and Relations views, where the Filter panel is (not in Children view).
+    - **Filter: assigned to me**, which filters the board to your cards and opens the filter bar. It is listed only on the Board tab in Cards, Matrix and Relations views, not on Summary, Analytics, History or the Lens, and not in Children view.
 
     Like the presets, they are not listed while the palette is acting on a card. No new shortcut key.
 - **Add column and Add swimlane** <span class="vb-version" title="Added in 1.3">1.3+</span>: board admins get **Add column…** and **Add swimlane…** on a board's Board tab in Cards view; each opens its dialog. Neither is listed in maintenance mode (except to site admins), and both are hidden while a card is the palette's target.
@@ -146,7 +146,7 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
     - They stop at the first and last lane ("Already at the last lane, Ops") rather than wrapping, skip lanes hidden through **View** or the lane filters, and leave a collapsed lane collapsed.
     - They do nothing in Children view, in Matrix view, in Relations view or on a board with one lane.
     - Like every single-letter board key, a screen reader in browse mode keeps them for its own navigation; switch to focus mode to use them.
-- **`/` and `F`** work on the Board tab in Cards and Matrix views. They do nothing on Summary, History, Analytics or in Children or Relations view.
+- **`/` and `F`** work on the Board tab in Cards, Matrix and Relations views. They do nothing on Summary, History, Analytics or in Children view.
 - **`F` and `⌘⇧L` / `Ctrl+Shift+L`** also work on the [Issue Board Lens](issue-board-lens.md) tab, since the lens shares the board's toolbar and its filter-row and card-layout shortcuts.
 
 The board toolbar gives way in a fixed order when its row runs short; the dialog lists it under **Board**, and [The board toolbar](board-toolbar.md#when-the-row-runs-short) describes each step.
@@ -318,7 +318,7 @@ The in-app shortcuts overlay lists <kbd>⌘,</kbd> only for board admins and <kb
 | <kbd>Home</kbd> / <kbd>End</kbd> | First or last card on the map |
 | <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the focused card |
 
-<kbd>E</kbd>, <kbd>C</kbd>, <kbd>F</kbd>, <kbd>/</kbd>, <kbd>J</kbd> and <kbd>K</kbd> do nothing in Relations view, which has no lanes or filter bar.
+<kbd>F</kbd> and <kbd>/</kbd> open the filter bar, as in Cards view. <kbd>E</kbd>, <kbd>C</kbd>, <kbd>J</kbd> and <kbd>K</kbd> do nothing in Relations view, which has no lanes.
 
 ## History view
 

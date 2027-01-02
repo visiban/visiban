@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { BoardRelation } from "../types";
 import {
-  arrangeRelations, MAP_PADDING, NODE_HEIGHT, NODE_WIDTH, placeRelations, relationKeyTarget, relationNeighbors, relationPath,
+  arrangeRelations, MAP_PADDING, NODE_HEIGHT, NODE_WIDTH, placeRelations, relationKeyTarget, relationNeighbors, relationPath, relationsInMatchingGroups,
   type RelationLayout,
 } from "../utils/relationGraph";
 
@@ -123,6 +123,34 @@ describe("arrangeRelations", () => {
     const l = arrangeRelations([]);
     expect(l.nodes).toEqual([]);
     expect(placeRelations(l, 1200).at.size).toBe(0);
+  });
+});
+
+describe("relationsInMatchingGroups (#3550)", () => {
+  const rel = (id: number, relation_type: BoardRelation["relation_type"], from_card: number, to_card: number): BoardRelation => ({ id, relation_type, from_card, to_card });
+  // 1 blocks 2 blocks 3, and a separate pair 8 relates to 9.
+  const chain = [rel(1, "blocks", 1, 2), rel(2, "blocks", 2, 3), rel(3, "relates_to", 8, 9)];
+  const drawn = (match: number[], keep?: number) => relationsInMatchingGroups(chain, new Set(match), keep).map((r) => r.id);
+
+  it("keeps a chain whole when only its ends match, or only its middle", () => {
+    expect(drawn([1, 3])).toEqual([1, 2]);
+    expect(drawn([2])).toEqual([1, 2]);
+  });
+
+  it("drops a group with no match, and everything when nothing matches", () => {
+    expect(drawn([9])).toEqual([3]);
+    expect(drawn([])).toEqual([]);
+    expect(drawn([404])).toEqual([]);
+  });
+
+  it("keeps the group of the card asked for, matching or not", () => {
+    expect(drawn([9], 2)).toEqual([1, 2, 3]);
+    expect(drawn([], 404)).toEqual([]);
+  });
+
+  it("leaves ranks and loop marks as they are without filters", () => {
+    const loop = [rel(1, "blocks", 1, 2), rel(2, "blocks", 2, 3), rel(3, "blocks", 3, 1), rel(4, "blocks", 3, 4)];
+    expect(arrangeRelations(relationsInMatchingGroups([...loop, rel(5, "relates_to", 8, 9)], new Set([4])))).toEqual(arrangeRelations(loop));
   });
 });
 
