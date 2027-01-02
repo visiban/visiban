@@ -147,6 +147,45 @@ test.describe('board redesign baseline', () => {
       await expectShot(page, 'board-collapsed.png', SHOT)
     })
 
+    // #2411: measured, so it runs on every platform.
+    for (const count of [2, 3, 4]) {
+      test(`a collapsed lane keeps the expanded cell's dividers, ${count} sub-columns (#2411)`, async ({ page }) => {
+        const split = REDESIGN_BOARD.columns.find((c) => c.sub_columns.length > 0)!
+        const names = [...split.sub_columns.map((s) => s.name), 'Third', 'Fourth'].slice(0, count)
+        const board = {
+          ...REDESIGN_BOARD,
+          columns: REDESIGN_BOARD.columns.map((c) => c.id === split.id
+            ? { ...c, sub_columns: names.map((name, i) => ({ id: 900 + i, uid: `split${i}`, name, position: i })) }
+            : c),
+        }
+        await openBoard(page, 'dark')
+        await routeBoard(page, board as unknown as Parameters<typeof routeBoard>[1])
+        await page.reload()
+        const lefts = async (locator: Locator) => locator.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().x))
+        const expanded: number[][] = []
+        for (const name of names.slice(1)) {
+          const subs = page.getByRole('group', { name: `${split.name}: ${name}`, exact: true })
+          await expect(subs).toHaveCount(REDESIGN_BOARD.swimlanes.length)
+          expanded.push(await lefts(subs))
+        }
+        await page.getByTestId('lanes-menu-trigger').click()
+        await page.getByRole('dialog', { name: 'Lanes' }).getByRole('button', { name: 'Collapse all' }).click()
+        await page.keyboard.press('Escape')
+        const strips = page.getByTestId(`swimlane-strip-cell-${split.id}`)
+        await expect(strips).toHaveCount(REDESIGN_BOARD.swimlanes.length)
+        for (let i = 1; i < count; i++) {
+          const dividers = await lefts(strips.getByTestId('swimlane-strip-sub-divider'))
+          const own = dividers.filter((_, j) => j % (count - 1) === i - 1)
+          expect(own).toHaveLength(REDESIGN_BOARD.swimlanes.length)
+          console.log(`#2411 ${count} subs, divider ${i}: strip ${own.join()} expanded ${expanded[i - 1].join()}`)
+          own.forEach((x, lane) => {
+            expect(Math.abs(x - expanded[i - 1][lane])).toBeLessThanOrEqual(0.5)
+            expect(x).toBe(own[0])
+          })
+        }
+      })
+    }
+
     test('hover peek is a non-modal dialog, not a panel (#2920)', async ({ page }) => {
       await openBoard(page, 'dark')
       const card = page.locator('[data-card-id]').first()
