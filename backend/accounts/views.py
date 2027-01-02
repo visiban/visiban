@@ -2768,6 +2768,9 @@ class VisibanEmailView(AllauthEmailView):
     email that has added its first address, or rows stored earlier). So the
     action checks, before the write, that no other account signs in with the
     address and that an unverified address is not confirmed on another account.
+    An unverified address made primary becomes an unconfirmed account email, so
+    it is then the account's only address
+    (``accounts.email_change.keep_only_account_email``).
 
     This is a completely separate code path from
     ``accounts.email_change.confirmation_would_collide`` (which covers a
@@ -2861,6 +2864,7 @@ class VisibanEmailView(AllauthEmailView):
         sends for the change goes out after the commit."""
         from allauth.account.internal import flows
 
+        from . import email_change
         from .adapter import account_mail_deferred_to_commit
         from .confirmation_mail import confirmed_elsewhere
         from .signup_lock import lock_signup_email
@@ -2880,5 +2884,11 @@ class VisibanEmailView(AllauthEmailView):
                     )
                     return HttpResponseRedirect(self.get_success_url())
                 if flows.manage_email.mark_as_primary(request, email_address):
+                    # Allowed unverified only with no confirmed address; an
+                    # unconfirmed account email is then the only address.
+                    if not email_address.verified:
+                        email_change.keep_only_account_email(
+                            request.user.pk, email_address.email
+                        )
                     return HttpResponseRedirect(self.get_success_url())
         return None

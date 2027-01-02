@@ -195,7 +195,7 @@ class OtherAddressesTests(TestCase):
 
     @override_settings(ACCOUNT_EMAIL_VERIFICATION="optional")
     def test_make_primary_refuses_an_unconfirmed_address_next_to_a_confirmed_one(self):
-        """So allauth's own flow needs no removal of its own."""
+        """Only an account with no confirmed address can promote an unconfirmed one."""
         EmailAddress.objects.create(user=self.user, email=THIRD)
         before = self._rows()
         self.client.force_login(self.user)
@@ -210,3 +210,35 @@ class OtherAddressesTests(TestCase):
         self.assertEqual(
             self._rows(), {(SECOND, True, True), (FIRST, False, True), (THIRD, False, False)}
         )
+
+    def test_make_primary_on_an_unconfirmed_address_keeps_only_that_one(self):
+        for mode in ("optional", "none"):
+            with self.subTest(mode=mode), override_settings(ACCOUNT_EMAIL_VERIFICATION=mode):
+                cache.clear()
+                User.objects.filter(username="owner").delete()
+                self.user = User.objects.create_user(
+                    username="owner", email="", password=PASSWORD
+                )
+                self.client.force_login(self.user)
+                reauthenticate(self.client, PASSWORD)
+                for address in (THIRD, WAITING):
+                    with self.captureOnCommitCallbacks(execute=True):
+                        self.client.post(
+                            "/accounts/email/", {"email": address, "action_add": ""}
+                        )
+                self.assertEqual({row[0] for row in self._rows()}, {THIRD, WAITING})
+                key = EmailConfirmationHMAC(
+                    EmailAddress.objects.get(user=self.user, email=WAITING)
+                ).key
+                with self.captureOnCommitCallbacks(execute=True):
+                    self.client.post(
+                        "/accounts/email/", {"email": THIRD, "action_primary": ""}
+                    )
+                self.user.refresh_from_db()
+                self.assertEqual(self.user.email, THIRD)
+                self.assertEqual(self._rows(), {(THIRD, True, False)})
+                response = APIClient().post(
+                    "/api/v1/auth/registration/verify-email/", {"key": key}, format="json"
+                )
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(self._rows(), {(THIRD, True, False)})

@@ -202,9 +202,9 @@ def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
     address, the rule ``forms.VisibanAddEmailForm`` applies when one is added.
     An unconfirmed one goes too, because its link could still be opened. When
     the new address was already confirmed here, or the email is now blank, the
-    others stay. This is about a direct write only: "Make Primary" keeps the
-    addresses the user manages, and allauth takes an unconfirmed address there
-    only when the account has no confirmed one.
+    others stay. "Make Primary" is not a direct write: it keeps the addresses
+    the user manages when the one promoted is confirmed, and applies the same
+    rule itself when it is not (``views.VisibanEmailView._action_primary``).
 
     A new address without a row gets one, unverified: writing the column proves
     nothing about the mailbox. It is needed because allauth makes the next

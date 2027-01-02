@@ -571,7 +571,7 @@ access described in Rule 2.
 - On `/accounts/email/`, the address matching `User.email` is removed only when it is the account's only address (`RegistrationAdapter.can_delete_email`, `accounts/tests/test_manage_email_remove.py`).
 - allauth's by-code flows (login, password reset) are unsupported and off: `accounts.E002` refuses the password-reset one and `accounts.W004` warns about the login one.
 - A confirmed change (`_promote_tracked_address`) and the already-confirmed branch of `request_email_change` delete the row they replace.
-- allauth's "Make Primary" keeps the other address as a secondary the user manages, if it was confirmed.
+- allauth's "Make Primary" keeps the other address as a secondary the user manages, if it was confirmed. When the address made primary isn't confirmed, which allauth allows only with no confirmed address on the account, `VisibanEmailView._action_primary` calls `keep_only_account_email` in the same transaction.
 - A confirmation that loses a race with a withdrawal can't put the row back (`refuse_recreated_address`, a `post_save` receiver on `EmailAddress`).
 - A `QuerySet.update(email=...)` sends no signal, so it must call the helper itself. No code does this today (`accounts/tests/test_stale_email_addresses_3343.py`).
 - Every password change, reset, administrator-set password and operator reset (`accounts/credentials.py` `finalize_password_change`, `require_password_change_after_admin_set`, `revoke_credentials_after_operator_reset`) calls `withdraw_unconfirmed_addresses`.
