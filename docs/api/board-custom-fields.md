@@ -324,10 +324,13 @@ Both follow the same rules, except that an admin-only swimlane field's threshold
 - **Band.** At least one low and one high threshold are required (`400` keyed
   `threshold_low_warn` or `threshold_high_warn`, whichever side is empty). The ones you set
   must strictly increase: low alert, low warning, high warning, high alert. Otherwise `400`
-  keyed by the higher one of the pair. `threshold_warn` and `threshold_alert` must be `null`.
+  keyed by the higher one of the pair. `threshold_warn` and `threshold_alert` must be `null`,
+  stored values included (`400` keyed by the field): to change a one-sided threshold to a band,
+  send them as `null`.
   There is no band for date fields (`400` keyed `threshold_direction`).
 - **Fixed dates.** A `"date"` field uses day offsets or fixed dates, never both (`400` keyed
-  by the date). A fixed date is compared with the **field's value**, not with today: `"above"`
+  by the date). Stored day offsets count, so to change a field to fixed dates, send both day
+  offsets as `null`; sending a day offset clears stored dates. A fixed date is compared with the **field's value**, not with today: `"above"`
   `2027-03-01` marks a card whose date is March 1, 2027 or later, whatever day it is now.
 - **Clients that send only the five older keys** (`threshold_direction`, `threshold_warn`,
   `threshold_alert` and the two day offsets) keep working. Sending back the values they read
@@ -337,14 +340,15 @@ Both follow the same rules, except that an admin-only swimlane field's threshold
 - **Direction and values go together.** With `threshold_direction` `""`, every threshold
   must be `null` (`400` keyed `threshold_direction`). With `"above"` or `"below"`, at least
   one threshold of the field's type is required (`400` keyed `threshold_warn` or
-  `threshold_warn_days`). Turning thresholds off therefore means sending `""` and the
-  `null`s together.
+  `threshold_warn_days`). Turning thresholds off therefore means sending `""` together with
+  a `null` for each stored `threshold_warn`, `threshold_alert` or day offset; a stored band or
+  fixed date that the request does not mention is cleared.
 - **Ordering.** When both are set, the alert threshold must be strictly beyond the warning
   in the direction: above, `alert > warn`; below, `alert < warn`. Otherwise `400` keyed
   `threshold_alert` / `threshold_alert_days` / `threshold_alert_date`. Changing only the direction re-checks the
   stored pair.
 - **Wrong type or direction.** A non-null number threshold on a `"date"` field, a day or date
-  threshold on a `"number"` field, a low or high threshold without `"band"`, or any
+  threshold on a `"number"` field, a low or high threshold with `"above"` or `"below"`, or any
   non-default threshold on another type is a `400` keyed by the offending field. Sending the defaults (`""` and `null`s) is always accepted.
 - **Changing the type clears them.** Retyping a definition (possible only while it has no
   values) resets them all to their defaults unless the same request sets thresholds valid

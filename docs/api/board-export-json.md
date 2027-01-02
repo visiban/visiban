@@ -320,10 +320,10 @@ This covers the JSON export and does not promise byte-identical files.
   ],
   "labels": [{ "name": "Bug", "color": "#EF4444" }],
   "custom_fields": [
-    { "name": "Array Type", "field_type": "dropdown", "choices": ["raid6", "raid10"], "position": 0, "show_on_card": true, "is_required": false, "help_text": "", "number_prefix": "", "number_suffix": "", "number_decimals": null, "number_style": "plain", "choice_colors": { "raid10": "green" }, "is_dimension": false, "choice_resolutions": {} }
+    { "name": "Array Type", "field_type": "dropdown", "choices": ["raid6", "raid10"], "position": 0, "show_on_card": true, "is_required": false, "help_text": "", "number_prefix": "", "number_suffix": "", "number_decimals": null, "number_style": "plain", "choice_colors": { "raid10": "green" }, "threshold_direction": "", "threshold_warn": null, "threshold_alert": null, "threshold_warn_days": null, "threshold_alert_days": null, "threshold_low_alert": null, "threshold_low_warn": null, "threshold_high_warn": null, "threshold_high_alert": null, "threshold_warn_date": null, "threshold_alert_date": null, "is_dimension": false, "choice_resolutions": {} }
   ],
   "swimlane_custom_fields": [
-    { "name": "Account Tier", "field_type": "dropdown", "choices": ["Startup", "Growth", "Enterprise"], "position": 0, "show_on_row": true, "is_admin_only": true, "is_required": false, "help_text": "", "number_prefix": "", "number_suffix": "", "number_decimals": null, "number_style": "plain", "choice_colors": {} }
+    { "name": "Account Tier", "field_type": "dropdown", "choices": ["Startup", "Growth", "Enterprise"], "position": 0, "show_on_row": true, "is_admin_only": true, "is_required": false, "help_text": "", "number_prefix": "", "number_suffix": "", "number_decimals": null, "number_style": "plain", "choice_colors": {}, "threshold_direction": "", "threshold_warn": null, "threshold_alert": null, "threshold_warn_days": null, "threshold_alert_days": null, "threshold_low_alert": null, "threshold_low_warn": null, "threshold_high_warn": null, "threshold_high_alert": null, "threshold_warn_date": null, "threshold_alert_date": null }
   ],
   "cards": [
     {
