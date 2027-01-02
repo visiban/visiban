@@ -7,6 +7,7 @@ import { getAuthProviders } from "../api/auth";
 import type { User } from "../types";
 import { providerLoginUrl } from "../utils/oauth";
 import { ProviderIcon } from "../components/Common/ProviderIcons";
+import { refusalReason } from "../utils/refusalReason";
 
 interface Props {
   user: User | null;
@@ -39,6 +40,12 @@ function recipientMismatchDetail(err: unknown): string | null {
   const res = (err as { response?: { status?: number; data?: { code?: string; detail?: string } } }).response;
   if (res?.status !== 403 || res.data?.code !== "invite_recipient_mismatch") return null;
   return res.data.detail ?? "This invite was sent to a different email address.";
+}
+
+/** The reason for a join refused because the invite's role is below an admin role the user has here. */
+function belowInheritedAdminDetail(err: unknown): string | null {
+  const code = (err as { response?: { data?: { code?: string } } }).response?.data?.code;
+  return code === "below_inherited_admin" ? refusalReason(err) : null;
 }
 
 /**
@@ -174,7 +181,11 @@ export default function JoinPage({ user }: Props) {
     joinGroup(token)
       .then(() => navigate(`/groups/${groupId}`, { state: { joinedGroup: groupName } }))
       .catch((err) => {
-        setJoinError(recipientMismatchDetail(err) ?? "Failed to join group. The invite may have expired.");
+        setJoinError(
+          recipientMismatchDetail(err)
+            ?? belowInheritedAdminDetail(err)
+            ?? "Failed to join group. The invite may have expired.",
+        );
         setJoining(false);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- joinBoardAndGo is recreated each render; the guard ref makes this fire once
@@ -192,7 +203,11 @@ export default function JoinPage({ user }: Props) {
     joinGroup(token)
       .then(() => navigate(`/groups/${groupId}`, { state: { joinedGroup: groupName } }))
       .catch((err) => {
-        setJoinError(recipientMismatchDetail(err) ?? "Failed to join group. The invite may have expired.");
+        setJoinError(
+          recipientMismatchDetail(err)
+            ?? belowInheritedAdminDetail(err)
+            ?? "Failed to join group. The invite may have expired.",
+        );
         setJoining(false);
       });
   };
@@ -201,10 +216,11 @@ export default function JoinPage({ user }: Props) {
     sessionStorage.setItem("pendingJoinToken", token!);
     sessionStorage.setItem("returnTo", `/join/${token}`);
     // An emailed group invite also authorizes sign-up on an invite-only site
-    // (#1445): hand the token to the registration form, which sends it as
-    // invite_token. Open sites ignore it; a shareable link is refused there
-    // with a message saying so.
-    if (mode === "register") sessionStorage.setItem("invite_token", token!);
+    // (#1445): hand the token to the login page, whose registration form and
+    // provider buttons send it as invite_token. Open sites ignore it; on an
+    // invite-only site a shareable link is refused with a message saying so.
+    // Set for both modes, so it replaces an invite opened earlier in this tab.
+    sessionStorage.setItem("invite_token", token!);
     // void: navigate() can return a Promise in React Router v7; fire-and-forget,
     // there is nothing to roll back if the navigation itself rejects.
     void navigate("/", { state: { authMode: mode } });
@@ -217,7 +233,11 @@ export default function JoinPage({ user }: Props) {
     sessionStorage.setItem("pendingJoinToken", token!);
     sessionStorage.setItem("returnTo", `/join/${token}`);
     // The backend stashes the token for an OAuth sign-up on an invite-only
-    // site (#1445); an existing account signing in never reads it.
+    // site (#1445); an existing account signing in never reads it. Coming back
+    // from the provider loads the page again, and the signed-out answer on
+    // that load clears pendingJoinToken. This copy stays, so a second try
+    // from the login page still carries the invite.
+    sessionStorage.setItem("invite_token", token!);
     window.location.href = `${providerLoginUrl(provider)}&invite_token=${encodeURIComponent(token!)}`;
   };
 

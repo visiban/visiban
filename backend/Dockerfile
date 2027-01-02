@@ -34,7 +34,10 @@ COPY requirements.lock requirements-build.lock ./
 RUN pip install --no-cache-dir --only-binary :all: --require-hashes -r requirements-build.lock \
     && python -c "import pip,sys; v=tuple(map(int,pip.__version__.split('.')[:3])); sys.exit(0 if v>=(26,2,2) else 'pip '+pip.__version__+' < 26.2.2')" \
     && pip wheel --no-cache-dir --only-binary :all: --no-binary dj-rest-auth \
-    --no-build-isolation --require-hashes --wheel-dir /wheels -r requirements.lock
+    --no-build-isolation --require-hashes --wheel-dir /wheels -r requirements.lock \
+    && pip download --no-cache-dir --no-deps --only-binary :all: --require-hashes \
+    --dest /build-wheels -r requirements-build.lock \
+    && cp /build-wheels/pip-*.whl /wheels/
 
 # ── Stage 2: Runtime ─────────────────────────────────────────────────────────
 # No compiler — only the PostgreSQL client library and pre-built wheels.
@@ -51,6 +54,8 @@ WORKDIR /app
 # builder stage (the dj-rest-auth wheel is built locally from a hash-verified
 # sdist, so its own hash cannot be pre-recorded). Dependencies are already
 # resolved by the lock, hence --no-deps.
+# The pip wheel, verified against requirements-build.lock, replaces the older pip
+# of the base image, so the shipped image has the same pip as the builder.
 COPY --from=builder /wheels /wheels
 RUN pip install --no-cache-dir --no-index --no-deps --only-binary :all: /wheels/*.whl \
     && rm -rf /wheels

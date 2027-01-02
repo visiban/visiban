@@ -51,6 +51,7 @@ from .models import (
     SiteEmailSetting,
     SiteSetting,
     get_registration_mode,
+    record_access_flag_changes,
     record_email_settings_changes,
     record_email_test,
     record_site_setting_changes,
@@ -58,10 +59,13 @@ from .models import (
     snapshot_site_setting,
 )
 from .invite_utils import effective_site_invite_status, live_site_invite_count, revoke_site_invite_links
-from .permissions import IsSiteAdmin, IsSiteAdminReadOrSuperuserWrite, TokenHasScope
+from .permissions import INVITE_CREATE_SCOPES, IsSiteAdmin, IsSiteAdminReadOrSuperuserWrite, TokenHasScope
+from .signup_lock import lock_signup_email
 from .validators import (
     UsernameFormatValidator,
     email_collides_with_identifier,
+    reactivation_conflict,
+    reactivation_conflict_message,
     username_collides_with_email,
 )
 from visiban.permissions import (
@@ -1190,6 +1194,11 @@ def demotion_refusal(target, actor):
     return None
 
 
+REACTIVATION_RETRY_MESSAGE = (
+    "This account was changed by another request, so it was not reactivated. Try again."
+)
+
+
 class AdminUserDetailView(APIView):
     """PATCH /api/admin/users/{id}/ — update is_active, is_site_admin, must_change_password."""
     permission_classes = _ADMIN_PERMISSIONS
@@ -1269,6 +1278,10 @@ class AdminUserDetailView(APIView):
             # Atomic with the revocations below: a rolled-back deactivation must
             # not leave links revoked (and the on_commit broadcasts never fire).
             with transaction.atomic():
+                if validated.get("is_active") is True:
+                    # Before any row lock (see ``signup_lock``), so the names
+                    # come from the unlocked read; compared again below.
+                    lock_signup_email(target.email, target.username)
                 locked = lock_user_row(target.pk)
                 # Re-check on the locked row: the serializer saw an unlocked
                 # read, and superuser status may have been granted since.
@@ -1297,6 +1310,21 @@ class AdminUserDetailView(APIView):
                     refusal = superuser_target_refusal(locked, request.user)
                     if refusal is not None:
                         return Response(refusal.body, status=refusal.status)
+                if validated.get("is_active") is True and not locked.is_active:
+                    if (locked.email, locked.username) != (target.email, target.username):
+                        return Response(
+                            {"detail": REACTIVATION_RETRY_MESSAGE, "code": "account_changed"},
+                            status=status.HTTP_409_CONFLICT,
+                        )
+                    conflict = reactivation_conflict(locked)
+                    if conflict is not None:
+                        return Response(
+                            {
+                                "detail": reactivation_conflict_message(conflict),
+                                "code": "email_in_use",
+                            },
+                            status=status.HTTP_409_CONFLICT,
+                        )
                 # All-content access covers every board and group, well beyond
                 # what the admin panel gives, so only a superuser grants it, on
                 # any account (#1830). A site admin can still revoke it. Judged
@@ -1315,6 +1343,12 @@ class AdminUserDetailView(APIView):
                         status=status.HTTP_400_BAD_REQUEST,
                     )
                 prior = access_state(locked)
+                # A flag this request does not change takes its value from the
+                # locked row: target was read before the lock, and a stale value
+                # here would read as a change that nobody made.
+                for flag in ("is_site_admin", "can_access_all_content"):
+                    if flag not in validated:
+                        setattr(target, flag, getattr(locked, flag))
                 target.save(update_fields=update_fields)
                 # Deactivating through PATCH must revoke the user's invite links
                 # exactly like the dedicated deactivate endpoint (#1510): they
@@ -1322,6 +1356,12 @@ class AdminUserDetailView(APIView):
                 # is_active=True in the admin lists and kept counting toward
                 # the per-group active-link cap.
                 apply_access_loss_revocations(target, request.user, prior)
+                record_access_flag_changes(
+                    prior=prior,
+                    target=target,
+                    actor=request.user,
+                    source=AdminActionLog.Source.ADMIN_API,
+                )
 
         return Response(AdminUserSerializer(target).data)
 
@@ -1332,6 +1372,7 @@ class AdminInviteLinkListCreateView(APIView):
     POST /api/admin/invite-links/  — create a new invite link
     """
     permission_classes = _ADMIN_PERMISSIONS
+    required_scopes = INVITE_CREATE_SCOPES
 
     @extend_schema(responses=InviteLinkSerializer(many=True))
     def get(self, request):
@@ -1397,6 +1438,7 @@ class AdminInviteLinkSendView(APIView):
     travels in the email and is never returned.
     """
     permission_classes = _ADMIN_PERMISSIONS
+    required_scopes = INVITE_CREATE_SCOPES
 
     @extend_schema(
         request=InviteLinkEmailSerializer,

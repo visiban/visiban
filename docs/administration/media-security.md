@@ -81,6 +81,10 @@ file, then hands off delivery one of two ways controlled by
 A request that can't be matched to a real, permitted attachment gets `404`
 (never `403`), so a guessed path can't be used to confirm a file exists.
 
+*(1.2.2+)* Every `/media/` response carries `Cache-Control: private, no-store`, so browsers and
+proxies keep no copy. A proxy or CDN in front of Visiban must honor that header and must not
+cache `/media/`.
+
 ---
 
 ## External object storage (S3, GCS, Azure Blob)

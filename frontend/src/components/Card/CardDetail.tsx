@@ -856,8 +856,9 @@ export default function CardDetail({ card, board, onClose, onDeleted, onUpdated,
         const base = liveCardBase();
         onUpdated({ ...base, attachment_count: base.attachment_count + 1 });
       }
-    } catch {
-      setAttachError("Could not upload attachment.");
+    } catch (err) {
+      const status = (err as { response?: { status?: number } } | null)?.response?.status;
+      setAttachError(status === 429 ? "Upload limit reached. Try again later." : "Could not upload attachment.");
     } finally {
       uploadInFlight.current = false;
       setUploading(false);

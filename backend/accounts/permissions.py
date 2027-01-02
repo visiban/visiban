@@ -1,6 +1,11 @@
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
-from .models import MCP_SCOPES, SCOPE_ADMIN, PersonalAccessToken
+from .models import MCP_SCOPES, SCOPE_ADMIN, SCOPE_READ, PersonalAccessToken
+
+# Creating or emailing a board, group or site invite takes ``read`` as well as
+# the ``write`` (and, for a site invite, ``admin``) that its route already asks
+# for. Revoking an invite takes only the latter.
+INVITE_CREATE_SCOPES = [SCOPE_READ]
 
 
 class IsSiteAdmin(BasePermission):
@@ -75,7 +80,9 @@ class TokenHasScope(BasePermission):
     longer reach it — closed, not open.
 
     ``required_scopes`` is ALL-of: every listed scope must be held. A single
-    requirement is expressed as a one-element list.
+    requirement is expressed as a one-element list. On a viewset action, pass
+    ``INVITE_CREATE_SCOPES`` (or another list) as ``@action(required_scopes=...)``;
+    the viewset declares ``required_scopes = ()`` so that the keyword is accepted.
 
     This permission is a no-op for session authentication and for DRF's built-in
     TokenAuthentication — ``request.auth`` is only a PersonalAccessToken when a

@@ -115,9 +115,12 @@ class AccountsUrlMethodTests(TestCase):
                     self.assertEqual(writes, [])
                     self.assertNotIn("sessionid", response.cookies)
 
-    def test_get_stashes_an_invite_token(self):
-        self.client.get(f"{PROVIDER_LOGIN_URLS[0]}?invite_token=vbnl_abc")
+    def test_the_pending_invite_follows_the_sign_in_that_starts(self):
+        url = PROVIDER_LOGIN_URLS[0]
+        self.assertEqual(self.client.post(f"{url}?invite_token=vbnl_abc").status_code, 302)
         self.assertEqual(self.client.session[PENDING_INVITE_SESSION_KEY], "vbnl_abc")
+        self.assertEqual(self.client.post(url).status_code, 302)
+        self.assertNotIn(PENDING_INVITE_SESSION_KEY, self.client.session)
 
     def test_refused_method_is_405_with_csrf_checks_on(self):
         client = Client(enforce_csrf_checks=True)

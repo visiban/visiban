@@ -30,6 +30,7 @@ import SelectDropdown from "../components/Common/SelectDropdown";
 import Spinner from "../components/Common/Spinner";
 import RoleInfoTooltip from "../components/Common/RoleInfoTooltip";
 import ModalWrapper from "../components/shared/ModalWrapper";
+import { refusalReason } from "../utils/refusalReason";
 
 interface Props {
   user: User;
@@ -494,10 +495,10 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
     try {
       const updated = await updateGroupMemberRole(groupId, userId, role);
       setMembers((prev) => prev.map((m) => m.user.id === userId ? { ...m, role: updated.role } : m));
-    } catch {
+    } catch (err) {
       // The role selector is driven by the stored role, so it snaps back to the
       // previous value on its own; only the error needs surfacing.
-      setMemberError("Failed to change member role. Please try again.");
+      setMemberError(refusalReason(err) ?? "Failed to change member role. Please try again.");
     }
   };
 
@@ -506,9 +507,9 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
     setDeleteError(null);
     try {
       await deleteGroup(groupId);
-    } catch {
+    } catch (err) {
       // Nothing local changed before the call, so only the error needs surfacing.
-      setDeleteError("Failed to delete group. Please try again.");
+      setDeleteError(refusalReason(err) ?? "Failed to delete group. Please try again.");
       return;
     }
     // void: navigate() can return a Promise in React Router v7; fire-and-forget,

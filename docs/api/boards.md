@@ -74,7 +74,7 @@ Update board fields. Both `PUT` and `PATCH` are accepted — all fields are opti
 
 **Writable fields:** `name`, `description`, `staleness_threshold_days`, `stale_warning_pct`, `allowed_priorities`, `enforce_wip_limits`, `enforce_weight_limits`, `enforce_wip_hard`, `export_min_role`, `card_density`, `show_wip_at_limit`, `show_row_chip_field_names`, `group` (see below; since 1.2, changing it to a different group also requires admin of that group). The entire request requires board admin (or site admin) — there is no tier of fields a non-admin member can edit; a non-admin PATCHing even a single field like `description` receives `403 Forbidden`.
 
-**`group` on update:** [`POST /api/v1/boards/{id}/move-group/`](#post-apiv1boardsidmove-group) is the preferred way to change it. Since 1.2, setting `group` to a different group requires the caller to be an admin of that group or of one of its ancestor groups (or a site admin with all-content access); otherwise, or when the group does not exist, the request returns `400` with `{"group": ["Unknown group, or you are not an admin of it."]}` and nothing is changed. The check is made against the board's group at the time the update is applied. Sending the board's current `group` unchanged (for example in a `PUT` that echoes the board back) needs only board admin. *(1.2.1+)* Changing `group` away from the group the board is in, to `null` (a personal board) or to another group, also needs admin of the group being left (or of one of its ancestor groups), or all-content access; otherwise the request returns `403` and nothing is changed. Since 1.2, a `group` change made this way sends the same [group-channel events](websockets.md#group-channel-since-11) as move-group: `board.deleted` to the old group and `board.created` to the new one.
+**`group` on update:** [`POST /api/v1/boards/{id}/move-group/`](#post-apiv1boardsidmove-group) is the preferred way to change it. Since 1.2, setting `group` to a different group requires the caller to be an admin of that group or of one of its ancestor groups (or a site admin with all-content access); otherwise, or when the group does not exist, the request returns `400` with `{"group": ["Unknown group, or you are not an admin of it."]}` and nothing is changed. The check is made against the board's group at the time the update is applied. Sending the board's current `group` unchanged (for example in a `PUT` that echoes the board back) needs only board admin. *(1.2.1+)* Changing `group` away from the group the board is in, to `null` (a personal board) or to another group, also needs the standing described for [move-group](#post-apiv1boardsidmove-group); otherwise the request returns `403` and nothing is changed. *(1.2.2+)* The new group is checked first, so a group the caller does not administer answers the `400` above. Since 1.2, a `group` change made this way sends the same [group-channel events](websockets.md#group-channel-since-11) as move-group: `board.deleted` to the old group and `board.created` to the new one.
 
 ### `DELETE /api/v1/boards/{id}/`
 Delete board. Requires board owner or site admin. Deletes every card on the board, **including archived cards** — see `archived_card_count` above.
@@ -138,7 +138,7 @@ Move board to a different group (or `null` for personal).
 
 Since 1.2, a request body that is not a JSON object returns `400 Bad Request` (it returned `500` before). A `group_id` that is not an integer or is out of range is `404`, as before.
 
-**Minimum role:** Board owner, board admin, or site admin. Since 1.2, to move into a group the caller must also be an admin of the target group or of one of its ancestor groups (or a site admin with all-content access), the same rule as [`POST /api/v1/groups/{id}/boards/`](groups.md). *(1.2.1+)* Moving a board out of the group it is in, to personal (`null`) or to another group, also needs admin of the group being left (or of one of its ancestor groups), or all-content access; otherwise the request returns `403` and nothing is changed.
+**Minimum role:** Board owner, board admin, or site admin. Since 1.2, to move into a group the caller must also be an admin of the target group or of one of its ancestor groups (or a site admin with all-content access), the same rule as [`POST /api/v1/groups/{id}/boards/`](groups.md). *(1.2.1+)* Moving a board out of the group it is in, to personal (`null`) or to another group, also needs admin of a group that stays above the board *(1.2.2+)*: an ancestor of the group being left (or that group itself) that is also the new group or above it. When none stays, because the board becomes personal or leaves the tree, it needs admin of the top-level group. All-content access also qualifies; otherwise the request returns `403` and nothing is changed.
 
 > **Added in 1.2**
 
@@ -152,7 +152,7 @@ A move-group, board `PATCH`/`PUT` that sets `group`, board create with a `group`
 
 | Status | Body | Condition |
 |---|---|---|
-| `403 Forbidden` | `{"detail": "..."}` | Caller is not board owner/admin, or can see the target group but is not an admin of it. *(1.2.1+)* Also when the board is in a group and the caller is not an admin of that group (or of one of its ancestor groups) and lacks all-content access |
+| `403 Forbidden` | `{"detail": "..."}` | Caller is not board owner/admin, or can see the target group but is not an admin of it. *(1.2.1+)* Also when the board is in a group and the caller lacks the standing above to move it out of that group |
 | `404 Not Found` | `{"detail": "..."}` | Target group does not exist or is not visible to the caller (both answer the same; before 1.2 a group the caller was not a member of returned `403`) |
 
 ---
@@ -578,7 +578,7 @@ Delete a saved filter preset. Only the owning user can delete their own filters 
 ## Export & Import
 
 ### `GET /api/v1/boards/{id}/export/`
-Export the board. CSV is the default; append `?format=json` for a JSON dump. `?format=csv` is also accepted and returns the same CSV bytes as omitting `format` whenever the request's `Accept` header is absent or allows `application/json` or `*/*`. Under `format=csv` and `format=json`, error responses (`401`, `403`, `404`, `406`, `429`) are JSON. A request with `Accept: text/csv` alone returns `406 Not Acceptable` on the CSV paths, with or without `format`, because no renderer serves `text/csv`; send `*/*` or omit `Accept`. With `format` omitted and a browser `Accept` (`text/html`), or with `format=api`, errors render as HTML from the browsable API.
+Export the board. CSV is the default; append `?format=json` for a JSON dump. `?format=csv` is also accepted and returns the same CSV bytes as omitting `format` whenever the request's `Accept` header is absent or allows `application/json` or `*/*`. Under `format=csv` and `format=json`, error responses (`401`, `403`, `404`, `406`, `429`) are JSON. A request with `Accept: text/csv` alone returns `406 Not Acceptable` on the CSV paths, with or without `format`, because no renderer serves `text/csv`; send `*/*` or omit `Accept`. *(1.2.2+)* Errors are JSON with `format` omitted too, and `Accept: text/html` alone returns `406 Not Acceptable`.
 
 **Query parameters**
 
@@ -742,6 +742,8 @@ Import a board from a Visiban JSON or CSV export file. Accepts `multipart/form-d
 **Import limits:** up to 500 cards, 50 columns, and 100 swimlanes per import. Payloads exceeding these limits return `400 Bad Request`.
 
 Since 1.2.1 a CSV header line may have at most 100 columns, counting unnamed ones (a trailing comma adds one), or the import is refused with `400 Bad Request` before any row is read; a board's own CSV export has at most 60. A CSV with more than 500 rows is refused without the rest being read, so the message says "more than 500 rows" rather than the exact count.
+
+*(1.2.2+)* A CSV import is held to the JSON import's limits of 1,000 distinct label names and 50,000 rows written in total, or it is refused with `400 Bad Request` and nothing is created. The total counts each card, each label on a card (repeats included), each custom field value, and the other rows the import writes.
 
 Since 1.2.1 a JSON import is also refused with `400 Bad Request`, before it is parsed, when the file holds more than 500,000 JSON objects and arrays or more than 2,000,000 commas between values, or when its text would take more than 256 MB of memory to read. A board within the card and row limits holds far fewer values than this, and the default 10 MB upload limit cannot reach the memory limit.
 
@@ -1257,9 +1259,11 @@ Creating the board broadcasts `board.created` on the same channels as the native
 ## Members
 
 ### `POST /api/v1/boards/{id}/members/`
-Add or update a board member. Requires board admin. A caller with no access to the board gets `404`; a member below admin gets `403`. Cannot modify the existing board membership of a site admin (same restriction as `DELETE` below); a user with no membership on the board, a site admin included, is added like any other active user. For a caller who is not a site admin, the response (and the `member.added` / `member.updated` event) omits `is_site_admin` for every target, and when the target is a site admin with no direct membership, the stored role is the higher of the requested role and the role the user already holds on the board through a group, so the new membership never lowers it (any other user's new direct membership keeps its ordinary precedence over a group-inherited role). `is_site_admin` is therefore optional in this response (it is not in the OpenAPI `required` list): a site-admin caller gets it, other callers do not.
+Add or update a board member. Requires board admin. A caller with no access to the board gets `404`; a member below admin gets `403`. Cannot modify the existing board membership of a site admin (same restriction as `DELETE` below); a user with no membership on the board, a site admin included, is added like any other active user. For a caller who is not a site admin, the response (and the `member.added` / `member.updated` event) omits `is_site_admin` for every target, and when the target is a site admin with no direct membership, the stored role is the higher of the requested role and the role the user already holds on the board through a group, so the new membership never lowers it (any other user's new direct membership keeps its ordinary precedence over a group-inherited role, within the limit below). `is_site_admin` is therefore optional in this response (it is not in the OpenAPI `required` list): a site-admin caller gets it, other callers do not.
 
 Since 1.2, a request body that is not a JSON object returns `400 Bad Request` (it returned `500` before). Since 1.2 a `user_id` that is present but not an integer, or is beyond the 64-bit integer range, is a `400` too: a non-integer value used to answer `404` and an out-of-range one `500`. An omitted `user_id` still answers `404`.
+
+*(1.2.2+)* A role below `admin` is refused for a user who is an admin of the board through its group: `400 Bad Request` with `{"detail": "...", "code": "group_admin_role_floor"}`, and nothing is written. This also applies when `role` is omitted for a new membership, which then defaults to `member`. A request that leaves a stored role as it is, raises it, or removes the membership is accepted. Branch on `code`, not on `detail`.
 
 **Request** `{ "user_id": 42, "role": "member", "is_moderator": true }`
 
@@ -1344,6 +1348,8 @@ The second invite was sent by an account that has since been deleted, so it list
 
 Create a **shareable invite link** (`delivery: "link"`). Requires board admin — the same permission matrix as the list (`403` for a caller who can see the board but is not a board admin, `404` for a missing board or a caller with no access to it, `401` unauthenticated).
 
+*Changed in 1.2.2.* A *scoped* access token needs `read` as well as `write`; without it the answer is `403`. Revoking still needs only `write`. See [Scopes](authentication.md#scopes).
+
 **Request** `{ "role": "viewer", "expiry_days": 7, "single_use": false, "name": "Contractors" }`
 
 | Field | Required | Description |
@@ -1408,6 +1414,8 @@ A multi-use link increments `use_count` once per person who redeems it and never
 
 ### `POST /api/v1/boards/{id}/invite-links/send/`
 Email one invite. Requires board admin. Same contract as the [group send endpoint](groups.md): the response is identical whether the address belongs to a member, another user, or nobody, and the email is always sent.
+
+*Changed in 1.2.2.* A *scoped* access token needs `read` as well as `write`; without it the answer is `403`. Revoking still needs only `write`. See [Scopes](authentication.md#scopes).
 
 **Request** `{ "email": "sam@example.com", "role": "collaborator", "expiry_days": 30 }`
 

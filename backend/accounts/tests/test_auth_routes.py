@@ -24,7 +24,6 @@ from accounts.models import SCOPE_WRITE, PersonalAccessToken, User
 
 #: Stock dj-rest-auth views that may serve an ``api/v1/auth/`` route, with why.
 APPROVED_STOCK_VIEWS = {
-    "dj_rest_auth.views.LogoutView": "AllowAny by design; ends only the caller's own session or token.",
     "dj_rest_auth.registration.views.ResendEmailVerificationView": "Public resend; no project subclass, scoped throttle applied via the route's throttle_classes kwarg.",
 }
 
@@ -32,6 +31,7 @@ APPROVED_STOCK_VIEWS = {
 #: resolve to. Each is checked with and without the trailing slash.
 EXPECTED = {
     "api/v1/auth/login/": account_views.ThrottledLoginView,
+    "api/v1/auth/logout/": account_views.LogoutView,
     "api/v1/auth/password/reset/": account_views.ThrottledPasswordResetView,
     "api/v1/auth/password/reset/confirm/": account_views.ThrottledPasswordResetConfirmView,
     "api/v1/auth/user/": account_views.UserDetailsView,
@@ -100,7 +100,6 @@ class AuthRouteResolutionTests(SimpleTestCase):
 
     def test_approved_stock_routes_resolve_in_both_forms(self):
         for path, key in (
-            ("api/v1/auth/logout/", "dj_rest_auth.views.LogoutView"),
             ("api/v1/auth/registration/resend-email/", "dj_rest_auth.registration.views.ResendEmailVerificationView"),
         ):
             for form in (f"/{path}", f"/{path.rstrip('/')}"):

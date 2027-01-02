@@ -13,6 +13,7 @@ Upgrade a self-hosted Visiban instance between releases with zero downtime, usin
 | 1.0.x | 1.0.x (patch) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). |
 | 1.0.x | 1.1.x (minor) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). Check the [release-specific notes](#release-specific-upgrade-notes) for any migration-window exceptions. |
 | 1.2.0 | 1.2.1 (patch) | Yes, with a new request log format | Compose installs must also re-render and recreate nginx. A data migration cleans up out-of-date email addresses. Granting all-content access needs a superuser, and moving a board out of its group needs group admin. Read [Upgrading to 1.2.1](#upgrading-to-121) first. |
+| 1.2.1 | 1.2.2 (patch) | Yes — zero-downtime | Compose installs must also re-render and recreate nginx. Moving or deleting a subgroup, moving boards out of one, and lowering the role of a group admin follow stricter rules. Each user may upload 120 attachments an hour; scripts that upload more get `429`. Scripts that create invites need a token with `read` and `write`. The API answers in JSON only. A password reset through an unconfirmed account email keeps only that address. Read [Upgrading to 1.2.2](#upgrading-to-122) first. |
 | 1.1.x | 1.2.x (minor) | Yes — zero-downtime | Follow the [standard upgrade steps](#standard-upgrade-steps). See [Upgrading to 1.2.x](#upgrading-to-12x) — most changes are additive and need no operator action, but read the `!!!` callouts (Compose `ALLOWED_HOSTS`/`DOMAIN`, Helm `NUM_PROXIES` is now 2 behind the chart's Ingress (can change `/admin/` access if only the ingress range was allowlisted), Helm `ALLOWED_HOSTS` no longer includes `localhost`, Helm catch-all/loopback `allowedHosts` entries fail the render (**this one can stop `helm upgrade`**; opt out with `backend.settings.allowUnsafeHosts=true`), Helm values-schema validation, PAT scopes and the MCP server). |
 
 Skipping minor versions (e.g. 1.0 → 1.2 directly) is supported — run all intermediate migrations in sequence. The standard upgrade command (`manage.py migrate`) handles this automatically. The standard path is: pull the new image, run database migrations, restart. The sections below cover what makes each step safe and what to watch out for in more complex deployments.
@@ -101,6 +102,7 @@ If you put your own reverse proxy or CDN in front of Visiban:
 
 - Do **not** cache `index.html` (or any non-`/assets/` path) beyond revalidation. Cache-busting
   depends on the browser fetching a fresh `index.html` that names the new hashed `/assets/*` files.
+- Do **not** cache `/media/` (attachment downloads). Since 1.2.2 Visiban sends `Cache-Control: private, no-store` on it.
 - Pass the `Cache-Control` header through unchanged, and do not rewrite `404` responses for
   `/assets/*` into the SPA fallback.
 
@@ -356,6 +358,105 @@ The Deployment is named `<fullname>-backend`; `<fullname>` is the release name (
 
 ## Release-specific upgrade notes
 
+### Upgrading to 1.2.2
+
+These notes also apply when you upgrade straight from 1.2.0 or earlier to 1.2.2.
+
+!!! note "Compose installs re-render and recreate nginx"
+    The bundled nginx configurations changed in 1.2.2. On Compose, re-render and recreate nginx to get the updated configuration: after you update your checkout and `APP_VERSION`, run `./init-prod.sh`, then `docker compose -f docker-compose.prod.yml up -d --force-recreate nginx`. The backend change works without it.
+
+    - **Helm.** `helm upgrade` to the 1.2.2 images applies it. If you pin an older `frontend.image.tag`, run `kubectl rollout restart` on the frontend Deployment.
+    - **Your own nginx config or reverse proxy.** The backend change works as it is. To match the bundled files, add `proxy_set_header Daphne-Root-Path "";` to every location that proxies to the backend.
+
+!!! warning "Helm: turn on network policies and a Valkey password"
+    The chart defaults do not change, so nothing happens on its own. With them, every pod in the cluster can reach the release. Set `networkPolicy.enabled=true` (it needs a CNI that enforces NetworkPolicy; first check that nothing but your ingress controller connects to the release) and give the bundled Valkey a password with `valkey.auth.enabled=true` and `valkey.auth.existingSecret`. The notes of `helm upgrade` end with a security warning while network policies are off. Compose installs need no change.
+
+!!! warning "Attachment downloads are not cached"
+    Since 1.2.2 every `/media/` response carries `Cache-Control: private, no-store`. If a proxy or CDN in front of Visiban caches `/media/`, turn that off and clear its stored copies.
+
+!!! note "CSV import limits labels and total rows"
+    Since 1.2.2 a CSV import is refused when the file names more than 1,000 distinct labels or would write more than 50,000 rows in total, as a JSON import already is. A board's own export is affected only if its cards use more than 1,000 different labels, or it averages about 90 or more labels and custom field values per card at the 500-card limit.
+
+!!! warning "The API answers in JSON only"
+    Since 1.2.2 the browsable HTML view of API endpoints is gone. A request whose `Accept` header allows only `text/html` gets `406 Not Acceptable`, and `?format=api` gets `404 Not Found` (board export still returns CSV for it). A browser that opens an API URL sees JSON. A script that sends `Accept: text/html` should send `application/json` or `*/*`.
+
+!!! note "The bundled nginx checks credentials before it accepts a large body"
+    Since 1.2.2 the bundled nginx (Compose and Helm) asks the backend whether the caller is signed in before it accepts a body of 1 MB or more, or a chunked one, under `/api/`. Without a valid session or token the answer is `401`. Other paths accept at most 1 MB, except `/admin/`, which keeps its address restriction and its limit. Signed-in uploads and imports keep their size limits.
+
+    - **Compose.** Re-run `./init-prod.sh` to render the new nginx config, then recreate `nginx`, as in the note above. Its temporary directory is now limited to a quarter of the host's RAM; Docker's default is half. Set `NGINX_TEMP_SIZE` in `.env` if you need more.
+    - **Helm.** Nothing to do. The frontend pod's temporary volume now has a limit, `frontend.cacheSizeLimit` (default `4Gi`).
+    - **Slow uploads.** nginx closes an upload that sends nothing for 30 seconds (60 before).
+    - **Your own proxy in front** still stores bodies under its own limits. See [Large request bodies](configuration.md#large-request-bodies).
+
+!!! note "Admins above a subgroup decide whether it, or its boards, leave"
+    Since 1.2.2 the admins of the groups above a subgroup decide about it (#3605). Nothing changes in the data.
+
+    - **Moving a board out of a subgroup** needs admin of a group that stays above the board, or of its top-level group when it becomes personal or goes to another tree. Admin of the subgroup alone is not enough.
+    - **Moving a subgroup** follows the same rule. Owning the subgroup is not enough.
+    - **Deleting a subgroup** still needs its owner, who must now also be an admin of a group above it, or of its top-level group when the subgroup or one of its subgroups holds boards.
+
+    Otherwise the API answers `403` with the reason. Top-level groups work as before: their owner moves and deletes them, and their admins move their boards.
+
+    - **Who is affected:** owners and admins of a subgroup who are not admins of a group that stays above the board or subgroup (for a delete with boards, of the top-level group), and scripts that use such an account's token.
+    - **What to do:** have an admin of the parent or top-level group make the change, or give the person the admin role there.
+
+!!! note "The role of a group admin cannot be lowered further down"
+    Since 1.2.2 someone who is an admin of a group keeps at least that role on the boards and subgroups below it (#1942, #3034):
+
+    - `POST /api/v1/boards/{id}/members/` answers `400` with `code: "group_admin_role_floor"` for a board role below `admin` when the person is an admin of the board through its group. The Django admin form for board memberships refuses it too, and a Trello import does not add such a person as a member.
+    - `PATCH /api/v1/groups/{id}/members/{user_id}/` and joining a subgroup with an invite link answer `400` with `code: "below_inherited_admin"` for a role below `admin` when the person is an admin of a group above it.
+
+    **Lower roles that are already stored stay as they are and still apply**, so nobody's access changes with the upgrade. A lower direct role also stays in force when a board or a group is moved under the group later. To give such a person the group's role back, raise the stored role to `admin` or remove the direct membership on that board or subgroup; another admin of the group may have to do this for a board. If you used a lower board role to narrow one group admin's view, change their role in the group instead, or move the board to a group they don't administer.
+
+!!! note "Group ownership can be transferred only to an active account"
+    Since 1.2.2 `POST /api/v1/groups/{id}/transfer-ownership/` answers `400` when the new owner's account is deactivated. Transfers made before are not changed; a superuser can move such a group to another member from the Django admin (see [Transferring a group's ownership](django-admin.md#transferring-a-groups-ownership)).
+
+!!! note "Attachment uploads have their own rate limit"
+    Since 1.2.2 each user may upload at most 120 attachments an hour (#2007). Further uploads get `429` with a `Retry-After` header until the hour has passed. A script that uploads more must wait, or you raise the limit: set `ATTACHMENT_THROTTLE_UPLOAD_RATE`, for example `1000/hour`, in `.env` (Helm: `backend.settings.attachmentUploadRate`) and restart the backend. Nothing already stored is affected. See [Attachment limits](configuration.md#attachment-limits).
+
+!!! note "A canceled provider sign-in returns to the login page"
+    Since 1.2.2 a sign-in that is canceled or fails at the provider returns to the app's login page with a message, not to a page of the backend. An invite the person came with is used again on the next try. Nothing to do.
+
+!!! warning "A scoped token needs `read` as well as `write` to create an invite"
+    Since 1.2.2 a scoped access token that creates or emails an invite must hold `read` as well as `write`. A site invite also needs `admin`, as before. Without `read` the answer is `403 Forbidden` and no invite is created. This covers `POST` to:
+
+    - `/api/v1/boards/{id}/invite-links/` and `/api/v1/boards/{id}/invite-links/send/`
+    - `/api/v1/groups/{id}/invite-links/` and `/api/v1/groups/{id}/invite-links/send/`
+    - `/api/v1/admin/invite-links/` and `/api/v1/admin/invite-links/send/`
+
+    **Before you upgrade:** find scripts that create invites with a token that has `write` but not `read`, and give them a token with both. Scopes can't be added to an existing token, so create a new one in **Settings > Access Tokens**.
+
+    Revoking an invite still needs only `write` (and `admin` for a site invite). Signed-in sessions, the login API token and tokens created before 1.2 are not affected.
+
+!!! note "A required password change needs a different password"
+    Since 1.2.2, while an account must change its password, the new password has to differ from the one in use. This applies on every page and endpoint where the change can be made, including a reset link and the Django admin's own-password page. Otherwise the request is refused and nothing changes. An ordinary password change may still keep the same password.
+
+!!! note "Reactivating an account applies the sign-up address rule"
+    Since 1.2.2 an account can't be reactivated while another active account signs in with its email address or username. The admin panel and Django admin show which account it is, and `PATCH /api/v1/admin/users/{id}/` answers `409` with `code: "email_in_use"`. Accounts that are already active are not affected.
+
+    `manage.py find_shared_email_accounts` lists active accounts that share an email address. See [Reactivating an account whose address is in use](admin-panel.md#reactivating-an-account-whose-address-is-in-use) for the command and how to resolve a conflict.
+
+!!! note "A personal access token can't sign out"
+    Since 1.2.2 [`POST /api/v1/auth/logout/`](../api/authentication.md#3-log-out-invalidate-the-token) answers `403 Forbidden` to a request made with a personal access token, and deletes nothing. A browser session and the login API token sign out as before. A script that ends by signing out can drop the call; to stop using a token, revoke it.
+
+!!! note "Password reset mail goes only to the account email or a confirmed address"
+    Since 1.2.2 **Forgot password?** sends mail only when the address entered is the account's own email address, confirmed or not, or another address confirmed on the account. An address that was added to an account, or that an email change is waiting on, gets nothing until it is confirmed. Letter case doesn't matter.
+
+    - **Who notices:** someone who asks for a reset with an address they added and never confirmed. They should use the account's own email address.
+    - **An account with a blank email** can be reset only through an address confirmed on it. If there is none, set an email or a password for the person.
+
+!!! note "The notice after a password reset lists the account's other addresses"
+    Since 1.2.2 the email sent after a password reset also lists the account's other addresses, each shortened (for example `j***@e***.com`), and says to remove any the owner doesn't recognize on the `/accounts/email/` page. It is now sent when the account has another address, even with no sign-in provider connected. An administrator setting the password and `changepassword` send it too. The notice after a first password is set lists them as well.
+
+    - **Who notices:** someone whose account has more than one address. Expect this email where none was sent before.
+
+!!! note "A reset through an unconfirmed account email keeps only that address"
+    Since 1.2.2, when a reset link was sent to an account's own email address and that address isn't confirmed, the reset disconnects the account's sign-in providers and removes its other addresses, confirmed or not. An email to the account's address names the disconnected providers, except for a never-used account with `EMAIL_VERIFICATION=mandatory`. An account whose own email address is confirmed keeps them, and so does a reset through another confirmed address.
+
+    - **Who notices:** someone who never confirmed their email address and resets their password. They sign in with the new password and connect the provider or add the address again.
+    - **To avoid it:** ask people to confirm their email address.
+    - **Reset links sent before the upgrade** count as sent to the account's own address, whichever address they went to. A link works for 3 days.
+
 ### Upgrading to 1.2.1
 
 These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
@@ -468,7 +569,7 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
     Since 1.2.1, taking a board out of the group it is in, to personal or to another group, needs admin of that group (or of a parent group), or all-content access. Placing a board in a group already needs the same standing. Being the board's owner or a board admin is not enough: `POST /api/v1/boards/{id}/move-group/` and `PATCH`/`PUT /api/v1/boards/{id}/` with `group` answer `403`, and the **Move board** dialog shows those destinations disabled, with the reason. Nothing changes in the data.
 
     - **Who is affected:** board owners and board admins who are not admins of the board's group, and scripts that move boards with such an account's token.
-    - **What to do:** have a group admin move the board, or run the script with a group admin's token. The account also needs to be the board's owner or a board admin; a group admin is one on the group's boards unless the board, or a subgroup it is in, gives them a different role.
+    - **What to do:** have a group admin move the board (in 1.2.2, see the subgroup rule above), or run the script with a group admin's token. The account also needs to be the board's owner or a board admin; a group admin is one on the group's boards unless the board, or a subgroup it is in, gives them a different role.
 
     The other group permission changes in 1.3 are not part of 1.2.1.
 
@@ -487,7 +588,7 @@ These notes also apply when you upgrade straight from 1.1 or earlier to 1.2.1.
     Since 1.2.1 an address a user adds and confirms on the `/accounts/email/` page is added to the account and never replaces the account's email (#3446). To change the account's email, use **Settings → Profile** or **Make Primary** on that page. An account with no email takes the first address it confirms.
 
 !!! note "A password reset lists connected sign-in providers"
-    Since 1.2.1 the owner gets an email after a password reset that names the sign-in providers still connected to the account (#3555). An administrator setting the password and `changepassword` send it too. An account with no connected provider gets no such email.
+    Since 1.2.1 the owner gets an email after a password reset that names the sign-in providers still connected to the account (#3555). An administrator setting the password and `changepassword` send it too. An account with no connected provider gets no such email (1.2.2 changes this, see above).
 
     With `EMAIL_VERIFICATION=mandatory`, setting a password in one of these ways on an account that has never signed in and has no verified address disconnects its providers (#3601). The owner can connect one again after signing in.
 

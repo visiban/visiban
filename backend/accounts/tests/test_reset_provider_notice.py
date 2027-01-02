@@ -1,10 +1,12 @@
-"""After a password reset, the owner is told which sign-in providers are connected.
+"""After a password reset, the owner is told which sign-in providers and other addresses the account has.
 
-A reset keeps the account's connected providers. Its notice names them and says
-where to disconnect one (``accounts.credentials.finalize_password_reset``).
+A reset keeps the account's connected providers and confirmed addresses. Its
+notice names the providers, lists the other addresses in masked form and says
+where to remove one (``accounts.credentials.finalize_password_reset``).
 """
 
 import os
+import re
 from io import StringIO
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
@@ -20,11 +22,12 @@ from django.core import mail
 from django.core.cache import cache
 from django.core.management import call_command
 from django.db import transaction
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 
 from accounts import credentials
 from accounts.models import User
+from accounts.no_password_notices import FIRST_PASSWORD_NOTICE_LIMIT, masked_address
 from accounts.social_connect import linked_provider_names
 from accounts.tests.test_password_reset import _redeem_via_allauth_html_page
 
@@ -43,12 +46,14 @@ class ResetProviderNoticeTests(TestCase):
         cache.clear()
         self.addCleanup(cache.clear)
 
-    def _account(self, *providers, password=PASSWORD):
+    def _account(self, *providers, password=PASSWORD, second=True):
         user = User.objects.create_user(username="owner", email="owner@one.example", password=password)
         if password is None:
             user.set_unusable_password()
             user.save()
         for email, verified in (("owner@one.example", True), ("owner@two.example", True), ("no@three.example", False)):
+            if email == "owner@two.example" and not second:
+                continue
             EmailAddress.objects.create(
                 user=user, email=email, verified=verified, primary=email == "owner@one.example"
             )
@@ -133,17 +138,68 @@ class ResetProviderNoticeTests(TestCase):
                     self.assertIn("Settings, then Security", message.body)
                 transaction.set_rollback(True)
 
-    def test_an_account_with_no_provider_gets_no_notice(self):
+    def _others(self):
+        """``{recipient: the addresses its message lists}``."""
+        return {m.to[0]: re.findall(r"^- (\S*@\S*)$", m.body, re.M) for m in mail.outbox}
+
+    OTHERS = {"owner@one.example": ["o***@t***.example"], "owner@two.example": ["o***@o***.example"]}
+
+    def test_every_reset_route_lists_the_other_addresses(self):
+        routes = (
+            self._reset_rest, self._reset_html, self._reset_signal_only, self._operator_reset, self._admin_set,
+        )
+        for route in routes:
+            for providers in ((), ("github",)):
+                with self.subTest(route=route.__name__, providers=providers), transaction.atomic():
+                    user = self._account(*providers)
+                    mail.outbox = []
+                    route(user)
+                    self.assertEqual(
+                        self._sent(),
+                        [(RESET_SUBJECT, "owner@one.example"), (RESET_SUBJECT, "owner@two.example")],
+                    )
+                    self.assertEqual(self._others(), self.OTHERS)
+                    for message in mail.outbox:
+                        self.assertIn("open the /accounts/email/ page", message.body)
+                        self.assertEqual("sign-in providers" in message.body, bool(providers))
+                    transaction.set_rollback(True)
+
+    def test_an_unconfirmed_account_email_is_still_listed(self):
+        user = self._account()
+        EmailAddress.objects.filter(user=user, email="owner@one.example").update(verified=False)
+        self._operator_reset(user)
+        self.assertEqual(self._others()["owner@two.example"], ["o***@o***.example"])
+
+    def test_a_first_password_notice_lists_the_other_addresses(self):
+        for route in (self._reset_rest, self._reset_html):
+            with self.subTest(route=route.__name__), transaction.atomic():
+                user = self._account(password=None)
+                mail.outbox = []
+                route(user)
+                self.assertEqual({m.subject for m in mail.outbox}, {FIRST_SUBJECT})
+                self.assertEqual(self._others(), self.OTHERS)
+                transaction.set_rollback(True)
+
+    def test_the_list_has_every_address_when_the_recipients_are_capped(self):
+        user = self._account()
+        for index in range(FIRST_PASSWORD_NOTICE_LIMIT + 2):
+            EmailAddress.objects.create(user=user, email=f"{index}@more.example", verified=True)
+        self._reset_rest(user)
+        self.assertEqual(len(mail.outbox), FIRST_PASSWORD_NOTICE_LIMIT)
+        for addresses in self._others().values():
+            self.assertEqual(len(addresses), FIRST_PASSWORD_NOTICE_LIMIT + 3)
+
+    def test_an_account_with_nothing_to_list_gets_no_notice(self):
         for route in (self._reset_rest, self._reset_html, self._reset_signal_only):
             with self.subTest(route=route.__name__), transaction.atomic():
-                user = self._account()
+                user = self._account(second=False)
                 mail.outbox = []
                 route(user)
                 self.assertEqual(mail.outbox, [])
                 transaction.set_rollback(True)
 
     def test_a_first_password_with_no_provider_keeps_its_notice_unchanged(self):
-        user = self._account(password=None)
+        user = self._account(password=None, second=False)
         self._reset_rest(user)
         self.assertEqual({m.subject for m in mail.outbox}, {FIRST_SUBJECT})
         for message in mail.outbox:
@@ -156,11 +212,11 @@ class ResetProviderNoticeTests(TestCase):
             credentials.finalize_password_change(user)
         self.assertEqual(mail.outbox, [])
 
-    def test_the_notice_carries_display_names_only(self):
+    def test_the_notice_carries_display_names_and_masked_addresses_only(self):
         self._reset_rest(self._account("github", "github", "oidc"))
         self.assertTrue(mail.outbox)
         for message in mail.outbox:
-            for value in (PROVIDER_UID, PROVIDER_EMAIL, "provider-login", "owner", "@"):
+            for value in (PROVIDER_UID, PROVIDER_EMAIL, "provider-login", "owner", "two.example", "no@", "n***"):
                 self.assertNotIn(value, message.body)
 
     def test_a_rolled_back_reset_sends_nothing(self):
@@ -231,10 +287,10 @@ class ResetProviderNoticeTests(TestCase):
                     self.assertEqual(user.socialaccount_set.count(), 2)
                     transaction.set_rollback(True)
 
-    def test_operator_and_administrator_passwords_with_no_provider_send_nothing(self):
+    def test_operator_and_administrator_passwords_with_nothing_to_list_send_nothing(self):
         for route in (self._operator_reset, self._admin_set):
             with self.subTest(route=route.__name__), transaction.atomic():
-                user = self._account()
+                user = self._account(second=False)
                 mail.outbox = []
                 output = route(user)
                 self.assertEqual(mail.outbox, [])
@@ -283,3 +339,21 @@ class ResetProviderNoticeTests(TestCase):
                 user.refresh_from_db()
                 self.assertTrue(user.check_password(NEW_PASSWORD))
                 transaction.set_rollback(True)
+
+
+class MaskedAddressTests(SimpleTestCase):
+    def test_what_is_left_of_an_address(self):
+        for email, masked in {
+            "jordan@example.com": "j***@e***.com",
+            " J.Doe@mail.example.co ": "J***@m***.co",
+            "9@x.io": "9***@x***.io",
+            "call-now@visit-this.site.example": "c***@v***.example",
+            "root@localhost": "r***@l***",
+            "a@x.someLongerText": "a***@x***",
+            "a@x.a1b2": "a***@x***",
+            "'quoted'@example.com": "***@e***.com",
+            "\u00e9a@\u00e9b.\u00e9c": "***@***",
+            "": "***@***",
+        }.items():
+            with self.subTest(email):
+                self.assertEqual(masked_address(email), masked)

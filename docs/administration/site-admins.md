@@ -37,6 +37,8 @@ If you want a user to see all boards (e.g. a support engineer) **without** admin
 
 **Who can grant all-content access.** Only a superuser, because the flag reads and writes every board and group. A site admin who is not a superuser does not see **Grant all-content**, and the API answers `400` to the grant, on any account. They can still revoke the flag from an account that is not a superuser.
 
+*(1.2.2+)* Every grant and revoke of either flag is recorded in the [admin action log](../api/admin.md#action-log), with the actor. Changes made by a management command have `source` `cli` and no actor.
+
 **If your instance has no superuser,** use one of these wherever you run `manage.py`:
 
 - `python manage.py createsuperuser` creates a superuser, who can then grant the flag from the admin panel.

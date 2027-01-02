@@ -275,9 +275,8 @@ API field or UI toggle to query. The only way GHCR images get swept is a workflo
 explicitly deletes package versions (typically `actions/delete-package-versions` in a GitHub
 Actions workflow).
 
-Checked 2026-09-27: this repository's only GitHub Actions workflow is
-`.github/workflows/issue-bridge.yml` (unrelated — bridges GitLab issues to GitHub for
-visibility). **No workflow deletes GHCR package versions**, so GHCR-published `backend`/
+This repository has no GitHub Actions workflow files (checked 2027-01-01).
+**No workflow deletes GHCR package versions**, so GHCR-published `backend`/
 `frontend` images are not subject to any automated retention here — they persist until
 someone deletes them by hand. This includes the per-arch `-amd64`/`-arm64` tags #1084 added.
 They are still kept on GHCR: a plain delete removes a whole package version, which for these

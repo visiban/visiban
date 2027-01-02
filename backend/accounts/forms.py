@@ -11,7 +11,7 @@ from dj_rest_auth.forms import AllAuthPasswordResetForm
 from . import credentials
 from .social_connect import PROVIDER_LABELS
 from .no_password_notices import mark_reset_notice_handled
-from .tokens import AddressBoundTokenGenerator
+from .tokens import AddressBoundTokenGenerator, link_went_to_account_email
 
 
 def _frontend_url_generator(request, user, temp_key: str) -> str:
@@ -79,6 +79,15 @@ class VisibanSignupForm(SignupForm):
         return email
 
 
+def same_address(a: str, b: str) -> bool:
+    """Whether two email addresses differ at most in letter case.
+
+    Both case mappings have to agree, so only letter case may differ.
+    """
+    a, b = (a or "").strip(), (b or "").strip()
+    return bool(a) and a.lower() == b.lower() and a.upper() == b.upper()
+
+
 def _has_verified_email(user, email: str) -> bool:
     """Whether ``user`` has proven they own ``email`` (a verified allauth row)."""
     from allauth.account.models import EmailAddress
@@ -126,6 +135,13 @@ def reset_link_still_valid(user, token) -> bool:
     return default_token_generator.check_token(user, token) and password_reset_still_allowed(user)
 
 
+def _refuse_repeated_password(form):
+    """The required-change rule as a form error; ``RegistrationAdapter.set_password`` repeats it under the lock."""
+    password = form.cleaned_data.get("password1")
+    if password and credentials.forced_change_repeats_password(form.user, password):
+        form.add_error("password1", credentials.FORCED_CHANGE_SAME_PASSWORD_MESSAGE)
+
+
 class VisibanResetPasswordKeyForm(ResetPasswordKeyForm):
     """allauth's HTML set-new-password form, with the #1314 use-time re-check.
 
@@ -140,6 +156,7 @@ class VisibanResetPasswordKeyForm(ResetPasswordKeyForm):
             raise forms.ValidationError(
                 "This password reset link is no longer valid. Request a new one."
             )
+        _refuse_repeated_password(self)
         return cleaned
 
     def save(self):
@@ -157,12 +174,17 @@ class VisibanResetPasswordKeyForm(ResetPasswordKeyForm):
                 raise PermissionDenied("This password reset link is no longer valid.")
             # Read before the save: a first password gets its own notice.
             first_password = not locked.has_usable_password()
+            through_account_email = link_went_to_account_email(locked, self.temp_key)
             original = self.user
             self.user = locked
             super().save()
             # Keep the view's own instance consistent with the stored row.
             original.password = locked.password
-            credentials.finalize_password_reset(self.user, first_password=first_password)
+            credentials.finalize_password_reset(
+                self.user,
+                first_password=first_password,
+                through_account_email=through_account_email,
+            )
             # allauth's view sends ``password_reset`` with its own instance next.
             mark_reset_notice_handled(original)
 
@@ -177,6 +199,12 @@ class VisibanChangePasswordForm(ChangePasswordForm):
     (``accounts.credentials.finalize_password_change``) in one transaction
     (#1551), so the two commit or roll back together.
     """
+
+    def clean(self):
+        cleaned = super().clean()
+        if "oldpassword" in self.cleaned_data:  # only once the current one is proved
+            _refuse_repeated_password(self)
+        return cleaned
 
     def save(self):
         with transaction.atomic():
@@ -200,6 +228,18 @@ class VisibanSetPasswordForm(SetPasswordForm):
             credentials.finalize_password_change(self.user, first_password=first_password)
 
 
+def _accounts_with_own_address(email):
+    """Active accounts whose own email is *email*, whatever letter case either is written in.
+
+    allauth looks the address up in lowercase, so it misses an account email
+    stored with capitals that has no address row yet: one an administrator or
+    ``createsuperuser`` made (#3706). ``iexact`` uses ``user_email_upper_idx``;
+    ``same_address`` then drops what only the database calls equal.
+    """
+    matches = get_user_model().objects.filter(is_active=True, email__iexact=email)
+    return [user for user in matches if same_address(user.email, email)]
+
+
 class _ResetLinkGateMixin:
     """Who may receive a real reset link — one rule for every reset-request form.
 
@@ -207,7 +247,11 @@ class _ResetLinkGateMixin:
     HTML reset-request page (``VisibanResetPasswordForm``) so the two can never
     apply different rules:
 
-    - An account with a usable password gets the normal reset link.
+    - The requested address has to be the account's own email (``User.email``,
+      confirmed or not, so someone who never confirmed can still reset) or an
+      address confirmed on it. An account that only lists the address, waiting
+      for confirmation, gets no mail.
+    - An account with a usable password then gets the normal reset link.
     - An account with no usable password gets a real set-password link only
       when *the requested address* is verified on it (#1314). This is the
       recovery path for someone who can no longer reach the provider they
@@ -221,12 +265,24 @@ class _ResetLinkGateMixin:
     (#1337): an address unverified in between yields a link that never works.
     """
 
+    def clean_email(self):
+        email = super().clean_email()
+        found = {user.pk for user in self.users}
+        self.users = [
+            *self.users,
+            *(user for user in _accounts_with_own_address(email) if user.pk not in found),
+        ]
+        return email
+
     def _gate_reset_users(self, request, email):
         """Send the alternate email where due; return the users who get a link."""
         adapter = get_adapter(request)
         link_users = []
         for user in self.users:
-            if user.has_usable_password() or _has_verified_email(user, email):
+            verified = _has_verified_email(user, email)
+            if not verified and not same_address(user.email, email):
+                continue
+            if verified or user.has_usable_password():
                 link_users.append(user)
             else:
                 provider_names = [
@@ -276,8 +332,9 @@ class VisibanResetPasswordForm(_ResetLinkGateMixin, ResetPasswordForm):
         original_users = self.users
         link_users = self._gate_reset_users(request, email)
         if original_users and not link_users:
-            # Every matching account got the alternate email. Don't fall
-            # through to allauth's "no account with this address" mail.
+            # Every matching account got the alternate email, or only lists the
+            # address unconfirmed. Don't fall through to allauth's "no account
+            # with this address" mail.
             return email
         self.users = link_users
         kwargs["token_generator"] = AddressBoundTokenGenerator(email)  # #1337

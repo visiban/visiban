@@ -67,8 +67,12 @@ export default function ResetPasswordPage() {
         !!(data?.token || data?.uid) ||
         (Array.isArray(data?.non_field_errors) &&
           (data.non_field_errors as string[]).some((m) => /token|invalid|expired/i.test(m)));
+      // A refused password comes back under its field name, e.g. {"new_password2": ["..."]}.
+      const refusal = [data?.new_password2, data?.new_password1].flat().find((m) => typeof m === "string");
       if (isTokenError) {
         setTokenInvalid(true);
+      } else if (refusal) {
+        setError(refusal);
       } else {
         setError("Something went wrong. Please try again.");
       }

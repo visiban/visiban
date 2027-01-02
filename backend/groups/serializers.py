@@ -8,7 +8,7 @@ from visiban.invite_email import InviteEmailField
 from .models import (
     Group, GroupLabel, GroupMembership, GroupInviteLink, GroupFavorite,
     _GROUP_TRAVERSAL_MAX_DEPTH, user_has_group_access,
-    user_is_group_admin,
+    user_is_group_admin, user_may_end_group_access,
 )
 
 # Schema for the root-first ancestor breadcrumb returned by
@@ -132,7 +132,8 @@ class AllowedPrioritiesField(serializers.JSONField):
 # parent the caller may not use, so the two update responses are identical.
 _PARENT_NOT_ALLOWED = "Select a parent group you administer."
 _MOVE_REQUIRES = (
-    "Only the group owner or an admin of a parent group can change this group's parent."
+    "You must be an admin of a group that stays above this one, or of its top-level group "
+    "when none does. A top-level group can be moved only by its owner."
 )
 
 # Same ancestor depth GroupViewSet.get_queryset() loads, so walking a parent's
@@ -581,12 +582,16 @@ class GroupSerializer(serializers.ModelSerializer):
         The view has already required group admin on ``group``. A value equal
         to the current parent is not a change. Otherwise, in this order:
 
-        - Any change of parent (to another group or to top level) requires the
-          group owner, an admin of one of the group's current ancestors, or
-          ``can_access_all_content`` (403): admin on the group alone does not
-          confer authority over its place in the tree. A top-level group has
-          no ancestors, so only its owner (or ``can_access_all_content``) may
-          move it.
+        - Any change of parent (to another group or to top level) requires an
+          admin of one of the group's current ancestors that is also over the
+          new parent, or of its top-level group when none is, or
+          ``can_access_all_content`` (403; ``user_may_end_group_access``):
+          admin on a subgroup alone does not confer authority over its place
+          in the tree, and neither does owning it (#3605). A top-level group
+          has no ancestors, so only its owner (or ``can_access_all_content``)
+          may move it. An unknown target is judged as leaving the whole tree,
+          so a caller without that standing gets the same 403 for a hidden
+          group and for one that does not exist.
         - Moving under a new parent also requires admin on that parent (or one
           of its ancestors), the same check create applies, because the moved
           subtree inherits the new parent chain's roles. A parent the caller
@@ -609,11 +614,12 @@ class GroupSerializer(serializers.ModelSerializer):
         if user is None or not user.is_authenticated:
             raise PermissionDenied(_MOVE_REQUIRES)
 
-        if not (
-            getattr(user, "can_access_all_content", False)
-            or group.owner_id == user.pk
-            or (group.parent is not None and user_is_group_admin(user, group.parent))
-        ):
+        if group.parent_id is None:
+            allowed = group.owner_id == user.pk or getattr(user, "can_access_all_content", False)
+        else:
+            destination_id = value.pk if isinstance(value, Group) else None
+            allowed = user_may_end_group_access(user, group, destination_id)
+        if not allowed:
             raise PermissionDenied(_MOVE_REQUIRES)
 
         if value is None:

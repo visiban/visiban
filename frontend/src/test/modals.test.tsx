@@ -329,6 +329,18 @@ describe('MoveBoardModal', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Only an admin of that group can move it.')
   })
 
+  it("shows the server's reason when a move out of the group is refused", async () => {
+    mockMoveBoardToGroup.mockRejectedValueOnce(Object.assign(httpError(403), {
+      response: { status: 403, data: { detail: 'You must be an admin of a group that stays above this board.' } },
+    }))
+    const boardInGroup: Board = { ...fakeBoard, group: 5 }
+    render(<MoveBoardModal board={boardInGroup} onMoved={vi.fn()} onClose={vi.fn()} />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByText('Personal (no group)'))
+    await user.click(screen.getByText('Move'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('You must be an admin of a group that stays above this board.')
+  })
+
   it('names both groups when a move from one group to another is refused', async () => {
     mockMoveBoardToGroup.mockRejectedValueOnce(httpError(403))
     mockListGroups.mockResolvedValueOnce([teamGroup])

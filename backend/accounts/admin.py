@@ -25,6 +25,7 @@ from .models import (
     AdminActionLog,
     SiteSetting,
     User,
+    record_access_flag_changes,
     record_site_setting_changes,
     snapshot_site_setting,
 )
@@ -32,7 +33,14 @@ from boards.models import Board, Card, Column
 from boards.admin_mixins import ContainerChangedAdminMixin
 from boards.services.cards import lock_cards_for_cascade
 
-from .credentials import finalize_password_change, require_password_change_after_admin_set
+from .credentials import (
+    FORCED_CHANGE_SAME_PASSWORD_MESSAGE,
+    finalize_password_change,
+    forced_change_repeats_password,
+    require_password_change_after_admin_set,
+)
+from .signup_lock import lock_signup_email
+from .validators import reactivation_conflict, reactivation_conflict_message
 
 
 #: Fields only a superuser may edit in the Django admin user form (#1577).
@@ -52,6 +60,24 @@ STALE_SAVE_MESSAGE = (
     "This account was changed after this page was opened, so nothing was saved. "
     "The page now shows the current state of the account; make your changes again."
 )
+
+
+class ReactivationRefused(Exception):
+    """The account may not become active; the text is shown to the administrator."""
+
+
+def _reactivation_refusal(user, actor):
+    """The refusal text for making *user* active, or ``None``.
+
+    Superuser accounts are hidden from other staff here (``get_queryset``), so
+    a conflict with one is reported to them without its username.
+    """
+    conflict = reactivation_conflict(user)
+    if conflict is None:
+        return None
+    return reactivation_conflict_message(
+        conflict, name_account=actor.is_superuser or not conflict.is_superuser
+    )
 
 
 class VisibanUserChangeForm(RowVersionFormMixin, UserChangeForm):
@@ -104,6 +130,17 @@ class VisibanUserChangeForm(RowVersionFormMixin, UserChangeForm):
             refusal = demotion_refusal(stored, actor)
             if refusal is not None:
                 raise ValidationError(_refusal_message(refusal), code="demotion_refused")
+        if not stored.is_active and cleaned.get("is_active") is True:
+            # Judged with the values this submission would store; save_model
+            # judges again under the address lock.
+            submitted = User(
+                pk=stored.pk,
+                email=cleaned.get("email", stored.email),
+                username=cleaned.get("username", stored.username),
+            )
+            message = _reactivation_refusal(submitted, actor)
+            if message is not None:
+                raise ValidationError(message, code="reactivation_refused")
         return cleaned
 
 
@@ -294,6 +331,18 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
     form = VisibanUserChangeForm
     stale_save_message = STALE_SAVE_MESSAGE
 
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        """Answer a reactivation refused under the lock with its message.
+
+        Like ``StaleSubmission``, the exception leaves Django's transaction
+        around the change view first, so nothing of the save is kept.
+        """
+        try:
+            return super().changeform_view(request, object_id, form_url, extra_context)
+        except ReactivationRefused as exc:
+            self.message_user(request, str(exc), messages.ERROR)
+            return HttpResponseRedirect(request.get_full_path())
+
     def get_queryset(self, request):
         """Non-superuser staff do not see superuser accounts."""
         qs = super().get_queryset(request)
@@ -363,6 +412,13 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
                 and _is_protected_other_account(actor_now, target_now)
             ):
                 raise PermissionDenied
+            if (
+                request.user.pk == target.pk
+                and self.has_change_permission(request, target_now)
+                and forced_change_repeats_password(target_now, request.POST.get("password1"))
+            ):
+                self.message_user(request, FORCED_CHANGE_SAME_PASSWORD_MESSAGE, messages.ERROR)
+                return HttpResponseRedirect(request.get_full_path())
             response = super().user_change_password(request, id, form_url)
             if _stored_password_hash(target.pk) != before:
                 target.refresh_from_db()
@@ -449,6 +505,12 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
         )
 
         with transaction.atomic():
+            # A reactivation locks both names it is judged by, before any user
+            # row lock (see ``signup_lock``). Without a bound form there is no
+            # telling what changed, so the lock is taken then too.
+            locked_names = (obj.email, obj.username)
+            if not getattr(form, "is_bound", False) or "is_active" in form.changed_data:
+                lock_signup_email(*locked_names)
             # One pk-ordered lock covers the target and every row the guards
             # count (active site admins and active superusers). A single
             # ordered statement gives concurrent saves the same lock order, so
@@ -513,6 +575,14 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
                 # anyone else, but that was chosen from the actor as loaded at
                 # request start.
                 raise PermissionDenied
+            if stored is not None and obj.is_active and not stored.is_active:
+                # Unchanged fields came from the locked row above; a name
+                # that is not the one locked was changed by another request.
+                if (obj.email, obj.username) != locked_names:
+                    raise StaleSubmission
+                refusal = _reactivation_refusal(obj, request.user)
+                if refusal is not None:
+                    raise ReactivationRefused(refusal)
             if stored is not None:
                 # The form's checks ran before this lock was taken; repeat them
                 # against the locked rows. They run after the values above are
@@ -527,7 +597,16 @@ class VisibanUserAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, UserAdm
                     raise PermissionDenied
             super().save_model(request, obj, form, change)
             if stored is not None:
-                apply_access_loss_revocations(obj, request.user, access_state(stored))
+                prior = access_state(stored)
+                apply_access_loss_revocations(obj, request.user, prior)
+                # This form does not carry either flag; they move with superuser
+                # status (accounts/signals.py), which has updated obj by now.
+                record_access_flag_changes(
+                    prior=prior,
+                    target=obj,
+                    actor=request.user,
+                    source=AdminActionLog.Source.DJANGO_ADMIN,
+                )
 
     def get_actions(self, request):
         actions = super().get_actions(request)

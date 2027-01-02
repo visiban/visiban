@@ -7,7 +7,9 @@ from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from django.db import IntegrityError, transaction
 from django.conf import settings as django_settings
+from django.contrib.auth import get_user_model
 from django.http import HttpResponseRedirect
+from django.urls import get_script_prefix, reverse
 from rest_framework.exceptions import PermissionDenied
 
 from visiban.authorization import (
@@ -21,6 +23,7 @@ from .models import (
     get_registration_mode,
     invalidate_registration_mode_cache,  # re-exported so tests can import it from here
 )
+from .registration_tokens import STASHABLE_PREFIXES
 
 logger = logging.getLogger(__name__)
 
@@ -158,10 +161,9 @@ def clear_login_lockout(request, user) -> None:
             )
 
 # Session key used to pass an invite token through the OAuth redirect flow.
-# The frontend appends ?invite_token=vbnl_xxx (or an emailed group invite's
-# vbng_xxx, #1445, or board invite's vbnb_xxx, #1444) to the OAuth login URL; middleware
-# stashes it here before redirecting to the IdP. The SocialRegistrationAdapter
-# reads it on the callback to decide whether signup is permitted.
+# Whatever starts a provider sign-in sets it through ``set_pending_invite``.
+# The SocialRegistrationAdapter reads it on the callback to decide whether
+# signup is permitted.
 PENDING_INVITE_SESSION_KEY = "pending_invite_token"
 
 
@@ -187,6 +189,23 @@ def _validate_signup_token(raw_token: str):
     from .registration_tokens import registration_token_kind
 
     return registration_token_kind(raw_token).validate(raw_token)
+
+
+def set_pending_invite(request, raw_token) -> None:
+    """Make the pending invite the one the sign-in being started came with.
+
+    The pending invite follows the sign-in that is starting: a token of a known
+    kind (site, an emailed group invite #1445, an emailed board invite #1444)
+    is stored, and anything else, no token included, leaves none pending. Call
+    it once the start is accepted.
+
+    Only the prefix is checked here; the invite is judged at the callback. The
+    token is never logged.
+    """
+    if isinstance(raw_token, str) and raw_token.startswith(STASHABLE_PREFIXES):
+        request.session[PENDING_INVITE_SESSION_KEY] = raw_token
+    else:
+        request.session.pop(PENDING_INVITE_SESSION_KEY, None)
 
 
 # Set only while an account signup runs (#1639, #3555); see
@@ -270,6 +289,28 @@ def _send_after_commit(message, template_prefix):
 class RegistrationAdapter(DefaultAccountAdapter):
     """Allauth account adapter that honours the site-wide registration_mode setting."""
 
+    def add_message(self, request, level, message_template=None, message_context=None, extra_tags="", message=None):
+        """Queue a message only where a server-rendered page will show it.
+
+        The app's own UI never reads Django messages, so the one allauth page
+        that needs them is ``/accounts/email/``, used while signed in. A request
+        resumed after password confirmation carries that page's path too. A
+        request without a user gets no message.
+        """
+        user = getattr(request, "user", None)
+        # reverse() includes the script prefix, which always ends in "/"; path_info does not.
+        email_page = "/" + reverse("account_email").removeprefix(get_script_prefix())
+        if user is None or not user.is_authenticated or request.path_info != email_page:
+            return
+        super().add_message(
+            request,
+            level,
+            message_template=message_template,
+            message_context=message_context,
+            extra_tags=extra_tags,
+            message=message,
+        )
+
     def render_mail(self, template_prefix, email, context, headers=None):
         """allauth's rendering, with the send deferred to commit when asked (#1639).
 
@@ -309,7 +350,13 @@ class RegistrationAdapter(DefaultAccountAdapter):
         back. Plain ``User.set_password`` is deliberately not wrapped (it also
         runs for login-timing equalization and hasher upgrades, which must not
         touch stored tokens or flags); only callers of this hook finalize.
+
+        A password that repeats the stored one while a change is required is a
+        403 here: the forms already gave the ordinary answer as a form error,
+        and allauth's views cannot express a refusal after ``save()``.
         """
+        from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+
         from . import credentials
         from .credentials import finalize_password_change
 
@@ -321,7 +368,10 @@ class RegistrationAdapter(DefaultAccountAdapter):
             # back over changes committed since.
             # Read from the locked row before the save: a first password gets
             # its own notice (sent once per user object, after commit).
-            first_password = not credentials.lock_user_row(user).has_usable_password()
+            locked = credentials.lock_user_row(user)
+            if credentials.forced_change_repeats_password(locked, password):
+                raise DjangoPermissionDenied(credentials.FORCED_CHANGE_SAME_PASSWORD_MESSAGE)
+            first_password = not locked.has_usable_password()
             user.set_password(password)
             user.save(update_fields=["password"])
             finalize_password_change(user, first_password=first_password)
@@ -476,8 +526,6 @@ def _connect_target(user):
     Connecting a provider changes nothing on the user row itself; the link
     is the ``SocialAccount`` row.
     """
-    from django.contrib.auth import get_user_model
-
     return get_user_model().objects.only("last_login").get(pk=user.pk)
 
 
@@ -570,7 +618,7 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
                 # would then claim "Connected." once someone signs in.
                 self._redirect_with_error(request, "oauth_failed")
             # Judge a fresh read of the account; allauth gets the last_login-only instance.
-            fresh = type(request.user).objects.filter(pk=request.user.pk).first()
+            fresh = get_user_model().objects.filter(pk=request.user.pk).first()
             if fresh is None or account_state_denial(fresh) is not None:
                 # Adding a sign-in method waits until the account is active
                 # and any pending change is done. Same answer as the
@@ -611,10 +659,34 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
                 ))
             return
 
-        if process == AuthProcess.REDIRECT or sociallogin.is_existing:
+        if process == AuthProcess.REDIRECT:
+            return
+        if sociallogin.is_existing:
+            # An identity that already has an account signs in and never
+            # redeems an invite, so the pending token would only linger in the
+            # session as an unused credential.
+            request.session.pop(PENDING_INVITE_SESSION_KEY, None)
             return
 
         self._handle_email_collision(request, sociallogin)
+
+    def on_authentication_error(self, request, provider, error=None, exception=None, extra_context=None):
+        """Send a sign-in that was canceled or failed at the provider back to the SPA.
+
+        allauth would show its own page here, whose only way on is allauth's
+        own sign-in page. The SPA's login page holds the invite the visitor
+        came with and sends it along with the next try. Only a state this
+        session started with ``process=login`` is redirected; connecting a
+        provider, and a call without that state, keep allauth's page.
+        """
+        from allauth.socialaccount.providers.base import AuthError, AuthProcess
+
+        state = (extra_context or {}).get("state")
+        if not isinstance(state, dict) or state.get("process") != AuthProcess.LOGIN:
+            return
+        self._redirect_with_error(
+            request, "oauth_canceled" if error == AuthError.CANCELLED else "oauth_failed"
+        )
 
     def _handle_email_collision(self, request, sociallogin):
         """Send a new OAuth identity whose email is already taken back to login.

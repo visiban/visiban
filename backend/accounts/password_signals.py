@@ -24,6 +24,7 @@ pins this). A receiver that raises is not caught, so the request fails.
 from __future__ import annotations
 
 from . import credentials
+from .no_password_notices import reset_notice_handled
 
 
 def finalize_on_password_changed(sender, request, user, **kwargs):
@@ -52,8 +53,12 @@ def finalize_on_password_reset(sender, request, user, **kwargs):
     mounted, its form (``ACCOUNT_FORMS["reset_password_from_key"]``); the
     project URLconf redirects allauth's key page to the SPA.
     ``accounts/tests/test_no_password_account_notices.py`` pins all three.
+
+    Which address the link went to is not known here either. When the project's
+    form has finalized the reset, it has applied that rule; otherwise the link
+    counts as sent to the account email.
     """
-    credentials.finalize_password_reset(user)
+    credentials.finalize_password_reset(user, through_account_email=not reset_notice_handled(user))
 
 
 def connect_password_signals():

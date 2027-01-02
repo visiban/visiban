@@ -327,14 +327,14 @@ describe('LoginPage', () => {
       expect(href).toContain('invite_token=vbnl_test_token_123')
     })
 
-    it('excludes invite_token from OAuth URLs in login mode', async () => {
+    it('includes invite_token in OAuth URLs in login mode, where a second try starts', async () => {
       mockGetAuthProviders.mockResolvedValue({ google: true, github: false, gitlab: false, oidc: false, oidc_name: null })
       sessionStorage.setItem('invite_token', 'vbnl_test_token_123')
       renderLoginPage()
 
       const googleLink = await screen.findByText('Continue with Google')
       const href = googleLink.closest('a')?.getAttribute('href') ?? ''
-      expect(href).not.toContain('invite_token')
+      expect(href).toContain('invite_token=vbnl_test_token_123')
     })
 
     it('excludes invite_token when no token in sessionStorage', async () => {
@@ -404,6 +404,18 @@ describe('LoginPage', () => {
       )
 
       expect(await screen.findByText('Registration is currently closed.')).toBeInTheDocument()
+    })
+
+    it('says a sign-in was canceled and keeps the invite for the next try', async () => {
+      sessionStorage.setItem('invite_token', 'vbnl_abc')
+      render(
+        <MemoryRouter initialEntries={['/?auth_error=oauth_canceled']}>
+          <LoginPage onLogin={vi.fn()} />
+        </MemoryRouter>
+      )
+
+      expect(await screen.findByText('Sign-in was canceled. You can try again.')).toBeInTheDocument()
+      expect(sessionStorage.getItem('invite_token')).toBe('vbnl_abc')
     })
 
     it('shows invite-required message for invite_required (#1324)', async () => {

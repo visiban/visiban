@@ -6,6 +6,7 @@ import { setBoardMember, removeBoardMember } from "../../api/boards";
 import type { BoardRole } from "../../api/boards";
 import SelectDropdown from "../Common/SelectDropdown";
 import ModalWrapper from "../shared/ModalWrapper";
+import { refusalReason } from "../../utils/refusalReason";
 
 interface Props {
   board: BoardFull;
@@ -48,10 +49,10 @@ export default function BoardMembersModal({ board, onClose, onMembersChanged, cu
       }
       setMembers(next);
       onMembersChanged(next);
-    } catch {
+    } catch (err) {
       // Members state only changes after the server confirms, so the selector
       // keeps showing the previous role; just surface the failure (#1386).
-      setActionError("Failed to update member role. Please try again.");
+      setActionError(refusalReason(err) ?? "Failed to update member role. Please try again.");
     } finally {
       setSaving(null);
     }

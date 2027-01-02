@@ -147,6 +147,17 @@ describe('BoardMembersModal', () => {
     expect(onMembersChanged).toHaveBeenCalled()
   })
 
+  it("role change refused: shows the server's reason", async () => {
+    mockSetBoardMember.mockRejectedValue(Object.assign(new Error('Bad Request'), {
+      response: { status: 400, data: { detail: 'This user is an admin of the board through its group.' } },
+    }))
+    const user = userEvent.setup()
+    render(<BoardMembersModal board={fakeBoard} onClose={vi.fn()} onMembersChanged={vi.fn()} />)
+    await user.click(screen.getAllByRole('combobox').find((c) => c.textContent?.includes('Member'))!)
+    await user.click(screen.getByRole('option', { name: 'Viewer' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('This user is an admin of the board through its group.')
+  })
+
   it('role change failure: shows an alert and keeps the previous role (#1386)', async () => {
     mockSetBoardMember.mockRejectedValue(new Error('boom'))
     const onMembersChanged = vi.fn()

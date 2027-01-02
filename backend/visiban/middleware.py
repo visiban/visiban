@@ -218,7 +218,7 @@ class AdminIPRestrictionMiddleware:
         return networks
 
     def __call__(self, request):
-        if request.path.startswith("/admin/") and not getattr(settings, "DEBUG", False):
+        if request.path_info.startswith("/admin/") and not getattr(settings, "DEBUG", False):
             client_ip = get_client_ip(request)
             if not self._is_allowed(client_ip):
                 return HttpResponseForbidden(
@@ -450,7 +450,7 @@ class MaintenanceModeMiddleware:
         # cache or the database being healthy, which is the whole point of
         # having a recovery path. It is also a pure string comparison, so it
         # costs nothing to do first.
-        if _is_exempt_path(request.path):
+        if _is_exempt_path(request.path_info):
             return None
         # Cached read; see accounts.models.get_maintenance_state for why this
         # must never become a per-request DB query.

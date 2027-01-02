@@ -805,6 +805,16 @@ check_transport_limits() {
   else
     pass "ingress proxy-body-size ${ingress_mb}m clears the ${app_mb} MB app cap"
   fi
+
+  # Where nginx stores bodies in transit is bounded.
+  local cache_limit
+  cache_limit="$(doc Deployment 'frontend$' \
+    | yq '.spec.template.spec.volumes[] | select(.name == "cache") | .emptyDir.sizeLimit // ""' | head -1)"
+  if [ "$cache_limit" = "4Gi" ]; then
+    pass "the frontend cache emptyDir has sizeLimit 4Gi"
+  else
+    fail "the frontend cache emptyDir has sizeLimit '${cache_limit}', want the 4Gi default"
+  fi
 }
 
 # ---------------------------------------------------------------------------
@@ -1487,6 +1497,7 @@ check_valkey_unprotected_notes() {
     "defaults|WARNING: The bundled Valkey is open|--set networkPolicy.enabled=false" \
     "networkPolicy only|NOTE: The bundled Valkey has no password|--set networkPolicy.enabled=true" \
     "password only||--set valkey.auth.enabled=true --set-string valkey.auth.password=sc-notes" \
+    "password, no networkPolicy||--set networkPolicy.enabled=false --set valkey.auth.enabled=true --set-string valkey.auth.password=sc-notes" \
     "external Valkey||--set valkey.enabled=false --set externalRedis.url=redis://h:6379/0 --set externalRedis.cacheUrl=redis://h:6379/1"; do
     label="${case%%|*}"; want="${case#*|}"; flags="${want#*|}"; want="${want%%|*}"
     # shellcheck disable=SC2086
@@ -1498,6 +1509,11 @@ check_valkey_unprotected_notes() {
     elif grep -qF 'The bundled Valkey' <<< "$notes"; then
       fail "$label: NOTES.txt warns about the bundled Valkey although it is protected or unused"; bad=1
     fi
+    # The closing warning follows networkPolicy.enabled alone.
+    local open_want=1 open_got=0
+    case "$flags" in *networkPolicy.enabled=true*) open_want=0 ;; *networkPolicy.enabled=false*) ;; *) continue ;; esac
+    if grep -qF 'SECURITY WARNING' <<< "$notes"; then open_got=1; fi
+    [ "$open_got" = "$open_want" ] || { fail "$label: NOTES.txt shows the closing network warning ${open_got} times, want ${open_want}"; bad=1; }
   done
   rm -f "$err"
   [ "$bad" -eq 0 ] && pass "NOTES.txt warns when the bundled Valkey has no password and no NetworkPolicy, notes the missing password with a NetworkPolicy, and is silent otherwise"
@@ -2237,7 +2253,7 @@ run_all_checks() {
 check_forwarded_proto() {
   section "17. X-Forwarded-Proto and HSTS follow backend.settings.secureHstsSeconds (#3347)"
 
-  local value rendered conf map total mapped hsts note want_https want_note bad=0
+  local value rendered conf map total mapped cleared hsts note want_https want_note bad=0
   for value in null 0 31536000; do
     if ! rendered="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" \
       --set "backend.settings.secureHstsSeconds=$value" 2>&1)"; then
@@ -2251,6 +2267,11 @@ check_forwarded_proto() {
     mapped="$(grep -cE '^[[:space:]]*proxy_set_header[[:space:]]+X-Forwarded-Proto[[:space:]]+\$visiban_forwarded_proto;' <<< "$conf" || true)"
     if [ "$total" -eq 0 ] || [ "$total" -ne "$mapped" ]; then
       fail "secureHstsSeconds=$value: $mapped of $total proxied locations send X-Forwarded-Proto from the map"; bad=1
+    fi
+    # The app is served from the root path, so no location passes a prefix on.
+    cleared="$(grep -cE '^[[:space:]]*proxy_set_header[[:space:]]+Daphne-Root-Path[[:space:]]+"";' <<< "$conf" || true)"
+    if [ "$total" -ne "$cleared" ]; then
+      fail "secureHstsSeconds=$value: $cleared of $total proxied locations clear Daphne-Root-Path"; bad=1
     fi
 
     want_https=1; want_note=1; [ "$value" = null ] && { want_https=0; want_note=0; }
@@ -2337,6 +2358,7 @@ self_test() {
     "frontend add_header inside a location|templates/frontend-configmap.yaml|s/proxy_cache off;/add_header X-Location-Header 1;/"
     "frontend connect-src port entry dropped|templates/frontend-configmap.yaml|s/printf \" wss:\/\/%s wss:\/\/%s:\*\" [$]h [$]h/printf \" wss:\/\/%s\" \$h/"
     "6 transport limit below app cap|templates/frontend-configmap.yaml|s/client_max_body_size {{ include \"visiban.transportBodyLimitMB\" . }}M;/client_max_body_size 1M;/"
+    "6 frontend cache volume unbounded|templates/frontend-deployment.yaml|/sizeLimit:/d"
     "8 renamed manage.py command|templates/backend-deployment.yaml|s/\"manage.py\", \"ensure_site_admin\"/\"manage.py\", \"ensure_admin_site\"/"
     # 8b: a scheduled-job CronJob (#1157) names a command that does not exist —
     # every run fails, and nothing else connects the chart's string to the file.
@@ -2376,6 +2398,7 @@ self_test() {
     # 11b: a crackable hash of the password comes back as a pod annotation.
     "11b password sha256 in a pod annotation|templates/valkey.yaml|s/checksum\/config: {{ .Values.valkey.commonConfiguration | toString | sha256sum }}/checksum\/config: {{ printf \"%v\" .Values.valkey.auth.password | sha256sum }}/"
     # 11b3 (#3346): the warning about an unprotected Valkey disappears.
+    "11b3 closing network warning removed|templates/NOTES.txt|s/SECURITY WARNING/NOTE/"
     "11b3 unprotected Valkey warning removed|templates/NOTES.txt|s/WARNING: The bundled Valkey is open/The bundled Valkey/"
     # 11b: the server starts without --requirepass while clients present one.
     "11b valkey server started without requirepass|templates/valkey.yaml|s/ --requirepass \"\$REDISCLI_AUTH\"'/'/"
@@ -2405,6 +2428,7 @@ self_test() {
     # 17 (#3347): one location, the opt-in entry, the opt-in condition (both
     # ways) and the restart annotation.
     "17 one location sends nginx's own scheme|templates/frontend-configmap.yaml|/location \/accounts\//,/X-Forwarded-Proto/s/\$visiban_forwarded_proto/\$scheme/"
+    "17 one location does not clear Daphne-Root-Path|templates/frontend-configmap.yaml|/location \/ws\//,/Daphne-Root-Path/{/Daphne-Root-Path/d;}"
     "17 upstream https dropped from the map|templates/frontend-configmap.yaml|/\"~\*^https/d"
     "17 upstream https passed on without the opt-in|templates/_helpers.tpl|s/{{- if not (kindIs \"invalid\" .Values.backend.settings.secureHstsSeconds) -}}/{{- if true -}}/"
     "17 secureHstsSeconds 0 read as unset|templates/_helpers.tpl|s/{{- if not (kindIs \"invalid\" .Values.backend.settings.secureHstsSeconds) -}}/{{- if .Values.backend.settings.secureHstsSeconds -}}/"

@@ -179,11 +179,12 @@ describe('JoinPage', () => {
     expect(sessionStorage.getItem('invite_token')).toBe('vbng_emailed')
   })
 
-  it('does not set invite_token when signing in to an existing account (#1445)', async () => {
+  it('hands the group invite to the login page for Sign in too, replacing an earlier one', async () => {
+    sessionStorage.setItem('invite_token', 'vbnl_earlier')
     mockResolveJoinToken.mockResolvedValue({ group_id: 1, group_name: 'Engineering' })
     renderJoinPage(null, 'vbng_emailed')
     fireEvent.click(await screen.findByText('Sign in'))
-    expect(sessionStorage.getItem('invite_token')).toBeNull()
+    expect(sessionStorage.getItem('invite_token')).toBe('vbng_emailed')
   })
 
   it('passes the group invite to the OAuth login URL (#1445)', async () => {
@@ -252,6 +253,15 @@ describe('JoinPage', () => {
     expect(await screen.findByText('This invite was sent to a different email address.')).toBeInTheDocument()
   })
 
+  it('shows the server detail when the user is already an admin through a parent group', async () => {
+    mockResolveJoinToken.mockResolvedValue({ group_id: 1, group_name: 'Engineering' })
+    mockJoinGroup.mockRejectedValue(Object.assign(new Error('Bad Request'), {
+      response: { status: 400, data: { code: 'below_inherited_admin', detail: 'This person is an admin of Acme.' } },
+    }))
+    renderJoinPage(fakeUser)
+    expect(await screen.findByText('This person is an admin of Acme.')).toBeInTheDocument()
+  })
+
   it('a 403 without the mismatch code keeps the generic group message', async () => {
     mockResolveJoinToken.mockResolvedValue({ group_id: 1, group_name: 'Engineering' })
     mockJoinGroup.mockRejectedValue(Object.assign(new Error('Forbidden'), { response: { status: 403, data: { detail: 'x' } } }))
@@ -304,7 +314,7 @@ describe('JoinPage — can_register preview (#1481)', () => {
     expect(screen.queryByText(/To accept this invitation you need a Visiban account/)).not.toBeInTheDocument()
   })
 
-  it('Sign in stores the join return path, navigates to login, and sets no invite_token', async () => {
+  it('Sign in stores the join return path, navigates to login, and hands over the invite', async () => {
     mockResolveJoinToken.mockResolvedValue({ group_id: 1, group_name: 'Engineering', can_register: false })
     render(
       <MemoryRouter initialEntries={['/join/vbng_shared']}>
@@ -318,7 +328,7 @@ describe('JoinPage — can_register preview (#1481)', () => {
     expect(await screen.findByTestId('home-page')).toHaveTextContent('login')
     expect(sessionStorage.getItem('returnTo')).toBe('/join/vbng_shared')
     expect(sessionStorage.getItem('pendingJoinToken')).toBe('vbng_shared')
-    expect(sessionStorage.getItem('invite_token')).toBeNull()
+    expect(sessionStorage.getItem('invite_token')).toBe('vbng_shared')
   })
 
   it('keeps the original layout when can_register is true', async () => {

@@ -333,7 +333,7 @@ class SwimlaneViewSet(viewsets.ModelViewSet):
         response["Deprecation"] = "true"
         # Replace exactly the route segment so we don't accidentally rewrite
         # any future path component that happens to contain "set_collapsed".
-        canonical_path = request.path.replace("/set_collapsed/", "/set-collapsed/", 1)
+        canonical_path = request.path_info.replace("/set_collapsed/", "/set-collapsed/", 1)
         response["Link"] = f'<{request.build_absolute_uri(canonical_path)}>; rel="successor-version"'
         return response
 

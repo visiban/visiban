@@ -12,7 +12,7 @@ from rest_framework import serializers as drf_serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated, AllowAny
 
-from accounts.permissions import TokenHasScope
+from accounts.permissions import INVITE_CREATE_SCOPES, TokenHasScope
 from visiban.authorization import invite_creator_is_valid, principal_is_active
 from visiban.pagination import OffsetCountPagination
 from visiban.permissions import MustNotHavePendingPasswordChange, MustNotHavePendingUsernameChange
@@ -39,7 +39,7 @@ from .serializers import (
     GroupSerializer, GroupDetailSerializer, GroupLabelSerializer, GroupMembershipSerializer,
     GroupBoardDefaultsSerializer, GroupMemberRoleUpdateSerializer, full_group_access,
     GroupInviteLinkSerializer, GroupInviteLinkCreateSerializer, GroupInviteLinkEmailSerializer,
-    _ALLOWED_PRIORITY_SLUGS, _MAX_ALLOWED_PRIORITIES_LENGTH,
+    _ALLOWED_PRIORITY_SLUGS, _MAX_ALLOWED_PRIORITIES_LENGTH, _PARENT_CHAIN_RELATED,
 )
 
 # Module-level only for @extend_schema, which needs the class at class-body
@@ -85,7 +85,8 @@ _GROUP_MEMBER_REMOVE_400 = OpenApiResponse(
 _GROUP_MEMBER_ROLE_UPDATE_400 = OpenApiResponse(
     description=(
         "`role` is missing or invalid, the body is not a JSON object, or the change would "
-        "demote the group owner or the group's last active admin (these two carry `code`). "
+        "demote the group owner or the group's last active admin, or put a member below an admin "
+        "role they inherit from a group above (these three carry `code`). "
         "Nothing is written."
     ),
     response=inline_serializer(
@@ -94,7 +95,10 @@ _GROUP_MEMBER_ROLE_UPDATE_400 = OpenApiResponse(
             "detail": drf_serializers.CharField(),
             "code": drf_serializers.CharField(
                 required=False,
-                help_text="Present only on a refused demotion. " + _MEMBER_REFUSED_CODE_HELP,
+                help_text=(
+                    "Present only on a refused demotion. " + _MEMBER_REFUSED_CODE_HELP
+                    + " `below_inherited_admin`: the member is an admin of a group above this one."
+                ),
             ),
         },
     ),
@@ -152,7 +156,38 @@ def _require_group_admin(user, group):
     raise PermissionDenied(_("You must be a group admin to perform this action."))
 
 
-def require_group_admin_to_leave(user, group_id):
+_SUBGROUP_DELETE_NEEDS_ABOVE = "You must also be an admin of a group above this subgroup to delete it."
+_SUBGROUP_DELETE_NEEDS_TOP = (
+    "This subgroup or one of its subgroups holds boards, so you must also be an admin of its "
+    "top-level group to delete it. You can move the boards to a group above it first."
+)
+
+
+def _subgroup_delete_refusal(user, group, *, holds_boards):
+    """Why ``user``'s standing above ``group`` does not allow deleting it, or None.
+
+    The boards in a deleted subtree become personal, which ends the access of
+    every group above it: the delete then needs what taking those boards out
+    would (``user_may_end_group_access`` with no destination). A subtree with
+    no boards ends nobody's access to a board, so the group's own place under
+    its parent is all that goes, and admin above it is enough. A top-level
+    group has no ancestors and nothing more to check than the owner gate,
+    which the caller runs first. An absent or anonymous user is refused (#1075).
+    """
+    from .models import user_may_end_group_access
+
+    if user is None or not getattr(user, "is_authenticated", False):
+        return _SUBGROUP_DELETE_NEEDS_ABOVE
+    if group.parent_id is None:
+        return None
+    if not user_may_end_group_access(user, group, group.parent_id):
+        return _SUBGROUP_DELETE_NEEDS_ABOVE
+    if holds_boards and not user_may_end_group_access(user, group, None):
+        return _SUBGROUP_DELETE_NEEDS_TOP
+    return None
+
+
+def require_group_admin_to_leave(user, group_id, destination_id=None):
     """Raise PermissionDenied unless ``user`` may take a board out of group ``group_id``.
 
     Detaching a board (to personal, or to another group) ends the inherited
@@ -160,6 +195,11 @@ def require_group_admin_to_leave(user, group_id):
     as placing a board there: admin of that group or an ancestor, or
     all-content access. Board admin alone is not enough. ``None`` means the
     board is in no group, so nothing is being left.
+
+    ``user_may_end_group_access`` decides where that admin role must be, from
+    ``destination_id``, the group the board goes to: on a group that stays
+    above the board, or on the top-level group when none does. The default, no
+    destination (a personal board), is that last case, the strictest.
 
     Fails closed: an anonymous caller, or a group that cannot be read, is
     denied rather than skipped. The group is read again here, never taken from
@@ -174,10 +214,18 @@ def require_group_admin_to_leave(user, group_id):
     denied = PermissionDenied(_("You must be a group admin to remove a board from its group."))
     if user is None or not getattr(user, "is_authenticated", False):
         raise denied
-    group = Group.objects.filter(pk=group_id).first()
+    group = Group.objects.select_related(*_PARENT_CHAIN_RELATED).filter(pk=group_id).first()
     if group is None:
         raise denied
     _require_group_admin(user, group)
+    from .models import user_may_end_group_access
+    if not user_may_end_group_access(user, group, destination_id):
+        raise PermissionDenied(
+            _(
+                "You must be an admin of a group that stays above this board, or of its "
+                "top-level group when none does, to move it there."
+            )
+        )
 
 
 def resolve_group_for_board_placement(user, group_id):
@@ -417,6 +465,8 @@ class GroupViewSet(viewsets.ModelViewSet):
         MustNotHavePendingUsernameChange,
         TokenHasScope,
     ]
+    # Lets an action below ask a scoped token for more (``TokenHasScope``).
+    required_scopes = ()
     serializer_class = GroupSerializer
 
     def get_serializer_class(self):
@@ -598,6 +648,11 @@ class GroupViewSet(viewsets.ModelViewSet):
                 {"detail": "Only the group owner can delete this group."},
                 status=status.HTTP_403_FORBIDDEN,
             )
+        # What any delete of a subgroup needs, before a lock is taken. Whether
+        # it holds boards is judged under the locks below.
+        refusal = _subgroup_delete_refusal(request.user, group, holds_boards=False)
+        if refusal:
+            return Response({"detail": refusal}, status=status.HTTP_403_FORBIDDEN)
         from .services import lock_group_subtree_for_delete
 
         gid = group.pk
@@ -623,6 +678,17 @@ class GroupViewSet(viewsets.ModelViewSet):
             # through one end with it (#1865). Read before the delete, cleared
             # after it, in the same transaction.
             subtree_board_ids = _subtree_board_ids(gid)
+            # The parent chain is read again under the lock on the group row,
+            # which a move of this group also takes, and the boards above are
+            # the ones the subtree locks hold in place (placing a board locks
+            # its group): the caller is judged against what is deleted.
+            fresh = Group.objects.select_related(*_PARENT_CHAIN_RELATED).filter(pk=gid).first()
+            refusal = (
+                _SUBGROUP_DELETE_NEEDS_ABOVE if fresh is None
+                else _subgroup_delete_refusal(request.user, fresh, holds_boards=bool(subtree_board_ids))
+            )
+            if refusal:
+                return Response({"detail": refusal}, status=status.HTTP_403_FORBIDDEN)
             group.delete()
             if subtree_board_ids:
                 from boards.services.share_links import revoke_lapsed_share_links
@@ -902,6 +968,7 @@ class GroupViewSet(viewsets.ModelViewSet):
         from .services import (
             MembershipChangeRefused,
             lock_membership_for_removal_or_demotion,
+            refuse_role_below_inherited_admin,
         )
 
         with transaction.atomic():
@@ -926,6 +993,11 @@ class GroupViewSet(viewsets.ModelViewSet):
                 membership = lock_membership_for_removal_or_demotion(
                     group.pk, target_user.pk, new_role=role,
                 )
+                # A direct role may not be written below an admin role the
+                # member inherits (#3034). An unchanged role is not a write,
+                # so a row stored before this rule can be saved as it is.
+                if membership is not None and membership.role != role:
+                    refuse_role_below_inherited_admin(group.pk, target_user.pk, role)
             except MembershipChangeRefused as exc:
                 return Response({"detail": str(exc), "code": exc.code}, status=status.HTTP_400_BAD_REQUEST)
             if membership is None:
@@ -1408,6 +1480,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             )
 
         # Transfer: new owner gets owner role, previous owner becomes admin.
+        # ``require_active``: a deactivated admin cannot act for the group.
         # The rules live in ``transfer_group_ownership`` so the Django admin
         # action applies the same ones.
         from django.db import transaction
@@ -1416,6 +1489,7 @@ class GroupViewSet(viewsets.ModelViewSet):
             try:
                 group = transfer_group_ownership(
                     group.pk, new_owner_id, expected_owner_id=request.user.id,
+                    require_active=True,
                 )
             except GroupGone:
                 # Queued on the row lock behind a delete of the group (#1719).
@@ -1467,7 +1541,10 @@ class GroupViewSet(viewsets.ModelViewSet):
     )
     # pagination_class=None (#1359 sweep): GET returns the full link list as a
     # bare array, never paginated — same envelope drift as saved-filters.
-    @action(detail=True, methods=["get", "post"], url_path="invite-links", pagination_class=None)
+    @action(
+        detail=True, methods=["get", "post"], url_path="invite-links", pagination_class=None,
+        required_scopes=INVITE_CREATE_SCOPES,
+    )
     def invite_links(self, request, pk=None):
         group = self.get_object()
         _require_group_admin(request.user, group)
@@ -1549,7 +1626,10 @@ class GroupViewSet(viewsets.ModelViewSet):
             502: InviteEmailErrorSerializer,
         },
     )
-    @action(detail=True, methods=["post"], url_path="invite-links/send")
+    @action(
+        detail=True, methods=["post"], url_path="invite-links/send",
+        required_scopes=INVITE_CREATE_SCOPES,
+    )
     def invite_link_send(self, request, pk=None):
         """Mint a single-use link and email it to one address (#731).
 
@@ -2223,6 +2303,23 @@ class JoinGroupView(APIView):
                     {"code": RECIPIENT_MISMATCH_CODE, "detail": RECIPIENT_MISMATCH_DETAIL},
                     status=status.HTTP_403_FORBIDDEN,
                 )
+
+            # A new direct membership may not sit below an admin role the user
+            # inherits (#3034). Checked before anything is written, so a
+            # refusal leaves the invite unconsumed. An existing membership is
+            # never changed here, so it is not re-checked.
+            from .services import MembershipChangeRefused, refuse_role_below_inherited_admin
+            if not GroupMembership.objects.filter(group=link.group, user=request.user).exists():
+                try:
+                    refuse_role_below_inherited_admin(link.group_id, request.user.pk, link.role)
+                except MembershipChangeRefused as exc:
+                    logger.info(
+                        "Invite token redemption refused: below inherited admin. token=%s user_id=%s ip=%s outcome=failure",
+                        link.prefix,
+                        request.user.pk,
+                        ip,
+                    )
+                    return Response({"detail": str(exc), "code": exc.code}, status=status.HTTP_400_BAD_REQUEST)
 
             # get_or_create: if the user is already a member, their existing role is preserved.
             # Invite links never downgrade or upgrade an existing membership — this is intentional.

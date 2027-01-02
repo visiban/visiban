@@ -2931,10 +2931,11 @@ class BoardSerializer(serializers.ModelSerializer):
 
         * ``None`` means a personal board. On create it is always accepted. On
           update of a board that is in a group it detaches the board, which
-          needs admin standing on that group, as ``move-group`` does
-          (``require_group_admin_to_leave``); board admin alone is not
-          enough. Moving to a different group needs that standing on the
-          group left as well as on the target.
+          needs admin of the top-level group it is under, as ``move-group``
+          does (``require_group_admin_to_leave``); board admin alone is not
+          enough. Moving to a different group needs admin on the target and on
+          a group that stays above the board, or on the top-level group when
+          none does (``groups.models.user_may_end_group_access``).
         * Re-sending the board's current group on update is accepted as a
           no-op, so a client that round-trips the representation it read
           (PUT, or PATCH echoing ``group``) keeps working.
@@ -2956,27 +2957,29 @@ class BoardSerializer(serializers.ModelSerializer):
             return
         request = self.context.get("request")
         user = getattr(request, "user", None)
+        if value is not None:
+            # The target is judged first, with the uniform 400, so a caller who
+            # may not take the board out of its group gets the same answer for
+            # a group it does not administer as for an unknown id.
+            # code="does_not_exist" matches the error DRF raises for an unknown
+            # id, so the error detail is identical down to its code.
+            if user is None or not user.is_authenticated:
+                raise serializers.ValidationError(_BOARD_GROUP_NOT_ALLOWED_MSG, code="does_not_exist")
+            from rest_framework.exceptions import PermissionDenied
+            from groups.views import _require_group_admin
+            try:
+                _require_group_admin(user, value)
+            except PermissionDenied:
+                # Same message as an unknown id (Meta.extra_kwargs above), so
+                # the response does not reveal whether the group exists.
+                raise serializers.ValidationError(_BOARD_GROUP_NOT_ALLOWED_MSG, code="does_not_exist")
         if current_group_id is not None:
             # The board is leaving the group it is in (to null or another
-            # group): admin standing on that group, read again, fail closed.
+            # group): judged by the group it goes to, read again, fail closed.
             # PermissionDenied (403), not the uniform 400: the caller can see
             # the board and its group already. Raised through to the view.
             from groups.views import require_group_admin_to_leave
-            require_group_admin_to_leave(user, current_group_id)
-        if value is None:
-            return
-        # code="does_not_exist" matches the error DRF raises for an unknown id,
-        # so the error detail is identical down to its code.
-        if user is None or not user.is_authenticated:
-            raise serializers.ValidationError(_BOARD_GROUP_NOT_ALLOWED_MSG, code="does_not_exist")
-        from rest_framework.exceptions import PermissionDenied
-        from groups.views import _require_group_admin
-        try:
-            _require_group_admin(user, value)
-        except PermissionDenied:
-            # Same message as an unknown id (Meta.extra_kwargs above), so the
-            # response does not reveal whether the group exists.
-            raise serializers.ValidationError(_BOARD_GROUP_NOT_ALLOWED_MSG, code="does_not_exist")
+            require_group_admin_to_leave(user, current_group_id, value.pk if value is not None else None)
 
     def recheck_group_under_lock(self, board):
         """Re-apply the group rule against ``board`` as re-read under its row lock.

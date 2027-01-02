@@ -10,6 +10,51 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [1.2.2] — 2027-01-02
+
+**If you run 1.2.0 or 1.2.1, you should upgrade to 1.2.2.** It is a security release, and at least one of the issues it fixes is rated high severity. It tightens:
+
+- access checks
+- who can move or delete subgroups and their boards, and whether a group admin's role can be lowered below the group
+- password reset and the handling of account email addresses
+- limits on request bodies and CSV imports
+- bundled dependencies that had published advisories
+
+Some behavior changes with this release. Read [Upgrading to 1.2.2](https://gitlab.com/visiban/visiban/-/blob/v1.2.2/docs/administration/upgrade.md#upgrading-to-122) before you upgrade.
+
+
+### Changed
+- Each user may upload at most 120 card attachments an hour; further uploads get `429 Too Many Requests` with a `Retry-After` header. Set `ATTACHMENT_THROTTLE_UPLOAD_RATE` (Helm: `backend.settings.attachmentUploadRate`) to change it. Listing attachments is not counted, and the card says when the limit is reached (#2007)
+- A required password change now asks for a password that is different from the one in use, on every page and endpoint where it can be made. An ordinary password change is unchanged. The reset page also shows why the server refused a password.
+- **Access tokens that create invites:** creating or emailing a board, group or site invite with a scoped access token now needs `read` as well as `write` (and `admin` for a site invite, as before). Scripts that create invites with a `write`-only token get `403` until they use a token with both. Revoking an invite, signed-in sessions and the login API token are unchanged.
+- **Signing out through the API:** `POST /api/v1/auth/logout/` refuses a personal access token with `403` and deletes nothing. A browser session and the login API token sign out as before. To stop using an access token, revoke it.
+- **Forgot password?** sends mail only to the account's own email address, confirmed or not, or to another address confirmed on the account. An address that is still waiting for confirmation gets no reset mail.
+- Reactivating an account now applies the same address rule as sign-up: it is refused, naming the other account, while another active account signs in with its email address or username. `manage.py find_shared_email_accounts` lists active accounts that share an address.
+- Issues opened on GitHub are no longer copied to GitLab. Report bugs and request features on [GitLab Issues](https://gitlab.com/visiban/visiban/-/issues).
+- The email sent after a password reset, or after a first password is set, now lists the account's other addresses in shortened form. After a reset it is sent when there are other addresses, even with no connected sign-in provider.
+- A password reset through an account email that isn't confirmed now removes the account's other addresses and disconnects its sign-in providers. An email names the disconnected providers (except for a never-used account under `EMAIL_VERIFICATION=mandatory`), and they can be added again after signing in. A reset keeps them once the account email is confirmed, or when the link went to another confirmed address.
+
+### Fixed
+- Group ownership can be transferred only to an admin whose account is active, as in the Django admin transfer (#1828)
+- Connecting a sign-in provider from Settings no longer fails with a server error when the provider redirects back.
+- **Forgot password?** now sends the link to an account whose stored email address has capitals before the @ and that an administrator or `createsuperuser` created. It sent nothing until the account had confirmed its address. (#3706)
+- Account page messages are kept in the session and shown on the page that needs them
+- **Expired sessions:** the scheduled jobs page now says how to remove expired sign-in sessions with `manage.py clearsessions`, with examples for Docker Compose and Helm. Visiban 1.2 does not do this on its own.
+- A provider sign-in started from an invite link uses that invite, and trying again after canceling at the provider keeps it: the browser now returns to the login page, which sends the site, group or board invite along with the next try. A sign-in started without an invite uses none
+- Checks that read a request's path always use the path the request is routed on.
+- The next and previous links of the card timeline and the deprecated `set_collapsed` link header are built from the routed path too, and a provider sign-in to an existing account clears the pending invite from the session.
+
+### Security
+- Someone who is an admin of a group keeps at least that role below it: a board membership or a direct subgroup role lower than `admin` is refused for them, in the API, the Django admin, a Trello import and when joining with an invite link. Lower roles that are already stored stay as they are. The app now shows the server's reason when a role change, a board move, a group delete or a join is refused (#1942, #3034)
+- The admins of the groups above a subgroup now decide whether it, or its boards, leave. Taking a board out of a subgroup or moving a subgroup needs admin of a group that stays above it, or of its top-level group when none does (or access to all content). Deleting a subgroup still needs its owner, who must now also be an admin of a group above it, or of its top-level group when it holds boards. Top-level groups are unchanged. See the 1.2.2 upgrade notes (#3605)
+- Every grant and revoke of site admin (`is_site_admin`) and all-content access (`can_access_all_content`) is now recorded in the admin action log, with the actor. A change made by `set_site_admin`, `ensure_site_admin` or `createsuperuser` has source `cli` and no actor. Changes made before the upgrade are not in the log (#1830)
+- The API answers in JSON only. The HTML view of API endpoints is gone: an `Accept` header that allows only `text/html` now gets `406`, and `?format=api` gets `404` (board export still returns CSV for it).
+- Attachment downloads now send `Cache-Control: private, no-store`, so browsers and proxies do not keep copies. A proxy or CDN in front of Visiban must honor it.
+- CSV import now refuses a file with more than 1,000 distinct labels, or one that would write more than 50,000 rows in total, as JSON import already does.
+- Updated the bundled Python and JavaScript dependencies to their newest compatible releases, among them React 19.2.9, react-router 7.18.8, certifi 2026.11.20 and urllib3 2.8.1. No package moves to a new major version. The backend image ships pip 26.3.1, which fixes CVE-2025-8869, CVE-2026-1703, CVE-2026-3219, CVE-2026-6357, CVE-2026-8643 and CVE-2026-13346
+- Helm: `helm install` and `helm upgrade` now end with a security warning while `networkPolicy.enabled` is `false`. No default changes.
+- The bundled nginx configs and the Helm chart check credentials before they accept a request body of 1 MB or more, and limit the temporary space that bodies in transit can use (`NGINX_TEMP_SIZE`, `frontend.cacheSizeLimit`). Signed-in uploads and imports keep their size limits. Compose: re-run `./init-prod.sh` and recreate `nginx`. A large or chunked request from a signed-out client now gets a `401`.
+- Join and share tokens are checked against their expected format before they are used in board join, group join and public board requests, and the hosted-demo reset time is stored only after it was read as a date
 ## [1.2.1] — 2026-12-30
 
 ### Changed

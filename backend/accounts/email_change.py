@@ -158,6 +158,24 @@ def withdraw_unconfirmed_addresses(user) -> None:
         unconfirmed.delete()
 
 
+def keep_only_account_email(user_id: int, email: str) -> None:
+    """Delete every address row of the account but the one for *email*, its account email.
+
+    The row for *email* stays as it is, or is added unverified, and is the
+    primary one. The caller holds the user-row lock.
+    """
+    from allauth.account.models import EmailAddress
+
+    from .forms import same_address
+
+    others = [
+        pk for pk, address in EmailAddress.objects.filter(user_id=user_id).values_list("pk", "email")
+        if not same_address(address, email)
+    ]
+    EmailAddress.objects.filter(pk__in=others).delete()
+    _make_primary_row(user_id, email)
+
+
 def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
     """Drop the address rows a direct write of ``User.email`` left behind (#3343).
 
@@ -213,14 +231,15 @@ def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
 def _make_primary_row(user_id: int, email: str) -> None:
     """Make the row for *email* the primary one, adding it unverified if there is none.
 
-    For an account with no primary row. ``verified`` is never set here: being
+    For an account with no primary row for another address. ``verified`` is never set here: being
     the account email proves nothing about the mailbox. The caller holds the
     user-row lock.
     """
     from allauth.account.models import EmailAddress
 
     rows = EmailAddress.objects.filter(user_id=user_id)
-    current = rows.filter(email__iexact=email).order_by("-verified", "pk").first()
+    # A row that is already primary stays it: an account has at most one.
+    current = rows.filter(email__iexact=email).order_by("-primary", "-verified", "pk").first()
     if current is not None:
         rows.filter(pk=current.pk).update(primary=True)
     else:
@@ -461,17 +480,18 @@ def send_previous_address_notice(user_id: int, previous_email: str) -> None:
 
 
 def send_fixed_text_notice(
-    user_id: int, recipient: str, template: str, connection=None, *, provider_names=()
+    user_id: int, recipient: str, template: str, connection=None, *, provider_names=(), other_addresses=()
 ) -> None:
     """Mail one fixed-text account notice to *recipient*.
 
     *template* names a ``<template>_subject.txt`` / ``<template>_message.txt``
-    pair rendered with the site name and *provider_names* (display names of
-    sign-in providers, ``accounts.social_connect.linked_provider_names``) as the
-    only context values, so no user-chosen string reaches an address the account
-    may have picked.
+    pair rendered with the site name, *provider_names* (display names of
+    sign-in providers, ``accounts.social_connect.linked_provider_names``) and
+    *other_addresses* (``accounts.no_password_notices.masked_address``) as the
+    only context values, so no readable user-chosen string reaches an address the
+    account may have picked.
     One recipient per message, so the account's addresses are never shown to
-    each other. Never raises: a notice is sent after the change it reports has
+    each other in full. Never raises: a notice is sent after the change it reports has
     committed, and a mail failure must not turn that change into an error.
     Failures are logged by user id and exception type only, never by address.
     Shared by the previous-address notice above and by
@@ -490,7 +510,11 @@ def send_fixed_text_notice(
     logger = logging.getLogger(__name__)
     if not recipient:
         return
-    context = {"site_name": SITE_NAME, "provider_names": list(provider_names)}
+    context = {
+        "site_name": SITE_NAME,
+        "provider_names": list(provider_names),
+        "other_addresses": list(other_addresses),
+    }
     owns_connection = connection is None
     try:
         if owns_connection:

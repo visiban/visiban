@@ -26,7 +26,7 @@ Comparing options? [Why Visiban](https://docs.visiban.com/next/getting-started/w
 |---|---|
 | **Source of truth** | [gitlab.com/visiban/visiban](https://gitlab.com/visiban/visiban) — development, CI/CD, and merge requests |
 | **Releases & containers** | [github.com/visiban/visiban](https://github.com/visiban/visiban) — release tags, GitHub Releases, and Docker images on GHCR |
-| **Bug reports & feature requests** | [GitLab Issues](https://gitlab.com/visiban/visiban/-/issues) — opening an issue on GitHub automatically bridges it there |
+| **Bug reports & feature requests** | [GitLab Issues](https://gitlab.com/visiban/visiban/-/issues) — issues opened on GitHub are not copied there |
 | **Documentation** | [docs.visiban.com](https://docs.visiban.com/next/) |
 | **Sample boards** | [`backend/boards/sample_boards/`](backend/boards/sample_boards/) — ready-to-import boards, including an enterprise sales overlay board ([guide](https://docs.visiban.com/next/getting-started/sample-boards/)) |
 
@@ -144,7 +144,7 @@ What this does **not** prove: that AI-written tests assert the right things. Cov
 
 Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
-**Bug reports and feature requests** go to [GitLab Issues](https://gitlab.com/visiban/visiban/-/issues). If you open an issue on GitHub it will be automatically bridged to GitLab — you'll receive a comment with the tracking link.
+**Bug reports and feature requests** go to [GitLab Issues](https://gitlab.com/visiban/visiban/-/issues). Issues opened on GitHub are not copied to GitLab, so please report on GitLab.
 
 **Merge requests** are accepted on GitLab only. GitHub pull requests cannot be merged (GitHub is a mirror).
 
@@ -162,8 +162,8 @@ docker pull ghcr.io/visiban/visiban/frontend:latest
 Pin to a specific release for production:
 
 ```bash
-docker pull ghcr.io/visiban/visiban/backend:v1.2.1
-docker pull ghcr.io/visiban/visiban/frontend:v1.2.1
+docker pull ghcr.io/visiban/visiban/backend:v1.2.2
+docker pull ghcr.io/visiban/visiban/frontend:v1.2.2
 ```
 
 All release tags are listed at [github.com/visiban/visiban/releases](https://github.com/visiban/visiban/releases).

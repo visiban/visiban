@@ -22,10 +22,10 @@ Visiban has five roles that control access at the group, board, and site level. 
 | **Groups** | | | | | |
 | Create top-level group | ✓ | ✓ | ✓ | — | — |
 | Create subgroup | ✓ | ✓ *(of parent)* | — | — | — |
-| Move group under another group | ✓ | owner, or admin of a current parent group; plus admin of the new parent | — | — | — |
-| Make a subgroup top-level | ✓ | owner, or admin of a current parent group | — | — | — |
-| Delete group | ✓ | owner only | — | — | — |
-| Manage group members | ✓ | ✓ | — | — | — |
+| Move group under another group | ✓ | subgroup *(1.2.2+)*: admin of a group that stays above it, or of its top-level group when none does; top-level group: owner; plus admin of the new parent | — | — | — |
+| Make a subgroup top-level | ✓ | admin of its top-level group *(1.2.2+)* | — | — | — |
+| Delete group | ✓ | owner only; for a subgroup the owner must also be an admin of a group above it, or of its top-level group when it or a subgroup of it holds boards *(1.2.2+)* | — | — | — |
+| Manage group members | ✓ | ✓¶ | — | — | — |
 | View group & boards | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Boards** | | | | | |
 | Create board in group | ✓ | ✓ | — | — | — |
@@ -33,7 +33,7 @@ Visiban has five roles that control access at the group, board, and site level. 
 | Import board from file (personal) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Import board into a group | ✓ | ✓ | — | — | — |
 | Move board into a group | ✓ | ✓ | — | — | — |
-| Move board out of its group *(1.2.1+)* | ✓ | admin of that group or a parent group, or all-content access; board admin alone is not enough | — | — | — |
+| Move board out of its group *(1.2.1+)* | ✓ | admin of a group that stays above the board, or of its top-level group when none does *(1.2.2+)*, or all-content access; board admin alone is not enough | — | — | — |
 | Delete board | ✓ | owner only | — | — | — |
 | Create / edit / delete columns | ✓ | ✓ | — | — | — |
 | Reorder columns | ✓ | ✓ | — | — | — |
@@ -41,7 +41,7 @@ Visiban has five roles that control access at the group, board, and site level. 
 | Reorder swimlanes | ✓ | ✓ | — | — | — |
 | Create / edit / delete labels | ✓ | ✓ | — | — | — |
 | Invite members | ✓ | ✓ | — | — | — |
-| Change member roles | ✓ | ✓ | — | — | — |
+| Change member roles | ✓ | ✓¶ | — | — | — |
 | Grant / revoke moderator | ✓ | ✓ | — | — | — |
 | Remove members | ✓ | ✓ | — | — | — |
 | **Cards** | | | | | |
@@ -82,6 +82,8 @@ Visiban has five roles that control access at the group, board, and site level. 
 **‡** The ownership gate on adding, editing, checking/unchecking, and deleting checklist items was added in 1.1 ([#692](https://gitlab.com/visiban/visiban/-/issues/692)) — before that release, any member or collaborator could act on any item.
 
 **§** Every role can export by default — a board admin can raise the minimum required role with the `export_min_role` board setting. See the "Board export default and per-board threshold" note below.
+
+**¶** *(1.2.2+)* Nobody who is an admin through a group can be given a role below `admin` further down: on a board of that group, or in a subgroup of it. See [Overrides](inheritance.md#overrides).
 
 !!! note "Personal boards"
     Any authenticated user can create a personal board regardless of their group-level role. The "Create personal board" row above reflects this — personal boards aren't scoped to a group, so group-level permissions don't apply. The permission table above reflects group-level permissions for all other rows.

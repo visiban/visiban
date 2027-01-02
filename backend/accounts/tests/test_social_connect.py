@@ -20,12 +20,14 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
+from django.utils.functional import SimpleLazyObject
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from accounts.adapter import PENDING_INVITE_SESSION_KEY
 from accounts.authentication import SCOPE_READ, SCOPE_WRITE
 from accounts.models import InviteLink, PersonalAccessToken, SiteSetting, User
+from accounts.tests.social_signup_helpers import github_callback
 from accounts.social_connect import (
     PENDING_CONNECT_SESSION_KEY,
     find_accounts_for_email,
@@ -46,7 +48,9 @@ def _request(user=None):
     request = RequestFactory().get("/accounts/github/login/callback/")
     SessionMiddleware(lambda r: None).process_request(request)
     request.session.save()
-    request.user = user or AnonymousUser()
+    # Lazy, as AuthenticationMiddleware leaves it: ``type(request.user)`` is then
+    # SimpleLazyObject, not the user model (#3146).
+    request.user = SimpleLazyObject(lambda: user or AnonymousUser())
     return request
 
 
@@ -746,3 +750,22 @@ class ConnectedAccountsEndpointTests(TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         self.assertTrue(SocialAccount.objects.filter(user=self.user).exists())
+
+
+@override_settings(SOCIALACCOUNT_PROVIDERS=PROVIDERS, FRONTEND_URL=FRONTEND)
+class RealCallbackTests(TestCase):
+    """#3146: the connect callback through the real middleware and allauth view.
+
+    The adapter-level tests above build ``request`` by hand, so they cannot see
+    a crash that only the real request objects cause.
+    """
+
+    def test_connect_links_the_identity_after_a_password_confirmation(self):
+        user = User.objects.create_user(username="pw", email="pw@example.com", password="pass12345678")
+        self.client.force_login(user)
+        self.client.post("/accounts/reauthenticate/", {"password": "pass12345678"})
+        start = self.client.post("/accounts/github/login/?process=connect")
+        response = github_callback(self.client, start, {"id": "gh-1", "login": "gh-1", "email": None})
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].endswith("/settings?connected=github"), response["Location"])
+        self.assertTrue(SocialAccount.objects.filter(user=user, uid="gh-1").exists())

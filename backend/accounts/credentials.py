@@ -9,6 +9,11 @@ work is the same on each of them and commits or rolls back with the password.
 Registry Rule 3 in ``docs/development/security-invariants.md`` lists the
 callers.
 
+While a password change is required (``must_change_password``), the new
+password must differ from the stored one. Each of those routes asks
+``forced_change_repeats_password`` on the locked row before it saves; the
+operator command line does not.
+
 The helpers are deliberately not attached to ``User.set_password``: that method
 also runs on throwaway, unsaved instances (``accounts.backends.EmailBackend``
 hashes a password on one to equalize login timing), and those must not touch
@@ -21,11 +26,12 @@ import logging
 import time
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import check_password
 from django.db import transaction
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.request import Request
 
-from .email_change import withdraw_unconfirmed_addresses
+from .email_change import keep_only_account_email, withdraw_unconfirmed_addresses
 from .models import MCP_SCOPES
 
 logger = logging.getLogger(__name__)
@@ -43,6 +49,34 @@ def lock_user_row(user):
     read.
     """
     return get_user_model().objects.select_for_update().get(pk=user.pk)
+
+
+# Not worded "current password": the SPA attaches a message that says so to the
+# current-password field.
+FORCED_CHANGE_SAME_PASSWORD_MESSAGE = (
+    "Choose a new password that is different from the one you use now."
+)
+
+
+def forced_change_repeats_password(user, new_password) -> bool:
+    """True when *new_password* may not answer *user*'s required password change.
+
+    Only while ``must_change_password`` is set: an ordinary change may keep the
+    same password, which is a way to revoke every token. An account with no
+    usable password has nothing to repeat. *user* is the row read under
+    ``lock_user_row``, before ``set_password``. A route that asks for the
+    current password checks that first, so this answer says nothing to a
+    caller who has not proved it.
+
+    A missing user, or a missing new password while a change is required, is
+    refused. ``check_password`` is called without a setter, so asking never
+    rewrites the stored hash.
+    """
+    if user is None:
+        return True
+    if not user.must_change_password or not user.has_usable_password():
+        return False
+    return not new_password or check_password(new_password, user.password)
 
 
 def finalize_password_change(user, *, first_password=False):
@@ -531,7 +565,41 @@ def disconnect_providers_of_unused_account(user) -> None:
         SocialAccount.objects.filter(user_id=user.pk).delete()
 
 
-def finalize_password_reset(user, *, first_password=False):
+def keep_only_unconfirmed_account_email(user) -> list[str]:
+    """Start the sign-in methods over after a reset through an account email not confirmed yet.
+
+    The account email and the new password are what remains. Other addresses,
+    confirmed or not, and connected providers are removed; the person can sign
+    in with the new password and add them again. Once the account email is
+    confirmed, a reset leaves both in place. The reset itself does not confirm
+    the address.
+
+    Returns the display names of the providers it removed, read before the
+    removal, so the owner can be told. Nothing happens when the account has no
+    email: no link went to it.
+    """
+    from allauth.account.models import EmailAddress
+    from allauth.socialaccount.models import SocialAccount
+
+    from .forms import same_address
+    from .social_connect import linked_provider_names
+
+    with transaction.atomic():
+        # Read from the locked row: *user* may predate a confirmation.
+        email = (lock_user_row(user).email or "").strip()
+        if not email:
+            return []
+        confirmed = EmailAddress.objects.filter(user_id=user.pk, verified=True)
+        # Compared as the reset forms do, not with the database's case folding.
+        if any(same_address(row, email) for row in confirmed.values_list("email", flat=True)):
+            return []
+        keep_only_account_email(user.pk, email)
+        removed = linked_provider_names(user)
+        SocialAccount.objects.filter(user_id=user.pk).delete()
+        return removed
+
+
+def finalize_password_reset(user, *, first_password=False, through_account_email=True):
     """Side effects of a completed password reset (REST and HTML).
 
     A reset is a password change by whoever holds the reset link, so it gets
@@ -539,28 +607,40 @@ def finalize_password_reset(user, *, first_password=False):
     revocation. No ``Token`` is reissued: the reset caller is not signed in.
 
     Connected sign-in providers are kept: they are the owner's own ways in, and
-    may be the only one left if the new password is lost. The exception is an
+    may be the only one left if the new password is lost. The exceptions are an
     account that was never confirmed or used
-    (``disconnect_providers_of_unused_account``). The owner is told
-    which ones are connected and where to disconnect one, once per reset,
-    whichever route or signal finalizes it. An account with none gets no such
-    notice.
+    (``disconnect_providers_of_unused_account``) and a reset through an account
+    email that is not confirmed yet, which also removes the other addresses
+    (``keep_only_unconfirmed_account_email``); providers that rule removes are
+    named to the account email. The owner is told
+    which ones are connected and where to disconnect one, and which other
+    addresses are on the account, once per reset,
+    whichever route or signal finalizes it. An account with no provider and no
+    other address gets no such notice.
 
     *first_password* is as for ``finalize_password_change``, which sends that
-    notice; after a reset it names the providers too, so one message covers both.
+    notice; it names the other addresses, and after a reset the providers too, so
+    one message covers both.
+
+    *through_account_email* is false when the link went to another address
+    confirmed on the account (``accounts.tokens.link_went_to_account_email``,
+    asked before the save). A caller that cannot tell leaves it true.
     """
     from .no_password_notices import (
-        notify_addresses_of_reset_with_providers,
+        notify_account_email_of_removed_providers,
+        notify_addresses_of_reset,
         reset_provider_names,
     )
 
     with transaction.atomic():
         lock_user_row(user)
         disconnect_providers_of_unused_account(user)
+        if through_account_email:
+            notify_account_email_of_removed_providers(user, keep_only_unconfirmed_account_email(user))
         provider_names = reset_provider_names(user)
         finalize_password_change(user, first_password=first_password)
         if not first_password:
-            notify_addresses_of_reset_with_providers(user, provider_names)
+            notify_addresses_of_reset(user, provider_names)
 
 
 def revoke_credentials_after_operator_reset(user):
@@ -584,7 +664,7 @@ def revoke_credentials_after_operator_reset(user):
     (``finalize_password_reset``).
     """
     from .no_password_notices import (
-        notify_addresses_of_reset_with_providers,
+        notify_addresses_of_reset,
         reset_provider_names,
     )
 
@@ -595,7 +675,7 @@ def revoke_credentials_after_operator_reset(user):
         withdraw_unconfirmed_addresses(user)
         disconnect_providers_of_unused_account(user)
         # After the withdrawal, so the recipients are the addresses that remain.
-        notify_addresses_of_reset_with_providers(user, reset_provider_names(user))
+        notify_addresses_of_reset(user, reset_provider_names(user))
 
 
 def require_password_change_after_admin_set(user):
@@ -620,7 +700,7 @@ def require_password_change_after_admin_set(user):
     kept.
     """
     from .no_password_notices import (
-        notify_addresses_of_reset_with_providers,
+        notify_addresses_of_reset,
         reset_provider_names,
     )
 
@@ -634,4 +714,4 @@ def require_password_change_after_admin_set(user):
         withdraw_unconfirmed_addresses(user)
         if user.has_usable_password():
             disconnect_providers_of_unused_account(user)
-            notify_addresses_of_reset_with_providers(user, reset_provider_names(user))
+            notify_addresses_of_reset(user, reset_provider_names(user))

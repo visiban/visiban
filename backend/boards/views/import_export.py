@@ -128,10 +128,16 @@ class CsvExportRenderer(JSONRenderer):
     exists to claim ``csv``. It stays a JSON renderer (``application/json``) so
     DRF-built errors (401/403/404/429) under ``format=csv`` are byte-identical
     to ``format=json`` and match the OpenAPI schema. It is appended after the
-    defaults so ``json``, ``api`` and an omitted ``format`` negotiate as before.
+    defaults so ``json`` and an omitted ``format`` negotiate as before.
     """
 
     format = "csv"
+
+
+class ApiExportRenderer(CsvExportRenderer):
+    """Claims ``?format=api``, which has always answered with the CSV default."""
+
+    format = "api"
 
 
 class BoardImportThrottle(UserRateThrottle):
@@ -450,6 +456,33 @@ def _swimlane_values_from_rows(rows, lane_cols):
                     f"conflicting values; kept {_bounded_text(kept)!r}."
                 )
     return values, warnings
+
+
+def _csv_import_rows(rows, fieldnames, column_count, swimlane_count):
+    """Upper bound on the rows a CSV import writes, and its label names.
+
+    The CSV counterpart of ``_board_rows`` + ``_card_rows``, so a CSV import
+    is held to the same ``_IMPORT_MAX_ROWS`` as a JSON one: each row can
+    carry custom field values and any number of label links. Counted
+    regardless of import options: 3 for the board (board, membership,
+    ``board.created`` event); one per column, swimlane, label name and custom
+    field definition; one per non-empty swimlane custom value per lane; and
+    per row 1 for the card, 2 generated activities (weight, labels), one per
+    label reference (repeats included, as written) and one per non-empty card
+    custom field cell.
+    """
+    card_fields = [f for f in fieldnames if f.startswith(_CSV_CARD_FIELD_PREFIX)]
+    lane_fields = [f for f in fieldnames if f.startswith(_CSV_LANE_FIELD_PREFIX)]
+    labels = set()
+    lane_values = set()
+    total = 3 + column_count + swimlane_count + len(card_fields) + len(lane_fields)
+    for row in rows:
+        refs = [n.strip() for n in _cell(row, "Labels").split(",") if n.strip()]
+        labels.update(refs)
+        total += 3 + len(refs) + sum(1 for f in card_fields if _cell(row, f))
+        lane = _cell(row, "Swimlane")
+        lane_values.update((lane, f) for f in lane_fields if _cell(row, f))
+    return total + len(labels) + len(lane_values), labels
 
 
 def _csv_cell_value(definition, cell, hook_name, where, warnings):
@@ -2401,6 +2434,21 @@ class BoardImportExportMixin:
                 {"detail": f"Import contains {len(unique_swimlanes)} swimlanes, which exceeds the limit of {_IMPORT_MAX_SWIMLANES}."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        # The JSON path's label and total-row caps. Card rows are capped
+        # above, but each can still reference any number of labels.
+        csv_rows, csv_labels = _csv_import_rows(
+            rows, reader.fieldnames, len(unique_columns), len(unique_swimlanes)
+        )
+        if len(csv_labels) > _IMPORT_MAX_LABELS:
+            return Response(
+                {"detail": f"Import contains {len(csv_labels)} labels, which exceeds the limit of {_IMPORT_MAX_LABELS}."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if csv_rows > _IMPORT_MAX_ROWS:
+            return Response(
+                {"detail": f"Import would write more than {_IMPORT_MAX_ROWS} rows in total."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         explicit_name = request.data.get("name")
         if explicit_name and (problem := _text_error(explicit_name, _field_max_length(Board, "name"))):
@@ -2727,7 +2775,7 @@ class BoardImportExportMixin:
     )
     @action(
         detail=True, methods=["get"], throttle_classes=[BoardExportThrottle],
-        renderer_classes=[*api_settings.DEFAULT_RENDERER_CLASSES, CsvExportRenderer],
+        renderer_classes=[*api_settings.DEFAULT_RENDERER_CLASSES, CsvExportRenderer, ApiExportRenderer],
     )
     def export(self, request, pk=None):
         """Export board data as CSV or JSON.

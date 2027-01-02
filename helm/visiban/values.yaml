@@ -10,7 +10,7 @@ backend:
   image:
     repository: ghcr.io/visiban/visiban/backend
     pullPolicy: IfNotPresent
-    tag: "v1.2.1"
+    tag: "v1.2.2"
 
   service:
     type: ClusterIP
@@ -73,6 +73,10 @@ backend:
     # (default 25 MB). Wired to IMPORT_MAX_SIZE_BYTES. The transport limits
     # are derived from the LARGER of this and maxUploadSizeBytes.
     importMaxSizeBytes: 26214400
+    # Attachment uploads per user, e.g. "500/hour" (#2007, new in 1.2.2). Wired
+    # to ATTACHMENT_THROTTLE_UPLOAD_RATE. Empty keeps the backend default
+    # (120/hour).
+    attachmentUploadRate: ""
     # Number of reverse proxies in front of the backend that append to
     # X-Forwarded-For (NUM_PROXIES). Unset (null) renders 2 while ingress.enabled
     # is true and frontend.service.type is ClusterIP (this chart's frontend nginx
@@ -197,7 +201,7 @@ frontend:
   image:
     repository: ghcr.io/visiban/visiban/frontend
     pullPolicy: IfNotPresent
-    tag: "v1.2.1"
+    tag: "v1.2.2"
 
   service:
     type: ClusterIP
@@ -210,6 +214,11 @@ frontend:
     limits:
       cpu: 200m
       memory: 128Mi
+
+  # Most disk nginx may use for uploads and responses in transit. Kubernetes
+  # replaces a pod that goes over it, instead of letting the node fill up.
+  # Each upload can take 35 MB. "" = no limit. New in 1.2.2.
+  cacheSizeLimit: 4Gi
 
   # Pod- and container-level securityContext for the frontend (nginx)
   # Deployment (#1224), matching the hardening in templates/valkey.yaml

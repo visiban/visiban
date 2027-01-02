@@ -39,8 +39,10 @@ stays signed in.
 Users with a password-based account can reset their own password from the login page without administrator intervention.
 
 1. The user clicks **Forgot password?** on the login page and enters their email address.
-2. Visiban sends a reset link to the address. The link expires after 3 days (Django's default `PASSWORD_RESET_TIMEOUT`).
+2. Visiban sends a reset link to the address, if it is the account's own email address or another confirmed address on the account. The link expires after 3 days (Django's default `PASSWORD_RESET_TIMEOUT`).
 3. The user clicks the link, sets a new password (minimum 12 characters), and is redirected to the login page.
+
+**Addresses waiting for confirmation** (*changed in 1.2.2*): an address a user has added, or is changing to, gets no reset mail until it is confirmed. Until then the user enters the account's current email address, which works even if it was never confirmed. Letter case doesn't matter.
 
 **OAuth-only accounts** — if the email belongs to an account that has never set a password (signed up via Google, GitHub, GitLab, or OIDC and never used "Change password"):
 
@@ -53,9 +55,12 @@ Users with a password-based account can reset their own password from the login 
 
 *Changed in 1.2.1.* Provider sign-in and callback URLs, and the pages allauth's own views render under `/accounts/`, accept `GET`, `HEAD` and `POST`. Other methods get `405 Method Not Allowed` with `Allow: GET, HEAD, POST`. Pages that only redirect are unchanged. A CORS preflight is answered as before. The generic OIDC logout routes differ: `GET` on `oidc/<provider_id>/logout/` gets `405` with `Allow: POST`, `POST` on `oidc/<provider_id>/logout/callback/` gets `405` with `Allow: GET, HEAD, OPTIONS`, and `oidc/<provider_id>/logout/backchannel/` answers `400 Bad Request` to `GET`, `HEAD` and `POST`.
 
-**Connected sign-in providers** (**added in 1.2.1**) — a reset keeps the account's connected providers (Google, GitHub, GitLab or OIDC). If there are any, the account's email address and its verified addresses get a message that names them and says to disconnect any the owner doesn't recognize in **Settings → Security**. An account with no connected provider gets no such message. The same message is sent when an administrator sets a new password for another account, or when a password is reset from the command line; `changepassword` also prints the names of the connected providers.
+**Connected sign-in providers** (**added in 1.2.1**) — a reset keeps the account's connected providers (Google, GitHub, GitLab or OIDC). If there are any, or the account has more than one address (**changed in 1.2.2**), the account's email address and its verified addresses get a message. It names the providers and says to disconnect any the owner doesn't recognize in **Settings → Security**. It also lists the account's other addresses, each shortened (for example `j***@e***.com`), and says to remove any the owner doesn't recognize on the `/accounts/email/` page. Each recipient sees every address but their own, including the account's email address even if it was never confirmed. An account with no connected provider and no other address gets no such message. The same message is sent when an administrator sets a new password for another account, or when a password is reset from the command line; `changepassword` also prints the names of the connected providers.
 
-There is one exception. With `EMAIL_VERIFICATION=mandatory`, setting a password in any of these ways disconnects the providers of an account that has never signed in and has no verified address (**changed in 1.2.1**). Its owner can connect a provider again after signing in.
+There are two exceptions. In both, the owner can connect a provider again after signing in:
+
+- With `EMAIL_VERIFICATION=mandatory`, setting a password in any of these ways disconnects the providers of an account that has never signed in and has no verified address (**changed in 1.2.1**).
+- A reset link sent to the account's own email address, while that address isn't confirmed, disconnects the providers and removes every other address on the account, confirmed or not (**changed in 1.2.2**). This applies with every `EMAIL_VERIFICATION` setting. An email to that address names the disconnected providers. One case sends no email: with `EMAIL_VERIFICATION=mandatory`, an account that never signed in and has no confirmed address. People who confirm their email address keep both.
 
 **Rate limiting** — the reset-request endpoint (`POST /api/v1/auth/password/reset/`) is rate-limited per IP to prevent it from being used as a bulk email-sending vector.
 

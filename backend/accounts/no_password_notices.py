@@ -19,9 +19,13 @@ notices are the control. Accounts with a usable password are unaffected; they
 are already asked for the password.
 
 The one notice for every account is sent after a password reset (by reset link,
-operator command or administrator) when sign-in providers are connected: it names them and says where to disconnect one
-(``notify_addresses_of_reset_with_providers``). It shares the recipients and
-the sending code here.
+operator command or administrator) when sign-in providers are connected or the
+account has more than one address: it names the providers, lists the other
+addresses in masked form and says where to remove one
+(``notify_addresses_of_reset``). It shares the recipients and
+the sending code here. A reset that disconnects providers because the account
+email is not confirmed yet names them to that address
+(``notify_account_email_of_removed_providers``).
 
 Every notice is sent with ``on_commit``, so a change that rolls back mails
 nobody, and is fixed text (``accounts.email_change.send_fixed_text_notice``).
@@ -41,6 +45,7 @@ logger = logging.getLogger(__name__)
 ADDRESS_ADDED_TEMPLATE = "accounts/email/email_address_added_notice"
 FIRST_PASSWORD_TEMPLATE = "accounts/email/first_password_set_notice"
 RESET_PROVIDERS_TEMPLATE = "accounts/email/password_reset_providers_notice"
+REMOVED_PROVIDERS_TEMPLATE = "accounts/email/password_reset_providers_removed_notice"
 ADDRESS_NOTICE_CACHE_PREFIX = "accounts:address_notice:"
 ADDRESS_NOTICE_WINDOW = 60 * 60
 
@@ -57,6 +62,44 @@ _RESET_PROVIDERS_ATTR = "_visiban_reset_provider_names"
 
 def _normalized(email) -> str:
     return (email or "").strip().lower()
+
+
+def masked_address(email: str) -> str:
+    """*email* as another mailbox of the account may see it: ``j***@e***.com``.
+
+    Enough for its owner to recognize it. The rest is left out because one
+    address of an account is not shown to another, and because part of it is
+    text that whoever added the address chose.
+    """
+    local, _, domain = (email or "").strip().rpartition("@")
+    name, _, ending = domain.rpartition(".")
+
+    def first(text):
+        return text[:1] if text[:1].isascii() and text[:1].isalnum() else ""
+
+    masked = f"{first(local)}***@{first(name or domain)}***"
+    # A short ending only: a longer one could be read as text.
+    return f"{masked}.{ending}" if name and ending.isascii() and ending.isalpha() and len(ending) <= 8 else masked
+
+
+def _account_addresses(account_email, user_id) -> list[str]:
+    """The addresses a password reset can be sent to: the account email, then every confirmed one.
+
+    The account email counts whether or not it is confirmed. Oldest first, each
+    address once.
+    """
+    from allauth.account.models import EmailAddress
+
+    confirmed = (
+        EmailAddress.objects.filter(user_id=user_id, verified=True)
+        .order_by("pk")
+        .values_list("email", flat=True)
+    )
+    addresses = {}
+    for email in [account_email or "", *confirmed]:
+        if _normalized(email):
+            addresses.setdefault(_normalized(email), email.strip())
+    return list(addresses.values())
 
 
 def notify_primary_of_address_change(user, address_email) -> None:
@@ -215,36 +258,61 @@ def mark_reset_notice_handled(user) -> None:
     setattr(user, _RESET_PROVIDERS_ATTR, [])
 
 
-def reset_provider_names(user) -> list[str]:
+def reset_notice_handled(user) -> bool:
+    """Whether a reset route already finalized the reset *user* stands for."""
+    return hasattr(user, _RESET_PROVIDERS_ATTR)
+
+
+def reset_provider_names(user) -> list[str] | None:
     """The connected providers a reset of *user*'s password should name, once per user object.
 
-    Empty when the account has no connected provider, and on every later call
-    for the same object (see ``mark_reset_notice_handled``).
+    Empty when the account has no connected provider. None on every later call
+    for the same object (see ``mark_reset_notice_handled``): its notice is
+    already decided.
     """
     from .social_connect import linked_provider_names
 
-    if hasattr(user, _RESET_PROVIDERS_ATTR):
-        return []
+    if reset_notice_handled(user):
+        return None
     names = linked_provider_names(user)
     setattr(user, _RESET_PROVIDERS_ATTR, names)
     return names
 
 
-def notify_addresses_of_reset_with_providers(user, provider_names) -> None:
-    """Schedule the "these sign-in providers are still connected" notice after a password reset.
+def notify_addresses_of_reset(user, provider_names) -> None:
+    """Schedule the notice of the other ways into the account after a password reset.
 
-    A reset keeps the connected providers of an account that was confirmed or
-    used, so its owner is told
-    which ones can still sign in and where to disconnect one. Sent for an
+    A reset keeps the connected providers and the other addresses of a confirmed
+    account, and of any account when the link went to another confirmed address.
+    So its owner is told which providers can still sign in, which other
+    addresses a reset can be sent to, and where to remove one. Sent for an
     account that already had a password; a first password set from a reset link
-    names the providers in its own notice instead. A password set by the operator
-    command or by an administrator sends this one too.
+    names them in its own notice instead. A password set by the operator
+    command or by an administrator sends this one too. Call it after the
+    unconfirmed addresses are withdrawn.
+
+    *provider_names* is what ``reset_provider_names`` answered: None means the
+    notice of this reset is already decided.
     """
-    if provider_names:
+    if provider_names is None:
+        return
+    if provider_names or len(_account_addresses(user.email, user.pk)) > 1:
         _notify_account_addresses(user, RESET_PROVIDERS_TEMPLATE)
 
 
-def _notify_account_addresses(user, template: str) -> None:
+def notify_account_email_of_removed_providers(user, provider_names) -> None:
+    """Schedule the "these sign-in providers were disconnected" notice after a reset.
+
+    For a reset through an account email not confirmed yet
+    (``accounts.credentials.keep_only_unconfirmed_account_email``). The caller
+    reads the names before the removal and calls this after it, when the
+    account email is the only address left, so the one message goes there.
+    """
+    if provider_names:
+        _notify_account_addresses(user, REMOVED_PROVIDERS_TEMPLATE, provider_names)
+
+
+def _notify_account_addresses(user, template: str, names=None) -> None:
     """Schedule *template* to the account's addresses, one message each, after commit.
 
     Recipients are the account email (``User.email``, first,
@@ -252,45 +320,47 @@ def _notify_account_addresses(user, template: str) -> None:
     first, without duplicates and capped at ``FIRST_PASSWORD_NOTICE_LIMIT``.
     Every one is mailed, not only the address a reset link went to, because
     any of them may be the one the owner still reads. The list is read in the
-    caller's transaction and sent on commit.
+    caller's transaction and sent on commit. *names* are the providers to list;
+    without them the ones recorded on *user* by send time are listed. Each
+    message also lists the account's other addresses, masked and not capped,
+    as they are at send time.
     """
-    from allauth.account.models import EmailAddress
-
-    seen = set()
-    recipients = []
-    candidates = [user.email or ""]
-    candidates += list(
-        EmailAddress.objects.filter(user_id=user.pk, verified=True)
-        .order_by("pk")
-        .values_list("email", flat=True)
-    )
-    for email in candidates:
-        key = _normalized(email)
-        if key and key not in seen:
-            seen.add(key)
-            recipients.append(email.strip())
-    recipients = recipients[:FIRST_PASSWORD_NOTICE_LIMIT]
+    recipients = _account_addresses(user.email, user.pk)[:FIRST_PASSWORD_NOTICE_LIMIT]
     if not recipients:
         return
     user_id = user.pk
 
     def _send():
+        from django.contrib.auth import get_user_model
         from django.core.mail import get_connection
 
         from .email_change import send_fixed_text_notice
 
-        provider_names = getattr(user, _RESET_PROVIDERS_ATTR, ())
+        provider_names = getattr(user, _RESET_PROVIDERS_ATTR, ()) if names is None else names
         # One connection for the whole loop rather than one per recipient.
         # Never raises: a failure here is logged by type only.
         connection = None
         try:
+            account_email = (
+                get_user_model().objects.filter(pk=user_id).values_list("email", flat=True).first()
+            )
+            addresses = _account_addresses(account_email, user_id)
             connection = get_connection(
                 fail_silently=False,
                 timeout=getattr(settings, "NOTIFICATION_EMAIL_TIMEOUT", 10),
             )
             for email in recipients:
                 send_fixed_text_notice(
-                    user_id, email, template, connection, provider_names=provider_names
+                    user_id,
+                    email,
+                    template,
+                    connection,
+                    provider_names=provider_names,
+                    other_addresses=[
+                        masked_address(other)
+                        for other in addresses
+                        if _normalized(other) != _normalized(email)
+                    ],
                 )
         except Exception as exc:  # noqa: BLE001 - a notice must never fail the password write
             logger.warning(

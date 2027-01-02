@@ -365,15 +365,15 @@ class BoardInviteOAuthTests(_Fixture, TestCase):
         return new_user
 
     def test_middleware_stashes_board_token(self):
-        request = self.factory.get("/accounts/google/login/?process=login&invite_token=vbnb_abc123")
+        request = self.factory.post("/accounts/google/login/?process=login&invite_token=vbnb_abc123")
         request.session = {}
-        OAuthInviteTokenMiddleware(mock.MagicMock())(request)
+        OAuthInviteTokenMiddleware(mock.MagicMock()).process_view(request, None, (), {})
         self.assertEqual(request.session[PENDING_INVITE_SESSION_KEY], "vbnb_abc123")
 
     def test_middleware_ignores_unknown_prefix(self):
-        request = self.factory.get("/accounts/google/login/?invite_token=zzzz_abc")
+        request = self.factory.post("/accounts/google/login/?invite_token=zzzz_abc")
         request.session = {}
-        OAuthInviteTokenMiddleware(mock.MagicMock())(request)
+        OAuthInviteTokenMiddleware(mock.MagicMock()).process_view(request, None, (), {})
         self.assertNotIn(PENDING_INVITE_SESSION_KEY, request.session)
 
     def test_qualifying_invite_opens_signup(self):

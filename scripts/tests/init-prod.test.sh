@@ -117,6 +117,26 @@ else
   bad "a proxied location in app-http.conf.template does not use the map"
 fi
 
+# Every proxied location clears Daphne-Root-Path: the app is served from the
+# root path. Prints the line of each location that proxies without clearing it,
+# and fails when no location proxies at all.
+locations_passing_root_path() {
+  awk '
+    { sub(/#.*/, "") }
+    /^[ \t]*location[ \t]/ { inloc = NR; proxied = 0; cleared = 0 }
+    inloc && /proxy_pass[ \t]/ { proxied = 1; total++ }
+    inloc && /proxy_set_header[ \t]+Daphne-Root-Path[ \t]+"";/ { cleared = 1 }
+    inloc && /\}[ \t]*$/ { if (proxied && !cleared) print inloc; inloc = 0 }
+    END { exit !total }' "$1"
+}
+for name in app.conf.template app-http.conf.template; do
+  if open="$(locations_passing_root_path "$ROOT/nginx/$name")" && [ -z "$open" ]; then
+    ok "every proxied location in $name clears Daphne-Root-Path"
+  else
+    bad "$name: proxied locations that do not clear Daphne-Root-Path, by line: ${open:-no proxied location}"
+  fi
+done
+
 echo
 echo "init-prod: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

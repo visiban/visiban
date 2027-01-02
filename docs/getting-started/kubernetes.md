@@ -406,7 +406,8 @@ runs without persistence by default. The values it reads:
     `networkPolicy.enabled` both off (the chart defaults), every pod in the
     cluster can. Turn on at least one of the two, and both on a shared cluster.
     Since 1.2.1 the notes printed by `helm install` and `helm upgrade` warn
-    until you do.
+    until you do. Since 1.2.2 they also end with a security warning until
+    `networkPolicy.enabled` is on.
 
 By default the bundled Valkey has no password, so that upgrading an existing
 install changes nothing. Access to it is restricted only
@@ -522,6 +523,7 @@ the frontend Deployment's (chart 0.7.0, #1224) are overridable:
 | `backend.securityContext.container` | `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]` | Container-level `securityContext`, applied to every backend container (init and app). |
 | `postgresql.securityContext.pod` | `runAsNonRoot: true`, `runAsUser`/`runAsGroup`/`fsGroup: 999`, `seccompProfile: RuntimeDefault` | Pod-level `securityContext` for the bundled PostgreSQL StatefulSet. Not read when `postgresql.subchartEnabled` is true. |
 | `postgresql.securityContext.container` | `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]` | Container-level `securityContext` for the `postgresql` container. |
+| `frontend.cacheSizeLimit` | `4Gi` | Most disk the frontend pod may use for uploads and responses in transit *(1.2.2+)*. Empty means no limit. See [Large request bodies](../administration/configuration.md#large-request-bodies) |
 | `frontend.securityContext.pod` | `runAsNonRoot: true`, `runAsUser`/`runAsGroup: 101`, `seccompProfile: RuntimeDefault` | Pod-level `securityContext` for the frontend (nginx) Deployment. `101` is `nginx:1.30-alpine`'s built-in `nginx` user/group. |
 | `frontend.securityContext.container` | `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]` | Container-level `securityContext` for the `frontend` container. |
 
@@ -690,8 +692,8 @@ repository and import one from **Dashboard → Import**. See [Sample Boards](sam
 helm upgrade visiban helm/visiban \
   --namespace visiban \
   -f helm/visiban/values.secret.yaml \
-  --set backend.image.tag=v1.2.1 \
-  --set frontend.image.tag=v1.2.1
+  --set backend.image.tag=v1.2.2 \
+  --set frontend.image.tag=v1.2.2
 ```
 
 Each new backend pod runs the `migrate` init container before its application container starts, so migrations are applied automatically and no pod serves traffic against a schema it has not migrated. See the [Upgrade guide](../administration/upgrade.md) for version-specific notes and rollback procedures.

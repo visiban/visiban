@@ -50,6 +50,22 @@ class TransferOwnershipTests(TestCase):
             ).exists()
         )
 
+    def test_transfer_to_deactivated_admin_fails(self):
+        """The new owner needs an active account, as in the Django admin transfer (#1828)."""
+        self.admin_member.is_active = False
+        self.admin_member.save(update_fields=["is_active"])
+        self.client.force_authenticate(self.owner)
+        body = {"new_owner_id": self.admin_member.id, "confirmation": self.group.name}
+        r = self.client.post(self.url, body)
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(r.json(), {"detail": "New owner must be an active user."})
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.owner_id, self.owner.id)
+        # Control: the same admin, active again, is accepted.
+        self.admin_member.is_active = True
+        self.admin_member.save(update_fields=["is_active"])
+        self.assertEqual(self.client.post(self.url, body).status_code, status.HTTP_200_OK)
+
     def test_transfer_to_non_member_fails(self):
         """Transferring to a user who is not a group member must fail."""
         self.client.force_authenticate(self.owner)

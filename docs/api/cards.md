@@ -657,6 +657,8 @@ curl -O -J http://localhost:8000/media/attachments/abc123.pdf \
 
 A JPEG, PNG, GIF or WebP file served from `/media/` (Visiban's local storage) is sent with its image type and `Content-Disposition: inline`. Every other file served from there is sent as `application/octet-stream` with an `attachment` disposition.
 
+*(1.2.2+)* Every response from `/media/<path>`, errors included, carries `Cache-Control: private, no-store`, so browsers and proxies keep no copy.
+
 ### `POST /api/v1/boards/{board_id}/cards/{id}/attachments/`
 Upload an attachment (`multipart/form-data`, field name `file`). Max size: 10 MB by default, operator-configurable via the `MAX_UPLOAD_SIZE_BYTES` env var. **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
 
@@ -701,6 +703,8 @@ The server validates both the declared `Content-Type` and the file's magic bytes
 ```json
 { "detail": "File too large. Maximum size is 10 MB." }
 ```
+
+**Error response (upload rate limit)** — `429 Too Many Requests` *(since 1.2.2)*. Uploads have their own per-user limit, the `attachment_upload` throttle scope (default 120 per hour, [`ATTACHMENT_THROTTLE_UPLOAD_RATE`](../administration/configuration.md#attachment-limits)), on top of the general per-user API limit. Every upload request counts, also one that is refused. Listing attachments does not count against it. The `Retry-After` header gives the wait in seconds.
 
 **Error response (viewer role)** — `403 Forbidden`. Viewers cannot upload attachments; collaborators and above can.
 

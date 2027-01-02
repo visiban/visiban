@@ -108,6 +108,21 @@ Deactivated accounts cannot log in. No data is deleted. Can be reversed at any t
 
 You cannot deactivate your own account from this panel.
 
+<a id="reactivating-an-account-whose-address-is-in-use"></a>
+
+**Reactivating an account whose address is in use** *(1.2.2+)*. Reactivation applies the same address rule as sign-up: an account can't be reactivated while another active account signs in with its email address or username. The refusal names the other account. **Reactivate**, the API and Django admin all apply it. To resolve it, do one of these and then reactivate again:
+
+- change the email address of one of the two accounts (in Django admin, or the account's owner does it in their profile)
+- deactivate the other account
+
+To list active accounts that already share an email address, run the read-only finder. It prints ids and usernames, not the accounts' email field:
+
+```bash
+docker compose -f docker-compose.prod.yml exec backend python manage.py find_shared_email_accounts [--format json]
+```
+
+On Helm, run it with `kubectl exec deploy/<fullname>-backend -c backend -- python manage.py find_shared_email_accounts`. People on a shared address sign in with their username until you change one address or deactivate one account.
+
 **If the user owns any boards**, deactivation opens a **Transfer boards & deactivate**
 dialog first — you cannot deactivate a board owner without reassigning ownership.
 Search for a new owner per board (any existing member — a direct board member or one who
@@ -130,6 +145,7 @@ Controls the `can_access_all_content` flag independently of admin status (for ac
 
 - **Grant all-content** gives a user omniscient access without making them a site admin. This is useful for support engineers who need visibility into all boards but should not manage instance settings.
 - *(1.2.1+)* **Grant all-content** is available to, and shown to, superusers only, on every account. A site admin who is not a superuser can still **Revoke all-content** from an account that is not a superuser. See [Site Admins](site-admins.md#granting-and-revoking-content-access-separately).
+- *(1.2.2+)* Each grant and revoke, and each **Make admin** and **Demote admin**, is recorded with who did it in the [admin action log](../api/admin.md#action-log).
 - **Revoke all-content** removes that access. The user will only see boards and groups they are explicitly a member of. It is not shown for a superuser account, because superuser status implies all-content access (the API refuses it); remove superuser status in the Django admin first.
 
 These two flags — `is_site_admin` (admin panel access) and `can_access_all_content` (board/group omniscience) — are independent for accounts that are not superusers (a superuser always has both). See [Site Admins](site-admins.md) for a detailed explanation of the two-flag model and examples of common configurations.

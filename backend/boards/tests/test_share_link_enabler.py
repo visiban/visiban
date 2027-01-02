@@ -408,15 +408,15 @@ class GroupRoleChangeTests(_ShareFixtures):
         self.assertEqual(r.status_code, status.HTTP_200_OK, r.content)
         self.assert_kept(token)
 
-    def test_adding_a_group_admin_as_a_direct_member_clears(self, bc):
-        """A direct membership outranks the group role, so this lowers the role."""
-        self.enable(user=self.group_admin)
+    def test_adding_a_group_admin_as_a_direct_member_is_refused(self, bc):
+        """A direct row below admin is refused (#1942), so the link is untouched."""
+        token = self.enable(user=self.group_admin)
         r = _client(self.owner).post(
             f"/api/v1/boards/{self.board.pk}/members/",
             {"user_id": self.group_admin.pk, "role": "member"}, format="json",
         )
-        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.content)
-        self.assert_cleared()
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST, r.content)
+        self.assert_kept(token)
 
     def test_adding_a_group_admin_as_a_direct_admin_keeps_link(self, bc):
         token = self.enable(user=self.group_admin)
@@ -434,23 +434,31 @@ class GroupRoleChangeTests(_ShareFixtures):
         _, raw = GroupInviteLink.generate(child, self.owner, role=GroupMembership.Role.MEMBER)
         return _client(self.group_admin).post(f"/api/v1/groups/join/{raw}/")
 
-    def test_joining_a_nearer_group_with_a_lower_role_clears(self, bc):
-        """The nearest group role wins, so joining the board's own group lowers it."""
-        self.enable(user=self.group_admin)
-        r = self._join_child_group_as_member()
-        self.assertIn(r.status_code, (status.HTTP_200_OK, status.HTTP_201_CREATED), r.content)
-        self.assert_cleared()
+    def test_joining_a_nearer_group_below_an_inherited_admin_is_refused_and_keeps_the_link(self, bc):
+        """Rule 19 (#3034): the join cannot lower an inherited admin, so the enabler keeps standing.
 
-    def test_invite_grant_at_registration_rechecks_links(self, bc):
-        """The registration and confirmation grant shares the same sweep."""
+        The join is refused, so the enabler is still a board admin and the link survives.
+        """
+        token = self.enable(user=self.group_admin)
+        r = self._join_child_group_as_member()
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST, r.content)
+        self.assertEqual(r.json()["code"], "below_inherited_admin")
+        self.assert_kept(token)
+
+    def test_invite_grant_at_registration_below_an_inherited_admin_is_refused_and_keeps_the_link(self, bc):
+        """The registration and confirmation grant shares the Rule 19 refusal (#3034): no lowering, no sweep."""
+        from accounts.invite_utils import InviteTokenError
         from groups.invite_registration import _grant_membership
         from groups.models import GroupInviteLink
 
         child = self._child_group_board()
-        self.enable(user=self.group_admin)
+        token = self.enable(user=self.group_admin)
         link, _ = GroupInviteLink.generate(child, self.owner, role=GroupMembership.Role.VIEWER)
-        _grant_membership(link, self.group_admin)
-        self.assert_cleared()
+        with self.assertRaises(InviteTokenError) as ctx:
+            _grant_membership(link, self.group_admin)
+        self.assertEqual(ctx.exception.code, "below_inherited_admin")
+        self.assertFalse(GroupMembership.objects.filter(group=child, user=self.group_admin).exists())
+        self.assert_kept(token)
 
     def test_move_out_of_the_group_clears(self, bc):
         self.enable(user=self.group_admin)
@@ -684,20 +692,22 @@ class DjangoAdminTests(_ShareFixtures):
         self.assertEqual(r.status_code, 302)
         self.assert_cleared()
 
-    def test_membership_add_in_admin_clears(self, bc):
-        """Adding a direct lower membership for a group admin lowers their role."""
+    def test_membership_add_below_group_admin_role_is_refused_in_admin(self, bc):
+        """A group admin's board role is not set below admin in the admin (#1942),
+        so their link stays as it was."""
         group = Group.objects.create(name="GA1865", owner=self.owner)
         group_admin = User.objects.create_user(username="ga_adm1865", password=PW)
         GroupMembership.objects.create(group=group, user=group_admin, role=GroupMembership.Role.ADMIN)
         Board.objects.filter(pk=self.board.pk).update(group=group)
-        self.enable(user=group_admin)
+        token = self.enable(user=group_admin)
         url = reverse("admin:boards_boardmembership_add")
         r = self.web.post(url, self._form_data(
             url, board=str(self.board.pk), user=str(group_admin.pk), role="member",
         ))
-        self.assertEqual(r.status_code, 302, getattr(r, "context", None) and r.context["adminform"].form.errors)
-        self.assertTrue(BoardMembership.objects.filter(board=self.board, user=group_admin).exists())
-        self.assert_cleared()
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("role", r.context["adminform"].form.errors)
+        self.assertFalse(BoardMembership.objects.filter(board=self.board, user=group_admin).exists())
+        self.assert_kept(token)
 
     def test_board_owner_change_in_admin_clears(self, bc):
         heir = User.objects.create_user(username="heir_adm1865", password=PW)

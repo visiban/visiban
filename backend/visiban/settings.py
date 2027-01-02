@@ -443,6 +443,17 @@ MEDIA_ROOT = BASE_DIR / "media"
 # Maximum upload size. Operators can override via MAX_UPLOAD_SIZE_BYTES env var.
 MAX_UPLOAD_SIZE = env.int("MAX_UPLOAD_SIZE_BYTES", default=10 * 1024 * 1024)
 
+# Rate of the `attachment_upload` throttle scope (#2007): attachment uploads per
+# user, on top of the general `user` scope. Empty keeps the built-in default
+# (120/hour, or the DEBUG ceiling in development). Parsed strictly at startup,
+# like DEMO_THROTTLE_USER_RATE: DRF would otherwise crash on a malformed value
+# at request time, or read "100/fortnight" as 100 per day.
+from visiban.demo import parse_demo_user_throttle_rate as _parse_throttle_rate  # noqa: E402
+
+_ATTACHMENT_UPLOAD_RATE = _parse_throttle_rate(
+    os.environ.get("ATTACHMENT_THROTTLE_UPLOAD_RATE"), name="ATTACHMENT_THROTTLE_UPLOAD_RATE"
+)
+
 # Maximum Trello JSON export accepted by POST /api/v1/boards/import/trello/ (#456),
 # in bytes. Separate from MAX_UPLOAD_SIZE because Trello exports of large boards
 # routinely exceed the 10 MB attachment cap. The import runs synchronously, so
@@ -515,6 +526,8 @@ REST_FRAMEWORK = {
         # baseline declared here would be evaluated on nearly no endpoint.
         "accounts.permissions.TokenHasScope",
     ],
+    # JSON only. Views that serve another format add their own renderer class.
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_FILTER_BACKENDS": [
         # DjangoFilterBackend plus the bad-query-param ``detail``/``code`` on
         # its 400 (#1832); see visiban/filters.py.
@@ -644,6 +657,10 @@ REST_FRAMEWORK = {
         # attempts / 5 min per account, shared with login) is the tight
         # control, and this 10/hour scope is the backstop on request volume.
         "password_change": "9999/hour" if DEBUG else "10/hour",
+        # Card attachment uploads (#2007): 120/hour (1.2 GB/hour at the default
+        # file cap) covers dragging in a large batch of files.
+        # ATTACHMENT_THROTTLE_UPLOAD_RATE overrides it, DEBUG included.
+        "attachment_upload": _ATTACHMENT_UPLOAD_RATE or ("9999/hour" if DEBUG else "120/hour"),
     },
 }
 
@@ -785,6 +802,10 @@ X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 
 # django-allauth
+# Django messages (the admin's, and allauth's /accounts/email/ page) are kept
+# in the session.
+MESSAGE_STORAGE = "visiban.message_storage.MessageStorage"
+
 ACCOUNT_ADAPTER = "accounts.adapter.RegistrationAdapter"
 SOCIALACCOUNT_ADAPTER = "accounts.adapter.SocialRegistrationAdapter"
 # HTML signup form (/accounts/signup/) with the #1221/#1312 email collision
