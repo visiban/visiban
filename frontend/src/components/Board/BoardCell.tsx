@@ -345,6 +345,8 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
           overlayLabel={overlayLabel}
           cell={overlay}
           valueAnnouncedByCell={isEmptyAddable}
+          compact={compact}
+          density={density ?? "comfortable"}
         />
       )}
       {/* Blocked drop target (#1150, warning treatment #2326): the tint is color

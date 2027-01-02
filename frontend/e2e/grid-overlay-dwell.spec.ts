@@ -150,11 +150,9 @@ test.describe('dwell time overlay', () => {
       const cell = cellOf(page, `${long} 21`)
       const badge = cell.getByRole('img', { name: /Dwell time/ })
       await expect(badge).toHaveText('13.0d')
-      // KNOWN COLLISION (#3317 round 3): the 18 px owner is centered in a 30 / 26 px row, so its top sits 12 / 10 px
-      // down and the 14 px opaque tab covers 2 / 4 px of it on a cell's first card while the overlay is on. A
-      // symmetric row has no room to lower it; the slack pins today's size so it cannot grow.
-      const slack = layout === 'compact' ? (density === 'standard' ? 2 : density === 'dense' ? 4 : 0) : 0
-      const hits = await cell.evaluate((root, slack) => {
+      // #3333: the tab is shortened on Compact Standard / Dense (11 / 10 px from the cell's top edge), so it covers
+      // nothing at any density; any overlap at all (y > 0) fails.
+      const hits = await cell.evaluate((root) => {
         const badgeBox = root.querySelector('[role="img"][aria-label^="Dwell time"]')!.getBoundingClientRect()
         const targets = root.querySelectorAll('[data-card-id] p, [data-card-id] [role="checkbox"], [data-card-id] [aria-label="More actions"] span, [data-card-id] img, [data-card-id] [title], [data-card-id] [data-testid="card-owner"], [data-card-id] [data-testid="card-unassigned"]')
         const overlaps: string[] = []
@@ -162,12 +160,21 @@ test.describe('dwell time overlay', () => {
           const r = el.getBoundingClientRect()
           const x = Math.min(r.right, badgeBox.right) - Math.max(r.left, badgeBox.left)
           const y = Math.min(r.bottom, badgeBox.bottom) - Math.max(r.top, badgeBox.top)
-          if (r.width > 0 && r.height > 0 && x > 0 && y > slack) overlaps.push(`${el.tagName} ${el.getAttribute('role') ?? ''} ${x}x${y}`)
+          if (r.width > 0 && r.height > 0 && x > 0 && y > 0) overlaps.push(`${el.tagName} ${el.getAttribute('role') ?? ''} ${x}x${y}`)
         }
         return { overlaps, targetCount: targets.length }
-      }, slack)
+      })
       expect(hits.targetCount).toBeGreaterThanOrEqual(8)
       expect(hits.overlaps).toEqual([])
+      if (layout === 'compact') {
+        // The tab's bottom must sit at or above the first Compact row's top.
+        const gap = await cell.evaluate((root) => {
+          const tab = root.querySelector('[role="img"][aria-label^="Dwell time"]')!.getBoundingClientRect()
+          const row = root.querySelector('[data-testid="card-compact-row"]')
+          return row ? row.getBoundingClientRect().top - tab.bottom : null
+        })
+        if (gap !== null) expect(gap).toBeGreaterThanOrEqual(0)
+      }
     })
   }
 

@@ -10,6 +10,18 @@ interface Props {
    * descendant's text), the badge must not announce it a second time.
    */
   valueAnnouncedByCell?: boolean;
+  /** The cell renders Compact cards (#3333): the tab is shortened so it clears the owner avatar. */
+  compact?: boolean;
+  /** Compact row density; only read when `compact`. */
+  density?: string;
+}
+
+// Literal class strings so Tailwind sees them. Distances are from the cell's outer top edge:
+// Standard owner top is 12 px, Dense 10 px; Comfortable (and Expanded) already clear (#3333).
+function tabPosition(compact: boolean | undefined, density: string | undefined): string {
+  if (compact && density === "standard") return "-top-px leading-[11px]";
+  if (compact && density === "dense") return "-top-px leading-[10px]";
+  return "top-0 leading-[13px]";
 }
 
 /**
@@ -25,7 +37,7 @@ interface Props {
  * every overlay at once: tint (color), the bottom bar's height (geometry), and the
  * numeral itself always ship together.
  */
-export default function GridOverlayLayer({ overlayLabel, cell, valueAnnouncedByCell = false }: Props) {
+export default function GridOverlayLayer({ overlayLabel, cell, valueAnnouncedByCell = false, compact, density }: Props) {
   const { encoding, label } = cell;
   const reading = `${overlayLabel}: ${label}, ${encoding.levelLabel}`;
   return (
@@ -63,11 +75,13 @@ export default function GridOverlayLayer({ overlayLabel, cell, valueAnnouncedByC
           That height clears the checkbox's box but not its 2px focus ring. So the tab
           fades while a keyboard user is on a control inside one of the cell's cards. It
           is `opacity-0`, not hidden: the reading stays in the accessibility tree. */}
+      {/* Compact Standard / Dense (#3333): shortened to 11 / 10 px from the outer edge so the
+          18 px owner avatar (top 12 / 10 px) is never covered; digits are ~9 px and still fit. */}
       <span
         role={valueAnnouncedByCell ? undefined : "img"}
         aria-label={valueAnnouncedByCell ? undefined : reading}
         aria-hidden={valueAnnouncedByCell ? true : undefined}
-        className="absolute top-0 right-1 z-[5] rounded-b bg-canvas px-1 text-xs leading-[13px] font-medium tabular-nums text-fg-secondary select-none pointer-events-none group-has-[[data-card-id]_:focus-visible]/cell:opacity-0"
+        className={`absolute ${tabPosition(compact, density)} right-1 z-[5] rounded-b bg-canvas px-1 text-xs font-medium tabular-nums text-fg-secondary select-none pointer-events-none group-has-[[data-card-id]_:focus-visible]/cell:opacity-0`}
       >
         {cell.display}
       </span>

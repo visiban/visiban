@@ -37,4 +37,19 @@ describe('GridOverlayLayer (#1147)', () => {
     expect(screen.getByText('3')).toHaveAttribute('aria-hidden', 'true')
     expect(screen.getByText('3')).not.toHaveAttribute('aria-label')
   })
+
+  it('shortens the tab on Compact Standard and Dense so it clears the owner avatar (#3333)', () => {
+    const cls = (props: { compact?: boolean; density?: string }) => {
+      const { unmount } = render(<GridOverlayLayer overlayLabel="Card count" cell={cell(2)} {...props} />)
+      const el = screen.getByRole('img')
+      const c = el.className
+      unmount()
+      return c
+    }
+    expect(cls({ compact: true, density: 'standard' })).toMatch(/-top-px leading-\[11px\]/)
+    expect(cls({ compact: true, density: 'dense' })).toMatch(/-top-px leading-\[10px\]/)
+    expect(cls({ compact: true, density: 'comfortable' })).toMatch(/top-0 leading-\[13px\]/)
+    expect(cls({ compact: false, density: 'dense' })).toMatch(/top-0 leading-\[13px\]/)
+    expect(cls({})).toMatch(/top-0 leading-\[13px\]/)
+  })
 })
