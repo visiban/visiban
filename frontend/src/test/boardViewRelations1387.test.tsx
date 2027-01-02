@@ -505,6 +505,10 @@ describe('BoardView and Relations view (#1387)', () => {
       expect(screen.queryByText('No lanes match your lane filters.')).toBeNull()
     })
 
+    it('does not let a focused lane escape the lane filter (Relations view hides Focus)', () => {
+      expect(matches({ f_lanes: LANE_20, focus: '21' })).toEqual([90, 91])
+    })
+
     it('does not call cards or lanes hidden in the filter bar, as Cards view does', () => {
       matches({ f_lanes: LANE_20, f_blocked: '1' })
       fireEvent.keyDown(document.body, { key: 'f' })

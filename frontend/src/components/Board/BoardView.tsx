@@ -4008,12 +4008,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [columnFilterGone]);
   const staleFilterColumnName = heldColumnFilter?.kind === "stale" ? filterColumn?.name ?? null : null;
   const unmetFilterColumnName = heldColumnFilter?.kind === "entry" ? filterColumn?.name ?? null : null;
-  // #3550 — the cards Relations view counts as matching: the Filter panel's result, less the lanes the lane rules hide.
+  // #3550 — the cards Relations view counts as matching: the Filter panel's result, less the lanes the lane rules hide. Uses the set without the focused-lane exception: Relations view does not show Focus.
   // Not `filteredCardIds`, which also holds the quick filters this view does not apply. Null with no filter on.
   const relationsMatchIds = useMemo(() => {
     if (!relationsMode || (panelFilteredCardIds === null && !isLaneFilterActive(effectiveFilters.laneFilter))) return null;
-    return new Set(board.cards.filter((c) => (panelFilteredCardIds?.has(c.id) ?? true) && !laneFilterHiddenIds.has(c.swimlane)).map((c) => c.id));
-  }, [relationsMode, panelFilteredCardIds, effectiveFilters.laneFilter, board.cards, laneFilterHiddenIds]);
+    return new Set(board.cards.filter((c) => (panelFilteredCardIds?.has(c.id) ?? true) && !laneRuleRejectedIds.has(c.swimlane)).map((c) => c.id));
+  }, [relationsMode, panelFilteredCardIds, effectiveFilters.laneFilter, board.cards, laneRuleRejectedIds]);
   // #3495 — what Children, Matrix and Relations views leave out, for View > Show as and each view's own note.
   const viewFilterInput = {
     filters: effectiveFilters, defs: board.custom_field_definitions, laneFilterApplied: matrixLaneIds !== null,
