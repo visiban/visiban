@@ -164,6 +164,12 @@ class ResetProviderNoticeTests(TestCase):
                         self.assertEqual("sign-in providers" in message.body, bool(providers))
                     transaction.set_rollback(True)
 
+    def test_an_unconfirmed_account_email_is_still_listed(self):
+        user = self._account()
+        EmailAddress.objects.filter(user=user, email="owner@one.example").update(verified=False)
+        self._operator_reset(user)
+        self.assertEqual(self._others()["owner@two.example"], ["o***@o***.example"])
+
     def test_a_first_password_notice_lists_the_other_addresses(self):
         for route in (self._reset_rest, self._reset_html):
             with self.subTest(route=route.__name__), transaction.atomic():
