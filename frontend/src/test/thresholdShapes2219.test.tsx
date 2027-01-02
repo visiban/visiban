@@ -458,4 +458,11 @@ describe('the two settings tabs', () => {
       ...ALL_OFF, threshold_direction: 'above', threshold_warn_date: '2027-03-01', threshold_alert_date: '2027-04-01',
     })))
   })
+
+  it('the lane preview words a fixed date in the viewer\'s format', () => {
+    const def = { ...fixed(), show_on_row: true, is_admin_only: false, band_visibility: 'band' } as unknown as SwimlaneCustomFieldDefinition
+    const lane = { id: 20, uid: 'laneuid00020', name: 'Acme', position: 0, custom_field_order: null, custom_field_values: [{ field_definition: def.id, value: '2027-03-31' }] }
+    render(<BoardSettingsSwimlaneFieldsTab board={board({ swimlanes: [lane] as unknown as BoardFull['swimlanes'], swimlane_custom_field_definitions: [def] })} isAdmin userDateFormat="DD/MM/YYYY" onFieldsUpdated={vi.fn()} />)
+    expect(screen.getByTestId('swimlane-tier-preview-band')).toHaveTextContent('Alert: on or after 31/03/2027')
+  })
 })

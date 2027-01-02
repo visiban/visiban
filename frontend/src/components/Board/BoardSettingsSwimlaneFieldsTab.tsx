@@ -706,7 +706,7 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, userDat
           <p className="mt-1 text-xs text-fg-muted">
             Hidden fields are left off the band and out of the details count. They are listed last in the lane details, under Hidden on band, and stay in filters and exports. Admin-only fields stay visible to admins only.
           </p>
-          <TierPreview lane={lane ?? order.lanes.find((l) => !order.ownLanes.includes(l)) ?? order.lanes[0]} fields={fields} listFields={listFields} tierOf={tierOf} bandSlots={bandSlots} />
+          <TierPreview lane={lane ?? order.lanes.find((l) => !order.ownLanes.includes(l)) ?? order.lanes[0]} fields={fields} listFields={listFields} tierOf={tierOf} bandSlots={bandSlots} userDateFormat={userDateFormat} />
         </>
       )}
 
@@ -838,13 +838,14 @@ function TierControl({ def, tier, blockedReason, onChange }: {
  * fields that fit this screen (`bandSlots`) as inline `Label value` pairs, and a Details toggle. Band
  * fields that do not fit are listed first under Details, as on the lane.
  */
-function TierPreview({ lane, fields, listFields, tierOf, bandSlots = BAND_MAX_COUNT }: {
+function TierPreview({ lane, fields, listFields, tierOf, userDateFormat, bandSlots = BAND_MAX_COUNT }: {
   /** The picked lane (#1456), or the first that follows the board order. */
   lane: Swimlane | undefined;
   /** In board order: the band, and the Band fields that overflow it. */
   fields: SwimlaneCustomFieldDefinition[];
   /** In the picked lane's order: Details and Hidden. */
   listFields: SwimlaneCustomFieldDefinition[]; tierOf: (f: SwimlaneCustomFieldDefinition) => LaneTier; bandSlots?: number;
+  userDateFormat: string;
 }) {
   const values = new Map((lane?.custom_field_values ?? []).map((v) => [v.field_definition, v.value]));
   const onBand = fields.filter((f) => tierOf(f) === "band");
@@ -863,7 +864,7 @@ function TierPreview({ lane, fields, listFields, tierOf, bandSlots = BAND_MAX_CO
           const v = values.get(f.id);
           // The band's own renderer, so a multi-select, date or number shows as it will on the lane.
           return v
-            ? <CustomFieldValueDisplay key={f.id} definition={f} value={v} variant="band" adminOnly={f.is_admin_only} singleLine />
+            ? <CustomFieldValueDisplay key={f.id} definition={f} value={v} variant="band" adminOnly={f.is_admin_only} userDateFormat={userDateFormat} singleLine />
             : <span key={f.id} className="min-w-0 break-words text-fg-secondary">{f.name} <span className="text-fg font-medium">—</span></span>;
         })}
         {showToggle && (

@@ -1077,6 +1077,8 @@ describe('collapsed lane over a split stage (#1102, spec § Lanes, Collapsed)', 
     expect(cell).toHaveStyle({ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` })
     expect(cell).toHaveClass('grid', 'px-1.5')
     expect(within(cell).getAllByTestId('swimlane-strip-sub-divider')).toHaveLength(n - 1)
+    // The 1px divider plus the artboard's 8px inset.
+    expect(screen.getByTestId(`swimlane-strip-sub-${columns[0].id}-1`)).toHaveClass('pl-[9px]')
   })
   it('shows one count when sub-columns are switched off', () => {
     render(<SwimlaneRow {...defaultProps()} columns={split} cards={cards} collapsed showSubColumns={false} />)

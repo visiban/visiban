@@ -1017,8 +1017,8 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
                   {groups.map((g, i) => (
                     <span
                       key={i}
-                      // 5px = the expanded divider's 1px edge plus its 4px gap; the first track's 6px keeps its count in line with unsplit columns.
-                      className={subs.length > 0 ? `relative min-w-0 self-stretch flex flex-wrap content-center items-center gap-x-2 gap-y-1 ${i === 0 ? "pl-1.5 pr-1" : "pl-[5px]"}` : "contents"}
+                      // 9px = the divider's 1px edge plus the artboard's 8px inset; the first track's 6px keeps its count in line with unsplit columns.
+                      className={subs.length > 0 ? `relative min-w-0 self-stretch flex flex-wrap content-center items-center gap-x-2 gap-y-1 ${i === 0 ? "pl-1.5 pr-1" : "pl-[9px]"}` : "contents"}
                       data-testid={subs.length > 0 ? `swimlane-strip-sub-${col.id}-${i}` : undefined}
                     >
                       {i > 0 && <span aria-hidden="true" data-testid="swimlane-strip-sub-divider" className="absolute inset-y-0 left-0 border-l border-dashed border-line-boundary" />}
