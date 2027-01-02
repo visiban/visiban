@@ -79,7 +79,7 @@ export default function MarkdownSourceField({
     // drop that carries files, and so is text that came only as HTML, which a text field ignores.
     const plain = data.getData("text/plain");
     if (plain && !dropped) return;
-    const text = plain || textOfHtml(data.getData("text/html")).trim();
+    const text = plain || textOfHtml(data.getData("text/html"));
     const el = field();
     if (!text || !el) return;
     e.preventDefault();

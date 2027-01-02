@@ -9,7 +9,7 @@ import { ToastContext } from "../contexts/useToast";
 import type { ToastApi } from "../contexts/useToast";
 import {
   STORAGE_FULL_COPY, TEXT_HINT_COPY, UPLOADS_OFF_COPY, VIEW_ONLY_COPY, dragFileCount, fieldName, formatMb, isFileDrag,
-  filesToTake, limitFromRefusal, pasteTarget, readTransfer, routeDrop, routePaste, safePastedUrl, screenshotName,
+  filesToTake, limitFromRefusal, pasteTarget, readTransfer, routeDrop, routePaste, safePastedUrl, screenshotName, textOfHtml,
 } from "../components/Card/cardPaste";
 import type { PasteContext, TransferContent } from "../components/Card/cardPaste";
 import { useCardUploads } from "../components/Card/useCardUploads";
@@ -47,7 +47,7 @@ describe("readTransfer and drag helpers", () => {
     expect(readTransfer(dt({ getData: (t: string) => (t === "text/plain" ? "https://x.io" : "") })).url).toBe("https://x.io");
     expect(readTransfer(dt({ getData: (t: string) => (t === "text/html" ? '<p><img src="a"></p>' : "") })).richWithImages).toBe(true);
     // A file wins over its text: never both a link and an upload.
-    expect(readTransfer(dt({ files: [png()], getData: () => "https://x.io" })).url).toBeNull();
+    expect(readTransfer(dt({ files: [png()], getData: (t: string) => (t === "text/plain" ? "https://x.io" : "") })).url).toBeNull();
   });
   it("counts the files of a drag and tells a file drag from a text drag", () => {
     expect(dragFileCount(null)).toBe(0);
@@ -519,9 +519,52 @@ describe("filesToTake: text wins over a file beside it (#3661)", () => {
     ["an image with a caption", { "text/html": '<figure><img src="https://x.example/a.png"><figcaption>Sales</figcaption></figure>' }, false],
     ["plain text that is not the file's name", { "text/plain": "Hello there" }, false],
     ["the file's name and a line of text", { "text/plain": "a b.png\nHello there" }, false],
+    // #3752: a web address copied as a cell or a paragraph is text, not where the picture came from.
+    ["one spreadsheet cell holding a web address", { "text/plain": "https://x.example/page", "text/html": "<table><tr><td>https://x.example/page</td></tr></table>" }, false],
+    ["a cell holding an address that ends in the file's name", { "text/html": "<table><tr><td>https://x.example/a%20b.png</td></tr></table>" }, false],
+    ["a paragraph that is a web address", { "text/plain": "https://x.example", "text/html": "<p>https://x.example</p>" }, false],
+    ["a column of address cells", { "text/html": "<table><tr><td>https://a.example</td></tr><tr><td>https://b.example</td></tr></table>" }, false],
+    ["a row of address cells", { "text/html": "<table><tr><td>https://a.example</td><td>https://b.example</td></tr></table>" }, false],
+    ["a row ending in an address that ends in the file's name", { "text/html": "<table><tr><td>Logo</td><td>https://x.example/a%20b.png</td></tr></table>" }, false],
+    ["a wrapped paragraph ending in such an address", { "text/html": "<p>The logo is at\r\nhttps://x.example/a%20b.png</p>" }, false],
+    ["a sentence ending in such an address", { "text/html": "<p>see https://x.example/a%20b.png</p>" }, false],
+    ["a cell holding a path that ends in the file's name", { "text/html": "<table><tr><td>assets/a b.png</td></tr></table>" }, false],
+    ["a paragraph holding a www. address that ends in the file's name", { "text/html": "<p>www.x.example/a%20b.png</p>" }, false],
+    ["HTML whose words are a data address", { "text/html": '<a href="x">data:image/png;base64,AAAA</a>' }, true],
+    ["HTML whose words are a blob address", { "text/html": "<p>blob:https://x.example/1</p>" }, true],
   ])("%s", (_name, data, taken) => {
     expect(filesToTake(transfer(data, [shot()]))).toHaveLength(taken ? 1 : 0);
     expect(readTransfer(transfer(data, [shot()])).files).toHaveLength(taken ? 1 : 0);
+  });
+
+  // #3752: the two sides need not be composed the same way.
+  it.each<[string, string, string]>([
+    ["a decomposed file name", "Caf\u0065\u0301.png", "Caf\u00e9.png"],
+    ["a decomposed clipboard", "Caf\u00e9.png", "/home/ana/Caf\u0065\u0301.png"],
+  ])("takes a copied file with %s", (_name, fileName, text) => {
+    expect(filesToTake(transfer({ "text/plain": text }, [new File(["x"], fileName)]))).toHaveLength(1);
+  });
+
+  // #3752: the words of HTML have their runs of spaces collapsed, so the name is compared the same way.
+  it("takes a file with two spaces in its name when the HTML names it", () => {
+    const data = { "text/html": "<a href='file:///a'>a  b.png</a>" };
+    expect(filesToTake(transfer(data, [new File(["x"], "a  b.png")]))).toHaveLength(1);
+  });
+
+  // #3752: what the Markdown field is given when the clipboard has HTML and no plain text.
+  it.each<[string, string, string]>([
+    ["paragraphs", "<p>First line</p><p>Second line</p>", "First line\nSecond line"],
+    ["indented source", "<div>\n  <p>First\n  line</p>\n  <ul>\n    <li>one</li>\n    <li>two</li>\n  </ul>\n</div>", "First line\none\ntwo"],
+    ["line breaks, one blank line", "a <br> b<br><br>c", "a\nb\n\nc"],
+    ["cells and rows", "<table>\n <tr>\n  <th>Env</th>\n  <th>Owner</th>\n </tr>\n <tr>\n  <td><p>prod</p></td>\n  <td><p>ana</p></td>\n </tr>\n</table>", "Env\tOwner\nprod\tana"],
+    ["an empty first cell", "<table><tr><td>a</td></tr><tr><td></td><td>b</td></tr></table>", "a\n\tb"],
+    ["preformatted text", "<pre>if x:\n    y</pre>", "if x:\n    y"],
+    ["preformatted text beside a line break", "<pre>if x:<br>    y</pre>", "if x:\n    y"],
+    ["an indented first preformatted line", "<pre>    x = 1\n    y = 2</pre>", "    x = 1\n    y = 2"],
+    ["inline elements and a comment", "<!--StartFragment--><b>bold</b> and <i>not</i>", "bold and not"],
+    ["only an image", '<p> <img src="a.png" alt="s"> </p>', ""],
+  ])("reads the words of HTML: %s", (_name, html, text) => {
+    expect(textOfHtml(html)).toBe(text);
   });
 
   it("takes nothing from nothing, and every file when none is beside text", () => {

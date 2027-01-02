@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { useState } from "react";
 import type { Editor } from "@tiptap/react";
+import { EditorView } from "@tiptap/pm/view";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import RichTextEditor from "../components/Card/RichTextEditor";
@@ -32,7 +33,10 @@ async function openDescription(value: string, props: Partial<React.ComponentProp
   return { user, onSave, ...view };
 }
 
-afterEach(() => sessionStorage.clear());
+afterEach(() => {
+  sessionStorage.clear();
+  vi.restoreAllMocks();
+});
 
 describe("what the rich editor can keep", () => {
   const KEPT: Record<string, string> = {
@@ -325,6 +329,10 @@ describe("a clipboard that holds text and a file (#3661)", () => {
     ["a copied image and its <img>", { "text/html": '<img src="https://x.example/a.png" alt="s">' }, null],
     ["a copied image, its <img> and its address", { "text/html": '<img src="https://x.example/a.png">', "text/plain": "https://x.example/a.png" }, null],
     ["a copied file and its name", { "text/plain": "a.png" }, null],
+    // "Copy image" in a browser: the file, HTML that holds only the image, and sometimes its address.
+    ["a copied file address", { "text/plain": "https://x.example/a.png" }, null],
+    ["a URL cell and its picture", { "text/plain": "https://x.example/page", "text/html": "<table><tr><td>https://x.example/page</td></tr></table>" }, "https://x.example/page"],
+    ["a URL paragraph and a picture", { "text/plain": "https://x.example/page", "text/html": "<p>https://x.example/page</p>" }, "https://x.example/page"],
     ["spreadsheet cells and the picture of them", { "text/plain": "Env\tOwner\nprod\tana", "text/html": SHEET }, "prod"],
     ["one spreadsheet cell and its picture", { "text/plain": "only", "text/html": "<table><tr><td>only</td></tr></table>" }, "only"],
     ["a paragraph and a picture", { "text/plain": "Hello there", "text/html": "<p>Hello there</p>" }, "Hello there"],
@@ -366,6 +374,41 @@ describe("a clipboard that holds text and a file (#3661)", () => {
     else if (data["text/plain"]) expect(leftToBrowser).toBe(true);
     else expect(sourceBox().value).toContain(text);
     await settle();
+  });
+
+  const drop = (data: Record<string, string>) => {
+    // jsdom has no layout, and ProseMirror resolves a drop position before it asks the editor.
+    vi.spyOn(EditorView.prototype, "posAtCoords").mockReturnValue({ pos: 1, inside: -1 });
+    return fireEvent.drop(richBox()!, { dataTransfer: clipboard(data, shot()).clipboardData });
+  };
+
+  it.each(CASES)("a drop on the toolbar editor: %s", async (_name, data, text) => {
+    const onUploadImage = upload();
+    await openDescription("", { onUploadImage });
+    drop(data);
+    expect(onUploadImage).toHaveBeenCalledTimes(text === null ? 1 : 0);
+    const draft = screen.queryByRole<HTMLTextAreaElement>("combobox", { name: "Description, as Markdown" })?.value ?? (richBox()!.editor.storage.markdown.getMarkdown() as string);
+    if (text === null) expect(draft).toBe("");
+    else expect(draft).toContain(text);
+    await settle();
+  });
+
+  it.each(CASES)("a drop on the comment editor: %s", async (_name, data, text) => {
+    const onUploadImage = upload();
+    const onChange = vi.fn<(md: string) => void>();
+    render(<RichCommentEditor value="" onChange={onChange} ariaLabel="Add a comment" onUploadImage={onUploadImage} />);
+    drop(data);
+    expect(onUploadImage).toHaveBeenCalledTimes(text === null ? 1 : 0);
+    if (text === null) expect(onChange).not.toHaveBeenCalled();
+    else expect(onChange.mock.lastCall?.[0]).toContain(text);
+    await settle();
+  });
+
+  it("keeps the lines and cells of HTML that has no plain text, in the Markdown field", async () => {
+    await openDescription(TABLE, { onUploadImage: upload() });
+    sourceBox().setSelectionRange(0, 0);
+    fireEvent.paste(sourceBox(), clipboard({ "text/html": "<p>First line</p><p>Second line</p><table><tr><td>a</td><td>b</td></tr></table>" }, shot()));
+    expect(sourceBox()).toHaveValue(`First line\nSecond line\na\tb${TABLE}`);
   });
 
   it("puts dropped text into the Markdown field at the cursor: the sheet would take the drop for its file", async () => {
