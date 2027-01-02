@@ -324,9 +324,56 @@ class ThresholdShapeBase:
                 self.assert_config(
                     self.patch(pk, name=f"Healed {pk}"), left_behind if expected is None else expected)
 
+    # -- export of stale rows ----------------------------------------------
+
+    def export(self):
+        raw = self.client.get(f"/api/v1/boards/{self.board.pk}/export/?format=json")
+        self.assertEqual(raw.status_code, 200)
+        return json.loads(b"".join(raw.streaming_content) if raw.streaming else raw.content)
+
+    def post_import(self, data):
+        return self.client.post("/api/v1/boards/import/", {
+            "file": SimpleUploadedFile("b.json", json.dumps(data).encode(), content_type="application/json"),
+        }, format="multipart")
+
+    def imported(self, data):
+        resp = self.post_import(data)
+        self.assertEqual(resp.status_code, 201, resp.data)
+        rows = self.client.get(f"/api/v1/boards/{resp.data['id']}/{self.path}/").data
+        return [_config(row) for row in (rows["results"] if isinstance(rows, dict) else rows)]
+
+    def test_export_of_a_row_an_older_instance_changed_still_imports(self):
+        """The export writes only the values that fit the row's shape, so import accepts it."""
+        above = {"threshold_direction": "above", "threshold_warn": 7.0}
+        cases = (
+            ("number", BAND, {"threshold_direction": ""}, {}),
+            ("number", BAND, above, above),
+            ("date", FIXED, {"threshold_direction": ""}, {}),
+            ("date", FIXED, {"threshold_warn_days": 3},
+             {"threshold_direction": "above", "threshold_warn_days": 3}),
+        )
+        for field_type, body, left_behind, expected in cases:
+            with self.subTest(left_behind=left_behind):
+                self.model.objects.all().delete()
+                pk = self.made(field_type, **body)
+                self.model.objects.filter(pk=pk).update(**left_behind)
+                data = self.export()
+                want = [{**THRESHOLD_DEFAULTS, **expected}]
+                self.assertEqual([_config(row) for row in data[self.export_key]], want)
+                self.assertEqual(self.imported(data), want)
+
+    def test_healthy_band_and_fixed_date_round_trip(self):
+        self.made(**BAND)
+        self.made("date", **FIXED)
+        want = [{**THRESHOLD_DEFAULTS, **body} for body in (BAND, FIXED)]
+        data = self.export()
+        self.assertEqual([_config(row) for row in data[self.export_key]], want)
+        self.assertEqual(self.imported(data), want)
+
 
 class CardFieldShapeTests(ThresholdShapeBase, TestCase):
     path, model = "custom-fields", CustomFieldDefinition
+    export_key = "custom_fields"
 
     def test_export_import_round_trip_and_a_file_without_the_keys(self):
         self.made(**BAND)
@@ -356,20 +403,10 @@ class CardFieldShapeTests(ThresholdShapeBase, TestCase):
         self.assertEqual(self.post_import(data).status_code, 400)
         self.assertEqual(Board.objects.count(), 1)
 
-    def post_import(self, data):
-        return self.client.post("/api/v1/boards/import/", {
-            "file": SimpleUploadedFile("b.json", json.dumps(data).encode(), content_type="application/json"),
-        }, format="multipart")
-
-    def imported(self, data):
-        resp = self.post_import(data)
-        self.assertEqual(resp.status_code, 201, resp.data)
-        rows = self.client.get(f"/api/v1/boards/{resp.data['id']}/custom-fields/").data
-        return [_config(row) for row in (rows["results"] if isinstance(rows, dict) else rows)]
-
 
 class SwimlaneFieldShapeTests(ThresholdShapeBase, TestCase):
     path, model = "swimlane-custom-fields", SwimlaneCustomFieldDefinition
+    export_key = "swimlane_custom_fields"
 
 
 class ValidatorTests(SimpleTestCase):

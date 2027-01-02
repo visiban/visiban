@@ -138,6 +138,30 @@ def _role_at_export(board, user, role):
     return role
 
 
+def _exported_thresholds(d):
+    """The band and fixed-date keys of a field definition, as its shape allows (#2219).
+
+    During a rolling deploy an instance without these columns can turn a field
+    off, switch a band to ``above``, or add day offsets, and leave the new
+    columns filled. Import refuses such a file whole, so a value that does not
+    fit the row's shape is written as null.
+    """
+    band = d.threshold_direction == "band"
+    dated = (
+        d.threshold_direction in ("above", "below")
+        and d.threshold_warn_days is None
+        and d.threshold_alert_days is None
+    )
+    return {
+        "threshold_low_alert": d.threshold_low_alert if band else None,
+        "threshold_low_warn": d.threshold_low_warn if band else None,
+        "threshold_high_warn": d.threshold_high_warn if band else None,
+        "threshold_high_alert": d.threshold_high_alert if band else None,
+        "threshold_warn_date": d.threshold_warn_date.isoformat() if dated and d.threshold_warn_date else None,
+        "threshold_alert_date": d.threshold_alert_date.isoformat() if dated and d.threshold_alert_date else None,
+    }
+
+
 def _effective_export_min_role(board):
     """The threshold the export gate applies for ``board`` (#843, #1725).
 
@@ -6358,12 +6382,7 @@ def _json_export_sections(board, role, card_index, export_files, *, with_files=F
                 "threshold_alert_days": cf.threshold_alert_days,
                 # Band and fixed-date thresholds (#2219): additive too, but a
                 # 1.3 beta refuses a file whose field uses one of them.
-                "threshold_low_alert": cf.threshold_low_alert,
-                "threshold_low_warn": cf.threshold_low_warn,
-                "threshold_high_warn": cf.threshold_high_warn,
-                "threshold_high_alert": cf.threshold_high_alert,
-                "threshold_warn_date": cf.threshold_warn_date.isoformat() if cf.threshold_warn_date else None,
-                "threshold_alert_date": cf.threshold_alert_date.isoformat() if cf.threshold_alert_date else None,
+                **_exported_thresholds(cf),
                 # Dimension fields (#1921): additive; restored on import.
                 "is_dimension": cf.is_dimension,
                 "choice_resolutions": cf.choice_resolutions,
@@ -6407,12 +6426,7 @@ def _json_export_sections(board, role, card_index, export_files, *, with_files=F
                 "threshold_alert_days": sf.threshold_alert_days,
                 # Band and fixed-date thresholds (#2219): additive too, but a
                 # 1.3 beta refuses a file whose field uses one of them.
-                "threshold_low_alert": sf.threshold_low_alert,
-                "threshold_low_warn": sf.threshold_low_warn,
-                "threshold_high_warn": sf.threshold_high_warn,
-                "threshold_high_alert": sf.threshold_high_alert,
-                "threshold_warn_date": sf.threshold_warn_date.isoformat() if sf.threshold_warn_date else None,
-                "threshold_alert_date": sf.threshold_alert_date.isoformat() if sf.threshold_alert_date else None,
+                **_exported_thresholds(sf),
             }
             for sf in swimlane_field_definitions
         ],
