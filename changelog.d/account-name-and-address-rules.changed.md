@@ -1,2 +1,3 @@
 - Signing up through a sign-in provider applies the same address rule as the Welcome step.
 - Saving your profile or the choose-username form with your username unchanged leaves the stored username as it is, and the response shows it.
+- The server-rendered sign-up page counts the same addresses as in use as API registration does: an address that only waits for confirmation on another account can be used.

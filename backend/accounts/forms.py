@@ -14,6 +14,7 @@ from dj_rest_auth.forms import AllAuthPasswordResetForm
 from . import credentials
 from .confirmation_mail import claim_reset_mail
 from .social_connect import PROVIDER_LABELS
+from .email_confirmation import only_confirmed_addresses_are_taken
 from .no_password_notices import mark_reset_notice_handled
 from .tokens import AddressBoundTokenGenerator, link_went_to_account_email
 
@@ -47,8 +48,10 @@ def _frontend_url_generator(request, user, temp_key: str) -> str:
 
 
 class VisibanSignupForm(SignupForm):
-    """allauth's HTML signup form (``/accounts/signup/``), plus: no email
-    another account already answers to (#1221, #1312).
+    """allauth's HTML signup form (``/accounts/signup/``), with the registration
+    API's rule for an address in use (#1221, #1312):
+    ``validators.registration_email_in_use``. An address that only waits for
+    confirmation on another account is not in use.
 
     Wired via ``ACCOUNT_FORMS = {"signup": ...}`` (visiban/settings.py) rather
     than a ``RegistrationAdapter.clean_email`` override: ``ACCOUNT_ADAPTER``
@@ -82,20 +85,24 @@ class VisibanSignupForm(SignupForm):
     ``account_already_exists``, allauth's own flag, and allauth's
     ``try_save`` then creates no account, mails the address its "account
     already exists" notice and shows the usual "verify your email" page.
-    allauth already does that for an address another account holds as its
-    email; this extends it to the extra matches #1221 adds.
     """
 
-    def clean_email(self):
-        from .validators import answers_in_use_address_as_new, email_collides_with_identifier
+    def validate_unique_email(self, value):
+        """The registration API's rule in place of allauth's any-row check."""
+        from .validators import answers_in_use_address_as_new, registration_email_in_use
 
-        email = super().clean_email()
-        if email and email_collides_with_identifier(email):
+        if registration_email_in_use(value):
             if answers_in_use_address_as_new():
                 self.account_already_exists = True
-                return email
+                return value
             raise get_adapter().validation_error("email_taken")
-        return email
+        return value
+
+    def save(self, request):
+        # Without this, allauth leaves the address off the new account when
+        # another account lists it and has not confirmed it.
+        with only_confirmed_addresses_are_taken():
+            return super().save(request)
 
 
 def same_address(a: str, b: str) -> bool:
