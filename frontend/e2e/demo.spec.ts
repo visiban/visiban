@@ -167,9 +167,11 @@ test.describe('hosted demo visitor loop', () => {
     await newBoard.focus()
     await expect(newBoard).toBeFocused()
     // force: Playwright treats aria-disabled as not actionable; the point is
-    // that a determined click still does nothing.
+    // that a determined click is refused (no dialog, no write) and then
+    // shows the reason in the demo toast via explainDemoRefusal (#3660).
     await newBoard.click({ force: true })
     await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByTestId('demo-write-blocked-toast')).toBeVisible()
     expect(writes).not.toContain('POST /api/v1/boards/')
     // The only writes the whole loop sent were the allowlisted ones.
     expect(writes).toContain('POST /api/v1/auth/login/')

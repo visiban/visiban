@@ -16,7 +16,7 @@ Select multiple cards by clicking the checkbox that appears in the top-right cor
 | **Archive** | Archive all selected cards — they are removed from the board view and can be restored from the **Archived** tab of the Activity drawer (<kbd>Y</kbd>, or toolbar **View** menu, **Show archived cards**) |
 | **Delete** | Delete all selected cards (with confirmation) |
 
-On the shared demo, the toolbar's **Archive** and **Delete** are dimmed with the demo notice and do nothing.
+On the shared demo, the toolbar's **Archive** and **Delete** are dimmed with the demo notice and do nothing. Elsewhere on the demo, a tap on a disabled control shows the reason in a toast for the three controls fixed in #3660 (Import, New board, New group); the remaining disabled controls are tracked in #3756.
 
 **When an edit is refused:**
 

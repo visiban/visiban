@@ -15,12 +15,12 @@ export const DEMO_TOAST_KEY = "demo-write-blocked";
 /**
  * Fallback explanation for a hosted-demo refusal (#1179).
  *
- * A SAFETY NET, not the primary mechanism: every surface the demo fence
- * refuses is meant to be aria-disabled up front with its reason, so nothing is
- * ever sent. This catches whatever still sends a refused write (a background
- * preference save, a surface added later) so the refusal explains itself
- * instead of failing silently. Listens for `auth:demoWriteBlocked`, which
- * api/client.ts dispatches on a 403 carrying `code: "demo_read_only"`.
+ * Two sources feed it through `auth:demoWriteBlocked`: (1) api/client.ts, on a
+ * refused write (a 403 carrying `code: "demo_read_only"`), the safety net for
+ * whatever still sends one (a background preference save, a surface added
+ * later); and (2) `explainDemoRefusal` (utils/demoRefusal.ts, #3660), when a
+ * visitor taps a control that is aria-disabled up front: the handler refuses,
+ * sends nothing, then calls explainDemoRefusal so the reason is shown.
  *
  * A `warning` toast in the shared region (frontend/CLAUDE.md § Toasts): fixed
  * title, server `detail` as the body, amber warning icon like the move refusal, polite
