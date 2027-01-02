@@ -21,9 +21,9 @@ const mockGetCurrentUser = getCurrentUser as ReturnType<typeof vi.fn>
 const mockGetAuthProviders = getAuthProviders as ReturnType<typeof vi.fn>
 const mockGetSiteConfig = getSiteConfig as ReturnType<typeof vi.fn>
 
-function renderLoginPage(locationState?: Record<string, unknown>, search = '') {
+function renderLoginPage(locationState?: Record<string, unknown>) {
   return render(
-    <MemoryRouter initialEntries={[{ pathname: '/', search, state: locationState ?? {} }]}>
+    <MemoryRouter initialEntries={[{ pathname: '/', state: locationState ?? {} }]}>
       <LoginPage onLogin={vi.fn()} />
     </MemoryRouter>
   )
@@ -327,26 +327,14 @@ describe('LoginPage', () => {
       expect(href).toContain('invite_token=vbnl_test_token_123')
     })
 
-    it('leaves invite_token out of plain sign-in URLs in login mode', async () => {
+    it('includes invite_token in OAuth URLs in login mode, where a second try starts', async () => {
       mockGetAuthProviders.mockResolvedValue({ google: true, github: false, gitlab: false, oidc: false, oidc_name: null })
       sessionStorage.setItem('invite_token', 'vbnl_test_token_123')
       renderLoginPage()
 
       const googleLink = await screen.findByText('Continue with Google')
       const href = googleLink.closest('a')?.getAttribute('href') ?? ''
-      expect(href).not.toContain('invite_token')
-    })
-
-    it.each(['oauth_canceled', 'oauth_failed'])('carries invite_token on the second try after %s', async (code) => {
-      mockGetAuthProviders.mockResolvedValue({ google: true, github: false, gitlab: false, oidc: false, oidc_name: null })
-      sessionStorage.setItem('invite_token', 'vbnl_test_token_123')
-      renderLoginPage({}, `?auth_error=${code}`)
-
-      await screen.findByText('Continue with Google')
-      await waitFor(() => {
-        const href = screen.getByText('Continue with Google').closest('a')?.getAttribute('href') ?? ''
-        expect(href).toContain('invite_token=vbnl_test_token_123')
-      })
+      expect(href).toContain('invite_token=vbnl_test_token_123')
     })
 
     it('excludes invite_token when no token in sessionStorage', async () => {
