@@ -757,7 +757,7 @@ describe('SwimlaneRow — number rollup (#2275)', () => {
     id: 7, uid: 'cfuid007', name: 'Amount', field_type: 'number', choices: [],
     position: 0, show_on_card: false, is_required: false, help_text: '',
     number_prefix: '$', number_suffix: 'k', number_decimals: null, number_style: 'plain' as const, choice_colors: {},
-    threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01T00:00:00Z',
+    threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '2026-01-01T00:00:00Z',
   }
   const doneColumns: Column[] = [columns[0], { ...columns[1], is_done: true }]
   const valued = (id: number, value: string, column = 10) =>
@@ -851,6 +851,15 @@ describe('SwimlaneRow — collapsed strip (#2271)', () => {
     expect(empty).toHaveTextContent('–')
     expect(empty).toHaveTextContent('Done: no cards')
     expect(empty.querySelector('[data-status]')).toBeNull()
+  })
+
+  it('gives the count tabular digits and a minimum width, and quiets only the empty dash (#2411)', () => {
+    render(<SwimlaneRow {...defaultProps()} cards={[makeCard({ id: 1, column: 10 })]} collapsed />)
+    const count = within(screen.getByTestId('swimlane-strip-cell-10')).getByText('1')
+    expect(count).toHaveClass('tabular-nums', 'min-w-[14px]', 'text-fg')
+    const dash = within(screen.getByTestId('swimlane-strip-cell-11')).getByText('–')
+    expect(dash).toHaveClass('tabular-nums', 'min-w-[14px]', 'text-fg-tertiary')
+    expect(dash).not.toHaveClass('text-fg')
   })
 
   it('does not render the cells while collapsed, and keeps them when expanded', () => {
@@ -1061,10 +1070,22 @@ describe('collapsed lane over a split stage (#1102, spec § Lanes, Collapsed)', 
     expect(cell.querySelectorAll('[data-status]')).toHaveLength(3)
     expect(cell).toHaveTextContent(`${columns[0].name}: Doing 1 card, Ready 2 cards`)
   })
+  it.each([2, 3, 4])('gives %i sub-columns equal tracks, like the expanded cell (#2411)', (n) => {
+    const subColumns = Array.from({ length: n }, (_, i) => ({ id: i + 1, uid: `sub${i + 1}`, position: i, name: `Step ${i + 1}` }))
+    render(<SwimlaneRow {...defaultProps()} columns={[{ ...columns[0], sub_columns: subColumns }, ...columns.slice(1)] as Column[]} cards={cards} collapsed />)
+    const cell = screen.getByTestId(`swimlane-strip-cell-${columns[0].id}`)
+    expect(cell).toHaveStyle({ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` })
+    expect(cell).toHaveClass('grid', 'px-1.5')
+    expect(within(cell).getAllByTestId('swimlane-strip-sub-divider')).toHaveLength(n - 1)
+    // The 1px divider plus the artboard's 8px inset.
+    expect(screen.getByTestId(`swimlane-strip-sub-${columns[0].id}-1`)).toHaveClass('pl-[9px]')
+  })
   it('shows one count when sub-columns are switched off', () => {
     render(<SwimlaneRow {...defaultProps()} columns={split} cards={cards} collapsed showSubColumns={false} />)
     const cell = screen.getByTestId(`swimlane-strip-cell-${columns[0].id}`)
     expect(within(cell).queryByTestId('swimlane-strip-sub-divider')).toBeNull()
+    expect(cell).not.toHaveClass('grid')
+    expect(cell.style.gridTemplateColumns).toBe('')
     expect(cell).toHaveTextContent(`${columns[0].name}: 3 cards`)
   })
 })

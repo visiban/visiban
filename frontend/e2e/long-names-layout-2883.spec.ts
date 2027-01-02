@@ -525,7 +525,7 @@ test('the column chip on a parent in the Children view (#2883)', async ({ page }
 test('the card peek: a crossed threshold and the last activity (#2883)', async ({ page }) => {
   const spend = def({
     id: 910, uid: 'cfuid0000910', field_type: 'number', choices: [], show_on_card: true, number_prefix: '$', threshold_direction: 'above', threshold_warn: 5000, threshold_alert: 6000,
-    threshold_warn_days: null, threshold_alert_days: null,
+    threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null,
   })
   const card = { ...CARD, created_by: PERSON, last_moved_at: '2026-12-01T00:00:00Z', custom_field_values: [{ field_definition: 910, value: '6500' }] }
   await page.setViewportSize({ width: 1280, height: 800 })

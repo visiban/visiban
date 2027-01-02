@@ -25,7 +25,7 @@ const DEAL = {
 const FIELD_BASE = {
   uid: 'cfuid0000950', position: 0, choices: [] as string[], show_on_card: true, is_required: false, help_text: '', number_decimals: null,
   choice_colors: {}, threshold_direction: '', threshold_warn: null, threshold_alert: null, number_prefix: '', number_suffix: '',
-  threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01T00:00:00Z', number_style: 'plain',
+  threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '2026-01-01T00:00:00Z', number_style: 'plain',
 }
 const FIELDS = [
   { ...FIELD_BASE, id: 950, name: 'Deal value', field_type: 'number', number_prefix: '$' },

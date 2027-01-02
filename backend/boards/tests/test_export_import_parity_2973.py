@@ -153,6 +153,15 @@ BASE_PAYLOAD = {
             "name": "Renewal", "field_type": "date", "position": 3, "threshold_direction": "below",
             "threshold_warn_days": 30, "threshold_alert_days": 7,
         },
+        {
+            "name": "Headroom", "field_type": "number", "position": 4, "threshold_direction": "band",
+            "threshold_low_alert": 2.5, "threshold_low_warn": 4.5,
+            "threshold_high_warn": 80.5, "threshold_high_alert": 95.5,
+        },
+        {
+            "name": "Contract end", "field_type": "date", "position": 5, "threshold_direction": "above",
+            "threshold_warn_date": "2027-03-31", "threshold_alert_date": "2027-06-30",
+        },
     ],
     "custom_fields": [
         {
@@ -171,6 +180,15 @@ BASE_PAYLOAD = {
             "choice_resolutions": {"Not needed": "not_applicable", "In review": "open", "Approved": "satisfied"},
         },
         {"name": "Confidence", "field_type": "number", "position": 3, "number_style": "percent", "number_suffix": "%"},
+        {
+            "name": "Headroom", "field_type": "number", "position": 4, "threshold_direction": "band",
+            "threshold_low_alert": 2.5, "threshold_low_warn": 4.5,
+            "threshold_high_warn": 80.5, "threshold_high_alert": 95.5,
+        },
+        {
+            "name": "Contract end", "field_type": "date", "position": 5, "threshold_direction": "above",
+            "threshold_warn_date": "2027-03-31", "threshold_alert_date": "2027-06-30",
+        },
     ],
     # Sections the product roadmap sample leaves empty, so the snapshot
     # and the registry check see their keys.

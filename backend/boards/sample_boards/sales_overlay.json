@@ -615,6 +615,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -648,6 +654,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -669,6 +681,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -690,6 +708,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -723,6 +747,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -744,6 +774,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -765,6 +801,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -798,6 +840,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -819,6 +867,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -840,6 +894,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -861,6 +921,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -886,6 +952,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": true,
       "choice_resolutions": {
         "Complete": "satisfied",
@@ -915,6 +987,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": true,
       "choice_resolutions": {
         "Not needed": "not_applicable",
@@ -943,7 +1021,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "Coverage",
@@ -972,7 +1056,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "AE",
@@ -993,7 +1083,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "SA",
@@ -1014,7 +1110,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "OAE",
@@ -1035,7 +1137,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "OSA",
@@ -1056,7 +1164,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "SVC",
@@ -1077,7 +1191,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "Region",
@@ -1106,7 +1226,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "Segment",
@@ -1138,7 +1264,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "Install base ARR",
@@ -1159,7 +1291,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "Renewal date",
@@ -1180,7 +1318,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "Overlay products owned",
@@ -1207,7 +1351,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "Account plan",
@@ -1228,7 +1378,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "Strategic account",
@@ -1249,7 +1405,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "Executive sponsor",
@@ -1270,7 +1432,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     }
   ],
   "field_sets": [

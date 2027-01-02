@@ -2071,7 +2071,7 @@ describe('CardDetail', () => {
       custom_field_definitions: [{
         id: 6, uid: 'cfuid006', name: 'Notes', field_type: 'text',
         choices: [], position: 0, show_on_card: false, is_required: false,
-        help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '',
+        help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '',
       }],
     })
     props.card = makeCard({ custom_field_values: [{ field_definition: 6, value: 'saved' }] })
@@ -2148,7 +2148,7 @@ describe('CardDetail', () => {
       custom_field_definitions: [{
         id: 5, uid: 'cfuid005', name: 'Platforms', field_type: 'multi_select',
         choices: ['web', 'ios'], position: 0, show_on_card: false, is_required: false,
-        help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '',
+        help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '',
       }],
     })
     // A stored value opens the Custom fields section automatically.
@@ -2171,7 +2171,7 @@ describe('CardDetail', () => {
       custom_field_definitions: [{
         id: 5, uid: 'cfuid005', name: 'Platforms', field_type: 'multi_select',
         choices: ['web', 'ios'], position: 0, show_on_card: false, is_required: false,
-        help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '',
+        help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '',
       }],
     })
     props.card = makeCard({ custom_field_values: [{ field_definition: 5, value: '["web"]' }] })
@@ -2199,7 +2199,7 @@ describe('CardDetail', () => {
   describe('a save that fails once its editor is gone while the card stays open (#3508)', () => {
     const fieldDef = (id: number, name: string, field_type: 'multi_select' | 'text', choices: string[] = []) => ({
       id, uid: `cfuid00${id}`, name, field_type, choices, position: 0, show_on_card: false, is_required: false,
-      help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '',
+      help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '',
     })
     const fieldSet = { id: 1, uid: 'fsuid0000001', name: 'Release', description: null, position: 0, default_size: 'expanded' as const, scope: 'all' as const, swimlanes: [], field_ids: [5], created_at: '' }
     const OFFLINE = 'Check your connection and try again.'
@@ -4684,7 +4684,7 @@ describe('CardDetail', () => {
       })
 
       // #2571: entry-requirements parity with the move toast.
-      const amountDef = { id: 81, uid: 'f-amount', name: 'Amount', field_type: 'number', choices: [], position: 0, show_on_card: false, is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '' } as BoardFull['custom_field_definitions'][number]
+      const amountDef = { id: 81, uid: 'f-amount', name: 'Amount', field_type: 'number', choices: [], position: 0, show_on_card: false, is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '' } as BoardFull['custom_field_definitions'][number]
       const entryBody = (mode: 'block' | 'hard' = 'block') => ({
         code: 'entry_requirements_unmet', detail: 'x', column_name: 'In Progress', mode, also: ['In Progress is at its WIP limit (3/3).'],
         unmet: [{ requirement_uid: 'r1', operator: 'gt', operand: '50000', field_uid: 'f-amount', field_name: 'Amount', field_set_uid: null, field_set_name: null }],
@@ -5089,7 +5089,7 @@ describe('CardDetail — custom fields (#371, #1236)', () => {
   const statusField = {
     id: 500, uid: 'cfduid00001', name: 'Status', field_type: 'dropdown' as const,
     choices: ['Red', 'Green', 'Blue'], position: 0, show_on_card: false,
-    is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01T00:00:00Z',
+    is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '2026-01-01T00:00:00Z',
   }
 
   // #1236 — CustomFieldEditRow wraps CustomFieldValueInput with no
@@ -6080,7 +6080,7 @@ describe('CardDetail — custom field and weight saves follow the live card (#18
   const field = (id: number, name: string) => ({
     id, uid: `cfduid0000${id}`, name, field_type: 'dropdown' as const,
     choices: ['Red', 'Green', 'Blue'], position: id, show_on_card: false,
-    is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01T00:00:00Z',
+    is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '2026-01-01T00:00:00Z',
   })
 
   beforeEach(() => {
@@ -7499,7 +7499,7 @@ describe('CardDetail — a typed title or custom field survives closing the card
   it('two custom fields flushed together do not undo each other, and a refused one does not take the other with it', async () => {
     const def = (id: number, name: string, field_type: 'text' | 'url') => ({
       id, uid: `cfuid00${id}`, name, field_type, choices: [], position: id, show_on_card: false, is_required: false,
-      help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '',
+      help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '',
     })
     const props = defaultProps()
     props.board = makeBoard({ custom_field_definitions: [def(6, 'Notes', 'text'), def(7, 'Link', 'url')] })

@@ -1005,18 +1005,27 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
             return (
               <div key={col.id} className="contents">
                 {sep}
+                {/* #2411: a split stage gets the expanded cell's equal tracks (BoardCell), and its 6px
+                    side inset, so each divider sits at the same x on every lane and under the cell's. */}
                 <div
                   data-motion-column={col.id}
-                  className={`min-w-0 flex flex-wrap content-center items-center gap-x-2 gap-y-1 rounded-lg bg-canvas px-3 py-2.5 min-h-10${hasMatch ? " animate-pulse motion-reduce:animate-none ring-1 ring-inset ring-info/50" : ""}`}
+                  style={subs.length > 0 ? { gridTemplateColumns: `repeat(${subs.length}, minmax(0, 1fr))` } : undefined}
+                  className={`min-w-0 content-center items-center ${subs.length > 0 ? "grid px-1.5" : "flex flex-wrap gap-x-2 gap-y-1 px-3"} rounded-lg bg-canvas py-2.5 min-h-10${hasMatch ? " animate-pulse motion-reduce:animate-none ring-1 ring-inset ring-info/50" : ""}`}
                   data-testid={`swimlane-strip-cell-${col.id}`}
                 >
                   <span className="sr-only">{summary}</span>
                   {groups.map((g, i) => (
-                    <span key={i} className="contents" data-testid={subs.length > 0 ? `swimlane-strip-sub-${col.id}-${i}` : undefined}>
-                      {i > 0 && <span aria-hidden="true" data-testid="swimlane-strip-sub-divider" className="self-stretch border-l border-dashed border-line-boundary" />}
-                      <span aria-hidden="true" className="text-sm font-semibold text-fg">{g.length > 0 ? g.length : "–"}</span>
+                    <span
+                      key={i}
+                      // 9px = the divider's 1px edge plus the artboard's 8px inset; the first track's 6px keeps its count in line with unsplit columns.
+                      className={subs.length > 0 ? `relative min-w-0 self-stretch flex flex-wrap content-center items-center gap-x-2 gap-y-1 ${i === 0 ? "pl-1.5 pr-1" : "pl-[9px]"}` : "contents"}
+                      data-testid={subs.length > 0 ? `swimlane-strip-sub-${col.id}-${i}` : undefined}
+                    >
+                      {i > 0 && <span aria-hidden="true" data-testid="swimlane-strip-sub-divider" className="absolute inset-y-0 left-0 border-l border-dashed border-line-boundary" />}
+                      {/* Tabular digits and a minimum width start the squares at the same x on every lane; the empty dash stays quiet. */}
+                      <span aria-hidden="true" className={`min-w-[14px] text-sm font-semibold tabular-nums ${g.length > 0 ? "text-fg" : "text-fg-tertiary"}`}>{g.length > 0 ? g.length : "–"}</span>
                       {g.length > 0 && (
-                        <span aria-hidden="true" className="flex flex-wrap items-center gap-1">
+                        <span aria-hidden="true" className="flex min-w-0 flex-wrap items-center gap-1">
                           {g.map((c) => (
                             <span key={c.id} data-status={statusOf(c)} className={`w-2.5 h-2.5 rounded-[2px] ${STATUS_SQUARE_CLASS[statusOf(c)]}`} />
                           ))}

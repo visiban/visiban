@@ -9,7 +9,7 @@ import { BOARD_FULL, CARD } from './fixtures/board'
 const base = {
   choices: [], show_on_card: true, is_required: false, help_text: '', number_decimals: null, choice_colors: {},
   threshold_direction: '', threshold_warn: null, threshold_alert: null, number_prefix: '', number_suffix: '',
-  threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01T00:00:00Z',
+  threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '2026-01-01T00:00:00Z',
 }
 const customer = { ...base, id: 930, uid: 'cfuid0000930', name: 'Customer', field_type: 'text', position: 0 }
 const notes = { ...base, id: 931, uid: 'cfuid0000931', name: 'Notes', field_type: 'text', position: 1 }

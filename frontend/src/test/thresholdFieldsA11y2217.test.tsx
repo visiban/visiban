@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import ThresholdFields from '../components/Board/ThresholdFields'
+import { EMPTY_THRESHOLD_DRAFT, type ThresholdDraft } from '../utils/customFieldValue'
 
 // #2217: aria-invalid goes only on the input that is wrong.
-const draft = (over: Partial<{ direction: '' | 'above' | 'below'; warn: string; alert: string }>) => ({ direction: 'above' as const, warn: '', alert: '', ...over })
+const draft = (over: Partial<ThresholdDraft>): ThresholdDraft => ({ ...EMPTY_THRESHOLD_DRAFT, direction: 'above', ...over })
 const show = (d: ReturnType<typeof draft>, isDate = false) =>
-  render(<ThresholdFields isDate={isDate} draft={d} onChange={() => {}} shownOn="cards" />)
+  render(<ThresholdFields isDate={isDate} draft={d} onChange={() => {}} shownOn="cards" userDateFormat="MM/DD/YYYY" />)
 const warn = () => screen.getByLabelText(/^Warn at/)
 const alert = () => screen.getByLabelText(/^Alert at/)
 

@@ -179,6 +179,7 @@ A JSON export backs up one board's configuration and cards. Since 1.3 a test che
 
 - **Version 1:** no released 1.x version writes it.
 - **Version 2:** every key added since (custom fields, history, 1.3 settings) is additive within version 2.
+- **Band and fixed-date [thresholds](custom-fields.md#threshold-marking) and the 1.3 betas:** a 1.3 pre-release from before they were added refuses a file in which a field uses one, and imports nothing. 1.2 ignores all thresholds and imports the file. To import into such a pre-release, turn those thresholds off before you export.
 
 A [group export](#export-a-group-of-boards) has its own `bundle_version` (1). Each board inside it keeps its `schema_version`. A server refuses a group export with a `bundle_version` it does not know.
 

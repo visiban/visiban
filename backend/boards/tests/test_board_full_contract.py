@@ -269,12 +269,19 @@ _CUSTOM_FIELD_DEFINITION_SPEC = {
     "number_suffix": _FieldSpec((str,)),
     "number_decimals": _FieldSpec((int,), nullable=True),
     "number_style": _FieldSpec((str,), enum={"plain", "percent", "currency"}),  # #3017
-    # Threshold marking (#1122); swimlane fields have the same five keys (#2217).
-    "threshold_direction": _FieldSpec((str,), enum={"", "above", "below"}),
+    # Threshold marking (#1122); swimlane fields have the same keys (#2217).
+    "threshold_direction": _FieldSpec((str,), enum={"", "above", "below", "band"}),
     "threshold_warn": _FieldSpec((float, int), nullable=True),
     "threshold_alert": _FieldSpec((float, int), nullable=True),
     "threshold_warn_days": _FieldSpec((int,), nullable=True),
     "threshold_alert_days": _FieldSpec((int,), nullable=True),
+    # Band and fixed-date thresholds (#2219).
+    "threshold_low_alert": _FieldSpec((float, int), nullable=True),
+    "threshold_low_warn": _FieldSpec((float, int), nullable=True),
+    "threshold_high_warn": _FieldSpec((float, int), nullable=True),
+    "threshold_high_alert": _FieldSpec((float, int), nullable=True),
+    "threshold_warn_date": _FieldSpec((str,), nullable=True),
+    "threshold_alert_date": _FieldSpec((str,), nullable=True),
     "created_at": _FieldSpec((str,)),
     # Type-lock flag (#2202): card fields only so far.
     "has_values": _FieldSpec((bool,)),
@@ -300,11 +307,18 @@ _SWIMLANE_CUSTOM_FIELD_DEFINITION_SPEC = {
     "number_suffix": _FieldSpec((str,)),
     "number_decimals": _FieldSpec((int,), nullable=True),
     "number_style": _FieldSpec((str,), enum={"plain", "percent", "currency"}),  # #3017
-    "threshold_direction": _FieldSpec((str,), enum={"", "above", "below"}),
+    "threshold_direction": _FieldSpec((str,), enum={"", "above", "below", "band"}),
     "threshold_warn": _FieldSpec((float, int), nullable=True),
     "threshold_alert": _FieldSpec((float, int), nullable=True),
     "threshold_warn_days": _FieldSpec((int,), nullable=True),
     "threshold_alert_days": _FieldSpec((int,), nullable=True),
+    # Band and fixed-date thresholds (#2219).
+    "threshold_low_alert": _FieldSpec((float, int), nullable=True),
+    "threshold_low_warn": _FieldSpec((float, int), nullable=True),
+    "threshold_high_warn": _FieldSpec((float, int), nullable=True),
+    "threshold_high_alert": _FieldSpec((float, int), nullable=True),
+    "threshold_warn_date": _FieldSpec((str,), nullable=True),
+    "threshold_alert_date": _FieldSpec((str,), nullable=True),
     "created_at": _FieldSpec((str,)),
 }
 

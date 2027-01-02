@@ -37,7 +37,7 @@ import { useArrivalCue } from "../../utils/arrivalCue";
 import CustomFieldQuickEditPopover from "./CustomFieldQuickEditPopover";
 import CustomFieldLink from "./CustomFieldLink";
 import MultiSelectChips from "./MultiSelectChips";
-import { explicitChoiceColor, formatCustomFieldValue, formatNumberCompact, isValidForType, normalizeUrl, parseMultiSelect, urlDisplayHostname, thresholdLevel, thresholdPhrase } from "../../utils/customFieldValue";
+import { explicitChoiceColor, formatCustomFieldValue, formatNumberCompact, isValidForType, normalizeUrl, parseMultiSelect, urlDisplayHostname, thresholdCrossing, thresholdPhrase } from "../../utils/customFieldValue";
 import { usePeople } from "../../contexts/PeopleContext";
 import { personName } from "../../utils/people";
 import ThresholdMark from "./ThresholdMark";
@@ -1177,7 +1177,7 @@ const CardFace = memo(function CardFace({ dragAttributes, dragListeners: listene
       ? formatNumberCompact(value, { prefix: def.number_prefix, suffix: def.number_suffix, decimals: def.number_decimals })
       : displayText;
     // A dropdown adds a dot or its badge padding (12 px either way); a threshold adds the mark and a gap.
-    const extra = (valid && def.field_type === "dropdown" ? 12 : 0) + (thresholdLevel(def, value, new Date(), userTimezone) !== "none" ? 16 : 0);
+    const extra = (valid && def.field_type === "dropdown" ? 12 : 0) + (thresholdCrossing(def, value, new Date(), userTimezone).level !== "none" ? 16 : 0);
     // Dense: the smaller of the 30% share and what the right-hand wrapper (60% of the row) has left.
     const available = denseRow ? Math.max(1, Math.min(width * DENSE_FIELD_SHARE, width * 0.6 - othersPx)) : width;
     return chipValueFits(measureTextPx(faceText), extra, available);
@@ -1250,8 +1250,8 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                   // hue (red/amber mean urgency on the card face). The words
                   // ride in `title` and an sr-only suffix; the chevron is
                   // aria-hidden.
-                  const level = thresholdLevel(def, value, new Date(), userTimezone);
-                  const phrase = thresholdPhrase(def, level);
+                  const { level, side } = thresholdCrossing(def, value, new Date(), userTimezone);
+                  const phrase = thresholdPhrase(def, { level, side }, userDateFormat);
                   // #2923: at Dense the name gets what the value leaves of the field slot; when that is one
                   // letter and an ellipsis ("D…") it names nothing, so it hides (the title and label keep it).
                   const hideName = denseRow && fitWidth > 0 && !multiEntries && def.field_type !== "url" && !pinnedNameLegible(
@@ -1325,7 +1325,7 @@ const renderPinnedChip = (def: CustomFieldDefinition): React.ReactNode => {
                         </ChoiceBadge>
                       ) : (
                         <>
-                          <ThresholdMark level={level} direction={def.threshold_direction ?? ""} />
+                          <ThresholdMark level={level} side={side} />
                           <span
                             // #2910: the value is whole or the chip is not drawn (`pinnedValueFits`), so it never shrinks or clips.
                             className={`shrink-0 whitespace-nowrap ${level === "none" ? "text-fg-secondary" : "font-semibold text-fg"} ${interactive ? "border-b border-dotted border-fg-tertiary" : ""}`}

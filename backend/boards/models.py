@@ -3252,7 +3252,7 @@ class NumberStyle(models.TextChoices):
     CURRENCY = "currency", "Currency"
 
 
-#: The threshold-marking columns (#1122, #2217) and their "off" values, shared
+#: The threshold-marking columns (#1122, #2217, #2219) and their "off" values, shared
 #: by both definition models, their serializers and the redaction in
 #: ``boards.permissions``.
 THRESHOLD_DEFAULTS = {
@@ -3261,6 +3261,12 @@ THRESHOLD_DEFAULTS = {
     "threshold_alert": None,
     "threshold_warn_days": None,
     "threshold_alert_days": None,
+    "threshold_low_alert": None,
+    "threshold_low_warn": None,
+    "threshold_high_warn": None,
+    "threshold_high_alert": None,
+    "threshold_warn_date": None,
+    "threshold_alert_date": None,
 }
 
 
@@ -3413,11 +3419,20 @@ class CustomFieldDefinition(models.Model):
     # of this model, so there is no CheckConstraint. Float rather than
     # Decimal so DRF serializes a JSON number, which the client compares
     # directly. ``db_default`` keeps a DEFAULT so pre-0101 code mid-deploy
-    # can INSERT; the four value columns are nullable for the same reason.
+    # can INSERT; the value columns are nullable for the same reason.
+    #
+    # #2219 adds two shapes, each in columns of its own: ``band`` (number
+    # fields; too low or too high) in the four low/high columns, and fixed
+    # dates (date fields; the value is compared with that date, not with
+    # today) in the date pair, which reuses ``above`` / ``below``. A new
+    # shape never puts a value in an older column: a client from before it
+    # finds both of those null and shows no mark, where a reused column
+    # would make it mark the wrong values.
     class ThresholdDirection(models.TextChoices):
         OFF = "", "Off"
         ABOVE = "above", "Above"
         BELOW = "below", "Below"
+        BAND = "band", "Band"
 
     threshold_direction = models.CharField(
         max_length=5, choices=ThresholdDirection.choices, blank=True,
@@ -3427,6 +3442,12 @@ class CustomFieldDefinition(models.Model):
     threshold_alert = models.FloatField(null=True, blank=True)
     threshold_warn_days = models.SmallIntegerField(null=True, blank=True)
     threshold_alert_days = models.SmallIntegerField(null=True, blank=True)
+    threshold_low_alert = models.FloatField(null=True, blank=True)
+    threshold_low_warn = models.FloatField(null=True, blank=True)
+    threshold_high_warn = models.FloatField(null=True, blank=True)
+    threshold_high_alert = models.FloatField(null=True, blank=True)
+    threshold_warn_date = models.DateField(null=True, blank=True)
+    threshold_alert_date = models.DateField(null=True, blank=True)
     # Dimension fields (#1921): a dropdown whose choices each resolve to
     # ``open``, ``satisfied`` or ``not_applicable``. A stage track (#1920) is a
     # dimension bound to a column through ``StageTrack``. ``choice_resolutions``
@@ -3758,8 +3779,8 @@ class SwimlaneCustomFieldDefinition(models.Model):
     choice_colors = models.JSONField(
         default=dict, blank=True, db_default=models.Value({}, output_field=models.JSONField()),
     )
-    # Threshold marking (#2217): same five columns, meaning and serializer-level
-    # rules as CustomFieldDefinition's (#1122); see the notes there. One rule is
+    # Threshold marking (#2217): same columns, meaning and serializer-level
+    # rules as CustomFieldDefinition's (#1122, #2219); see the notes there. One rule is
     # the lane model's own: on an ``is_admin_only`` field the config is for
     # board admins, like the field's values, although the rest of the
     # definition reaches every role. ``boards.permissions
@@ -3773,6 +3794,12 @@ class SwimlaneCustomFieldDefinition(models.Model):
     threshold_alert = models.FloatField(null=True, blank=True)
     threshold_warn_days = models.SmallIntegerField(null=True, blank=True)
     threshold_alert_days = models.SmallIntegerField(null=True, blank=True)
+    threshold_low_alert = models.FloatField(null=True, blank=True)
+    threshold_low_warn = models.FloatField(null=True, blank=True)
+    threshold_high_warn = models.FloatField(null=True, blank=True)
+    threshold_high_alert = models.FloatField(null=True, blank=True)
+    threshold_warn_date = models.DateField(null=True, blank=True)
+    threshold_alert_date = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

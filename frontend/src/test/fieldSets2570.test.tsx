@@ -49,7 +49,7 @@ import { optionTexts, pickOption } from "./pickOption";
 const def = (id: number, name: string, field_type: CustomFieldDefinition["field_type"] = "text", extra: Partial<CustomFieldDefinition> = {}): CustomFieldDefinition => ({
   id, uid: `u${id}`, name, field_type, choices: [], position: id, show_on_card: false, is_required: false, help_text: "",
   number_prefix: "", number_suffix: "", number_decimals: null, number_style: "plain" as const, choice_colors: {}, threshold_direction: "",
-  threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: "", ...extra,
+  threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: "", ...extra,
 });
 const fset = (id: number, name: string, field_ids: number[], extra: Partial<CustomFieldSet> = {}): CustomFieldSet => ({
   id, uid: `s${id}`, name, description: null, position: id, default_size: "summary", scope: "all", swimlanes: [], field_ids, created_at: "", ...extra,

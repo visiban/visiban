@@ -5,7 +5,7 @@ import {
   computedValueGroupName, computedValueSuffix, formatComputedValue, summaryWidgetGroupingNoun, summaryWidgetMeta,
   summaryWidgetTotal,
 } from "../../utils/computedValues";
-import { thresholdLevel, thresholdPhrase } from "../../utils/customFieldValue";
+import { thresholdCrossing, thresholdPhrase } from "../../utils/customFieldValue";
 import ThresholdMark from "../Card/ThresholdMark";
 
 interface Props {
@@ -87,16 +87,16 @@ export default function SummaryWidgetTable({ board, definition: def, result, fil
   const caption = `${def.label}, ${calc} by ${noun}${filterActive ? (def.filter_mode === "follow" ? ", shown cards only" : ", whole board") : ""}`;
   // #2221: only a lowest or a highest is a card's own value, which is what a threshold is set for. A sum, an
   // average or a count is another quantity, so it is never compared. Number fields only (widgets aggregate no
-  // dates), so the clock and the timezone don't matter.
+  // dates), so the clock, the timezone and the date format don't matter.
   const marks = def.aggregate === "min" || def.aggregate === "max";
   const number = (v: number, className = "") => {
     const text = formatComputedValue(v, def.aggregate, field);
-    const level = marks && field ? thresholdLevel(field, String(v), new Date(), "") : "none";
-    if (!field || level === "none") return className ? <span className={className}>{text}</span> : text;
-    const phrase = thresholdPhrase(field, level);
+    const crossing = marks && field ? thresholdCrossing(field, String(v), new Date(), "") : null;
+    if (!field || !crossing || crossing.level === "none") return className ? <span className={className}>{text}</span> : text;
+    const phrase = thresholdPhrase(field, crossing, "");
     return (
-      <span className="inline-flex items-center justify-end gap-1 font-semibold text-fg" title={`${text} (${phrase})`} data-threshold-level={level}>
-        <ThresholdMark level={level} direction={field.threshold_direction} />
+      <span className="inline-flex items-center justify-end gap-1 font-semibold text-fg" title={`${text} (${phrase})`} data-threshold-level={crossing.level}>
+        <ThresholdMark level={crossing.level} side={crossing.side} />
         <span className={className || undefined}>{text}</span>
         <span className="sr-only">, {phrase}</span>
       </span>

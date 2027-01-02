@@ -61,7 +61,7 @@ arrives as `swimlane.updated`, whose payload carries the swimlane's
 - **`swimlane_custom_field.bulk_updated`, per-row events:** The same rows then follow as one `swimlane_custom_field.updated` each, for clients that predate this event; a client that applied this event can apply them again with no change.
 - **`swimlane_custom_field.bulk_updated`, older clients:** Applying only those per-row events, one at a time, can show a field as hidden on the lane band for one frame.
 
-*(1.3+)* The four `swimlane_custom_field.*` events that carry definitions include the five [threshold fields](boards.md#threshold-marking). For a definition with `is_admin_only: true` they are reset to `""` and `null` for every subscriber below `admin`; admins and site admins receive the real values.
+*(1.3+)* The four `swimlane_custom_field.*` events that carry definitions include every [threshold field](boards.md#threshold-marking). For a definition with `is_admin_only: true` they are reset to `""` and `null` for every subscriber below `admin`; admins and site admins receive the real values.
 
 ### Computed value events (since 1.3)
 

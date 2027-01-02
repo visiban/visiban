@@ -43,7 +43,11 @@ Both definition models also carry three display-only number-format columns (#139
     - Every pre-0163 row, including a legacy `%`-suffix field, is `plain`.
     - The derived-field engine is the planned reader of `percent` (as `value / 100`).
 
-Both definition models also carry five display-only threshold columns (#1122, migration `0101`; swimlane fields #2217, migration `0185`): `threshold_direction` (`varchar(5)`, database default `""` = off, else `above` / `below`), `threshold_warn` and `threshold_alert` (`double precision`, nullable; number fields), and `threshold_warn_days` and `threshold_alert_days` (`smallint`, nullable; date fields, a signed day offset from today).
+Both definition models also carry display-only threshold columns (#1122, migration `0101`; swimlane fields #2217, migration `0185`): `threshold_direction` (`varchar(5)`, database default `""` = off, else `above` / `below` / `band`), `threshold_warn` and `threshold_alert` (`double precision`, nullable; number fields), and `threshold_warn_days` and `threshold_alert_days` (`smallint`, nullable; date fields, a signed day offset from today).
+
+Migration `0198` (#2219) adds six nullable columns to each model: `threshold_low_alert`, `threshold_low_warn`, `threshold_high_warn` and `threshold_high_alert` (`double precision`; the bounds of a `band`, number fields), and `threshold_warn_date` and `threshold_alert_date` (`date`; a fixed date the value is compared with, used with `above` / `below`).
+
+- **Columns of their own:** a band or a fixed date leaves the older value columns null. A client that only knows those finds no threshold and shows no mark, rather than a wrong one.
 
 - Like the number format, they live on the definition and never touch a value. The card face and the lane band mark a value that reaches a threshold with a shape and bold weight, never a color.
 - Every rule (direction and values together, strict warn/alert ordering, bounds, the wrong-type 400 and the reset on retype) is enforced in the serializer, not by a database constraint, like the rest of this table. Typed day columns rather than reusing the number pair keep each column's meaning independent of `field_type`.

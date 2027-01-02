@@ -430,7 +430,7 @@ The screenshots use literal colors. Build with the tokens.
 | Stale text, over-limit count, lane WIP over | `text-warning-on-tint` |
 | Over-limit meter, drop-blocked border | `bg-warning`, `border-warning` with `bg-warning/20` |
 | Track done | `text-success-on-tint` on `bg-success/20` |
-| On-track square in a collapsed strip | `bg-primary/70` |
+| On-track square in a collapsed strip | `bg-primary-emphasis/60` |
 | Link | `text-info` |
 
 Column and lane tints come from the user-assigned column or lane color: 10% of the color as the fill and 30% (column) or 35% (lane) as the border, over the page background. Add one helper for this next to `colorChipStyle`, and pin text contrast on the tint for a sample of the RGB cube in both themes, as `colorContrast.test.ts` does for label chips. Text on a tinted band or header is `text-fg` and `text-fg-secondary` only.

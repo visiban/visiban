@@ -88,11 +88,14 @@ import counts the two pools the same way.
 | `number_decimals` | integer \| null | no | Fixed decimal places (0–10) for display; `null` (default) shows the number as typed |
 | `number_style` | string | no | Format preset: `"plain"` (default), `"percent"` or `"currency"` (*Since 1.3*) |
 | `choice_colors` | object | no | Display-only `{choice: color}` map; `{}` (default) for none |
-| `threshold_direction` | string | no | `""` (default, off), `"above"` or `"below"` (*Since 1.3*) |
+| `threshold_direction` | string | no | `""` (default, off), `"above"`, `"below"` or `"band"` (*Since 1.3*) |
 | `threshold_warn` | number \| null | no | *Since 1.3.* Warning threshold; `null` (default) for none. `"number"` fields only |
 | `threshold_alert` | number \| null | no | *Since 1.3.* Alert threshold; `null` (default) for none. `"number"` fields only |
 | `threshold_warn_days` | integer \| null | no | Warning threshold as a signed day offset from today; `null` (default) for none (*Since 1.3*) |
 | `threshold_alert_days` | integer \| null | no | Alert threshold as a signed day offset from today; `null` (default) for none (*Since 1.3*) |
+| `threshold_low_alert`, `threshold_low_warn` | number \| null | no | *Since 1.3.* The low side of a `"band"`; `null` (default) for none. `"number"` fields only |
+| `threshold_high_warn`, `threshold_high_alert` | number \| null | no | *Since 1.3.* The high side of a `"band"`; `null` (default) for none. `"number"` fields only |
+| `threshold_warn_date`, `threshold_alert_date` | string \| null | no | *Since 1.3.* Warning and alert threshold as a fixed `YYYY-MM-DD` date; `null` (default) for none. `"date"` fields only |
 | `created_at` | string | yes | ISO 8601 creation timestamp |
 | `has_values` | boolean | yes | `true` when at least one card, archived cards included, holds a value for this field (*Since 1.3*) |
 | `is_dimension` | boolean | no | Marks a `"dropdown"` field as a [dimension](../features/dimension-fields.md#dimension-fields-13); `false` by default (*Since 1.3*) |
@@ -113,8 +116,8 @@ import counts the two pools the same way.
 - **`choice_colors`:**
     - Each color is a palette key or a `#RRGGBB` hex (*hex since 1.3*).
     - `"dropdown"` and `"multi_select"` fields only; see [Choice colors](#choice-colors).
-- **`threshold_direction`:** `"number"` and `"date"` fields only; see [Threshold marking](#threshold-marking).
-- **`threshold_warn_days`, `threshold_alert_days`:** `"date"` fields only.
+- **`threshold_direction`:** `"number"` and `"date"` fields only, and `"band"` on `"number"` fields only; see [Threshold marking](#threshold-marking).
+- **`threshold_warn_days`, `threshold_alert_days`:** `"date"` fields only, like the two fixed dates.
 - **`has_values`:** while it is `true`, `field_type` cannot be changed.
 - **`is_dimension`:** refused on any other type, and cannot be turned off while the field is a column track or a swimlane marks it not applicable.
 - **`choice_resolutions`:**
@@ -303,54 +306,79 @@ Both follow the same rules, except that an admin-only swimlane field's threshold
 ```json
 { "name": "Spend", "field_type": "number", "threshold_direction": "above", "threshold_warn": 5000, "threshold_alert": 6000 }
 { "name": "Renewal", "field_type": "date", "threshold_direction": "below", "threshold_warn_days": 14, "threshold_alert_days": 0 }
+{ "name": "Stock", "field_type": "number", "threshold_direction": "band", "threshold_low_alert": 5, "threshold_low_warn": 10, "threshold_high_warn": 90, "threshold_high_alert": 95 }
+{ "name": "Delivery", "field_type": "date", "threshold_direction": "above", "threshold_warn_date": "2027-03-01", "threshold_alert_date": "2027-04-01" }
 ```
 
 | Field | Type | Default | Rule |
 |---|---|---|---|
-| `threshold_direction` | string | `""` | `""` (off), `"above"` or `"below"`. |
+| `threshold_direction` | string | `""` | `""` (off), `"above"`, `"below"`, or `"band"` (too low or too high; `"number"` fields only). |
 | `threshold_warn`, `threshold_alert` | number or `null` | `null` | `"number"` fields only. Finite, between `-1e15` and `1e15`. |
 | `threshold_warn_days`, `threshold_alert_days` | integer or `null` | `null` | A signed day offset from today on `"date"` fields only, between `-3650` and `3650` (`-3` is three days ago) |
+| `threshold_low_alert`, `threshold_low_warn`, `threshold_high_warn`, `threshold_high_alert` | number or `null` | `null` | The bounds of a `"band"`, same limits as `threshold_warn`. |
+| `threshold_warn_date`, `threshold_alert_date` | `YYYY-MM-DD` string or `null` | `null` | A fixed date on `"date"` fields only, used with `"above"` or `"below"`. |
 
-- **All five are optional** on create and `PATCH`. Omitted keys keep their current values
+- **All of them are optional** on create and `PATCH`. Omitted keys keep their current values
   (or the defaults on create). A `PATCH` is checked against the stored values for any key
   it does not send, and against the stored type when `field_type` is not in the body.
+- **Band.** At least one low and one high threshold are required (`400` keyed
+  `threshold_low_warn` or `threshold_high_warn`, whichever side is empty). The ones you set
+  must strictly increase: low alert, low warning, high warning, high alert. Otherwise `400`
+  keyed by the higher one of the pair. `threshold_warn` and `threshold_alert` must be `null`,
+  stored values included (`400` keyed by the field): to change a one-sided threshold to a band,
+  send them as `null`.
+  There is no band for date fields (`400` keyed `threshold_direction`).
+- **Fixed dates.** A `"date"` field uses day offsets or fixed dates, never both (`400` keyed
+  by the date). Stored day offsets count, so to change a field to fixed dates, send both day
+  offsets as `null`; sending a day offset clears stored dates. A fixed date is compared with the **field's value**, not with today: `"above"`
+  `2027-03-01` marks a card whose date is March 1, 2027 or later, whatever day it is now.
+- **Clients that send only the five older keys** (`threshold_direction`, `threshold_warn`,
+  `threshold_alert` and the two day offsets) keep working. Sending back the values they read
+  changes nothing. Turning thresholds off, or setting a one-sided threshold or a day offset,
+  clears a stored band or fixed date that the request does not mention. A band or a fixed date
+  never uses an older key, so such a client shows no mark for it.
 - **Direction and values go together.** With `threshold_direction` `""`, every threshold
-  must be `null` (`400` keyed `threshold_direction`). With a direction set, at least one
-  threshold of the field's type is required (`400` keyed `threshold_warn` or
-  `threshold_warn_days`). Turning thresholds off therefore means sending `""` and the
-  `null`s together.
+  must be `null` (`400` keyed `threshold_direction`). With `"above"` or `"below"`, at least
+  one threshold of the field's type is required (`400` keyed `threshold_warn` or
+  `threshold_warn_days`). Turning thresholds off therefore means sending `""` together with
+  a `null` for each stored `threshold_warn`, `threshold_alert` or day offset; a stored band or
+  fixed date that the request does not mention is cleared.
 - **Ordering.** When both are set, the alert threshold must be strictly beyond the warning
   in the direction: above, `alert > warn`; below, `alert < warn`. Otherwise `400` keyed
-  `threshold_alert` / `threshold_alert_days`. Changing only the direction re-checks the
+  `threshold_alert` / `threshold_alert_days` / `threshold_alert_date`. Changing only the direction re-checks the
   stored pair.
-- **Wrong type.** A non-null number threshold on a `"date"` field, a day threshold on a
-  `"number"` field, or any non-default threshold on another type is a `400` keyed by the
-  offending field. Sending the defaults (`""` and `null`s) is always accepted.
+- **Wrong type or direction.** A non-null number threshold on a `"date"` field, a day or date
+  threshold on a `"number"` field, a low or high threshold with `"above"` or `"below"`, or any
+  non-default threshold on another type is a `400` keyed by the offending field. Sending the defaults (`""` and `null`s) is always accepted.
 - **Changing the type clears them.** Retyping a definition (possible only while it has no
-  values) resets all five to their defaults unless the same request sets thresholds valid
+  values) resets them all to their defaults unless the same request sets thresholds valid
   for the new type.
 - **Other `400`s:** `NaN` or infinity (`A valid number is required.`), a value out of
   range (`Ensure this value is less than or equal to …`), a non-integer day offset
-  (`A valid integer is required.`), an unknown direction (`"sideways" is not a valid choice.`).
+  (`A valid integer is required.`), a malformed date, an unknown direction (`"sideways" is not a valid choice.`).
   Errors are plain field-keyed lists, like [number formatting](#number-formatting).
 - **Evaluation (the web UI's rule, recommended for other clients):** boundaries are
   **inclusive**. `"above"` marks a value at or over a threshold, `"below"` one at or under
-  it, and the alert level wins over the warning.
+  it, and the alert level wins over the warning. `"band"` marks a value at or under a low
+  threshold or at or over a high one.
 
     A number value is compared as a finite
   number (`"1e3"`, `"+5"`, `"1.50"` all parse); one that does not parse is not marked. A
   date value is compared by its day offset from **today in the viewer's timezone** (the
-  same "today" as due dates); a value that is not a calendar date is not marked.
+  same "today" as due dates), or directly with a fixed date, which gives the same result in
+  every timezone; a value that is not a calendar date is not marked.
 - **Export and import.** The JSON export's `custom_fields` and
-  `swimlane_custom_fields` entries carry the five keys (additive — `schema_version` is
-  unchanged), and import validates them with the same rules. An older server ignores
-  them on import. A non-admin's export leaves out an admin-only swimlane definition
+  `swimlane_custom_fields` entries carry every threshold key (additive; `schema_version` is
+  unchanged), and import validates them with the same rules. A file without the keys
+  imports with thresholds off. A 1.2 server ignores them on import; a 1.3 pre-release from
+  before bands and fixed dates refuses a file in which a field uses one (`400`, nothing is
+  imported). A non-admin's export leaves out an admin-only swimlane definition
   entirely, so its thresholds never leave in a file.
 - **Board `/full/`.** `custom_field_definitions` and `swimlane_custom_field_definitions`
-  carry the five keys; an admin-only swimlane field's read as off below `admin`.
+  carry every threshold key; an admin-only swimlane field's read as off below `admin`.
 - **Events.** `custom_field.created` / `custom_field.updated` and the
   `swimlane_custom_field.*` [events](websocket-events-fields.md#custom-field-events-since-12) carry the
-  full definition, so the five fields arrive with them.
+  full definition, so the threshold fields arrive with them.
 
 ### Choice colors
 
@@ -471,7 +499,9 @@ A dropdown or multi-select field may also color its choices — see [Choice colo
   "help_text": "", "number_prefix": "", "number_suffix": "", "number_decimals": null,
   "choice_colors": {}, "number_style": "plain", "threshold_direction": "",
   "threshold_warn": null, "threshold_alert": null, "threshold_warn_days": null,
-  "threshold_alert_days": null, "created_at": "2026-12-23T21:52:56.480260Z", "has_values": false,
+  "threshold_alert_days": null, "threshold_low_alert": null, "threshold_low_warn": null,
+  "threshold_high_warn": null, "threshold_high_alert": null, "threshold_warn_date": null,
+  "threshold_alert_date": null, "created_at": "2026-12-23T21:52:56.480260Z", "has_values": false,
   "is_dimension": false, "choice_resolutions": {}, "field_set": null
 }
 ```

@@ -284,7 +284,7 @@ describe('CardItem — card_density (#961)', () => {
         id, uid: `cf${id}`, name, field_type: 'text' as const, choices: [], position, show_on_card: true,
         is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const,
         choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null,
-        threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01T00:00:00Z',
+        threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '2026-01-01T00:00:00Z',
       })
       const { container } = render(
         <CardItem
@@ -351,7 +351,7 @@ describe('CardItem — card_density (#961)', () => {
       const def = { id: 2, uid: 'cf2', name: 'Account', field_type: 'text' as const, choices: [], position: 0, show_on_card: true,
         is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const,
         choice_colors: {}, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null,
-        threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01T00:00:00Z' }
+        threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '2026-01-01T00:00:00Z' }
       const card = () => makeCard({ due_date: FIVE_DAYS_AGO, custom_field_values: [{ field_definition: 2, value: 'Acme' }] })
       // jsdom has no layout: the metadata cluster is `width.px` wide (the planner's read), the row around it four
       // times that (so the field's value reservation, #2910, still fits), and each item is as wide as its kind here. The gap is 4 px: lead 60 · callout 40 · glyph 12 · field 50 · `+1` 16.

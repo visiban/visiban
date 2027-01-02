@@ -37,7 +37,8 @@ const def = (over: Partial<CustomFieldDefinition>): CustomFieldDefinition => ({
   id: 1, uid: 'amt', name: 'Amount', field_type: 'number', choices: [], position: 0, show_on_card: true,
   is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {},
   threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null,
-  threshold_alert_days: null, created_at: '', field_set: null, ...over,
+  threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null,
+  threshold_warn_date: null, threshold_alert_date: null, created_at: '', field_set: null, ...over,
 })
 const set = (over: Partial<CustomFieldSet>): CustomFieldSet => ({
   id: 10, uid: 'deal', name: 'Deal', description: null, position: 0, default_size: 'expanded', scope: 'swimlanes',

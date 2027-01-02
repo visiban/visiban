@@ -927,7 +927,8 @@ export interface CustomFieldDefinition {
   choice_colors: Record<string, string>;
   /**
    * Threshold marking (#1122): `""` = off. `"above"` marks a value at or over
-   * a threshold, `"below"` one at or under it. Display-only; swimlane fields carry the same five keys (#2217).
+   * a threshold, `"below"` one at or under it, `"band"` (number fields, #2219) one that is too low or too high.
+   * Display-only; swimlane fields carry the same keys (#2217).
    */
   threshold_direction: ThresholdDirection;
   /** Number fields: warning / alert threshold (finite), `null` = unset. */
@@ -936,6 +937,14 @@ export interface CustomFieldDefinition {
   /** Date fields: signed day offset from today in the viewer's timezone (`-3` = 3 days ago), `null` = unset. */
   threshold_warn_days: number | null;
   threshold_alert_days: number | null;
+  /** #2219, direction `"band"` (number fields): at or below the low pair, at or above the high pair. `null` = unset. */
+  threshold_low_alert: number | null;
+  threshold_low_warn: number | null;
+  threshold_high_warn: number | null;
+  threshold_high_alert: number | null;
+  /** #2219, date fields: a fixed `YYYY-MM-DD` to compare the value with, in place of the two day offsets. */
+  threshold_warn_date: string | null;
+  threshold_alert_date: string | null;
   created_at: string;
   /** #1921 — a dropdown whose choices resolve to a `DimensionResolution`; tracks are dimensions. */
   is_dimension?: boolean;
@@ -985,8 +994,8 @@ export interface CustomFieldSet {
  */
 export type NumberStyle = 'plain' | 'percent' | 'currency';
 
-/** `CustomFieldDefinition.threshold_direction` (#1122). `""` = thresholds off. */
-export type ThresholdDirection = "" | "above" | "below";
+/** `CustomFieldDefinition.threshold_direction` (#1122). `""` = thresholds off; `"band"` (#2219) is low or high, number fields only. */
+export type ThresholdDirection = "" | "above" | "below" | "band";
 
 /**
  * One card's value for one definition (#371). Every type is carried as a
@@ -1035,6 +1044,12 @@ export interface FieldDefinitionShape {
   threshold_alert?: number | null;
   threshold_warn_days?: number | null;
   threshold_alert_days?: number | null;
+  threshold_low_alert?: number | null;
+  threshold_low_warn?: number | null;
+  threshold_high_warn?: number | null;
+  threshold_high_alert?: number | null;
+  threshold_warn_date?: string | null;
+  threshold_alert_date?: string | null;
 }
 
 /**
@@ -1094,8 +1109,8 @@ export interface SwimlaneCustomFieldDefinition {
    */
   band_visibility?: LaneTier | null;
   /**
-   * Threshold marking (#2217): the same five fields and rules as
-   * `CustomFieldDefinition`'s (#1122), read through `thresholdLevel`. On an
+   * Threshold marking (#2217): the same fields and rules as
+   * `CustomFieldDefinition`'s (#1122), read through `thresholdCrossing`. On an
    * `is_admin_only` field the server sends anyone below board admin the "off"
    * values (`""` and nulls), so "off" here never means "not configured".
    */
@@ -1104,6 +1119,14 @@ export interface SwimlaneCustomFieldDefinition {
   threshold_alert: number | null;
   threshold_warn_days: number | null;
   threshold_alert_days: number | null;
+  /** #2219, direction `"band"` (number fields): at or below the low pair, at or above the high pair. `null` = unset. */
+  threshold_low_alert: number | null;
+  threshold_low_warn: number | null;
+  threshold_high_warn: number | null;
+  threshold_high_alert: number | null;
+  /** #2219, date fields: a fixed `YYYY-MM-DD` to compare the value with, in place of the two day offsets. */
+  threshold_warn_date: string | null;
+  threshold_alert_date: string | null;
   created_at: string;
 }
 

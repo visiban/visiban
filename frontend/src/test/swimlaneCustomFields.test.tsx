@@ -78,7 +78,7 @@ function makeDef(overrides: Partial<SwimlaneCustomFieldDefinition> = {}): Swimla
     id: 1, uid: 'sfuid0000001', name: 'Owner', field_type: 'text', choices: [], position: 0,
     show_on_row: true, is_admin_only: false, is_required: false, help_text: '',
     number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {},
-    threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null,
+    threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null,
     created_at: '2026-01-01', ...overrides,
   }
 }
@@ -1472,7 +1472,7 @@ describe('BoardSettingsSwimlaneFieldsTab — number format (#1391)', () => {
       name: 'ARR', field_type: 'number', choices: undefined, help_text: undefined, is_admin_only: true,
       number_prefix: '€', number_suffix: 'k', number_decimals: 1, number_style: 'plain' as const,
       // #2217: a number field always sends its (here: off) thresholds.
-      threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null,
+      threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null,
     }))
   })
 
@@ -1491,7 +1491,7 @@ describe('BoardSettingsSwimlaneFieldsTab — number format (#1391)', () => {
       name: 'ARR', field_type: 'number', choices: undefined, help_text: undefined, is_admin_only: true,
       number_prefix: '$', number_suffix: '', number_decimals: 0, number_style: 'currency',
       // #2217: a number field always sends its (here: off) thresholds.
-      threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null,
+      threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null,
     }))
   })
 
@@ -1994,7 +1994,7 @@ describe('Threshold marks on lane fields (#2217)', () => {
       await user.type(screen.getByLabelText('Alert at'), '6000')
       await user.click(screen.getByRole('button', { name: 'Save field' }))
       await waitFor(() => expect(mockApi.createSwimlaneCustomFieldDefinition).toHaveBeenCalledWith(1, expect.objectContaining({
-        threshold_direction: 'above', threshold_warn: 5000, threshold_alert: 6000, threshold_warn_days: null, threshold_alert_days: null,
+        threshold_direction: 'above', threshold_warn: 5000, threshold_alert: 6000, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null,
       })))
     })
 

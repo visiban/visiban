@@ -46,6 +46,8 @@ interface Props {
   board: BoardFull;
   isAdmin: boolean;
   onFieldsUpdated: (definitions: CustomFieldDefinition[]) => void;
+  /** The viewer's date format, for a fixed-date threshold (#2219). */
+  userDateFormat?: string;
 }
 
 /** Read-only name of the field set a field belongs to (#2570). */
@@ -195,7 +197,7 @@ function sameEntries(a: Record<string, string>, b: Record<string, string>): bool
  * interdependent (only one row can be in edit mode, drag is disabled while
  * editing, etc.) in a way that doesn't decompose cleanly.
  */
-export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated }: Props) {
+export default function BoardSettingsFieldsTab({ board, isAdmin, userDateFormat = "MM/DD/YYYY", onFieldsUpdated }: Props) {
   const [fields, setFields] = useState<CustomFieldDefinition[]>(
     () => [...board.custom_field_definitions].sort((a, b) => a.position - b.position)
   );
@@ -777,6 +779,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
                   <FieldEditPanel
                     form={form}
                     setForm={setForm}
+                    userDateFormat={userDateFormat}
                     onTypeSelect={handleTypeSelect}
                     pendingTypeChange={pendingTypeChange}
                     onConfirmTypeChange={confirmTypeChange}
@@ -834,6 +837,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
           <FieldEditPanel
             form={form}
             setForm={setForm}
+            userDateFormat={userDateFormat}
             onTypeSelect={handleTypeSelect}
             pendingTypeChange={null}
             onConfirmTypeChange={confirmTypeChange}
@@ -1073,6 +1077,7 @@ function FieldRow({ def, setName, editing, dragDisabled, onEdit, onDelete, onPin
 interface FieldEditPanelProps {
   form: FormState;
   setForm: React.Dispatch<React.SetStateAction<FormState>>;
+  userDateFormat: string;
   onTypeSelect: (t: CustomFieldType) => void;
   pendingTypeChange: CustomFieldType | null;
   onConfirmTypeChange: () => void;
@@ -1112,7 +1117,7 @@ interface FieldEditPanelProps {
 }
 
 function FieldEditPanel({
-  form, setForm, onTypeSelect, pendingTypeChange, onConfirmTypeChange, onCancelTypeChange,
+  form, setForm, userDateFormat, onTypeSelect, pendingTypeChange, onConfirmTypeChange, onCancelTypeChange,
   addChoice, removeChoice, updateChoice, moveChoice,
   pasteListOpen, setPasteListOpen, pasteListText, setPasteListText, applyPastedChoices,
   pinnedCount, typeLocked, isNew, formError, saving, onSave, onCancel, onDelete,
@@ -1227,6 +1232,7 @@ function FieldEditPanel({
         <ThresholdFields
           isDate={form.field_type === "date"}
           draft={form.thresholds}
+          userDateFormat={userDateFormat}
           shownOn="cards"
           onChange={(next) => setForm((f) => ({ ...f, thresholds: next }))}
         />

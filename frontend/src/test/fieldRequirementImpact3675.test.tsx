@@ -25,7 +25,7 @@ const field = (over: Partial<CustomFieldDefinition>) => ({
   id: 1, uid: "f1", name: "Tags", field_type: "multi_select", choices: ["a", "b", "c"], position: 0,
   show_on_card: false, is_required: false, help_text: "", number_prefix: "", number_suffix: "", number_decimals: null,
   number_style: "plain", choice_colors: {}, threshold_direction: "", threshold_warn: null, threshold_alert: null,
-  threshold_warn_days: null, threshold_alert_days: null, created_at: "", has_values: false, ...over,
+  threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: "", has_values: false, ...over,
 }) as CustomFieldDefinition;
 
 const columns = [

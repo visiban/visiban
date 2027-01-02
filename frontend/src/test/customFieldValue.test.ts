@@ -10,10 +10,13 @@ import {
   urlDisplayHostname,
   urlErrorFromServer,
   withCustomFieldValue,
-  thresholdLevel,
-  thresholdPhrase,
-  thresholdDraftError,
-  thresholdPayload,
+  thresholdCrossing,
+  thresholdPhrase as phraseOf,
+  EMPTY_THRESHOLD_DRAFT,
+  type ThresholdDraft,
+  type ThresholdLevel,
+  thresholdDraftError as draftError,
+  thresholdPayload as payloadOf,
   thresholdDraftFrom,
 } from "../utils/customFieldValue";
 import { todayInTimezone } from "../utils/date";
@@ -31,7 +34,7 @@ function makeDefinition(overrides: Partial<CustomFieldDefinition> = {}): CustomF
     is_required: false,
     help_text: "",
     number_prefix: "", number_suffix: "", number_decimals: null, number_style: "plain" as const, choice_colors: {},
-    threshold_direction: "", threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: "2026-01-01T00:00:00Z",
+    threshold_direction: "", threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: "2026-01-01T00:00:00Z",
     ...overrides,
   };
 }
@@ -236,7 +239,19 @@ describe("pastedChoicesToAdd (#2192)", () => {
 });
 
 
-describe("thresholdLevel / thresholdPhrase (#1122)", () => {
+describe("thresholdCrossing / thresholdPhrase, one-sided (#1122)", () => {
+  // One-sided shapes only, so the side is the field's own direction. Bands and fixed dates: thresholdShapes2219.test.tsx.
+  const thresholdLevel = (def: CustomFieldDefinition, raw: string, now: Date, tz: string) => {
+    const { level, side } = thresholdCrossing(def, raw, now, tz);
+    expect(side).toBe(level === "none" ? null : def.threshold_direction);
+    return level;
+  };
+  const thresholdPhrase = (def: CustomFieldDefinition, level: ThresholdLevel) =>
+    phraseOf(def, { level, side: level === "none" ? null : (def.threshold_direction as "above" | "below") }, "MM/DD/YYYY");
+  const draft = (o: Partial<ThresholdDraft>): ThresholdDraft => ({ ...EMPTY_THRESHOLD_DRAFT, ...o });
+  const thresholdDraftError = (isDate: boolean, o: Partial<ThresholdDraft>) => draftError(isDate, draft(o))?.message ?? null;
+  const thresholdPayload = (type: string, o: Partial<ThresholdDraft>) => payloadOf(type, draft(o));
+  const NO_SHAPES = { threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null };
   // 2026-03-10 12:00 UTC: still 2026-03-10 in New York, already 2026-03-11 in Auckland.
   const NOW = new Date("2026-03-10T12:00:00Z");
   const num = (o: Partial<CustomFieldDefinition> = {}) =>
@@ -337,16 +352,16 @@ describe("thresholdLevel / thresholdPhrase (#1122)", () => {
     expect(thresholdPayload("text", { direction: "above", warn: "1", alert: "" })).toEqual({});
     expect(thresholdPayload("number", { direction: "above", warn: "", alert: "" })).toBeNull();
     expect(thresholdPayload("number", { direction: "above", warn: " 5000 ", alert: "6000.5" })).toEqual({
-      threshold_direction: "above", threshold_warn: 5000, threshold_alert: 6000.5, threshold_warn_days: null, threshold_alert_days: null,
+      threshold_direction: "above", threshold_warn: 5000, threshold_alert: 6000.5, threshold_warn_days: null, threshold_alert_days: null, ...NO_SHAPES,
     });
     expect(thresholdPayload("date", { direction: "below", warn: "3", alert: "0" })).toEqual({
-      threshold_direction: "below", threshold_warn: null, threshold_alert: null, threshold_warn_days: 3, threshold_alert_days: 0,
+      threshold_direction: "below", threshold_warn: null, threshold_alert: null, threshold_warn_days: 3, threshold_alert_days: 0, ...NO_SHAPES,
     });
     // Off clears every stored value, whatever is still typed.
     expect(thresholdPayload("number", { direction: "", warn: "5", alert: "" })).toEqual({
-      threshold_direction: "", threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null,
+      threshold_direction: "", threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, ...NO_SHAPES,
     });
-    expect(thresholdDraftFrom(date())).toEqual({ direction: "below", warn: "3", alert: "0" });
-    expect(thresholdDraftFrom(makeDefinition({ field_type: "number" }))).toEqual({ direction: "", warn: "", alert: "" });
+    expect(thresholdDraftFrom(date())).toEqual(draft({ direction: "below", shape: "below", warn: "3", alert: "0" }));
+    expect(thresholdDraftFrom(makeDefinition({ field_type: "number" }))).toEqual(EMPTY_THRESHOLD_DRAFT);
   });
 });

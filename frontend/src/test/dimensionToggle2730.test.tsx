@@ -33,7 +33,7 @@ function def(overrides: Partial<CustomFieldDefinition> = {}): CustomFieldDefinit
     id: 1, uid: "cfuid001", name: "Security", field_type: "dropdown", choices: ["Pending", "Approved", "Waived"],
     position: 0, show_on_card: false, is_required: false, help_text: "",
     number_prefix: "", number_suffix: "", number_decimals: null, number_style: "plain" as const, choice_colors: {},
-    threshold_direction: "", threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null,
+    threshold_direction: "", threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null,
     created_at: "2026-01-01T00:00:00Z",
     ...overrides,
   };

@@ -94,7 +94,7 @@ function makeCard(overrides: Partial<Card> = {}): Card {
 const dealField: CustomFieldDefinition = {
   id: 55, uid: 'cfuid000055', name: 'Deal value', field_type: 'text', choices: [], position: 0, show_on_card: true,
   is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {},
-  threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '2026-01-01T00:00:00Z',
+  threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '2026-01-01T00:00:00Z',
 }
 
 function makeBoard(overrides: Partial<BoardFull> = {}): BoardFull {
@@ -225,7 +225,7 @@ describe('buildKeyFacts (#1916)', () => {
     }
     const card = makeCard({ custom_field_values: [{ field_definition: 55, value: '6100' }] })
     const [, fact] = buildKeyFacts(input(card, makeBoard({ custom_field_definitions: [spend] })))
-    expect(fact.threshold).toEqual({ level: 'alert', direction: 'above' })
+    expect(fact.threshold).toEqual({ level: 'alert', side: 'above' })
     expect(fact.label).toBe('Spend $6,100, Alert: at or above $6,000. Go to Spend')
     expect(fact.staticLabel).toBe('Spend: $6,100, Alert: at or above $6,000')
     expect(fact.title).toBe('Spend: $6,100 (Alert: at or above $6,000)')

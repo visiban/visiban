@@ -333,7 +333,7 @@ describe('BoardView — board presets (#1146)', () => {
     describe('swimlane band fields (#2271)', () => {
       const defs = Array.from({ length: 6 }, (_, i) => ({
         id: i + 1, uid: `sfuid00000${i + 1}`, name: `Pin${i + 1}`, field_type: 'text' as const, choices: [], position: i,
-        show_on_row: true, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, is_admin_only: false, is_required: false, help_text: '',
+        show_on_row: true, threshold_direction: '' as const, threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, is_admin_only: false, is_required: false, help_text: '',
         number_prefix: '', number_suffix: '', number_decimals: null, number_style: 'plain' as const, choice_colors: {}, created_at: '2026-01-01',
       }))
       const pinnedBoard = (card_density: 'comfortable' | 'standard' | 'dense') => {
@@ -357,7 +357,7 @@ describe('BoardView — board presets (#1146)', () => {
         id: 77, uid: 'cfuid077', name: 'Spend', field_type: 'number', choices: [], position: 0,
         show_on_card: true, is_required: false, help_text: '', number_prefix: '', number_suffix: '',
         number_decimals: null, number_style: 'plain' as const, choice_colors: {}, threshold_direction: 'above', threshold_warn: 5,
-        threshold_alert: 8, threshold_warn_days: null, threshold_alert_days: null, created_at: '',
+        threshold_alert: 8, threshold_warn_days: null, threshold_alert_days: null, threshold_low_alert: null, threshold_low_warn: null, threshold_high_warn: null, threshold_high_alert: null, threshold_warn_date: null, threshold_alert_date: null, created_at: '',
       }
       const marked = makeCard(901, { custom_field_values: [{ field_definition: 77, value: '9' }] })
       renderBoard(makeBoard({ custom_field_definitions: [spend], cards: [marked] }), 'preset=classic')

@@ -469,7 +469,9 @@ curl -s http://localhost:8000/api/v1/boards/1/full/ \
       "help_text": "", "number_prefix": "", "number_suffix": "", "number_decimals": null,
       "choice_colors": {}, "number_style": "plain", "threshold_direction": "",
       "threshold_warn": null, "threshold_alert": null, "threshold_warn_days": null,
-      "threshold_alert_days": null, "created_at": "2026-12-23T21:52:56.480260Z",
+      "threshold_alert_days": null, "threshold_low_alert": null, "threshold_low_warn": null,
+      "threshold_high_warn": null, "threshold_high_alert": null, "threshold_warn_date": null,
+      "threshold_alert_date": null, "created_at": "2026-12-23T21:52:56.480260Z",
       "has_values": false, "is_dimension": false, "choice_resolutions": {}, "field_set": null
     }
   ],

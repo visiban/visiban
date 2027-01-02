@@ -1,7 +1,7 @@
 import type { LaneBandField, LaneTierFields } from "../../utils/laneBand";
 import AdminOnlyFieldGlyph from "../Common/AdminOnlyFieldGlyph";
 import CustomFieldValueDisplay from "../Card/CustomFieldValueDisplay";
-import { isValidForType, laneThreshold } from "../../utils/customFieldValue";
+import { isValidForType, thresholdCrossing } from "../../utils/customFieldValue";
 
 interface Props {
   id: string;
@@ -79,7 +79,7 @@ export function LaneTierDetails({ id, laneColor, tiers, userDateFormat, userTime
   // #2662: a zero count is left out ("4 in details", "2 hidden on band", nothing when both are 0).
   const countText = [details.length > 0 && `${details.length} in details`, hidden.length > 0 && `${hidden.length} hidden on band`, ownOrder && "Own field order"].filter(Boolean).join(" · ");
   // Legend for the marks (#2217): the grid has no focusable reveal, so the words need a visible line.
-  const anyMarked = [...details, ...hidden].some(({ def, value }) => value !== "" && value !== undefined && laneThreshold(def, value, isValidForType(def, value), userTimezone ?? "").level !== "none");
+  const anyMarked = [...details, ...hidden].some(({ def, value }) => value !== "" && value !== undefined && isValidForType(def, value) && thresholdCrossing(def, value, new Date(), userTimezone ?? "").level !== "none");
   return (
     <div id={id} className="basis-full w-full" data-testid="swimlane-lane-details" onDoubleClick={(e) => e.stopPropagation()}>
       {details.length > 0 && <LaneFieldGrid id={`${id}-details`} laneColor={laneColor} fields={details} userDateFormat={userDateFormat} userTimezone={userTimezone} />}

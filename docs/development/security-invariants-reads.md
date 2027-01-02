@@ -600,8 +600,9 @@ Tests: `boards/tests/test_board_preview_3202.py` (role × field, uniform `404`, 
 the `is_admin_only` flag itself) reaches every board role: that is the 1.x
 contract.
 
-- Its values, when `is_admin_only` is true, reach `admin` and `site_admin` only, and so does its threshold config (`threshold_direction`, `threshold_warn`, `threshold_alert`, `threshold_warn_days`, `threshold_alert_days`).
-- Every other reader gets the five keys with their "off" values, so the response shape does not depend on the role.
+- Its values, when `is_admin_only` is true, reach `admin` and `site_admin` only, and so does its threshold config (`threshold_direction`, `threshold_warn`, `threshold_alert`, `threshold_warn_days`, `threshold_alert_days`, and since #2219 `threshold_low_alert`, `threshold_low_warn`, `threshold_high_warn`, `threshold_high_alert`, `threshold_warn_date`, `threshold_alert_date`).
+- The list is `THRESHOLD_DEFAULTS` in `boards/models.py`: a new threshold column goes there, or every gate below passes it on.
+- Every other reader gets the eleven keys with their "off" values, so the response shape does not depend on the role.
 - An unknown role redacts, and so does a definition that does not say `is_admin_only: false`.
 
 Why it is a rule: a threshold states what the admins consider a bad value for a

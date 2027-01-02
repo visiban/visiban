@@ -131,7 +131,7 @@ export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLine
             {fact.icon === "warning" && <WarningIcon size={12} />}
             {fact.icon === "check" && <CheckIcon size={12} />}
             {fact.icon === "chevron-right" && <ChevronDownIcon className="w-3 h-3 -rotate-90" />}
-            {fact.threshold && <ThresholdMark level={fact.threshold.level} direction={fact.threshold.direction} />}
+            {fact.threshold && <ThresholdMark level={fact.threshold.level} side={fact.threshold.side} />}
             <span className={`truncate ${fact.threshold ? "font-semibold text-fg" : ""}`}>{fact.text}</span>
           </>
         );
