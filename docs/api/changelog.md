@@ -64,6 +64,7 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Sign-in and registration from a web page:** the page's origin must be the API's own or one in `CSRF_TRUSTED_ORIGINS`, or the answer is `403` `untrusted_origin`. Clients that send no browser headers are unchanged. See [Obtain a token](authentication.md#1-obtain-a-token).
 - **Sign-in with mandatory email verification:** `POST /api/v1/auth/login/` and provider sign-ins ask for the account's own email address to be confirmed. Another confirmed address on the account doesn't count. The API answers `400` and emails a confirmation link; a provider sign-in redirects with `auth_error=email_unverified`. The API's `400`, and the `201` of a registration that needs confirming, carry `code` `email_unverified`. See [Obtain a token](authentication.md#1-obtain-a-token) and [which address must be confirmed](../administration/authentication.md#which-address-must-be-confirmed).
 - **Password reset:** `POST /api/v1/auth/password/reset/` sends mail only to the account's own email address or another address confirmed on the account. The answer is unchanged. See [Forgot password](auth-login.md#forgot-password).
+- **Password reset confirm:** a link sent to an account `email` that isn't confirmed removes the account's other addresses and disconnects its sign-in providers. The answer is unchanged.
 - **Email change links:** the link for a pending email change has its own limit, one every 3 minutes and 5 an hour for each address. See [`POST /api/v1/auth/me/pending-email/resend/`](auth-profile.md#post-apiv1authmepending-emailresend).
 - **Requiring email confirmation:** `/api/v1/admin/settings/` gains `require_email_confirmation`, `email_confirmation_mode` and `email_confirmation_source`. New: `GET /api/v1/admin/settings/email-confirmation/` and `POST /api/v1/admin/settings/email-confirmation/send-link/`. The admin action log gains two actions and the source `email_link`. See [Email confirmation](admin-settings.md#email-confirmation).
 - **Resending a confirmation link:** `POST /api/v1/auth/registration/resend-email/` ignores letter case and works for accounts an administrator created. An address is sent at most one link every 3 minutes and 5 an hour; the answer stays `200`. See [Registration](auth-registration.md#post-apiv1authregistrationresend-email).
@@ -81,6 +82,8 @@ This page lists what an integration can see. The [project changelog](https://git
 - **Invite-link list:** `GET /api/v1/admin/invite-links/` returns only the 50 most recent past links, plus every pending one.
 - **Custom field values:** dates and numbers are stored in a canonical form, including values written earlier.
 - **CSV import:** refuses a file with more than 100 columns or 1,000 distinct assignees.
+- **JSON only:** API endpoints no longer render an HTML page. An `Accept` header that allows only `text/html` answers `406`, and `?format=api` answers `404` (board export still returns CSV for it). See [Common conventions](index.md#common-conventions).
+- **Attachment downloads:** `/media/` responses send `Cache-Control: private, no-store`.
 
 ### Deprecated in 1.3
 

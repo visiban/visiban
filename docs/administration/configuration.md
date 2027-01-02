@@ -32,6 +32,7 @@ Create a server-side `.env` file alongside `docker-compose.prod.yml`:
 | `DB_PASSWORD` | PostgreSQL password (**required**) |
 | `REDIS_PASSWORD` | Valkey authentication password (**required**) |
 | `VALKEY_MAXMEMORY` | Valkey memory ceiling for `docker-compose.prod.yml` (default `256mb`) |
+| `NGINX_TEMP_SIZE` <span class="vb-version" title="Added in 1.3">1.3+</span> | Memory `nginx` may use for uploads and responses in transit in `docker-compose.prod.yml`: a percentage of the host's RAM or a size such as `2g` (default `25%`). See [Large request bodies](limits-import.md#large-request-bodies) |
 | `REDIS_URL_PASSWORD` | Valkey password supplied separately from the URLs (not set under Compose) |
 | `DATABASE_URL_PASSWORD` | Database password supplied separately from `DATABASE_URL` (optional) |
 | `DJANGO_SECRET_KEY` | Production Django signing key |

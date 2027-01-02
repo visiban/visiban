@@ -203,7 +203,7 @@ class CsvExportRenderer(JSONRenderer):
     exists to claim ``csv``. It stays a JSON renderer (``application/json``) so
     DRF-built errors (401/403/404/429) under ``format=csv`` are byte-identical
     to ``format=json`` and match the OpenAPI schema. It is appended after the
-    defaults so ``json``, ``api`` and an omitted ``format`` negotiate as before.
+    defaults so ``json`` and an omitted ``format`` negotiate as before.
     """
 
     format = "csv"
@@ -213,6 +213,12 @@ class ZipExportRenderer(CsvExportRenderer):
     """Claims ``?format=zip`` (export with files, #2897) the same way: errors stay JSON."""
 
     format = "zip"
+
+
+class ApiExportRenderer(CsvExportRenderer):
+    """Claims ``?format=api``, which has always answered with the CSV default."""
+
+    format = "api"
 
 
 class BoardImportThrottle(UserRateThrottle):
@@ -7427,7 +7433,7 @@ class BoardImportExportMixin:
     )
     @action(
         detail=True, methods=["get"], throttle_classes=[BoardExportThrottle, BoardExportFilesThrottle],
-        renderer_classes=[*api_settings.DEFAULT_RENDERER_CLASSES, CsvExportRenderer, ZipExportRenderer],
+        renderer_classes=[*api_settings.DEFAULT_RENDERER_CLASSES, CsvExportRenderer, ZipExportRenderer, ApiExportRenderer],
     )
     def export(self, request, pk=None):
         """Export board data as CSV or JSON.

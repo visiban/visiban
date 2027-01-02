@@ -12,7 +12,7 @@ Full operator documentation: <https://visiban.gitlab.io/visiban/getting-started/
 
 ## Install
 
-From the published OCI chart. First write the two secrets to a values file that only you can
+From the published OCI chart. First write the three secrets to a values file that only you can
 read, so they don't end up in your shell history or the process list:
 
 ```bash
@@ -21,6 +21,10 @@ secret:
   djangoSecretKey: "$(python3 -c 'import secrets; print(secrets.token_hex(50))')"
 postgresql:
   auth:
+    password: "$(openssl rand -hex 24)"
+valkey:
+  auth:
+    enabled: true
     password: "$(openssl rand -hex 24)"
 EOF
 )
@@ -33,6 +37,7 @@ needs the same values. Then install:
 helm install visiban oci://ghcr.io/visiban/charts/visiban --version <chart-version> \
   --namespace visiban --create-namespace \
   -f values.secret.yaml \
+  --set networkPolicy.enabled=true \
   --set ingress.host=boards.example.com \
   --set backend.settings.allowedHosts=boards.example.com \
   --set backend.settings.corsAllowedOrigins=https://boards.example.com \
@@ -314,7 +319,9 @@ More than one backend replica needs object storage on and the media PVC off, or 
 
 `networkPolicy.enabled=true` restricts pod-to-pod traffic to the paths Visiban
 actually needs. It requires a CNI that **enforces** NetworkPolicy — Calico,
-Cilium, or a managed equivalent.
+Cilium, or a managed equivalent. Turn it on for every new install. It is off by
+default so that an upgrade changes nothing, and the install notes end with a
+warning until it is on.
 
 kind's default CNI (kindnetd) does not implement NetworkPolicy at all: the
 objects are admitted, reported by `kubectl get netpol`, and ignored. A clean

@@ -93,7 +93,7 @@ Operators and integrators may treat the `/api/v1/` surface as stable for the lif
 
 ## Common conventions
 
-- All endpoints return `application/json`
+- All endpoints return `application/json`, apart from the file downloads documented on their own pages. Endpoints have no HTML view (the [Swagger UI and ReDoc pages](openapi.md) are separate): an `Accept` header that allows only `text/html` gets `406 Not Acceptable`, and `?format=api` gets `404 Not Found` (board export still answers it with CSV)
 - Write endpoints (`POST`, `PUT`, `PATCH`, `DELETE`) require a valid CSRF token or use token-based auth
 - Dates are ISO 8601 strings: `"2026-04-01"`
 - Requests with no valid credentials (no session, or a missing, invalid, or expired token) return `401 Unauthorized` with a `WWW-Authenticate: Token` header. A credential that is valid but not allowed to perform the action returns `403 Forbidden`. Re-authenticating fixes a `401`; it never fixes a `403`
@@ -167,6 +167,8 @@ These are Django's `DATA_UPLOAD_MAX_NUMBER_FILES`, `DATA_UPLOAD_MAX_NUMBER_FIELD
 *(Changed in 1.3)* The same JSON `400` covers a JSON or urlencoded body over 2.5 MB in total and a request whose query string has more than 1000 parameters. Any operation can answer that `400`, so the [OpenAPI schema](openapi.md) documents a `400` on every operation.
 
 *(Changed in 1.3)* A body over the reverse proxy's limit (35 MB in the bundled Compose nginx; the Helm chart derives it from the upload and import size caps) is refused by the proxy, which answers its own `413`, before it reaches the API.
+
+*(Changed in 1.3)* The bundled proxies check credentials before they accept a large body. A request under `/api/` with a body of 1 MB or more, or a chunked one, gets the proxy's own `401` unless it carries a valid session or token. Outside `/api/`, a body over 1 MB gets a `413`.
 
 *(Changed in 1.3)* A `multipart/form-data` part whose RFC 2231 `filename*` names a codec Python cannot decode text with (`hex`, `base64`) is a `400` with `{"detail": "Multipart form parse error - unsupported charset in a part header."}` (Django 5.2.19 and later decode or ignore such a codec themselves).
 

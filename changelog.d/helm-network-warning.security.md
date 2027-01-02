@@ -1,0 +1,1 @@
+- Helm: `helm install` and `helm upgrade` now end with a security warning while `networkPolicy.enabled` is `false`. No default changes.

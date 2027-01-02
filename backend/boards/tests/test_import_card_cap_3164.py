@@ -230,6 +230,15 @@ class CsvRowAndLabelCapTests(_ImportBase):
             self.ROWS_DETAIL.format(ROWS),
         )
 
+    def test_label_links_spread_over_many_rows_are_refused(self):
+        # Label links count toward the row cap, across all rows.
+        cell = ",".join(f"l{i}" for i in range(100))
+        body = "".join(f"t{i},C,S,\"{cell}\"\n" for i in range(500))
+        self.assert_limit(
+            self.post(_csv_upload("Title,Column,Swimlane,Labels\n" + body)),
+            self.ROWS_DETAIL.format(ROWS),
+        )
+
     def test_label_cap_both_sides(self):
         cap = import_export._IMPORT_MAX_LABELS
         head = "Title,Column,Swimlane,Labels\n"

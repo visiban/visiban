@@ -677,7 +677,7 @@ A bad value gets the same `400` (`code: invalid_query_param`) as on those endpoi
 
 **Why a row count is not enough:** with 500-character emoji card titles, a 255-character emoji swimlane name and the longest user fields, one card's row in a `cards` list is about 4.2 KB. Each of the four sections that list cards passed 1 MiB on its own at `limit=300` (with 170 WIP-age samples and the other card lists nearly empty, the whole response was 1,455,667 B).
 
-**What is measured:** the server measures the JSON response as it will send it, including an indented one (`Accept: application/json; indent=4`). The browsable API's HTML page is not held to the budget.
+**What is measured:** the server measures the JSON response as it will send it, including an indented one (`Accept: application/json; indent=4`).
 
 **Cumulative-flow days are thinned first**. The three sections with no per-card list (`cumulative_flow`, `dwell`, `blocked`) hold no card content, but `cumulative_flow.days` grows with columns times days (one count per column per day, up to 366 days). When the response does not fit:
 
