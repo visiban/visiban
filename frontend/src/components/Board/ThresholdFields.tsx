@@ -65,7 +65,7 @@ function NumberInput({ label, value, onChange, disabled, invalid, helpId, wholeD
         placeholder={wholeDays ? "Days from today" : "Value"}
         aria-invalid={invalid ? true : undefined}
         aria-describedby={helpId}
-        className={`bg-surface border rounded px-3 py-1.5 text-sm text-fg-secondary placeholder-fg-muted focus:outline-none focus:ring-2 w-full disabled:opacity-50 ${invalid ? "border-danger focus:ring-danger-emphasis" : "border-line focus:ring-primary-emphasis focus:border-transparent"}`}
+        className={`[@media(pointer:coarse)]:min-h-11 bg-surface border rounded px-3 py-1.5 text-sm text-fg-secondary placeholder-fg-muted focus:outline-none focus:ring-2 w-full disabled:opacity-50 ${invalid ? "border-danger focus:ring-danger-emphasis" : "border-line focus:ring-primary-emphasis focus:border-transparent"}`}
       />
     </label>
   );
@@ -176,7 +176,7 @@ export default function ThresholdFields({ isDate, draft, onChange, shownOn, user
       <legend className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">Thresholds</legend>
       <div role="radiogroup" aria-label="Mark values" className="flex flex-wrap gap-3 mb-2">
         {directions(isDate).map((d) => (
-          <label key={d.value || "off"} className="inline-flex items-center gap-1.5 text-sm text-fg-secondary max-sm:min-h-11">
+          <label key={d.value || "off"} className="inline-flex items-center gap-1.5 text-sm text-fg-secondary max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11">
             <input
               type="radio"
               className="accent-primary"

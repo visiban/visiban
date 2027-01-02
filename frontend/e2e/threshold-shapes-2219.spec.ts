@@ -67,7 +67,7 @@ async function editField(dialog: Locator, section: 'Card fields' | 'Swimlane fie
 const slotHeight = (block: Locator) => block.locator('p').evaluate((el) => el.getBoundingClientRect().height)
 
 /** Nothing in the settings panel scrolls sideways, and every threshold control is a 44px target. */
-async function expectPhoneLayout(dialog: Locator, block: Locator) {
+async function expectTouchLayout(dialog: Locator, block: Locator) {
   // The page itself is overflow-hidden, so only the panel's own scroll box can show an overflow.
   const panel = await dialog.locator('#board-settings-panel').evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }))
   expect(panel.scroll).toBeLessThanOrEqual(panel.client)
@@ -140,12 +140,12 @@ for (const [width, touch] of [[1280, false], [320, true], [400, true], [400, fal
         // All four stack, in number-line order.
         expect([...tops].sort((a, b) => a - b)).toEqual(tops)
         expect(new Set(tops).size).toBe(4)
-        await expectPhoneLayout(dialog, block)
       } else {
         expect(tops[0]).toBe(tops[1])
         expect(tops[2]).toBe(tops[3])
         expect(tops[2]).toBeGreaterThan(tops[0])
       }
+      if (touch) await expectTouchLayout(dialog, block)
 
       await dialog.getByRole('button', { name: 'Save field' }).click()
       await expect.poll(() => sent.at(-1)).toMatchObject({
@@ -175,8 +175,7 @@ for (const [width, touch] of [[1280, false], [320, true], [400, true], [400, fal
       await expect(block.getByTestId('threshold-legend')).toContainText("Compares each swimlane's date with the dates set here, not with today.")
       expect(await slotHeight(block)).toBe(before)
       await expectDateColumnsFit(block, touch)
-      // From 640px up the direction radios keep their desktop size, so only the date controls are checked at 768.
-      if (phone && touch) await expectPhoneLayout(dialog, block)
+      if (touch) await expectTouchLayout(dialog, block)
 
       await dialog.getByRole('button', { name: 'Save field' }).click()
       await expect.poll(() => sent.at(-1)).toMatchObject({

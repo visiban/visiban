@@ -2128,7 +2128,8 @@ def validate_thresholds(attrs, instance, field_type):
       through: thresholds never carry across a type change.
     * **Stored #2219 values give way.** A band bound or fixed date that was not
       submitted and does not fit the resulting shape is cleared, not refused,
-      and submitted day offsets displace stored dates. A client that knows only
+      and day offsets, submitted or stored, displace unsubmitted stored dates
+      (an older instance can leave both on one row). A client that knows only
       the five #1122 keys cannot send a null for a key it has never heard of,
       so without this it could neither turn such a field off nor change it, and
       a row an older instance turned off mid-deploy could not be saved again.
@@ -2217,7 +2218,7 @@ def validate_thresholds(attrs, instance, field_type):
                 submitted_new[0]: "This threshold needs the band direction."
             })
     else:
-        new_fits = direction != "" and all(attrs.get(key) is None for key in own)
+        new_fits = direction != "" and warn is None and alert is None
     new = {
         key: attrs[key] if key in attrs else effective(key) if new_fits else None
         for key in own_new

@@ -316,6 +316,9 @@ class ThresholdShapeBase:
             ("date", FIXED, {"threshold_direction": ""}, {}),
             ("number", BAND, {"threshold_direction": "", "field_type": "date"}, {}),
             ("number", BAND, {"threshold_direction": "", "field_type": "text"}, {}),
+            # Both stored day offsets and stored fixed dates: the dates give way.
+            ("date", FIXED, {"threshold_warn_days": 3},
+             {"threshold_direction": "above", "threshold_warn_days": 3}),
         )
         for field_type, body, left_behind, expected in cases:
             with self.subTest(left_behind=left_behind):
