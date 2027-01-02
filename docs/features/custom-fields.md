@@ -145,11 +145,14 @@ A number or date field, on cards or on swimlanes, can mark values past a thresho
 |---|---|---|
 | **Above** | Marks large numbers | Reads **On or after**: marks dates far ahead |
 | **Below** | Marks small numbers | Reads **On or before**: marks dates that are close or past |
+| **Band** | Marks numbers that are too low or too high | Not available |
 
 - **Both values:** the alert must lie beyond the warning in the chosen direction, or the editor refuses to save.
 - **Boundaries count:** **Above** `5000` marks `5000`.
-- **Dates use days from today** in your profile timezone (UTC if unset): `0` is today, `3` three days ahead, `-2` two days ago. **On or before** with **Warn at** `14` and **Alert at** `0` warns two weeks ahead and alerts from the day itself.
-- **Marking:** on the card face, bold text and one chevron (`›`) at warning, two (`»`) at alert, pointing left for **Below**; no red or amber, which already mean priority and urgency. The [hover peek](#hover-peek), detail panel and screen readers spell it out (`Alert: at or above $6,000`).
+- **Band** is for number fields only. Set at least one low and one high value; a warning on either side is closer to the normal range than its alert. A stock field with low values `5` (alert) and `10` (warn) and high values `90` (warn) and `95` (alert) marks `8` and `92` as warnings and `3` as an alert, and leaves `50` alone.
+- **Dates can use days from today or a fixed date,** one or the other per field. A fixed date is compared with the date in the field, not with today: **On or after** March 1, 2027 marks a card whose date is March 1, 2027 or later, and the mark stays the same as time passes.
+- **Days from today** count in your profile timezone (UTC if unset): `0` is today, `3` three days ahead, `-2` two days ago. **On or before** with **Warn at** `14` and **Alert at** `0` warns two weeks ahead and alerts from the day itself.
+- **Marking:** on the card face, bold text and one chevron (`›`) at warning, two (`»`) at alert, pointing left for **Below** and for the low side of a **Band**; no red or amber, which already mean priority and urgency. The [hover peek](#hover-peek), detail panel and screen readers spell it out (`Alert: at or above $6,000`).
 - **Swimlane fields:** the same mark shows on the [lane band](swimlane-fields.md#threshold-marks-on-swimlane-fields), in its details and on a phone.
 - **Summary widgets:** a **lowest** or **highest** of a card field with thresholds is marked, per row and in the overall row. A total, an average or a count is never compared with a threshold.
 - **Not marked:** [filter](#filtering-by-custom-fields) chips, because a chip shows what you filter for, not a value; and invalid values.

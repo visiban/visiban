@@ -470,6 +470,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -496,6 +502,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -517,6 +529,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -538,6 +556,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -559,6 +583,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -580,6 +610,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -605,6 +641,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": true,
       "choice_resolutions": {
         "Approved": "satisfied",
@@ -633,7 +675,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "Tier",
@@ -662,7 +710,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "SLO",
@@ -683,7 +737,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "Dashboard",
@@ -704,7 +764,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "Break-glass contact",
@@ -725,7 +791,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     }
   ],
   "field_sets": [

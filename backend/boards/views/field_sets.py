@@ -31,7 +31,14 @@ from visiban.permissions import (
 from visiban.request_shape import coerce_int_id_listed, is_json_id, require_json_object
 
 from .. import broadcast as _broadcast
-from ..models import BoardMembership, Column, ColumnEntryRequirement, CustomFieldDefinition, CustomFieldSet
+from ..models import (
+    THRESHOLD_DEFAULTS,
+    BoardMembership,
+    Column,
+    ColumnEntryRequirement,
+    CustomFieldDefinition,
+    CustomFieldSet,
+)
 from ..permissions import SITE_ADMIN
 from ..serializers import entry_requirements_prefetch
 from ..serializers import (
@@ -48,8 +55,7 @@ from ._helpers import get_board_for_user, is_dry_run, lock_board_and_row_or_404,
 _COPIED_DEFINITION_ATTRS = (
     "field_type", "choices_json", "is_required", "help_text", "number_prefix",
     "number_suffix", "number_decimals", "number_style", "choice_colors",
-    "threshold_direction",
-    "threshold_warn", "threshold_alert", "threshold_warn_days", "threshold_alert_days",
+    *THRESHOLD_DEFAULTS,
     "is_dimension", "choice_resolutions",
 )
 

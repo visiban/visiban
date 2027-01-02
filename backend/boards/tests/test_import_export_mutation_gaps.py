@@ -2309,6 +2309,13 @@ class ExportJsonShapeTests(ExportBase):
                 "threshold_alert",
                 "threshold_warn_days",
                 "threshold_alert_days",
+                # #2219, additive.
+                "threshold_low_alert",
+                "threshold_low_warn",
+                "threshold_high_warn",
+                "threshold_high_alert",
+                "threshold_warn_date",
+                "threshold_alert_date",
                 # #1921, additive.
                 "is_dimension",
                 "choice_resolutions",
@@ -2334,6 +2341,12 @@ class ExportJsonShapeTests(ExportBase):
                 "threshold_alert": None,
                 "threshold_warn_days": None,
                 "threshold_alert_days": None,
+                "threshold_low_alert": None,
+                "threshold_low_warn": None,
+                "threshold_high_warn": None,
+                "threshold_high_alert": None,
+                "threshold_warn_date": None,
+                "threshold_alert_date": None,
                 "is_dimension": False,
                 "choice_resolutions": {},
             },
@@ -2376,6 +2389,13 @@ class ExportJsonShapeTests(ExportBase):
                 "threshold_alert",
                 "threshold_warn_days",
                 "threshold_alert_days",
+                # #2219, additive.
+                "threshold_low_alert",
+                "threshold_low_warn",
+                "threshold_high_warn",
+                "threshold_high_alert",
+                "threshold_warn_date",
+                "threshold_alert_date",
             ],
         )
         self.assertEqual(

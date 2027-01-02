@@ -34,8 +34,24 @@ from webhooks.dispatch import WEBHOOK_READER_ROLE
 #: Never pure digits (#2866): an autoincrement id could match it by accident.
 SENTINEL = 7319.58
 CONFIG = {
+    **THRESHOLD_DEFAULTS,
     "threshold_direction": "above", "threshold_warn": SENTINEL, "threshold_alert": 9001.25,
-    "threshold_warn_days": None, "threshold_alert_days": None,
+}
+#: #2219: the two newer shapes, which live in columns of their own.
+BAND_CONFIG = {
+    **THRESHOLD_DEFAULTS, "threshold_direction": "band",
+    "threshold_low_alert": -6204.37, "threshold_low_warn": -5108.29,
+    "threshold_high_warn": SENTINEL, "threshold_high_alert": 9001.25,
+}
+FIXED_DATE_CONFIG = {
+    **THRESHOLD_DEFAULTS, "threshold_direction": "above",
+    "threshold_warn_date": "2031-07-19", "threshold_alert_date": "2031-08-23",
+}
+#: Every key set at once. No field can hold this; the redaction must not care.
+EVERY_KEY = {
+    **BAND_CONFIG, **{k: v for k, v in FIXED_DATE_CONFIG.items() if k.endswith("_date")},
+    "threshold_warn": 4417.63, "threshold_alert": 4418.64,
+    "threshold_warn_days": 31, "threshold_alert_days": 32,
 }
 SEES_CONFIG = {
     "viewer": False, "collaborator": False, "member": False, "admin": True, "site_admin": True,
@@ -47,6 +63,11 @@ def _config(row):
 
 
 class LaneThresholdBase(TestCase):
+    #: The admin-only field's type and thresholds. The transport classes run
+    #: again with the other shapes (see the bottom of the file).
+    field_type = "number"
+    config = CONFIG
+
     def setUp(self):
         patcher = patch("boards.broadcast.broadcast_board_event")
         patcher.start()
@@ -60,12 +81,13 @@ class LaneThresholdBase(TestCase):
             _make_membership(self.board, self.users[role], role)
         self.users["site_admin"] = _make_user("lt_site_admin", can_access_all_content=True)
         self.secret = SwimlaneCustomFieldDefinition.objects.create(
-            board=self.board, name="Margin", field_type="number", position=0,
-            is_admin_only=True, **CONFIG,
+            board=self.board, name="Margin", field_type=self.field_type, position=0,
+            is_admin_only=True, **self.config,
         )
         self.shared = SwimlaneCustomFieldDefinition.objects.create(
             board=self.board, name="Seats", field_type="number", position=1,
-            is_admin_only=False, **{**CONFIG, "threshold_warn": 12.5},
+            # Its own alert, so no value of the admin-only field is in its row.
+            is_admin_only=False, **{**CONFIG, "threshold_warn": 12.5, "threshold_alert": 3307.5},
         )
         self.base = f"/api/v1/boards/{self.board.pk}/swimlane-custom-fields/"
 
@@ -82,24 +104,30 @@ class LaneThresholdBase(TestCase):
         changed = admin.patch(f"{self.base}{self.secret.pk}/", {"band_visibility": "band"}, format="json")
         self.assertEqual(changed.status_code, 200, changed.data)
         created = admin.post(
-            self.base, {"name": "New", "field_type": "number", "is_admin_only": True, **CONFIG},
+            self.base, {"name": "New", "field_type": self.field_type, "is_admin_only": True, **self.config},
             format="json",
         )
         self.assertEqual(created.status_code, 201, created.data)
         ids = list(SwimlaneCustomFieldDefinition.objects.filter(board=self.board).values_list("pk", flat=True))
         reordered = admin.post(f"{self.base}reorder/", {"order": ids[::-1]}, format="json")
         self.assertEqual(reordered.status_code, 200, reordered.data)
-        self.assertEqual(_config(next(r for r in reordered.data if r["id"] == self.secret.pk)), CONFIG)
+        self.assertEqual(_config(next(r for r in reordered.data if r["id"] == self.secret.pk)), self.config)
         frames = {e.event: e.data for e in BoardEvent.objects.filter(board_id=self.board.pk)}
         self.assertLessEqual(set(LANE_FIELD_DEFINITION_EVENTS), set(frames))
         return {event: frames[event] for event in LANE_FIELD_DEFINITION_EVENTS}
+
+    def assert_sentinels(self, payload, *, visible):
+        text = json.dumps(payload)
+        for key, value in self.config.items():
+            if value is not None and key != "threshold_direction":
+                self.assertEqual(str(value) in text, visible, key)
 
     def assert_event_rows(self, data, *, visible):
         rows = data.get("swimlane_custom_fields", [data])
         secret_rows = [row for row in rows if row["is_admin_only"]]
         self.assertTrue(secret_rows)
         for row in secret_rows:
-            self.assertEqual(_config(row), CONFIG if visible else THRESHOLD_DEFAULTS)
+            self.assertEqual(_config(row), self.config if visible else THRESHOLD_DEFAULTS)
             self.assertIn(row["name"], ("Margin", "New"))  # the rest of the definition stays
         for row in rows:
             if row["name"] == "Seats":
@@ -114,10 +142,10 @@ class SocketTests(LaneThresholdBase):
                     consumer = _board_consumer(self.board, self.users[role], role)
                     sent = _deliver(consumer, "board_event", {"event": event, "data": data})
                     self.assert_event_rows(sent["data"], visible=visible)
-                    self.assertEqual(str(SENTINEL) in json.dumps(sent), visible)
+                    self.assert_sentinels(sent, visible=visible)
 
     def test_a_frame_without_the_flag_is_redacted(self):
-        frame = {"event": "swimlane_custom_field.updated", "data": {"id": 1, "name": "M", **CONFIG}}
+        frame = {"event": "swimlane_custom_field.updated", "data": {"id": 1, "name": "M", **self.config}}
         sent = _deliver(_board_consumer(self.board, self.users["member"], "member"), "board_event", frame)
         self.assertEqual(_config(sent["data"]), THRESHOLD_DEFAULTS)
 
@@ -147,21 +175,20 @@ class FeedTests(LaneThresholdBase):
     def test_row_stored_while_shared_is_redacted_once_the_field_is_admin_only(self):
         """The row's own flag says shared; the field's current flag decides."""
         self.client_for("admin").patch(
-            f"{self.base}{self.shared.pk}/", {"threshold_warn": SENTINEL}, format="json",
+            f"{self.base}{self.shared.pk}/", {"field_type": self.field_type, **self.config}, format="json",
         )
         stored = BoardEvent.objects.filter(event="swimlane_custom_field.updated").latest("id")
         self.assertIs(stored.data["is_admin_only"], False)
         for role in SEES_CONFIG:
-            self.assertEqual(self.feed(role)[stored.event]["threshold_warn"], SENTINEL, role)
+            self.assertEqual(_config(self.feed(role)[stored.event]), self.config, role)
         SwimlaneCustomFieldDefinition.objects.filter(pk=self.shared.pk).update(is_admin_only=True)
         for role, visible in SEES_CONFIG.items():
             with self.subTest(role=role):
                 row = self.feed(role)[stored.event]
-                self.assertEqual(row["threshold_warn"], SENTINEL if visible else None)
-                self.assertEqual(row["threshold_direction"], "above" if visible else "")
+                self.assertEqual(_config(row), self.config if visible else THRESHOLD_DEFAULTS)
                 self.assertEqual(row["name"], "Seats")
         self.shared.delete()
-        self.assertIsNone(self.feed("viewer")[stored.event]["threshold_warn"])
+        self.assertEqual(_config(self.feed("viewer")[stored.event]), THRESHOLD_DEFAULTS)
 
     def test_webhook_reader_gets_no_admin_only_thresholds(self):
         self.write_all_four_events()
@@ -173,7 +200,7 @@ class FeedTests(LaneThresholdBase):
             if row["data"].get("name") != "Seats":
                 with self.subTest(event=row["event"]):
                     self.assert_event_rows(row["data"], visible=False)
-        self.assertNotIn(str(SENTINEL), json.dumps(delivered))
+        self.assert_sentinels(delivered, visible=False)
 
 
 class RestTests(LaneThresholdBase):
@@ -193,7 +220,7 @@ class RestTests(LaneThresholdBase):
             for surface, rows in by_surface.items():
                 with self.subTest(role=role, surface=surface):
                     secret = rows[self.secret.pk]
-                    self.assertEqual(_config(secret), CONFIG if visible else THRESHOLD_DEFAULTS)
+                    self.assertEqual(_config(secret), self.config if visible else THRESHOLD_DEFAULTS)
                     # Only the thresholds are withheld (1.x contract).
                     self.assertEqual((secret["name"], secret["is_admin_only"]), ("Margin", True))
                     self.assertEqual(rows[self.shared.pk]["threshold_warn"], 12.5)
@@ -221,7 +248,7 @@ class AbsentInputTests(LaneThresholdBase):
         self.assertEqual(
             _config(SwimlaneCustomFieldDefinitionSerializer(
                 self.secret, context={BROADCAST_PAYLOAD_CONTEXT_KEY: True},
-            ).data), CONFIG,
+            ).data), self.config,
         )
         self.assertEqual(
             SwimlaneCustomFieldDefinitionSerializer(self.shared).data["threshold_warn"], 12.5,
@@ -230,7 +257,7 @@ class AbsentInputTests(LaneThresholdBase):
     def test_feed_row_without_role_or_shareable_ids_redacts(self):
         row = BoardEvent.objects.create(
             board_id=self.board.pk, event="swimlane_custom_field.updated",
-            data={"id": self.shared.pk, "is_admin_only": False, **CONFIG},
+            data={"id": self.shared.pk, "is_admin_only": False, **self.config},
         )
         ids = frozenset({self.shared.pk})
         no_ids = BoardEventSerializer(row, context={"role": "viewer"}).data["data"]
@@ -245,7 +272,7 @@ class RedactionHelperTests(SimpleTestCase):
     def test_flag_must_say_shared(self):
         for flag in ({}, {"is_admin_only": None}, {"is_admin_only": 0}, {"is_admin_only": True}):
             with self.subTest(flag=flag):
-                out = without_admin_only_lane_thresholds({"id": 1, **flag, **CONFIG}, "member")
+                out = without_admin_only_lane_thresholds({"id": 1, **flag, **EVERY_KEY}, "member")
                 self.assertEqual(_config(out), THRESHOLD_DEFAULTS)
         shared = {"id": 1, "is_admin_only": False, **CONFIG}
         self.assertIs(without_admin_only_lane_thresholds(shared, None), shared)
@@ -254,7 +281,7 @@ class RedactionHelperTests(SimpleTestCase):
         for pk in ([1], {"id": 1}, True, "1", None):
             with self.subTest(pk=pk):
                 out = without_admin_only_lane_thresholds(
-                    {"id": pk, "is_admin_only": False, **CONFIG}, "viewer", shareable_ids=frozenset({1}),
+                    {"id": pk, "is_admin_only": False, **EVERY_KEY}, "viewer", shareable_ids=frozenset({1}),
                 )
                 self.assertEqual(_config(out), THRESHOLD_DEFAULTS)
 
@@ -348,7 +375,8 @@ class ExportImportTests(LaneThresholdBase):
         data = self.export("admin")
         self.assertEqual(data["schema_version"], 2)
         rows = self.do_import(data)
-        self.assertEqual({k: getattr(rows["Margin"], k) for k in CONFIG}, CONFIG)
+        margin = SwimlaneCustomFieldDefinitionSerializer(rows["Margin"], context={"role": "admin"}).data
+        self.assertEqual(_config(margin), self.config)
         self.assertEqual(rows["Seats"].threshold_warn, 12.5)
 
     def test_a_file_from_before_thresholds_imports_with_them_off(self):
@@ -362,4 +390,48 @@ class ExportImportTests(LaneThresholdBase):
     def test_a_non_admin_export_carries_no_admin_only_definition(self):
         data = self.export("member")
         self.assertEqual([r["name"] for r in data["swimlane_custom_fields"]], ["Seats"])
-        self.assertNotIn(str(SENTINEL), json.dumps(data))
+        self.assert_sentinels({**data, "exported_at": None}, visible=False)
+
+
+# #2219: every transport again with the newer shapes. Their values live in
+# columns the one-sided config never sets, so the runs above cannot show a leak
+# of them.
+
+class BandSocketTests(SocketTests):
+    config = BAND_CONFIG
+
+
+class BandFeedTests(FeedTests):
+    config = BAND_CONFIG
+
+
+class BandRestTests(RestTests):
+    config = BAND_CONFIG
+
+
+class BandAbsentInputTests(AbsentInputTests):
+    config = BAND_CONFIG
+
+
+class BandExportImportTests(ExportImportTests):
+    config = BAND_CONFIG
+
+
+class FixedDateSocketTests(SocketTests):
+    field_type, config = "date", FIXED_DATE_CONFIG
+
+
+class FixedDateFeedTests(FeedTests):
+    field_type, config = "date", FIXED_DATE_CONFIG
+
+
+class FixedDateRestTests(RestTests):
+    field_type, config = "date", FIXED_DATE_CONFIG
+
+
+class FixedDateAbsentInputTests(AbsentInputTests):
+    field_type, config = "date", FIXED_DATE_CONFIG
+
+
+class FixedDateExportImportTests(ExportImportTests):
+    field_type, config = "date", FIXED_DATE_CONFIG

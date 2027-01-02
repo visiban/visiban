@@ -2,13 +2,14 @@
 
 import io
 import json
+from datetime import date
 from unittest import mock
 
 from rest_framework import serializers as drf_serializers, status
 from rest_framework.test import APIClient
 
 from boards.models import (
-    Board, BoardMembership, CustomFieldDefinition, CustomFieldSet, CustomFieldValue,
+    THRESHOLD_DEFAULTS, Board, BoardMembership, CustomFieldDefinition, CustomFieldSet, CustomFieldValue,
     Swimlane,
 )
 from boards.views import field_sets as views_field_sets
@@ -409,6 +410,29 @@ class FieldSetCopyTests(FieldSetTestBase):
             (copied.number_style, copied.number_prefix, copied.number_decimals),
             ("currency", "$", 0),
         )
+
+    def test_copy_keeps_every_threshold_shape(self):
+        """#2219: a band and fixed dates are copied like the older thresholds."""
+        band = _definition(
+            self.source, "Headroom", field_type=T.NUMBER, position=3, threshold_direction="band",
+            threshold_low_alert=1.5, threshold_low_warn=2.5, threshold_high_warn=8.5, threshold_high_alert=9.5,
+        )
+        dates = _definition(
+            self.source, "Contract end", field_type=T.DATE, position=4, threshold_direction="above",
+            threshold_warn_date=date(2027, 3, 31), threshold_alert_date=date(2027, 6, 30),
+        )
+        for field in (band, dates):
+            field.field_set = self.src_set
+            field.save(update_fields=["field_set"])
+        with self.captureOnCommitCallbacks(execute=True):
+            r = self._copy()
+        self.assertEqual(r.status_code, 201, r.data)
+        for field in (band, dates):
+            copied = CustomFieldDefinition.objects.get(board=self.board, name=field.name)
+            self.assertEqual(
+                {k: getattr(copied, k) for k in THRESHOLD_DEFAULTS},
+                {k: getattr(field, k) for k in THRESHOLD_DEFAULTS},
+            )
 
     def test_copy_needs_read_access_to_the_source(self):
         stranger = _make_user("cfs_stranger")

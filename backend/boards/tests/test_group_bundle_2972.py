@@ -332,10 +332,22 @@ class ExportAccessTests(_Group):
             board=self.child_board, name="Secret margin", field_type="number", is_admin_only=True,
             threshold_direction="above", threshold_warn="7319.58",
         )
+        # #2219: the newer shapes live in columns of their own.
+        SwimlaneCustomFieldDefinition.objects.create(
+            board=self.child_board, name="Secret range", field_type="number", is_admin_only=True, position=1,
+            threshold_direction="band", threshold_low_warn="-6204.37", threshold_high_warn="9108.29",
+        )
+        SwimlaneCustomFieldDefinition.objects.create(
+            board=self.child_board, name="Secret cutoff", field_type="date", is_admin_only=True, position=2,
+            threshold_direction="above", threshold_alert_date="2031-07-19",
+        )
         SwimlaneCustomFieldValue.objects.create(swimlane=self.child_lane, field_definition=lane_field, value="8241.77")
         self.child_lane.notes = "SECRET-NOTE"
         self.child_lane.save()
-        texts = ("Secret margin", "7319.58", "8241.77", "SECRET-NOTE")
+        texts = (
+            "Secret margin", "7319.58", "8241.77", "SECRET-NOTE",
+            "Secret range", "-6204.37", "9108.29", "Secret cutoff", "2031-07-19",
+        )
         raw = _client(self._member("bundle_member")).get(self._url()).content.decode()
         for text in texts:
             self.assertNotIn(text, raw)

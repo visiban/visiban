@@ -398,6 +398,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -429,6 +435,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -456,6 +468,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -477,6 +495,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -498,6 +522,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -519,6 +549,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -544,6 +580,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": true,
       "choice_resolutions": {
         "Not needed": "not_applicable",
@@ -572,7 +614,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "On-call",
@@ -593,7 +641,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "Runbook",
@@ -614,7 +668,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "Cost center",
@@ -635,7 +695,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     }
   ],
   "field_sets": [

@@ -116,7 +116,7 @@ The [band](swimlanes.md#swimlanes) is one line, pinned under the column headers:
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-A number or date swimlane field takes the same [thresholds](custom-fields.md#threshold-marking) as a card field. A value past one is bold with a chevron: one at warning, two at alert.
+A number or date swimlane field takes the same [thresholds](custom-fields.md#threshold-marking) as a card field, bands and fixed dates included. A value past one is bold with a chevron: one at warning, two at alert.
 
 - **Where:** on the band, in **Details** and on the phone band. Hover, focus or tap a marked band value to read the words (`Spend: $6,500 (Alert: at or above $6,000)`); **Edit swimlane** shows them under the input.
 - **The mark doesn't move the field:** one shown in Details stays there. Set **Show** to **Band** to keep it in view.

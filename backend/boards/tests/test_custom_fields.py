@@ -2741,16 +2741,17 @@ class CustomFieldThresholdTests(CustomFieldTestBase):
         self.assertEqual(payload["threshold_alert"], 9.0)
         self.assertIsNone(payload["threshold_warn_days"])
 
-    def test_swimlane_field_serializer_has_the_same_five_thresholds(self):
+    def test_swimlane_field_serializer_has_the_same_thresholds(self):
         """#2217 gave lane fields the card fields' config (role gating: see
         test_swimlane_field_thresholds_2217.py)."""
+        from boards.models import THRESHOLD_DEFAULTS
         from boards.serializers import CustomFieldDefinitionSerializer, SwimlaneCustomFieldDefinitionSerializer
         card, lane = (
             [f for f in cls.Meta.fields if f.startswith("threshold_")]
             for cls in (CustomFieldDefinitionSerializer, SwimlaneCustomFieldDefinitionSerializer)
         )
         self.assertEqual(lane, card)
-        self.assertEqual(len(lane), 5)
+        self.assertEqual(set(lane), set(THRESHOLD_DEFAULTS))
 
 
 # ---------------------------------------------------------------------------

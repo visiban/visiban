@@ -6356,6 +6356,14 @@ def _json_export_sections(board, role, card_index, export_files, *, with_files=F
                 "threshold_alert": cf.threshold_alert,
                 "threshold_warn_days": cf.threshold_warn_days,
                 "threshold_alert_days": cf.threshold_alert_days,
+                # Band and fixed-date thresholds (#2219): additive too, but a
+                # 1.3 beta refuses a file whose field uses one of them.
+                "threshold_low_alert": cf.threshold_low_alert,
+                "threshold_low_warn": cf.threshold_low_warn,
+                "threshold_high_warn": cf.threshold_high_warn,
+                "threshold_high_alert": cf.threshold_high_alert,
+                "threshold_warn_date": cf.threshold_warn_date.isoformat() if cf.threshold_warn_date else None,
+                "threshold_alert_date": cf.threshold_alert_date.isoformat() if cf.threshold_alert_date else None,
                 # Dimension fields (#1921): additive; restored on import.
                 "is_dimension": cf.is_dimension,
                 "choice_resolutions": cf.choice_resolutions,
@@ -6397,6 +6405,14 @@ def _json_export_sections(board, role, card_index, export_files, *, with_files=F
                 "threshold_alert": sf.threshold_alert,
                 "threshold_warn_days": sf.threshold_warn_days,
                 "threshold_alert_days": sf.threshold_alert_days,
+                # Band and fixed-date thresholds (#2219): additive too, but a
+                # 1.3 beta refuses a file whose field uses one of them.
+                "threshold_low_alert": sf.threshold_low_alert,
+                "threshold_low_warn": sf.threshold_low_warn,
+                "threshold_high_warn": sf.threshold_high_warn,
+                "threshold_high_alert": sf.threshold_high_alert,
+                "threshold_warn_date": sf.threshold_warn_date.isoformat() if sf.threshold_warn_date else None,
+                "threshold_alert_date": sf.threshold_alert_date.isoformat() if sf.threshold_alert_date else None,
             }
             for sf in swimlane_field_definitions
         ],

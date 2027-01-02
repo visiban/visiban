@@ -243,9 +243,9 @@ def without_admin_only_lane_thresholds(definition, role, *, shareable_ids=None):
     below board admin, but its definition (name, type, choices, the flag) has
     always reached every role, and the 1.x contract keeps it that way. Its
     thresholds say what the admins consider a bad value, so they follow the
-    values: for a reader who is not admin / site_admin the five threshold keys
-    are reset to their "off" values. The keys stay, so the shape is the same
-    for every role.
+    values: for a reader who is not admin / site_admin every threshold key
+    (``THRESHOLD_DEFAULTS``, so a shape added later is covered too) is reset to
+    its "off" value. The keys stay, so the shape is the same for every role.
 
     Fails closed (#1075): an unknown *role* (``None``) is a non-admin, and a
     definition that does not say ``is_admin_only: false`` is treated as

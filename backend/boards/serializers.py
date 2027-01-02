@@ -2020,6 +2020,16 @@ def validate_number_format(attrs, instance, field_type):
 #: the signed day-offset pair to ``date`` fields; the direction is shared.
 THRESHOLD_NUMBER_KEYS = ("threshold_warn", "threshold_alert")
 THRESHOLD_DATE_KEYS = ("threshold_warn_days", "threshold_alert_days")
+#: #2219. The bounds of a ``band`` (``number`` fields), in the order their
+#: values must increase, and the fixed-date pair (``date`` fields).
+THRESHOLD_BAND_KEYS = (
+    "threshold_low_alert", "threshold_low_warn", "threshold_high_warn", "threshold_high_alert",
+)
+THRESHOLD_FIXED_DATE_KEYS = ("threshold_warn_date", "threshold_alert_date")
+_THRESHOLD_BAND_LABELS = {
+    "threshold_low_alert": "low alert", "threshold_low_warn": "low warning",
+    "threshold_high_warn": "high warning", "threshold_high_alert": "high alert",
+}
 #: Bounds: far past any real display need, and inside what a JS number and
 #: the client's ``Date`` arithmetic handle exactly. Days span about ten years.
 THRESHOLD_VALUE_MAX = 1e15
@@ -2027,7 +2037,7 @@ THRESHOLD_DAYS_MAX = 3650
 
 
 def threshold_value_field():
-    """``threshold_warn`` / ``threshold_alert`` (#1122): a finite float or null.
+    """A number threshold (#1122) or band bound (#2219): a finite float or null.
 
     ``min_value``/``max_value`` put the bound in the API schema. DRF's
     ``FloatField`` already rejects NaN and infinity ("A valid number is
@@ -2050,11 +2060,65 @@ def threshold_days_field():
     )
 
 
+def threshold_date_field():
+    """``threshold_warn_date`` / ``threshold_alert_date`` (#2219): a calendar
+    date the field's value is compared with, or null. A plain date on purpose:
+    neither side has a time, so the mark is the same in every timezone."""
+    return serializers.DateField(allow_null=True, required=False)
+
+
+def _assert_strict_threshold_pair(direction, warn, alert, alert_key):
+    """Refuse a pair whose alert is not strictly beyond its warning.
+
+    Equal values would make the warning level unreachable.
+    """
+    if warn is None or alert is None:
+        return
+    beyond = alert > warn if direction == "above" else alert < warn
+    if not beyond:
+        raise serializers.ValidationError({
+            alert_key: f"The alert threshold must be {direction} the warning threshold."
+        })
+
+
+def _assert_threshold_band(bounds):
+    """The rules for a ``band``'s four *bounds* (#2219), keyed like the columns.
+
+    Both sides are required: with one side only, the field is an ``above`` or
+    ``below`` threshold, and two ways to store one meaning would have to be
+    kept equal everywhere. Strictly increasing bounds mean a value can cross at
+    most one side, so a mark never has to choose between "low" and "high".
+    """
+    empty = [
+        warn_key
+        for warn_key, alert_key in (
+            ("threshold_low_warn", "threshold_low_alert"),
+            ("threshold_high_warn", "threshold_high_alert"),
+        )
+        if bounds[warn_key] is None and bounds[alert_key] is None
+    ]
+    if empty:
+        raise serializers.ValidationError({
+            key: "Set a low and a high threshold, or use above or below." for key in empty
+        })
+    present = [key for key in THRESHOLD_BAND_KEYS if bounds[key] is not None]
+    for lower, upper in zip(present, present[1:]):
+        if not bounds[lower] < bounds[upper]:
+            raise serializers.ValidationError({
+                upper: (
+                    f"The {_THRESHOLD_BAND_LABELS[upper]} threshold must be above "
+                    f"the {_THRESHOLD_BAND_LABELS[lower]} threshold."
+                )
+            })
+
+
 def validate_thresholds(attrs, instance, field_type):
-    """The threshold-marking rules for both definition serializers (#1122, #2217).
+    """The threshold-marking rules for both definition serializers (#1122, #2217, #2219).
 
     Display-only config: a card field marks the value on the card face, a
-    swimlane field marks it on the lane band and in lane details.
+    swimlane field marks it on the lane band and in lane details. A field has
+    one *shape*: off, a one-sided number pair, a number ``band``, a pair of day
+    offsets, or a pair of fixed dates.
     The rules mirror :func:`validate_number_format`:
 
     * **Partial PATCH reads through.** Keys the caller did not submit come
@@ -2062,27 +2126,36 @@ def validate_thresholds(attrs, instance, field_type):
       checked against the stored direction and warning value. A retype
       (only possible while the field has no values, #1121) does not read
       through: thresholds never carry across a type change.
+    * **Stored #2219 values give way.** A band bound or fixed date that was not
+      submitted and does not fit the resulting shape is cleared, not refused,
+      and submitted day offsets displace stored dates. A client that knows only
+      the five #1122 keys cannot send a null for a key it has never heard of,
+      so without this it could neither turn such a field off nor change it, and
+      a row an older instance turned off mid-deploy could not be saved again.
+      *Submitted* values that do not fit are still refused.
     * **Wrong type is a 400**, keyed on the field: a non-null number value on
       a date field, a day value on a number field, or any non-default value
-      on a type without thresholds. The other type's pair (or, on a type
-      without thresholds, every key) is then reset to its default, which is
+      on a type without thresholds. The other type's keys (or, on a type
+      without thresholds, every key) are then reset to their defaults, which is
       what clears stored values when an empty field is retyped.
     * **Direction and values are coupled.** Direction ``""`` (off) requires
       every value to be null, so an "off" field never carries a hidden
       threshold that would reappear when switched on. A set direction needs
-      at least one value of the type's pair.
+      at least one value of the type's pair; see
+      :func:`_assert_threshold_band` for ``band``.
+    * **Day offsets or fixed dates, never both.** Which of a mixed pair comes
+      first would change from day to day, so its order could not be checked.
     * **Strict ordering.** With both set, the alert threshold must lie
       strictly beyond the warning in the direction (above: alert > warn;
-      below: alert < warn). Equal values would make the warning level
-      unreachable. A direction change re-checks the stored pair.
+      below: alert < warn). A direction change re-checks the stored pair.
     * **Finite bounds.** NaN and infinity are refused, not stored.
 
     Boundaries are inclusive (above means value >= threshold) and date
     offsets are evaluated in the viewer's timezone; both are client-side
     rendering rules, documented in docs/api/board-custom-fields.md. Mutates *attrs*: on
-    return it holds all five keys with their effective values.
+    return it holds every key of ``THRESHOLD_DEFAULTS`` with its effective value.
     """
-    for key in THRESHOLD_NUMBER_KEYS:
+    for key in THRESHOLD_NUMBER_KEYS + THRESHOLD_BAND_KEYS:
         value = attrs.get(key)
         # Defense in depth: FloatField rejects NaN/infinity first, so this is
         # unreachable through the serializer today (see threshold_value_field).
@@ -2091,9 +2164,13 @@ def validate_thresholds(attrs, instance, field_type):
 
     field_types = CustomFieldDefinition.FieldType
     if field_type == field_types.NUMBER:
-        own, other, own_label = THRESHOLD_NUMBER_KEYS, THRESHOLD_DATE_KEYS, "number"
+        own, own_label = THRESHOLD_NUMBER_KEYS, "number"
+        own_new = THRESHOLD_BAND_KEYS
+        other = THRESHOLD_DATE_KEYS + THRESHOLD_FIXED_DATE_KEYS
     elif field_type == field_types.DATE:
-        own, other, own_label = THRESHOLD_DATE_KEYS, THRESHOLD_NUMBER_KEYS, "date"
+        own, own_label = THRESHOLD_DATE_KEYS, "date"
+        own_new = THRESHOLD_FIXED_DATE_KEYS
+        other = THRESHOLD_NUMBER_KEYS + THRESHOLD_BAND_KEYS
     else:
         for key, default in THRESHOLD_DEFAULTS.items():
             if key in attrs and attrs[key] != default:
@@ -2102,12 +2179,6 @@ def validate_thresholds(attrs, instance, field_type):
                 })
         attrs.update(THRESHOLD_DEFAULTS)
         return
-
-    for key in other:
-        if attrs.get(key) is not None:
-            raise serializers.ValidationError({
-                key: f"This threshold does not apply to a {own_label} field."
-            })
 
     read_through = instance is not None and instance.field_type == field_type
 
@@ -2119,27 +2190,67 @@ def validate_thresholds(attrs, instance, field_type):
         return THRESHOLD_DEFAULTS[key]
 
     direction = effective("threshold_direction")
-    warn, alert = effective(own[0]), effective(own[1])
-    if direction == "":
-        if warn is not None or alert is not None:
-            raise serializers.ValidationError({
-                "threshold_direction": (
-                    "Choose a direction (above or below), or clear the threshold values."
-                )
-            })
-    elif warn is None and alert is None:
+    is_band = direction == CustomFieldDefinition.ThresholdDirection.BAND
+    if is_band and own_label == "date":
         raise serializers.ValidationError({
-            own[0]: "Set a warning or an alert threshold, or turn thresholds off."
+            "threshold_direction": "A band can only be set on a number field."
         })
-    elif warn is not None and alert is not None:
-        beyond = alert > warn if direction == "above" else alert < warn
-        if not beyond:
+    for key in other:
+        if attrs.get(key) is not None:
             raise serializers.ValidationError({
-                own[1]: f"The alert threshold must be {direction} the warning threshold."
+                key: f"This threshold does not apply to a {own_label} field."
             })
+
+    warn, alert = effective(own[0]), effective(own[1])
+    submitted_new = [key for key in own_new if attrs.get(key) is not None]
+    off_error = {
+        "threshold_direction": (
+            "Choose a direction (above, below or band), or clear the threshold values."
+            if own_label == "number"
+            else "Choose a direction (above or below), or clear the threshold values."
+        )
+    }
+    if own_label == "number":
+        new_fits = is_band
+        if submitted_new and direction != "" and not is_band:
+            raise serializers.ValidationError({
+                submitted_new[0]: "This threshold needs the band direction."
+            })
+    else:
+        new_fits = direction != "" and all(attrs.get(key) is None for key in own)
+    new = {
+        key: attrs[key] if key in attrs else effective(key) if new_fits else None
+        for key in own_new
+    }
+
+    if direction == "":
+        if warn is not None or alert is not None or submitted_new:
+            raise serializers.ValidationError(off_error)
+    elif is_band:
+        for key, value in zip(own, (warn, alert)):
+            if value is not None:
+                raise serializers.ValidationError({
+                    key: "Clear this threshold: a band uses the low and high thresholds."
+                })
+        _assert_threshold_band(new)
+    else:
+        set_dates = [key for key in own_new if new[key] is not None]
+        if set_dates and (warn is not None or alert is not None):
+            raise serializers.ValidationError({
+                set_dates[0]: "Use days from today or fixed dates, not both."
+            })
+        if set_dates:
+            _assert_strict_threshold_pair(direction, *new.values(), own_new[1])
+        elif warn is None and alert is None:
+            raise serializers.ValidationError({
+                own[0]: "Set a warning or an alert threshold, or turn thresholds off."
+            })
+        else:
+            _assert_strict_threshold_pair(direction, warn, alert, own[1])
 
     attrs["threshold_direction"] = direction
     attrs[own[0]], attrs[own[1]] = warn, alert
+    attrs.update(new)
     attrs.update({key: None for key in other})
 
 
@@ -2566,6 +2677,12 @@ class CustomFieldDefinitionSerializer(serializers.ModelSerializer):
     threshold_alert = threshold_value_field()
     threshold_warn_days = threshold_days_field()
     threshold_alert_days = threshold_days_field()
+    threshold_low_alert = threshold_value_field()
+    threshold_low_warn = threshold_value_field()
+    threshold_high_warn = threshold_value_field()
+    threshold_high_alert = threshold_value_field()
+    threshold_warn_date = threshold_date_field()
+    threshold_alert_date = threshold_date_field()
     has_values = serializers.SerializerMethodField(
         help_text=(
             "True when at least one card, archived cards included, holds a value "
@@ -2583,6 +2700,9 @@ class CustomFieldDefinitionSerializer(serializers.ModelSerializer):
             "number_style",
             "threshold_direction", "threshold_warn", "threshold_alert",
             "threshold_warn_days", "threshold_alert_days",
+            # Additive (#2219): band and fixed-date thresholds.
+            "threshold_low_alert", "threshold_low_warn", "threshold_high_warn",
+            "threshold_high_alert", "threshold_warn_date", "threshold_alert_date",
             "created_at", "has_values",
             # Additive (#1921): dimension fields.
             "is_dimension", "choice_resolutions",
@@ -3482,14 +3602,20 @@ class SwimlaneCustomFieldDefinitionSerializer(serializers.ModelSerializer):
         choices=CustomFieldDefinition.ThresholdDirection.choices,
         allow_blank=True, required=False,
         help_text=(
-            "On an admin-only field, a caller below board admin reads all five "
-            "threshold fields as off (an empty direction and nulls)."
+            "On an admin-only field, a caller below board admin reads every "
+            "threshold field as off (an empty direction and nulls)."
         ),
     )
     threshold_warn = threshold_value_field()
     threshold_alert = threshold_value_field()
     threshold_warn_days = threshold_days_field()
     threshold_alert_days = threshold_days_field()
+    threshold_low_alert = threshold_value_field()
+    threshold_low_warn = threshold_value_field()
+    threshold_high_warn = threshold_value_field()
+    threshold_high_alert = threshold_value_field()
+    threshold_warn_date = threshold_date_field()
+    threshold_alert_date = threshold_date_field()
 
     class Meta:
         model = SwimlaneCustomFieldDefinition
@@ -3503,6 +3629,9 @@ class SwimlaneCustomFieldDefinitionSerializer(serializers.ModelSerializer):
             # Additive (#2217): threshold marking.
             "threshold_direction", "threshold_warn", "threshold_alert",
             "threshold_warn_days", "threshold_alert_days",
+            # Additive (#2219): band and fixed-date thresholds.
+            "threshold_low_alert", "threshold_low_warn", "threshold_high_warn",
+            "threshold_high_alert", "threshold_warn_date", "threshold_alert_date",
             "created_at",
         ]
         read_only_fields = ["id", "uid", "position", "created_at"]

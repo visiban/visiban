@@ -366,7 +366,10 @@ class RedactionParityTests(DispatcherBase):
         self.event(
             "swimlane_custom_field.updated",
             data={"id": secret_field.pk, "name": "Budget", "is_admin_only": False,
-                  "threshold_direction": "above", "threshold_warn": 7319.58},
+                  "threshold_direction": "above", "threshold_warn": 7319.58,
+                  # #2219 keys too.
+                  "threshold_low_alert": -6204.37, "threshold_high_alert": 9108.29,
+                  "threshold_alert_date": "2031-07-19"},
         )
         self.event("board.star_changed", data={"user_id": self.admin.pk}, actor_id=self.admin.pk)
         self.event("share_link.updated", data={"board_uid": "u", "active": True})
@@ -402,7 +405,8 @@ class RedactionParityTests(DispatcherBase):
         self.assertNotIn("is_starred", sent)
         self.assertNotIn("1M", sent)
         self.assertIn("Ann", sent)
-        self.assertNotIn("7319.58", sent)
+        for threshold in ("7319.58", "6204.37", "9108.29", "2031-07-19"):
+            self.assertNotIn(threshold, sent)
 
 
 @pytest.mark.repo_files

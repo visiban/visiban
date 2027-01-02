@@ -274,6 +274,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -303,6 +309,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -324,6 +336,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": false,
       "choice_resolutions": {}
     },
@@ -349,6 +367,12 @@
       "threshold_alert": null,
       "threshold_warn_days": null,
       "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null,
       "is_dimension": true,
       "choice_resolutions": {
         "Not needed": "not_applicable",
@@ -377,7 +401,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "Target go-live",
@@ -398,7 +428,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "Sites in wave",
@@ -419,7 +455,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     },
     {
       "name": "Sponsor of record",
@@ -440,7 +482,13 @@
       "threshold_warn": null,
       "threshold_alert": null,
       "threshold_warn_days": null,
-      "threshold_alert_days": null
+      "threshold_alert_days": null,
+      "threshold_low_alert": null,
+      "threshold_low_warn": null,
+      "threshold_high_warn": null,
+      "threshold_high_alert": null,
+      "threshold_warn_date": null,
+      "threshold_alert_date": null
     }
   ],
   "field_sets": [

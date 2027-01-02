@@ -362,11 +362,14 @@ true` (the flag has no effect on the board). The caps are set separately from th
 | `number_style` | string | no | Format preset: `"plain"` (default), `"percent"` or `"currency"` (*Since 1.3*) |
 | `choice_colors` | object | no | Display-only `{choice: color}` map; `{}` (default) for none |
 | `band_visibility` | string \| null | no | Where the field shows on a lane band: `"band"`, `"details"`, `"hidden"`, or `null` (derived from position) (*Since 1.3*) |
-| `threshold_direction` | string | no | `""` (default, off), `"above"` or `"below"` (*Since 1.3*) |
+| `threshold_direction` | string | no | `""` (default, off), `"above"`, `"below"` or `"band"` (*Since 1.3*) |
 | `threshold_warn` | number \| null | no | *Since 1.3.* Warning threshold; `null` (default) for none. `"number"` fields only |
 | `threshold_alert` | number \| null | no | *Since 1.3.* Alert threshold; `null` (default) for none. `"number"` fields only |
 | `threshold_warn_days` | integer \| null | no | Warning threshold as a signed day offset from today; `null` (default) for none (*Since 1.3*) |
 | `threshold_alert_days` | integer \| null | no | Alert threshold as a signed day offset from today; `null` (default) for none (*Since 1.3*) |
+| `threshold_low_alert`, `threshold_low_warn` | number \| null | no | *Since 1.3.* The low side of a `"band"`; `null` (default) for none. `"number"` fields only |
+| `threshold_high_warn`, `threshold_high_alert` | number \| null | no | *Since 1.3.* The high side of a `"band"`; `null` (default) for none. `"number"` fields only |
+| `threshold_warn_date`, `threshold_alert_date` | string \| null | no | *Since 1.3.* Warning and alert threshold as a fixed `YYYY-MM-DD` date; `null` (default) for none. `"date"` fields only |
 | `created_at` | string | yes | ISO 8601 creation timestamp |
 
 **Yes, but:**
@@ -394,9 +397,9 @@ true` (the flag has no effect on the board). The caps are set separately from th
     - `"dropdown"` and `"multi_select"` fields only; see [Choice colors](board-custom-fields.md#choice-colors).
 - **`band_visibility`:** see [Band visibility](#band-visibility-since-13).
 - **`threshold_direction`:**
-    - `"number"` and `"date"` fields only.
-    - The five threshold fields follow [Threshold marking](board-custom-fields.md#threshold-marking).
-    - On an `is_admin_only` field a caller below `admin` reads them as off: see [Thresholds on admin-only fields](#thresholds-on-admin-only-fields-since-13).
+    - `"number"` and `"date"` fields only, and `"band"` on `"number"` fields only.
+    - Every threshold field follows [Threshold marking](board-custom-fields.md#threshold-marking).
+    - On an `is_admin_only` field a caller below `admin` reads them all as off: see [Thresholds on admin-only fields](#thresholds-on-admin-only-fields-since-13).
 - **`threshold_warn_days`, `threshold_alert_days`:** `"date"` fields only.
 
 ### Band visibility (since 1.3)
@@ -480,7 +483,7 @@ A dropdown or multi-select field may also color its choices — see [Choice colo
 ### `PATCH /api/v1/boards/{id}/swimlane-custom-fields/{field_id}/` / `PUT /api/v1/boards/{id}/swimlane-custom-fields/{field_id}/`
 Update a definition. Requires board admin. *(1.3+)* A caller below admin gets `403` before the body is validated, so an invalid body from them gets no `400` field errors; a caller with no access to the board still gets `404`.
 
-**Writable fields:** `name`, `field_type`, `choices`, `show_on_row`, `is_admin_only`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `number_style`, `choice_colors`, `band_visibility` (1.3+; see [Band visibility](#band-visibility-since-13)), `threshold_direction`, `threshold_warn`, `threshold_alert`, `threshold_warn_days`, `threshold_alert_days` (1.3+; see [Threshold marking](board-custom-fields.md#threshold-marking))
+**Writable fields:** `name`, `field_type`, `choices`, `show_on_row`, `is_admin_only`, `is_required`, `help_text`, `number_prefix`, `number_suffix`, `number_decimals`, `number_style`, `choice_colors`, `band_visibility` (1.3+; see [Band visibility](#band-visibility-since-13)), `threshold_direction`, `threshold_warn`, `threshold_alert`, `threshold_warn_days`, `threshold_alert_days`, `threshold_low_alert`, `threshold_low_warn`, `threshold_high_warn`, `threshold_high_alert`, `threshold_warn_date`, `threshold_alert_date` (1.3+; see [Threshold marking](board-custom-fields.md#threshold-marking))
 
 `PATCH` and `PUT` are both accepted. `PATCH` changes only the fields you send.
 
