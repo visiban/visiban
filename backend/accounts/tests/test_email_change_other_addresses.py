@@ -4,13 +4,17 @@ Rule: ``accounts.email_change.reconcile_addresses_after_email_write``. An
 account email that is not confirmed is the only address of the account.
 """
 
+from unittest.mock import patch
+
 from allauth.account.models import EmailAddress, EmailConfirmationHMAC
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from accounts.email_change import keep_only_account_email
 from accounts.models import User
+from accounts.signup_lock import lock_signup_email
 from accounts.tests.email_change_helpers import (
     PROFILE_PATHS,
     PasswordConfirmingAPIClient,
@@ -227,6 +231,8 @@ class OtherAddressesTests(TestCase):
                             "/accounts/email/", {"email": address, "action_add": ""}
                         )
                 self.assertEqual({row[0] for row in self._rows()}, {THIRD, WAITING})
+                other = User.objects.get_or_create(username="bystander")[0]
+                EmailAddress.objects.get_or_create(user=other, email="b@five.example")
                 key = EmailConfirmationHMAC(
                     EmailAddress.objects.get(user=self.user, email=WAITING)
                 ).key
@@ -237,8 +243,40 @@ class OtherAddressesTests(TestCase):
                 self.user.refresh_from_db()
                 self.assertEqual(self.user.email, THIRD)
                 self.assertEqual(self._rows(), {(THIRD, True, False)})
+                self.assertEqual(EmailAddress.objects.filter(user=other).count(), 1)
                 response = APIClient().post(
                     "/api/v1/auth/registration/verify-email/", {"key": key}, format="json"
                 )
                 self.assertEqual(response.status_code, 404)
                 self.assertEqual(self._rows(), {(THIRD, True, False)})
+
+    def test_make_primary_writes_nothing_for_a_row_removed_before_the_lock(self):
+        self.user.email = ""
+        self.user.save(update_fields=["email"])
+        EmailAddress.objects.filter(user=self.user).delete()
+        EmailAddress.objects.create(user=self.user, email=WAITING)
+        row = EmailAddress.objects.create(user=self.user, email=THIRD)
+        self.client.force_login(self.user)
+        reauthenticate(self.client, PASSWORD)
+
+        def remove_then_lock(email):
+            EmailAddress.objects.filter(pk=row.pk).delete()
+            lock_signup_email(email)
+
+        with patch("accounts.signup_lock.lock_signup_email", side_effect=remove_then_lock) as lock:
+            response = self.client.post(
+                "/accounts/email/", {"email": THIRD, "action_primary": ""}
+            )
+        lock.assert_called_once()
+        self.assertEqual(response.status_code, 302)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "")
+        self.assertEqual(self._rows(), {(WAITING, False, False)})
+
+    def test_keeping_one_address_needs_an_account_and_an_email(self):
+        before = self._rows()
+        for user_id, email in ((None, FIRST), (self.user.pk, ""), (self.user.pk, None)):
+            with self.subTest(user_id=user_id, email=email):
+                with self.assertRaises(ValueError):
+                    keep_only_account_email(user_id, email)
+                self.assertEqual(self._rows(), before)

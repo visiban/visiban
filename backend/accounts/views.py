@@ -2860,9 +2860,12 @@ class VisibanEmailView(AllauthEmailView):
         perf-check, #1312 follow-up.
 
         The check and the write run in one transaction that holds the address
-        lock and then the user row (``signup_lock``, #3555). Any mail allauth
-        sends for the change goes out after the commit."""
+        lock and then the user row (``signup_lock``, #3555). The row is read
+        again under those locks: saving an instance whose row was removed in
+        the meantime would add it back. Any mail allauth sends for the change
+        goes out after the commit."""
         from allauth.account.internal import flows
+        from allauth.account.models import EmailAddress
 
         from . import email_change
         from .adapter import account_mail_deferred_to_commit
@@ -2876,6 +2879,12 @@ class VisibanEmailView(AllauthEmailView):
                 lock_signup_email(email_address.email)
                 if credentials.lock_session_user(request) is None:
                     return HttpResponseRedirect(self.get_success_url())
+                email_address = EmailAddress.objects.filter(
+                    pk=email_address.pk, user_id=request.user.pk
+                ).first()
+                if email_address is None:
+                    return HttpResponseRedirect(self.get_success_url())
+                email_address.user = request.user
                 if email_collides_with_identifier(
                     email_address.email, exclude_pk=request.user.pk
                 ) or (not email_address.verified and confirmed_elsewhere(email_address)):

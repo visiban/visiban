@@ -164,12 +164,15 @@ def keep_only_account_email(user_id: int, email: str) -> None:
     """Delete every address row of the account but the one for *email*, its account email.
 
     The row for *email* stays as it is, or is added unverified, and is the
-    primary one. The caller holds the user-row lock.
+    primary one. The caller holds the user-row lock. A missing account or a
+    blank address raises: every row would count as another address.
     """
     from allauth.account.models import EmailAddress
 
     from .forms import same_address
 
+    if user_id is None or not (email or "").strip():
+        raise ValueError("keep_only_account_email needs an account and its email")
     others = [
         pk for pk, address in EmailAddress.objects.filter(user_id=user_id).values_list("pk", "email")
         if not same_address(address, email)
