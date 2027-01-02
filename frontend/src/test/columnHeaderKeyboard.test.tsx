@@ -773,7 +773,8 @@ describe('ColumnHeader — tooltip emphasis, grouping and fit', () => {
     tracks: [{ id: 1, field_id: 4, field_uid: 'f', name: 'Legal', position: 0 }],
   }
   const cards = [{ id: 1, weight: 2 }, { id: 2, weight: 3 }] as unknown as React.ComponentProps<typeof ColumnHeader>['cards']
-  const open = () => {
+  // Must not be named like the async `open` above: SonarCloud S9115 matches wrappers by name.
+  const showTooltip = () => {
     act(() => screen.getByRole('button', { name: 'Backlog' }).focus())
     return screen.getByTestId('column-header-tooltip')
   }
@@ -782,7 +783,7 @@ describe('ColumnHeader — tooltip emphasis, grouping and fit', () => {
 
   it('bolds the figures and lead terms, weighs the problem states, and keeps every word', () => {
     renderHeader({ column: split, cards, showSubColumns: true })
-    const tip = open()
+    const tip = showTooltip()
     expect(Array.from(tip.children).map((p) => p.textContent)).toEqual([
       'Backlog',
       '2 of 1 card (WIP limit 1)',
@@ -806,12 +807,12 @@ describe('ColumnHeader — tooltip emphasis, grouping and fit', () => {
 
   it('draws one separator, above the first explanation, and none without explanations', () => {
     renderHeader({ column: split, cards, showSubColumns: true })
-    let tip = open()
+    let tip = showTooltip()
     const ruled = Array.from(tip.children).filter((p) => p.classList.contains('border-t'))
     expect(ruled).toEqual([line(tip, 'Sub-columns')])
     cleanup()
     renderHeader()
-    tip = open()
+    tip = showTooltip()
     expect(tip.querySelector('.border-t')).toBeNull()
   })
 
@@ -828,7 +829,7 @@ describe('ColumnHeader — tooltip emphasis, grouping and fit', () => {
           <ColumnHeader column={column} cards={[]} boardId={1} isAdmin onColumnUpdated={vi.fn()} onRequestDelete={vi.fn()} collapsed={false} onToggleCollapse={vi.fn()} />
         </div>,
       )
-      const tip = open()
+      const tip = showTooltip()
       // Visible area 8..592: the 416px box that started at 500 moves 324px left, and is capped at the area's width.
       expect(tip.style.left).toBe('-324px')
       expect(tip.style.maxWidth).toBe('584px')
