@@ -103,6 +103,12 @@ class OtherAddressesTests(TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertEqual(self._rows(), {(THIRD, True, False)})
 
+    def test_a_letter_that_only_folds_to_the_same_one_is_another_address(self):
+        """PostgreSQL upper-cases U+017F to S, so its own comparison is not enough."""
+        other = "\u017f" + SECOND[1:]
+        self._save(other)
+        self.assertEqual(self._rows(), {(other, True, False)})
+
     def test_letter_case_alone_removes_nothing(self):
         before = self._rows()
         self._save(FIRST.upper())

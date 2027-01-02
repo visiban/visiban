@@ -202,9 +202,9 @@ def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
     address, the rule ``forms.VisibanAddEmailForm`` applies when one is added.
     An unconfirmed one goes too, because its link could still be opened. When
     the new address was already confirmed here, or the email is now blank, the
-    others stay. The ``set_as_primary`` case above needs no such step: allauth's
-    "Make Primary" takes an unconfirmed address only on an account that has no
-    confirmed one.
+    others stay. This is about a direct write only: "Make Primary" keeps the
+    addresses the user manages, and allauth takes an unconfirmed address there
+    only when the account has no confirmed one.
 
     A new address without a row gets one, unverified: writing the column proves
     nothing about the mailbox. It is needed because allauth makes the next
@@ -218,7 +218,7 @@ def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
     from django.db.models import Q
 
     from .credentials import lock_user_row
-    from .forms import _has_verified_email
+    from .forms import same_address
 
     rows = EmailAddress.objects.filter(user_id=user.pk)
     with transaction.atomic():
@@ -235,8 +235,9 @@ def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
         rows.filter(stale).exclude(email__iexact=new_email).delete()
         if new_email:
             _make_primary_row(user.pk, new_email)
-            # The same question the add form asks about the account email.
-            if not _has_verified_email(user, new_email):
+            # Compared as the reset forms do, not with the database's case folding.
+            confirmed = rows.filter(verified=True).values_list("email", flat=True)
+            if not any(same_address(address, new_email) for address in confirmed):
                 keep_only_account_email(user.pk, new_email)
         # Last, so that a tracked row just made primary is kept and only the
         # pointer to it is cleared.
