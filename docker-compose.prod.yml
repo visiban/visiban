@@ -108,10 +108,10 @@ services:
     # install had no way to its first login. It is idempotent (a no-op once a
     # site admin exists), so running it on every start is safe.
     #
-    # The find removes upload files an earlier container left behind when it was
-    # killed. An hour is longer than any request, and another copy of this service
+    # The find removes upload files (Django names them tmp*.upload*) an earlier
+    # container left behind when it was killed. An hour is longer than any request, and another copy of this service
     # may be using the same volume.
-    command: ["sh", "-c", "find /var/tmp -mindepth 1 -maxdepth 1 -type f -mmin +60 -delete || true; python manage.py ensure_site_admin && exec daphne -b 0.0.0.0 -p 8000 visiban.asgi:application"]
+    command: ["sh", "-c", "find /var/tmp -mindepth 1 -maxdepth 1 -type f -name 'tmp*.upload*' -mmin +60 -delete || true; python manage.py ensure_site_admin && exec daphne -b 0.0.0.0 -p 8000 visiban.asgi:application"]
     restart: unless-stopped
     read_only: true
     security_opt:

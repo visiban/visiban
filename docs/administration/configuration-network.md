@@ -144,7 +144,7 @@ externalRedis:
   url: "redis://my-valkey-host:6379/0"
 ```
 
-**Your own proxy must pass the port on `/ws/`:** if browsers use a port other than 80 or 443, send the `Host` header with it (`proxy_set_header Host $http_host;` in nginx), because the page's address is compared with it, port included. The bundled nginx does this. If your proxy can't, add the page's address to `CSRF_TRUSTED_ORIGINS`.
+**Your own proxy should pass the port on `/ws/`:** if browsers use a port other than 80 or 443, send the `Host` header with it (`proxy_set_header Host $http_host;` in nginx). The bundled nginx does this.
 
 **The session cookie must reach `/ws/`** (since 1.3): the handshake authenticates with the same cookie as the REST API.
 

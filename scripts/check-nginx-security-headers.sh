@@ -49,7 +49,7 @@
 #                  /media/ and /mcp. Also boots frontend/nginx.default.conf (the
 #                  image's own default config, #1994). Then runs a NEGATIVE
 #                  CONTROL: a copy of the plain-HTTP template with an
-#                  `add_header X-Test` in `location /api/` must fail, so a
+#                  `add_header X-Test` in `location @visiban_api` must fail, so a
 #                  runtime check that can no longer fail is caught. Needs bash,
 #                  curl, openssl, envsubst. The same requests also check the
 #                  request log: one line each, with a route-shaped path. Its own
@@ -313,7 +313,7 @@ self_test() {
   echo "=== check-nginx-security-headers.sh --self-test ==="
   expect pass "the real templates pass" "$tmp/tls.conf" "$tmp/http.conf"
 
-  mutate "$TLS_TEMPLATE" "$tmp/tls-loc.conf" '{ print } /^[ \t]*location \/api\/ \{/ { print "        add_header X-Test \"1\";" }'
+  mutate "$TLS_TEMPLATE" "$tmp/tls-loc.conf" '{ print } /^[ \t]*location @visiban_api \{/ { print "        add_header X-Test \"1\";" }'
   expect fail "add_header in a TLS-template location" "$tmp/tls-loc.conf" "$tmp/http.conf"
 
   mutate "$HTTP_TEMPLATE" "$tmp/http-loc.conf" '{ print } /^[ \t]*location \/assets\/ \{/ { print "        add_header X-Test \"1\";" }'
@@ -346,7 +346,7 @@ self_test() {
   mutate "$TLS_TEMPLATE" "$tmp/tls-adminproxy.conf" '{ print } /^[ \t]*location = \/admin \{/ { print "        proxy_pass http://backend:8000;" }'
   expect fail "'location = /admin' proxying to the backend in the TLS template" "$tmp/tls-adminproxy.conf" "$tmp/http.conf"
 
-  for loc in '\/api\/' '\/ws\/' '\/mcp' '\/static\/'; do
+  for loc in '@visiban_api' '\/ws\/' '\/mcp' '\/static\/'; do
     for src in tls http; do
       mutate "$tmp/$src.conf" "$tmp/$src-prefix.conf" \
         "/^[ \t]*location $loc \{/ { on = 1 } !(on && /Daphne-Root-Path/) { print } on && /\}/ { on = 0 }"
@@ -553,14 +553,14 @@ runtime() {
   run_config "$IMAGE_CONF" image "$w/image" || bad=1
 
   # Negative control: the check must still be able to fail.
-  awk '{ print } /^[ \t]*location \/api\/ \{/ { print "        add_header X-Test \"1\";" }' "$HTTP_TEMPLATE" > "$w/neg.conf"
+  awk '{ print } /^[ \t]*location @visiban_api \{/ { print "        add_header X-Test \"1\";" }' "$HTTP_TEMPLATE" > "$w/neg.conf"
   rc=0; run_config "$w/neg.conf" http "$w/neg" > "$w/neg.log" 2>&1 || rc=$?
   if [ "$rc" -eq 0 ] || ! grep -q '/api/v1/health/' "$w/neg.log"; then
-    echo "FAIL negative control: a location add_header in /api/ was NOT detected at runtime"
+    echo "FAIL negative control: a location add_header in @visiban_api was NOT detected at runtime"
     sed 's/^/    /' "$w/neg.log"
     bad=1
   else
-    echo "  ok   negative control: a location add_header in /api/ drops the headers and is detected"
+    echo "  ok   negative control: a location add_header in @visiban_api drops the headers and is detected"
   fi
 
   sed 's/$request_method $visiban_log_path $server_protocol/$request/' "$HTTP_TEMPLATE" > "$w/neglog.conf"

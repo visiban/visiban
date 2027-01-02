@@ -254,7 +254,7 @@ Adding `localhost` (or `*`, `127.0.0.1`, and the other catch-all or loopback ent
 | `postgresql.auth.password` | `visiban` | Database password; you must set your own |
 | `backend.image.tag` | current release tag (e.g. `vX.Y.Z`) | Backend image tag — bumped by `scripts/release.sh` on every release |
 | `frontend.cacheSizeLimit` | `4Gi` | Most disk the frontend pod may use for uploads and responses in transit (added in 1.3). Empty means no limit. See [Large request bodies](../administration/limits-import.md#large-request-bodies) |
-| `frontend.adminSignInRate` | `""` | Limit on Django admin sign-in attempts per client address, such as `5r/m`; empty means no limit in nginx (added in 1.3). See [IP allowlist](../administration/helm-operations.md#limit-admin-sign-in-attempts) |
+| `frontend.adminSignInRate` | `""` | Limit on Django admin sign-in attempts per client address, such as `5r/m`; empty means no limit in nginx (added in 1.3). See [Limit admin sign-in attempts](../administration/helm-operations.md#limit-admin-sign-in-attempts) |
 | `frontend.image.tag` | current release tag (e.g. `vX.Y.Z`) | Frontend image tag — bumped by `scripts/release.sh` on every release |
 | `postgresql.enabled` | `true` | Use bundled PostgreSQL 17; set `false` to use `externalDatabase` (any [supported major](../administration/upgrade.md#supported-postgresql-versions)) |
 | `postgresql.subchartEnabled` | `false` | Removed in chart 0.8.0. Must stay `false`; `true` fails the render |

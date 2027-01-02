@@ -147,7 +147,7 @@ class ProxyBodyLimitTests(SimpleTestCase):
                 self.assertTrue(all(s.startswith("limit_conn_zone $visiban_body_key ") for s in zones), zones)
 
     def test_websockets_get_the_host_with_its_port(self):
-        # The handshake's origin check compares the port too.
+        # The port is part of the address the page was opened at.
         for name in CONFIGS:
             with self.subTest(config=name):
                 statements = _statements(name)
@@ -167,7 +167,7 @@ class ProxyBodyLimitTests(SimpleTestCase):
     def test_compose_keeps_the_backends_upload_files_on_disk(self):
         compose = (REPO_ROOT / "docker-compose.prod.yml").read_text()
         backend = compose.split("\n  backend:\n", 1)[1].split("\n  backend-analytics:\n", 1)[0]
-        for line in ("TMPDIR: /var/tmp\n", "- upload-tmp:/var/tmp\n", "- /tmp:size=64m\n"):
+        for line in ("TMPDIR: /var/tmp\n", "- upload-tmp:/var/tmp\n", "- /tmp:size=64m\n", "-name 'tmp*.upload*' -mmin +60 -delete || true;"):
             self.assertIn(line, backend)
         self.assertRegex(compose.split("\nvolumes:\n", 1)[1], r"(?m)^  upload-tmp:$")
 

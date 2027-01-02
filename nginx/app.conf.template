@@ -59,9 +59,8 @@ map $request_uri $visiban_log_path {
     "~^(?<visiban_log_prefix>/api/(?:health|schema|share)|/api/v1/(?:admin|auth|boards|cards|git-lens|groups|needs-reassignment|notifications|users|version|webhooks)(?:/[0-9]{1,18})?|/ws/(?:boards|groups)(?:/[0-9]{1,18})?|/(?:boards|groups)(?:/[0-9]{1,18})?|/(?:accounts|admin|assets|brand|confirm-email|forgot-password|join|login|mcp|media|needs-reassignment|reset-password|settings|share|static|welcome))/" "$visiban_log_prefix/*";
 }
 
-# The Host passed on for WebSocket handshakes. The backend compares it, port
-# included, with the page's origin. Some proxies write out :80 or :443, which a
-# browser leaves out of an origin, so those two are removed.
+# The Host passed on for WebSocket handshakes, with its port. Some proxies write
+# out :80 or :443, which a browser leaves out, so those two are removed.
 map $http_host $visiban_ws_host {
     default                                     $http_host;
     "~^(?<visiban_ws_name>.+):(?:80|443)$"      $visiban_ws_name;
