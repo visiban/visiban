@@ -32,7 +32,6 @@ from .validators import (
     USERNAME_TAKEN_MESSAGE,
     UsernameFormatValidator,
     answers_in_use_address_as_new,
-    email_collides_with_identifier,
     is_username_taken,
     normalize_username_field_validators,
     registration_email_in_use,
@@ -907,8 +906,9 @@ class UserSerializer(serializers.ModelSerializer):
         ):
             raise serializers.ValidationError("An email address is required.")
         # #1221: an address another account answers to at login (its active
-        # email, or its username) would switch off that account's email login
-        # — see accounts.validators.email_collides_with_identifier. Checked only
+        # email, or its username) would switch off that account's email login,
+        # and an address another account has confirmed belongs to it — see
+        # accounts.validators.registration_email_in_use. Checked only
         # when the address actually changes (ignoring case, like update()):
         # accounts that already collide from before this check existed must
         # keep saving the rest of their profile, and a client that round-trips
@@ -928,7 +928,7 @@ class UserSerializer(serializers.ModelSerializer):
             and not email_verification_mandatory()
         ):
             exclude_pk = self.instance.pk if self.instance is not None else None
-            if email_collides_with_identifier(value, exclude_pk=exclude_pk):
+            if registration_email_in_use(value, exclude_pk=exclude_pk):
                 raise serializers.ValidationError(EMAIL_TAKEN_MESSAGE)
         return value
 
@@ -1089,7 +1089,7 @@ class UserSerializer(serializers.ModelSerializer):
         current = credentials_module.lock_user_row(instance).email or ""
         if new_email.strip().lower() == current.strip().lower():
             return
-        if email_collides_with_identifier(new_email, exclude_pk=instance.pk):
+        if registration_email_in_use(new_email, exclude_pk=instance.pk):
             raise serializers.ValidationError({"email": [EMAIL_TAKEN_MESSAGE]})
 
     @staticmethod

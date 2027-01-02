@@ -155,7 +155,7 @@ class WriteAfterAResetTests(TestCase):
 
                 with mock.patch.object(credentials, "email_change_requires_recent_login", check_then_reset):
                     response = client.patch(ME, {"email": email}, content_type="application/json")
-                self.assertIn(response.status_code, (401, 403), response.content)
+                self.assertEqual(response.status_code, 401, response.content)
                 user.refresh_from_db()
                 self.assertEqual((user.email, user.pending_email_address_id), (ACCOUNT, None))
                 self.assertEqual(self._addresses(user), {(ACCOUNT, True, True)})
@@ -282,6 +282,6 @@ class WriteWaitsForTheResetTests(TransactionTestCase):
             response = self._during_a_reset(
                 user, lambda: client.patch(ME, {"email": SECOND}, content_type="application/json")
             )
-        self.assertIn(response.status_code, (401, 403))
+        self.assertEqual(response.status_code, 401)
         user.refresh_from_db()
         self.assertEqual(user.email, ACCOUNT)

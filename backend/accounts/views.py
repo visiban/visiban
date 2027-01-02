@@ -2758,20 +2758,16 @@ class VisibanEmailView(AllauthEmailView):
     """allauth's manage-email page (``/accounts/email/``), plus: "Make Primary"
     can't promote a secondary address that collides (#1221, #1312).
 
-    ``AddEmailForm`` (adding a secondary, unverified address — see
-    ``accounts.forms.VisibanSignupForm``'s docstring) is deliberately left
-    unchecked because it never writes ``User.email``. This view's
-    "Make Primary" action is the gap that observation depended on being
-    covered elsewhere and wasn't: ``flows.manage_email.mark_as_primary`` ->
+    "Add" (``accounts.forms.VisibanAddEmailForm``) runs no collision check
+    because it never writes ``User.email``. It accepts an address only when the
+    account email is confirmed, or the account has no email yet. "Make Primary"
+    does write it: ``flows.manage_email.mark_as_primary`` ->
     ``EmailAddress.set_as_primary()`` -> ``user_email(user, email,
-    commit=True)`` writes ``User.email`` UNCONDITIONALLY once
-    ``can_mark_as_primary()`` passes — and ``can_mark_as_primary()`` allows
-    promoting an entirely UNVERIFIED address whenever the account has zero
-    verified emails, which is every fresh account under Visiban's default
-    ``EMAIL_VERIFICATION=optional``. Confirmed exploitable: create an account,
-    add an unverified secondary email equal to another account's username via
-    ``/accounts/email/`` (unchecked, by design), then POST ``action_primary``
-    — no collision check anywhere in that path.
+    commit=True)`` once ``can_mark_as_primary()`` passes, and that allows an
+    unverified address when the account has no verified one (an account with no
+    email that has added its first address, or rows stored earlier). So the
+    action checks, before the write, that no other account signs in with the
+    address and that an unverified address is not confirmed on another account.
 
     This is a completely separate code path from
     ``accounts.email_change.confirmation_would_collide`` (which covers a
@@ -2866,6 +2862,7 @@ class VisibanEmailView(AllauthEmailView):
         from allauth.account.internal import flows
 
         from .adapter import account_mail_deferred_to_commit
+        from .confirmation_mail import confirmed_elsewhere
         from .signup_lock import lock_signup_email
         from .validators import EMAIL_TAKEN_MESSAGE, email_collides_with_identifier
 
@@ -2875,7 +2872,9 @@ class VisibanEmailView(AllauthEmailView):
                 lock_signup_email(email_address.email)
                 if credentials.lock_session_user(request) is None:
                     return HttpResponseRedirect(self.get_success_url())
-                if email_collides_with_identifier(email_address.email, exclude_pk=request.user.pk):
+                if email_collides_with_identifier(
+                    email_address.email, exclude_pk=request.user.pk
+                ) or (not email_address.verified and confirmed_elsewhere(email_address)):
                     get_adapter(request).add_message(
                         request, messages.ERROR, message=EMAIL_TAKEN_MESSAGE
                     )

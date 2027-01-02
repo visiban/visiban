@@ -579,7 +579,7 @@ access described in Rule 2.
 
 **Provider link and address writes:** the session is checked again when they are written.
 
-- A request is authenticated when it starts. Each path that adds a way into the signed-in account then calls `accounts/credentials.py` `lock_session_user` in the transaction that writes: it locks the user row and compares the session's auth hash with the stored row. A password change or reset, or a deactivation, that committed in between refuses the write.
+- A request is authenticated when it starts. Each path in the table below then calls `accounts/credentials.py` `lock_session_user` in the transaction that writes: it locks the user row and compares the session's auth hash with the stored row. A password change or reset, or a deactivation, that committed in between refuses the write. Token creation and setting a first password have their own checks.
 - It returns nothing for a missing session, hash or account, and the caller then writes nothing.
 
 | Path | Where | Answer when the session has ended |
@@ -587,7 +587,7 @@ access described in Rule 2.
 | Provider connect callback | `accounts/adapter.py` `_connect_for_current_session`, which also refuses a pending forced change | Redirect to the SPA |
 | "Add" on `/accounts/email/` | `accounts/views.py` `VisibanEmailView.post` | Redirect to the page, which asks for a sign-in |
 | "Make Primary" there | `VisibanEmailView._action_primary` | The same |
-| Email change, direct or pending | `accounts/serializers.py` `UserSerializer.update` | `401` or `403`; with a password, `400` on `current_password` |
+| Email change, direct or pending | `accounts/serializers.py` `UserSerializer.update` | `401`; with a password, `400` on `current_password` |
 
 - Paths without a session to compare: a confirmation link (`settle_confirmed_address` re-reads the address row under the same lock, and a withdrawn row is not found), a provider sign-in that confirms the account's own email, and the superuser-only Django admin forms.
 - Tests: `accounts/tests/test_session_rechecked_on_write.py`.
