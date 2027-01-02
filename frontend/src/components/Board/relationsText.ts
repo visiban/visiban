@@ -50,6 +50,9 @@ export const relationsCount = (relations: number, cards: number): string =>
 export const relationsMatched = (matched: number, related: number): string =>
   `${matched} of ${related} related cards ${matched === 1 ? "matches" : "match"} filters`;
 
-/** With filters on, `loaded` is no longer what is drawn, so the sentence says what the filters cover instead. */
-export const relationsTruncated = (loaded: number, total: number, list: boolean, filtered: boolean): string =>
-  `${filtered ? "Filters cover only" : "Showing"} ${loaded} of ${total} relations: Blocks first, then the newest. ${list ? "Some loops may not be marked." : "The left-to-right order and some loops may be incomplete."}`;
+/** With filters on, `loaded` is no longer what is drawn, so the sentence says what the filters cover instead. `form` is
+ *  "none" when nothing is drawn: then there is no order or loop to warn about. */
+export const relationsTruncated = (loaded: number, total: number, form: "map" | "list" | "none", filtered: boolean): string =>
+  `${filtered ? "Filters cover only" : "Showing"} ${loaded} of ${total} relations: Blocks first, then the newest.${{
+    map: " The left-to-right order and some loops may be incomplete.", list: " Some loops may not be marked.", none: "",
+  }[form]}`;

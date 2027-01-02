@@ -6,6 +6,7 @@ import { NO_MATCH, relationCardStatus, relationDescription, type RelationsBodyPr
 
 /** Used where nothing is laid out (jsdom), so the map still has a shape. */
 const FALLBACK_WIDTH = 1200;
+const CHIP = "rounded-full border border-line-boundary bg-surface px-1.5";
 const HEAD = { length: 8, width: 8 };
 const BIG_HEAD = { length: 10, width: 10 };
 
@@ -53,14 +54,11 @@ const MapNode = memo(function MapNode({ id, title, column, status, loop, noMatch
             </span>
           )}
         </span>{" "}
-        {loop && (
-          <span className="absolute -top-2.5 right-2 inline-flex items-center gap-1 rounded-full border border-line-boundary bg-surface px-1.5 text-xs leading-4 text-fg-secondary">
-            <LoopIcon size={12} />Loop
-          </span>
-        )}{" "}
-        {noMatch && (
-          <span className="absolute -top-2.5 left-2 rounded-full border border-line-boundary bg-surface px-1.5 text-xs leading-4 whitespace-nowrap text-fg-secondary">
-            {NO_MATCH}
+        {(noMatch || loop) && (
+          // One row, so the two chips can never overlap, whatever the font.
+          <span className="absolute -top-2.5 inset-x-2 flex gap-1 text-xs leading-4 text-fg-secondary">
+            {noMatch && <span className={`min-w-0 truncate ${CHIP}`}>{NO_MATCH}</span>}{" "}
+            {loop && <span className={`ml-auto shrink-0 inline-flex items-center gap-1 ${CHIP}`}><LoopIcon size={12} />Loop</span>}
           </span>
         )}
         <span id={descriptionId} hidden>{description}</span>

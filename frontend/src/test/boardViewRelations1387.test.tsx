@@ -196,7 +196,7 @@ vi.mock('../components/Board/BoardSettingsModal', () => ({
   default: () => <div data-testid="settings-modal" />,
 }))
 vi.mock('../components/Board/FilterBar', () => ({
-  default: () => <div data-testid="filter-bar">FilterBar</div>,
+  default: ({ hiddenCount, hiddenLaneCount }: { hiddenCount: number; hiddenLaneCount: number }) => <div data-testid="filter-bar" data-hidden={`${hiddenCount}:${hiddenLaneCount}`}>FilterBar</div>,
   EMPTY_FILTER: { search: '', assigneeIds: [], labelIds: [], priorities: [], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] },
   countActiveFilters: () => 0,
   isCustomFieldFilterActive: () => false,
@@ -503,6 +503,14 @@ describe('BoardView and Relations view (#1387)', () => {
     it('passes the cards of the lanes a lane filter keeps, and no second empty state', () => {
       expect(matches({ f_lanes: LANE_20 })).toEqual([90, 91])
       expect(screen.queryByText('No lanes match your lane filters.')).toBeNull()
+    })
+
+    it('does not call cards or lanes hidden in the filter bar, as Cards view does', () => {
+      matches({ f_lanes: LANE_20, f_blocked: '1' })
+      fireEvent.keyDown(document.body, { key: 'f' })
+      expect(screen.getByTestId('filter-bar')).toHaveAttribute('data-hidden', '0:0')
+      pressM()
+      expect(screen.getByTestId('filter-bar')).toHaveAttribute('data-hidden', '2:1')
     })
 
     it('needs both when both are on', () => expect(matches({ f_lanes: LANE_20, f_blocked: '1' })).toEqual([91]))

@@ -220,7 +220,7 @@ const UNTITLED_ALLOWED: Record<string, number> = {
   'components/Board/ShareBoardHeader.tsx': 1,
   'components/Layout/UserMenu.tsx': 4, // menu entries, app copy
   'pages/JoinPage.tsx': 1, // "Joining…" status, app copy
-  'components/Board/RelationsMap.tsx': 2, // fixed-size node: title and column, both in full in its Tooltip while clipped; on touch a tap opens the card (#1387)
+  'components/Board/RelationsMap.tsx': 3, // fixed-size node: title and column, both in full in its Tooltip while clipped; on touch a tap opens the card (#1387)
   'components/Board/YourViewIndicator.tsx': 2, // saved filter name (Tooltip) and stale column; the line's title has both in full
 }
 

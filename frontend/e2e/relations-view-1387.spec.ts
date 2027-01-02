@@ -199,7 +199,7 @@ test.describe('map, 1280', () => {
   test('the mark and the Loop chip fit side by side (#3550)', async ({ page }) => {
     await routeSearch(page)
     await open(page, { search: '?layout=relations&f_search=contract' })
-    const both = node(page, /^Security questionnaire.*Loop Doesn't match filters$/)
+    const both = node(page, /^Security questionnaire.*Doesn't match filters Loop$/)
     const [loop, mark] = [await both.getByText('Loop', { exact: true }).boundingBox(), await both.getByText("Doesn't match filters", { exact: true }).boundingBox()]
     expect(mark!.x + mark!.width).toBeLessThanOrEqual(loop!.x)
   })

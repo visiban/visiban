@@ -401,11 +401,24 @@ describe("filters (#3550)", () => {
     const view = setup({ board, matchIds: new Set([4]) });
     await flush();
     const covers = "Filters cover only 3 of 812 relations: Blocks first, then the newest.";
+    const order = " The left-to-right order and some loops may be incomplete.";
     expect(screen.getByTestId("relations-truncated")).toHaveTextContent(covers);
     expect(screen.getByTestId("relations-count")).toHaveTextContent("1 relation between 2 cards");
-    expect(said()).toContain(covers);
+    expect(said()).toBe(`1 relation between 2 cards. 1 of 5 related cards matches filters. ${covers}${order}`);
+    // Nothing is drawn, so nothing is said about its order; and the sentence is not read out again.
     view.update({ matchIds: new Set() });
-    expect(screen.getByTestId("relations-no-match")).toHaveTextContent(covers);
+    await flush();
+    expect(screen.getByTestId("relations-no-match")).toHaveTextContent(`match your filters${covers}Clear filters`);
+    expect(said()).toBe("No related cards match your filters.");
+  });
+
+  it("past the limit, says so aloud when filters come on later", async () => {
+    read.mockResolvedValue(page(CHAIN, { total: 812, truncated: true }));
+    const view = setup({ board });
+    await flush();
+    view.update({ matchIds: new Set([4]) });
+    await flush();
+    expect(said()).toMatch(/^Now 1 relation between 2 cards\. 1 of 5 related cards matches filters\. Filters cover only 3 of 812 relations:/);
   });
 });
 

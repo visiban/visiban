@@ -377,7 +377,7 @@ describe('BoardView history entry points keep the current URL state (#2763)', ()
   })
 })
 
-// #3543: ⌘K "Filter: assigned to me" acts only where the filter bar is drawn (the Board tab, Cards and Matrix).
+// #3543: ⌘K "Filter: assigned to me" acts only where the filter bar is drawn (the Board tab; Cards, Matrix and Relations).
 function FilterBarProbe() {
   return <output data-testid="filter-bar-board">{useAdvancedFiltersBoardId() ?? 'none'}</output>
 }

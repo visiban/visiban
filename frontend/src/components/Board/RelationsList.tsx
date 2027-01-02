@@ -4,6 +4,8 @@ import { BlockedFilledIcon, LoopIcon } from "../Common/StatusIcons";
 import { NO_MATCH, relationCardStatus, type RelationsBodyProps } from "./relationsText";
 
 const FOCUS = "focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis";
+/** Outlined as on the map, so the words do not read on from the column's name. */
+const NO_MATCH_PILL = "rounded-full border border-line-boundary px-1.5 leading-4";
 
 /**
  * Relations view as a list (#1387): the only form on a phone, and List on wider screens. One block per card, in map
@@ -39,7 +41,7 @@ const RelationsListItem = memo(function RelationsListItem({ node, cardsById, col
               </span>
             )}{" "}
             {node.loop && <span className="inline-flex items-center gap-1"><LoopIcon size={12} />Loop</span>}{" "}
-            {noMatch(node.id) && <span>{NO_MATCH}</span>}
+            {noMatch(node.id) && <span className={NO_MATCH_PILL}>{NO_MATCH}</span>}
           </span>
         </button>
       </h3>
@@ -59,7 +61,7 @@ const RelationsListItem = memo(function RelationsListItem({ node, cardsById, col
                   >
                     <span className="min-w-0 break-words text-sm text-fg">{other.title}</span>{" "}
                     <span className="min-w-0 break-words text-xs text-fg-secondary">{columnName(other.column)}</span>{" "}
-                    {noMatch(cardId) && <span className="text-xs text-fg-secondary">{NO_MATCH}</span>}
+                    {noMatch(cardId) && <span className={`text-xs text-fg-secondary ${NO_MATCH_PILL}`}>{NO_MATCH}</span>}
                   </button>
                 </li>
               );

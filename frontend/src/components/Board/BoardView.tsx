@@ -6716,8 +6716,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               searchRef={searchRef}
               isSearching={isSearching}
               currentUser={currentUser}
-              hiddenCount={hiddenCount}
-              hiddenLaneCount={hiddenLaneTotal}
+              // Relations view draws some cards that do not match, and no lanes, and has its own count (#3550).
+              hiddenCount={relationsMode ? 0 : hiddenCount}
+              hiddenLaneCount={relationsMode ? 0 : hiddenLaneTotal}
               cardFilterActive={filteredCardIds !== null}
               ignoredLaneRuleCount={ignoredLaneRuleCount}
               lanesTriggerRef={lanesTriggerRef}

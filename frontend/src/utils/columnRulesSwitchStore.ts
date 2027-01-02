@@ -23,7 +23,7 @@ export function publishColumnRulesSwitch(next: ColumnRulesSwitchSnapshot | null)
   for (const listener of listeners) listener();
 }
 
-// #3537: the board whose Filters panel is on screen (Board tab, Cards or Matrix), else null.
+// #3537: the board whose Filters panel is on screen (Board tab; Cards, Matrix or Relations), else null.
 let filtersBoardId: number | null = null;
 
 export function publishAdvancedFiltersBoard(boardId: number | null): void {

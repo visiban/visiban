@@ -90,14 +90,23 @@ export default function RelationsView({ board, canAddRelations, matchIds, onClea
   useEffect(() => () => clearTimeout(clearTimer.current), []);
   useEffect(() => { say("Loading relations"); }, [say]);
 
-  const truncated = data?.truncated ? relationsTruncated(loaded.length, data.total, list, matchIds !== null) : null;
+  const truncated = data?.truncated ? relationsTruncated(loaded.length, data.total, empty ? "none" : list ? "list" : "map", matchIds !== null) : null;
   const counts = `${relationsCount(shown, cards)}.${matched ? ` ${matched}.` : ""}`;
   const summary = [empty ? `${emptyHeading}.` : truncated && !matched ? null : counts, truncated].filter(Boolean).join(" ");
   // A later refresh says only a changed count, at most once per LIVE_PILL_THROTTLE_MS, the latest one winning.
   const counted = useRef<{ text: string | null; at: number; timer: ReturnType<typeof setTimeout> | undefined }>({ text: null, at: 0, timer: undefined });
   const count = empty ? emptyHeading : counts;
-  const latest = useRef({ count, summary, ignoredNote });
-  useEffect(() => { latest.current = { count, summary, ignoredNote }; });
+  const covers = matchIds ? truncated : null;
+  const latest = useRef({ count, summary, ignoredNote, covers });
+  useEffect(() => { latest.current = { count, summary, ignoredNote, covers }; });
+  // What the filters cover past the limit (#3550) is said once each time they come on, not with every count.
+  const coversSaid = useRef(false);
+  useEffect(() => { if (!matchIds) coversSaid.current = false; }, [matchIds]);
+  const sayCovers = useCallback(() => {
+    const text = coversSaid.current ? null : latest.current.covers;
+    if (text) coversSaid.current = true;
+    return text;
+  }, []);
   // The card that had focus and is gone, set by the layout effect below, which runs before this effect.
   const leftTitle = useRef<string | null>(null);
   // #3551: the requested card takes focus once the relations are in, once per request. Before the effect below, which
@@ -143,6 +152,7 @@ export default function RelationsView({ board, canAddRelations, matchIds, onClea
     leftTitle.current = null;
     if (state.text === null) {
       state.text = count;
+      coversSaid.current = latest.current.covers !== null;
       say([missed.current, latest.current.summary, latest.current.ignoredNote].filter(Boolean).join(" "));
       return;
     }
@@ -150,19 +160,19 @@ export default function RelationsView({ board, canAddRelations, matchIds, onClea
     if (state.text === count) { if (left) say(left); return; }
     if (empty) {
       state.text = count;
-      say([left, `${count}.`].filter(Boolean).join(" "));
+      say([left, `${count}.`, sayCovers()].filter(Boolean).join(" "));
       return;
     }
     const tell = (lead = "") => {
       state.text = latest.current.count;
       state.at = Date.now();
-      say(`${lead}Now ${latest.current.count}`);
+      say([`${lead}Now ${latest.current.count}`, sayCovers()].filter(Boolean).join(" "));
     };
     const wait = state.at + LIVE_PILL_THROTTLE_MS - Date.now();
     if (wait <= 0) { tell(left && `${left} `); return; }
     if (left) say(left);
     state.timer = setTimeout(() => tell(), wait);
-  }, [landed, count, layout, empty, say]);
+  }, [landed, count, layout, empty, say, sayCovers]);
   useEffect(() => { const state = counted.current; return () => clearTimeout(state.timer); }, []);
 
   // Live refresh and focus. React sends no blur for an element it removes, so `focusHeld` outlives one; a blur the
