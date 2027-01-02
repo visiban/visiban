@@ -24,6 +24,7 @@ from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.socialaccount.adapter import get_adapter
 from allauth.socialaccount.internal.flows.login import complete_login, pre_social_login
 from allauth.socialaccount.models import SocialAccount, SocialLogin
+from django.contrib.auth import HASH_SESSION_KEY
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.sessions.backends.db import SessionStore
@@ -56,6 +57,8 @@ def _request(user=None, session=None):
         request.session.save()
     else:
         request.session = session
+    if user is not None:
+        request.session[HASH_SESSION_KEY] = user.get_session_auth_hash()
     # Lazy, as AuthenticationMiddleware leaves it (#3146).
     request.user = SimpleLazyObject(lambda: user or AnonymousUser())
     request._messages = FallbackStorage(request)

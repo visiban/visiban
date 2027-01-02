@@ -195,14 +195,14 @@ A `default_board_id` the user is not a member of returns `400 Bad Request`, whic
 - A case-only change, or an account that had no address, sends nothing.
 - A failed send does not undo or fail the change.
 
-**The previous address leaves the account** (**changed in 1.3**) — the same change removes the previous address from the account's list of addresses, so password reset and sign-in matching no longer recognize it, and withdraws a change still waiting for confirmation. The new address becomes the primary one, unconfirmed unless the account had already confirmed it. The exception is **Make Primary** on the `/accounts/email/` page, which keeps the other address, if it was confirmed, as a secondary one until it is removed there, and leaves a pending change pending.
+**The previous address leaves the account** (**changed in 1.3**) — the same change removes the previous address from the account's list of addresses, so password reset and sign-in matching no longer recognize it, and withdraws a change still waiting for confirmation. The new address becomes the primary one, unconfirmed unless the account had already confirmed it. If it is unconfirmed, every other address on the account is removed too, confirmed or not; if the account had already confirmed it, the others stay. Clearing the address keeps the others. The exception is **Make Primary** on the `/accounts/email/` page, which keeps the other address, if it was confirmed, as a secondary one until it is removed there, and leaves a pending change pending. When the address made primary isn't confirmed, every other address is removed and a pending change ends.
 
 **Notices for accounts without a password** (**added in 1.2**) — on an account with no usable password (identity-provider sign-in only), these events send short notices:
 
 - **Address added or confirmed** (on the `/accounts/email/` page, through `POST /api/v1/auth/registration/verify-email/`, or as a pending change with email confirmation required): a notice goes to the account's current email, never to the added address. At most one such notice is sent per account per hour. A confirmation that changes the account's email sends only the previous-address notice above.
-- **First password set** (through `POST /api/v1/auth/password/reset/confirm/`, `POST /api/v1/auth/change-password/` or `POST /api/v1/auth/password/change/`): the account's email address and every verified address on the account (at most ten in all) receive a notice, one message each. When it was set from a reset link, the notice also names the connected sign-in providers (**added in 1.3**).
+- **First password set** (through `POST /api/v1/auth/password/reset/confirm/`, `POST /api/v1/auth/change-password/` or `POST /api/v1/auth/password/change/`): the account's email address and every verified address on the account (at most ten in all) receive a notice, one message each. When it was set from a reset link, the notice also names the connected sign-in providers (**added in 1.3**). It lists the account's other addresses in masked form (**added in 1.3**).
 
-Apart from those provider names, the notices contain fixed text only, and a failed send does not fail the request. Accounts with a password get neither notice; after a [password reset](auth-login.md#forgot-password) they get one only if a sign-in provider is connected.
+Apart from those provider names and masked addresses, the notices contain fixed text only, and a failed send does not fail the request. Accounts with a password get neither notice; after a [password reset](auth-login.md#forgot-password) they get one only if a sign-in provider is connected or the account has another address.
 
 **Changing `email` when verification is mandatory** — when the instance requires email confirmation and `email` differs from the current address (ignoring case), the request still returns `200 OK`, but:
 
@@ -255,6 +255,7 @@ PATCH /api/v1/auth/me/
 | `403 Forbidden` | The request changes `username` and was authenticated with a token — `{"detail": "Changing the username is available from an interactive session only."}`. |
 | `429 Too Many Requests` | Too many username or email changes — the request changed `username` or `email` and exhausted the per-user budget it shares with `POST /api/v1/auth/choose-username/` |
 | `401 Unauthorized` | Request is not authenticated |
+| `401 Unauthorized` | *(1.3+)* The session ended while a request that changes `email` was in flight, and nothing in the request is applied. On an account with a password, a password changed in that time answers the `400` on `current_password` instead (see `current_password` above). |
 
 The `403` rows also apply to `PATCH` and `PUT /api/v1/auth/user/`. In them, "token" means a personal access token or the login API token, and nothing in the request is applied.
 

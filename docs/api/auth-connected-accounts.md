@@ -49,6 +49,8 @@ For an account with a usable password, the callback first requires a recent auth
 - An identity already connected to the caller's account is not asked.
 - An account without a usable password is not asked; its primary email address is sent a notice after the provider is connected.
 
+*(1.3+)* The callback checks the session again when it saves the connection. If the session has ended since the callback started, or a forced password or username change has become due, nothing is connected and the browser goes to `FRONTEND_URL`.
+
 Added in 1.2.
 
 <a id="connected-accounts-connect"></a>

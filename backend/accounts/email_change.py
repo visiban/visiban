@@ -164,12 +164,15 @@ def keep_only_account_email(user_id: int, email: str) -> None:
     """Delete every address row of the account but the one for *email*, its account email.
 
     The row for *email* stays as it is, or is added unverified, and is the
-    primary one. The caller holds the user-row lock.
+    primary one. The caller holds the user-row lock. A missing account or a
+    blank address raises: every row would count as another address.
     """
     from allauth.account.models import EmailAddress
 
     from .forms import same_address
 
+    if user_id is None or not (email or "").strip():
+        raise ValueError("keep_only_account_email needs an account and its email")
     others = [
         pk for pk, address in EmailAddress.objects.filter(user_id=user_id).values_list("pk", "email")
         if not same_address(address, email)
@@ -189,13 +192,22 @@ def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
 
     allauth's own flows (``EmailAddress.set_as_primary``, signup) write the
     primary row first and then copy it to ``User.email``. When the primary row
-    already holds the new address the other rows are addresses the user
-    manages, so only a row for the previous address that was never confirmed is
-    deleted. Otherwise the column was written on
+    already holds the new address, a row for the previous address that was never
+    confirmed is deleted; the others are addresses the user manages and stay,
+    unless the new address is unconfirmed (below). Otherwise the column was written on
     its own: the old primary row and any row for the previous address are
     deleted, the row for the new address becomes the primary one, and a change
     still awaiting confirmation is withdrawn, so it cannot later replace the
     address just written.
+
+    When the account had not confirmed the new address, no other address stays,
+    confirmed or not: an account with an unconfirmed email has no second
+    address, the rule ``forms.VisibanAddEmailForm`` applies when one is added.
+    An unconfirmed one goes too, because its link could still be opened. When
+    the new address was already confirmed here, or the email is now blank, the
+    others stay. "Make Primary" is not a direct write: it keeps the addresses
+    the user manages when the one promoted is confirmed, and applies the same
+    rule itself when it is not (``views.VisibanEmailView._action_primary``).
 
     A new address without a row gets one, unverified: writing the column proves
     nothing about the mailbox. It is needed because allauth makes the next
@@ -209,6 +221,7 @@ def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
     from django.db.models import Q
 
     from .credentials import lock_user_row
+    from .forms import same_address
 
     rows = EmailAddress.objects.filter(user_id=user.pk)
     with transaction.atomic():
@@ -218,6 +231,12 @@ def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
                 rows.filter(
                     primary=False, verified=False, email__iexact=previous_email.strip()
                 ).delete()
+            # The primary row can already hold an address nobody confirmed, or
+            # one that only the database's case folding equates with the new one.
+            confirmed = rows.filter(verified=True).values_list("email", flat=True)
+            if not any(same_address(address, new_email) for address in confirmed):
+                keep_only_account_email(user.pk, new_email)
+                cancel_email_change(user)
             return
         stale = Q(primary=True)
         if previous_email:
@@ -225,6 +244,10 @@ def reconcile_addresses_after_email_write(user, previous_email: str) -> None:
         rows.filter(stale).exclude(email__iexact=new_email).delete()
         if new_email:
             _make_primary_row(user.pk, new_email)
+            # Compared as the reset forms do, not with the database's case folding.
+            confirmed = rows.filter(verified=True).values_list("email", flat=True)
+            if not any(same_address(address, new_email) for address in confirmed):
+                keep_only_account_email(user.pk, new_email)
         # Last, so that a tracked row just made primary is kept and only the
         # pointer to it is cleared.
         cancel_email_change(user)
@@ -564,17 +587,18 @@ def send_previous_address_notice(user_id: int, previous_email: str) -> None:
 
 
 def send_fixed_text_notice(
-    user_id: int, recipient: str, template: str, connection=None, *, provider_names=()
+    user_id: int, recipient: str, template: str, connection=None, *, provider_names=(), other_addresses=()
 ) -> None:
     """Mail one fixed-text account notice to *recipient*.
 
     *template* names a ``<template>_subject.txt`` / ``<template>_message.txt``
-    pair rendered with the site name and *provider_names* (display names of
-    sign-in providers, ``accounts.social_connect.linked_provider_names``) as the
-    only context values, so no user-chosen string reaches an address the account
-    may have picked.
+    pair rendered with the site name, *provider_names* (display names of
+    sign-in providers, ``accounts.social_connect.linked_provider_names``) and
+    *other_addresses* (``accounts.no_password_notices.masked_address``) as the
+    only context values, so no readable user-chosen string reaches an address the
+    account may have picked.
     One recipient per message, so the account's addresses are never shown to
-    each other. Never raises: a notice is sent after the change it reports has
+    each other in full. Never raises: a notice is sent after the change it reports has
     committed, and a mail failure must not turn that change into an error.
     Failures are logged by user id and exception type only, never by address.
     Shared by the previous-address notice above and by
@@ -593,7 +617,11 @@ def send_fixed_text_notice(
     logger = logging.getLogger(__name__)
     if not recipient:
         return
-    context = {"site_name": SITE_NAME, "provider_names": list(provider_names)}
+    context = {
+        "site_name": SITE_NAME,
+        "provider_names": list(provider_names),
+        "other_addresses": list(other_addresses),
+    }
     owns_connection = connection is None
     try:
         if owns_connection:

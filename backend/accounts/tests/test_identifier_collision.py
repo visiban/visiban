@@ -46,7 +46,7 @@ LOGIN_URL = "/api/v1/auth/login/"
 SIGNUP_USERNAME_TAKEN = "A user with that username already exists."
 SIGNUP_EMAIL_TAKEN = "User is already registered with this e-mail address."
 # allauth's own "email_taken" text, raised directly via get_adapter().validation_error()
-# from VisibanSignupForm.clean_email (accounts/forms.py, #1312) — the HTML
+# from VisibanSignupForm.validate_unique_email (accounts/forms.py, #1312) — the HTML
 # signup path's message, distinct from RegistrationSerializer's REST-path
 # message (SIGNUP_EMAIL_TAKEN) above.
 ADAPTER_EMAIL_TAKEN = "A user is already registered with this email address."
@@ -260,6 +260,7 @@ class AddSecondaryEmailDoesNotRunSignupCollisionCheckTests(TestCase):
         self.user = User.objects.create_user(
             username="mallory", email="mallory@example.com", password=PASSWORD
         )
+        EmailAddress.objects.create(user=self.user, email=self.user.email, verified=True, primary=True)
         self.client = Client()
         self.client.force_login(self.user)
         reauthenticate(self.client, PASSWORD)
@@ -300,11 +301,8 @@ class MakePrimaryCollisionTests(TestCase):
         reauthenticate(self.client, PASSWORD)
 
     def _add_secondary(self, email):
-        r = self.client.post("/accounts/email/", {"email": email, "action_add": ""})
-        self.assertNotEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
-        address = EmailAddress.objects.get(user=self.attacker, email__iexact=email)
-        self.assertFalse(address.verified)  # never confirmed — the exploit needs no mailbox access
-        return address
+        """An address still waiting for confirmation on an account with no confirmed one."""
+        EmailAddress.objects.create(user=self.attacker, email=email)
 
     def test_make_primary_on_unverified_colliding_address_is_rejected(self):
         self._add_secondary("victim@example.com")

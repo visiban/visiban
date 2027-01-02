@@ -230,6 +230,8 @@ class DirectEmailWriteTests(TestCase):
     def test_confirming_a_secondary_address_keeps_the_account_email(self):
         self._patch_email("/api/v1/auth/me/", "New@Example.com")
         self.assertEqual(_addresses(self.user), {(NEW, True, False)})
+        # Adding an address needs a confirmed account email.
+        EmailAddress.objects.filter(user=self.user).update(verified=True)
         client = APIClient()
         client.force_login(self.user)
         # The page's own "Add" action, which asks for the password first, then
@@ -250,7 +252,7 @@ class DirectEmailWriteTests(TestCase):
         self.assertEqual(self.user.email.lower(), NEW)
         self.assertEqual(
             _addresses(self.user),
-            {(NEW, True, False), ("second@example.com", False, True)},
+            {(NEW, True, True), ("second@example.com", False, True)},
         )
 
     @override_settings(ACCOUNT_EMAIL_VERIFICATION="optional")

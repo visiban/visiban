@@ -14,6 +14,9 @@ SECOND = "second@example.com"
 
 @override_settings(ACCOUNT_EMAIL_VERIFICATION="optional")
 class RemoveAddressOptionalTests(TestCase):
+    # The change takes effect with the new address unconfirmed, so no other stays.
+    after_profile_change = {SECOND}
+
     def setUp(self):
         cache.clear()
         self.user = User.objects.create_user(
@@ -82,9 +85,10 @@ class RemoveAddressOptionalTests(TestCase):
             self.assertEqual(response.status_code, 200, response.content)
         self.user.refresh_from_db()
         self.assertEqual(self.user.email, SECOND)
-        self.assertEqual(self._addresses(), {SECOND, "third@example.com"})
+        self.assertEqual(self._addresses(), self.after_profile_change)
 
 
 @override_settings(ACCOUNT_EMAIL_VERIFICATION="mandatory")
 class RemoveAddressMandatoryTests(RemoveAddressOptionalTests):
-    pass
+    # The change waits for its link, so the new address is confirmed.
+    after_profile_change = {SECOND, "third@example.com"}

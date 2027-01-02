@@ -12,6 +12,7 @@ from django.core.validators import EmailValidator
 from django.db import transaction
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
+from rest_framework.exceptions import NotAuthenticated
 
 from .adapter import answer_signup_for_address_in_use, clear_login_lockout
 from .credentials import finalize_password_reset
@@ -24,6 +25,7 @@ from .models import (
     get_uploads_enabled,
 )
 from . import instance_flags
+from .email_confirmation import only_confirmed_addresses_are_taken
 from .forms import VisibanPasswordResetForm
 from .validators import (
     EMAIL_TAKEN_MESSAGE,
@@ -31,7 +33,6 @@ from .validators import (
     USERNAME_TAKEN_MESSAGE,
     UsernameFormatValidator,
     answers_in_use_address_as_new,
-    email_collides_with_identifier,
     is_username_taken,
     normalize_username_field_validators,
     registration_email_in_use,
@@ -160,6 +161,12 @@ class RegistrationSerializer(RegisterSerializer):
     #: ``decline_in_use_address`` instead of creating an account.
     address_in_use = False
 
+    def save(self, request):
+        # As the sign-up form does: list an address that only waits for
+        # confirmation on another account.
+        with only_confirmed_addresses_are_taken():
+            return super().save(request)
+
     def validate_email(self, email):
         """dj-rest-auth's check, plus: no email another account already answers to (#1221).
 
@@ -176,7 +183,7 @@ class RegistrationSerializer(RegisterSerializer):
         cleans an email shares, including password reset — see the NOTE on
         ``RegistrationAdapter`` in accounts/adapter.py, #1312). The HTML
         signup form gets the equivalent check via
-        ``accounts.forms.VisibanSignupForm.clean_email``.
+        ``accounts.forms.VisibanSignupForm.validate_unique_email``.
 
         Under ``EMAIL_VERIFICATION=mandatory`` an address in use is not an
         error (#1877): the request is accepted like any other registration and
@@ -906,8 +913,9 @@ class UserSerializer(serializers.ModelSerializer):
         ):
             raise serializers.ValidationError("An email address is required.")
         # #1221: an address another account answers to at login (its active
-        # email, or its username) would switch off that account's email login
-        # — see accounts.validators.email_collides_with_identifier. Checked only
+        # email, or its username) would switch off that account's email login,
+        # and an address another account has confirmed belongs to it — see
+        # accounts.validators.registration_email_in_use. Checked only
         # when the address actually changes (ignoring case, like update()):
         # accounts that already collide from before this check existed must
         # keep saving the rest of their profile, and a client that round-trips
@@ -927,7 +935,7 @@ class UserSerializer(serializers.ModelSerializer):
             and not email_verification_mandatory()
         ):
             exclude_pk = self.instance.pk if self.instance is not None else None
-            if email_collides_with_identifier(value, exclude_pk=exclude_pk):
+            if registration_email_in_use(value, exclude_pk=exclude_pk):
                 raise serializers.ValidationError(EMAIL_TAKEN_MESSAGE)
         return value
 
@@ -1008,11 +1016,13 @@ class UserSerializer(serializers.ModelSerializer):
 
         verified_hash = getattr(self, "_verified_password_hash", None)
         requested_email = pending_email or validated_data.get("email")
+        # A blank address counts as a change too.
+        changes_email = pending_email is not None or "email" in validated_data
         renamed_to = new_username
         # One transaction from the locks to the last write, so the password
         # that was accepted is still the stored one when the address changes,
         # and the address and the username are still free.
-        with transaction.atomic() if verified_hash is not None or requested_email or renamed_to else nullcontext():
+        with transaction.atomic() if verified_hash is not None or changes_email or renamed_to else nullcontext():
             if requested_email or renamed_to:
                 # Before the user row, and both names in one call: see
                 # ``signup_lock`` for the order (#3555).
@@ -1031,6 +1041,15 @@ class UserSerializer(serializers.ModelSerializer):
                     raise serializers.ValidationError(
                         {"current_password": [credentials_module.EMAIL_CHANGE_PASSWORD_INCORRECT_MESSAGE]}
                     )
+            if changes_email:
+                # An account without a usable password has no hash to compare
+                # above, so the session is checked for every account. Without a
+                # request there is no session, as in ``email_change_requires_session``.
+                from . import credentials as credentials_module
+
+                request = self.context.get("request")
+                if request is not None and credentials_module.lock_session_user(request) is None:
+                    raise NotAuthenticated()
             if validated_data.get("email"):
                 self._recheck_email_is_free(instance, validated_data["email"])
             if renamed_to:
@@ -1077,7 +1096,7 @@ class UserSerializer(serializers.ModelSerializer):
         current = credentials_module.lock_user_row(instance).email or ""
         if new_email.strip().lower() == current.strip().lower():
             return
-        if email_collides_with_identifier(new_email, exclude_pk=instance.pk):
+        if registration_email_in_use(new_email, exclude_pk=instance.pk):
             raise serializers.ValidationError({"email": [EMAIL_TAKEN_MESSAGE]})
 
     @staticmethod

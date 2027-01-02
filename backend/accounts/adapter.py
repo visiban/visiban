@@ -5,6 +5,7 @@ import logging
 
 import requests
 from allauth.account.adapter import DefaultAccountAdapter
+from allauth.account.internal.flows.manage_email import assess_unique_email
 from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.core.internal.datakit import parse_bool_safely
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
@@ -12,6 +13,7 @@ from django.db import IntegrityError, transaction
 from django.conf import settings as django_settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.core.mail import get_connection
 from django.http import HttpResponseRedirect
 from django.urls import get_script_prefix, reverse
@@ -24,7 +26,7 @@ from visiban.authorization import (
     principal_is_active,
 )
 
-from .email_confirmation import email_confirmation_required
+from .email_confirmation import email_confirmation_required, only_confirmed_addresses_are_taken
 from .invite_utils import InviteTokenError
 from .models import (
     SiteSetting,
@@ -551,7 +553,7 @@ class RegistrationAdapter(DefaultAccountAdapter):
     # this email" is the expected, correct case, not a collision — rejecting
     # it there broke every password-reset request for a real user's own
     # address (caught by completeness-check before merge). The signup-only
-    # check instead lives on accounts.forms.VisibanSignupForm.clean_email
+    # check instead lives on accounts.forms.VisibanSignupForm.validate_unique_email
     # (HTML signup, wired via ACCOUNT_FORMS) and
     # RegistrationSerializer.validate_email (REST signup) — see those for the
     # AddEmailForm carve-out rationale.
@@ -729,6 +731,24 @@ def _connect_target(user):
     return get_user_model().objects.only("last_login").get(pk=user.pk)
 
 
+def _connect_for_current_session(sociallogin, request, user):
+    """``SocialLogin.connect`` for a session that still matches the stored account.
+
+    The link is written in the transaction that holds the user row
+    (``credentials.lock_session_user``). When the session has ended, or a
+    password or username change has become due, since the callback started,
+    nothing is linked and the browser goes back to the SPA, the same answer
+    ``pre_social_login`` gives for the account's state.
+    """
+    from .credentials import lock_session_user
+
+    with transaction.atomic(), account_mail_deferred_to_commit():
+        locked = lock_session_user(request)
+        if locked is None or account_state_denial(locked) is not None:
+            raise ImmediateHttpResponse(HttpResponseRedirect(django_settings.FRONTEND_URL))
+        type(sociallogin).connect(sociallogin, request, user)
+
+
 class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
     """Allauth social adapter that allows OAuth signup with a valid invite token.
 
@@ -825,7 +845,34 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
             )
         for candidate in sociallogin.email_addresses:
             candidate.verified = idp_email_is_verified(candidate)
-        return super().is_auto_signup_allowed(request, sociallogin)
+        if not super().is_auto_signup_allowed(request, sociallogin):
+            return False
+        if assess_unique_email(sociallogin.email_addresses[0].email) is not True:
+            # allauth's own check, which runs next, counts an address that only
+            # waits for confirmation on another account as in use. The rule here
+            # is ``_handle_email_collision``, which has passed and runs again
+            # under the address lock in ``save_user``.
+            raise ImmediateHttpResponse(self._sign_up_now(request, sociallogin))
+        return True
+
+    def _sign_up_now(self, request, sociallogin):
+        """Create the account and sign it in, as the end of allauth's ``process_signup`` does.
+
+        Then the provider's own follow-up runs, as ``complete_login`` does it: OIDC
+        keeps what its sign-out needs in the session.
+        """
+        from allauth.account.adapter import get_adapter as get_account_adapter
+        from allauth.socialaccount.internal.flows.signup import complete_social_signup
+
+        try:
+            get_account_adapter(request).clean_username(sociallogin.user.username)
+        except ValidationError:
+            # Not usable: allauth generates one.
+            sociallogin.user.username = ""
+        self.save_user(request, sociallogin)
+        response = complete_social_signup(request, sociallogin)
+        sociallogin.provider._on_login_processed(request, sociallogin)
+        return response
 
     def pre_social_login(self, request, sociallogin):
         """Route an OAuth callback before allauth decides login vs. signup (#1314).
@@ -914,6 +961,8 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
                 raise ImmediateHttpResponse(HttpResponseRedirect(
                     self._settings_url(connect_error="provider_already_connected", provider=provider)
                 ))
+            # allauth's connect flow calls this on the instance to write the link.
+            sociallogin.connect = functools.partial(_connect_for_current_session, sociallogin)
             return
 
         if process == AuthProcess.REDIRECT:
@@ -1312,6 +1361,23 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
             sociallogin.user.username,
         )
 
+    @staticmethod
+    def _leave_out_addresses_in_use(sociallogin):
+        """Keep another account's address off the new account's list.
+
+        The provider may report several addresses. *check_address* has judged the
+        one the account signs up with; any other one is listed only when no
+        account answers to it (``find_accounts_for_email``).
+        """
+        from .social_connect import find_accounts_for_email
+
+        judged = provider_address(sociallogin)
+        sociallogin.email_addresses = [
+            address
+            for address in sociallogin.email_addresses
+            if address is judged or not find_accounts_for_email(address.email).exists()
+        ]
+
     def create_account(self, request, sociallogin, form=None, *, check_address):
         """Create the OAuth account and redeem its invite in ONE transaction (#1489).
 
@@ -1350,14 +1416,18 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
             with transaction.atomic():
                 self._lock_addresses(sociallogin)
                 check_address()
-                return super().save_user(request, sociallogin, form)
+                self._leave_out_addresses_in_use(sociallogin)
+                with only_confirmed_addresses_are_taken():
+                    return super().save_user(request, sociallogin, form)
 
         raw_token = request.session.get(PENDING_INVITE_SESSION_KEY, "")
         try:
             with transaction.atomic():
                 self._lock_addresses(sociallogin)
                 check_address()
-                user = super().save_user(request, sociallogin, form)
+                self._leave_out_addresses_in_use(sociallogin)
+                with only_confirmed_addresses_are_taken():
+                    user = super().save_user(request, sociallogin, form)
                 if not raw_token:
                     # The gate requires a token, so reaching here without one
                     # means the session was lost mid-flow; fail closed.

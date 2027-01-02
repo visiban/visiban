@@ -476,6 +476,7 @@ class ManageEmailPageReauthTests(TestCase):
         sso = User.objects.create_user(username="sso", email="sso@old.example")
         sso.set_unusable_password()
         sso.save()
+        EmailAddress.objects.create(user=sso, email=sso.email, verified=True, primary=True)
         client = Client()
         client.force_login(sso)
         # It needs a recent provider sign-in instead (#1932,

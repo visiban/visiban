@@ -27,6 +27,7 @@ Edits on this page are kept only once you choose **Save profile**. If you go som
 - **Identity provider only:** you aren't asked for a password. The change works only within five minutes of signing in to Visiban with one of your connected providers. After that, Settings asks you to sign out, sign in again with your provider, and change the address straight away.
 - **Notice to the old address:** once your address changes, Visiban sends a short notice to your previous address, so you know if someone else made the change.
 - **The old address is removed:** *(Changed in 1.3)* once your address changes, the previous one no longer belongs to your account and can't be used to reset your password.
+- **Your other addresses are removed if the new one isn't confirmed:** *(Changed in 1.3)* when a change takes effect before the new address is confirmed, any other addresses on your account are removed, confirmed or not. Open the `/accounts/email/` page of your Visiban address, choose **Send confirmation email**, open the link, then add them again. **Make Primary** on an unconfirmed address, possible only when none of your addresses is confirmed, removes the others in the same way. They stay if you had already confirmed the new address on your account, or if the change waits for a confirmation link because the instance requires verified email.
 - **Changing or resetting your password cancels a waiting email change:** *(Changed in 1.3)* if your new address isn't confirmed yet, request the change again. Other addresses you added but never confirmed are removed too. If your account's own address isn't confirmed, a reset link sent to it also removes your other confirmed addresses and disconnects your sign-in providers, and you normally get an email naming those providers.
 
 If your account signs in only with an identity provider, Visiban also sends these notices:
@@ -34,7 +35,7 @@ If your account signs in only with an identity provider, Visiban also sends thes
 - **An address is added or confirmed:** your current address gets an email.
 - **A password is first set** (from a password reset link, or by you while signed in): your account's address and every confirmed address on the account get an email.
 
-Neither notice includes the other addresses.
+The first never shows the address that was added. The second lists your other addresses with most letters hidden.
 
 ### When the instance requires verified email
 
