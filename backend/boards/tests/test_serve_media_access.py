@@ -328,7 +328,7 @@ class ServeMediaCrossBoardDuplicateTests(TestCase):
 
 
 class ServeMediaCacheHeaderTests(TestCase):
-    """Every /media/ answer tells caches not to keep it, on both delivery paths."""
+    """Every /media/ answer tells caches not to keep it, whichever way the file is delivered."""
 
     def setUp(self):
         self.owner = User.objects.create_user(username="owner_cc", password="pass")

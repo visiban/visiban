@@ -176,8 +176,7 @@ data:
         # app cap 413s the upload here and Django never sees it.
         client_max_body_size {{ include "visiban.transportBodyLimitMB" . }}M;
 
-        # nginx stores a whole body before it contacts the backend, so these limits
-        # decide what a client can make it hold. The limits on bodies in transit count
+        # These limits bound the body size nginx accepts. The limits on bodies in transit count
         # accounts, never addresses: behind another proxy every visitor shares one
         # $remote_addr, so a per-address limit would be one limit for the whole site.
         client_body_timeout 30s;
