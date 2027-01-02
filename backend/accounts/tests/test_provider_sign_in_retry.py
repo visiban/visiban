@@ -84,6 +84,17 @@ class ProviderSignInRetryTests(InviteFixture, TestCase):
         self.assertRedirects(response, f"{FRONTEND}?auth_error=invite_invalid", fetch_redirect_response=False)
         self.assertNotIn(PENDING_INVITE_SESSION_KEY, self.client.session)
 
+    def test_an_existing_account_sign_in_drops_the_pending_invite(self):
+        self.finish(self.start(self.make_invite("site")))
+        self.client.logout()
+        start = self.start()
+        session = self.client.session
+        session[PENDING_INVITE_SESSION_KEY] = "left-over"
+        session.save()
+        self.finish(start)
+        self.assertEqual(self.client.session["_auth_user_id"], str(User.objects.get(email=EMAIL).pk))
+        self.assertNotIn(PENDING_INVITE_SESSION_KEY, self.client.session)
+
     def test_a_canceled_connect_keeps_allauths_page(self):
         user = User.objects.create_user(username="pw", email="pw@example.com", password="pass12345678")
         self.client.force_login(user)

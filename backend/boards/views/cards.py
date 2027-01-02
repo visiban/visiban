@@ -1310,7 +1310,7 @@ class CardViewSet(viewsets.ModelViewSet):
         page = raw_entries[offset: offset + limit]
 
         # --- Build next/previous URLs ---
-        base_url = request.build_absolute_uri(request.path)
+        base_url = request.build_absolute_uri(request.path_info)
         query_base = {}
         if raw_types:
             query_base["event_types"] = raw_types

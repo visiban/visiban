@@ -159,8 +159,6 @@ SKIP_PARTS = {"tests", "migrations", ".venv", "node_modules", "site-packages"}
 # These build a URL or a label, or hand the request on. Nothing is allowed or
 # refused by them. Everything else reads request.path_info.
 ALLOWED = {
-    ("boards/views/cards.py", "timeline", "request.path"),
-    ("boards/views/swimlanes.py", "set_collapsed", "request.path"),
     ("mcp_server/asgi_mount.py", "__call__", "scope path"),
 }
 

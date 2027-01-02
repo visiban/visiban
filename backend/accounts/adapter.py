@@ -659,7 +659,13 @@ class SocialRegistrationAdapter(DefaultSocialAccountAdapter):
                 ))
             return
 
-        if process == AuthProcess.REDIRECT or sociallogin.is_existing:
+        if process == AuthProcess.REDIRECT:
+            return
+        if sociallogin.is_existing:
+            # An identity that already has an account signs in and never
+            # redeems an invite, so the pending token would only linger in the
+            # session as an unused credential.
+            request.session.pop(PENDING_INVITE_SESSION_KEY, None)
             return
 
         self._handle_email_collision(request, sociallogin)
