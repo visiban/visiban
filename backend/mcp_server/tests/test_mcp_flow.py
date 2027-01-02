@@ -823,12 +823,12 @@ class FlowToolsTransportTests(McpTestCase):
             self.assertEqual(self._result(body)["structuredContent"]["result"]["error"]["code"], "board_not_found")
 
     def test_both_tools_spend_the_compute_bucket(self):
-        for name in ("board_flow_metrics", "aging_cards", "needs_attention"):
+        for name in ("board_flow_metrics", "aging_cards", "needs_attention", "throughput_forecast"):
             with self.subTest(tool=name), override_settings(
                 MCP_THROTTLE_READ_RATE="9999/min", MCP_THROTTLE_COMPUTE_RATE="1/min",
             ):
                 cache.clear()
-                args = {"board_id": self.board.id}
+                args = {"board_id": self.board.id, **({"cards": 5} if name == "throughput_forecast" else {})}
                 _, body = self._tools_call(name, self.raw_token, args)
                 self.assertNotIn("error", self._result(body)["structuredContent"]["result"])
                 _, body = self._tools_call(name, self.raw_token, args)
