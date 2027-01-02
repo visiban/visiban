@@ -553,7 +553,7 @@ class RegistrationAdapter(DefaultAccountAdapter):
     # this email" is the expected, correct case, not a collision — rejecting
     # it there broke every password-reset request for a real user's own
     # address (caught by completeness-check before merge). The signup-only
-    # check instead lives on accounts.forms.VisibanSignupForm.clean_email
+    # check instead lives on accounts.forms.VisibanSignupForm.validate_unique_email
     # (HTML signup, wired via ACCOUNT_FORMS) and
     # RegistrationSerializer.validate_email (REST signup) — see those for the
     # AddEmailForm carve-out rationale.

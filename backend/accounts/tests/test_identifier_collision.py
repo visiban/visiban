@@ -46,7 +46,7 @@ LOGIN_URL = "/api/v1/auth/login/"
 SIGNUP_USERNAME_TAKEN = "A user with that username already exists."
 SIGNUP_EMAIL_TAKEN = "User is already registered with this e-mail address."
 # allauth's own "email_taken" text, raised directly via get_adapter().validation_error()
-# from VisibanSignupForm.clean_email (accounts/forms.py, #1312) — the HTML
+# from VisibanSignupForm.validate_unique_email (accounts/forms.py, #1312) — the HTML
 # signup path's message, distinct from RegistrationSerializer's REST-path
 # message (SIGNUP_EMAIL_TAKEN) above.
 ADAPTER_EMAIL_TAKEN = "A user is already registered with this email address."

@@ -1,4 +1,4 @@
-"""The HTML sign-up form counts the same addresses as in use as registration does.
+"""The HTML sign-up form and REST registration treat addresses in use alike.
 
 Each mode refuses the addresses that are in use and accepts one that only waits
 for confirmation on another account.
@@ -75,3 +75,19 @@ class SignupFormAddressRuleTests(TestCase):
                 self.assertNotIn("/confirm-email/", mail.outbox[0].body)
         self._assert_waiting_address_is_used()
         self.assertTrue(any("/confirm-email/" in m.body for m in mail.outbox))
+
+
+    def test_rest_registration_lists_a_waiting_address(self):
+        for mode in ("optional", "none", "mandatory"):
+            with self.subTest(mode=mode), override_settings(ACCOUNT_EMAIL_VERIFICATION=mode):
+                cache.clear()
+                with self.captureOnCommitCallbacks(execute=True):
+                    response = Client().post(
+                        "/api/v1/auth/registration/",
+                        {"email": WAITING, "password1": PASSWORD, "password2": PASSWORD},
+                    )
+                self.assertLess(response.status_code, 300, response.content)
+                user = User.objects.get(email=WAITING)
+                row = EmailAddress.objects.get(user=user)
+                self.assertEqual((row.email, row.primary, row.verified), (WAITING, True, False))
+                user.delete()

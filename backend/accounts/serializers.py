@@ -25,6 +25,7 @@ from .models import (
     get_uploads_enabled,
 )
 from . import instance_flags
+from .email_confirmation import only_confirmed_addresses_are_taken
 from .forms import VisibanPasswordResetForm
 from .validators import (
     EMAIL_TAKEN_MESSAGE,
@@ -160,6 +161,12 @@ class RegistrationSerializer(RegisterSerializer):
     #: ``decline_in_use_address`` instead of creating an account.
     address_in_use = False
 
+    def save(self, request):
+        # As the sign-up form does: list an address that only waits for
+        # confirmation on another account.
+        with only_confirmed_addresses_are_taken():
+            return super().save(request)
+
     def validate_email(self, email):
         """dj-rest-auth's check, plus: no email another account already answers to (#1221).
 
@@ -176,7 +183,7 @@ class RegistrationSerializer(RegisterSerializer):
         cleans an email shares, including password reset — see the NOTE on
         ``RegistrationAdapter`` in accounts/adapter.py, #1312). The HTML
         signup form gets the equivalent check via
-        ``accounts.forms.VisibanSignupForm.clean_email``.
+        ``accounts.forms.VisibanSignupForm.validate_unique_email``.
 
         Under ``EMAIL_VERIFICATION=mandatory`` an address in use is not an
         error (#1877): the request is accepted like any other registration and

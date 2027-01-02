@@ -124,8 +124,9 @@ def only_confirmed_addresses_are_taken():
     confirmed or not, and would then drop the provider's confirmation with it.
     Its ``strict`` value skips only the confirmed ones. That is the rule
     ``social_connect.find_accounts_for_email`` applies before the account is
-    created, and the one the sign-up form (``forms.VisibanSignupForm``) applies
-    before it saves inside this block. Limited to such blocks, because the
+    created, and the one the sign-up form (``forms.VisibanSignupForm``) and REST
+    registration (``serializers.RegistrationSerializer``) apply before they
+    save inside this block. Limited to such blocks, because the
     value also changes what allauth's own forms answer.
     """
     token = _only_confirmed_rows_count.set(True)
